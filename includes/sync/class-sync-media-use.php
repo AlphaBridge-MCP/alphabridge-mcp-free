@@ -743,7 +743,8 @@ final class AB_MCP_Sync_Media_Use {
 
 	/**
 	 * A text as the content of a post: its blocks, shortcodes, images and
-	 * links, read by AB_MCP_Sync_Refs. A number in the text itself is none.
+	 * links, read by AB_MCP_Sync_Refs, or as one address (AB_MCP_Sync_Urls).
+	 * A number in the text itself is none.
 	 *
 	 * @param string   $text  Text.
 	 * @param array    $place Place.
@@ -760,6 +761,16 @@ final class AB_MCP_Sync_Media_Use {
 				$tag = explode( ':', $item['at'], 2 );
 				if ( 'block' === $tag[0] ? 0 !== strpos( $tag[1], 'core/' ) : ! isset( AB_MCP_Sync_Refs::SHORTCODES[ $tag[1] ] ) && ! isset( AB_MCP_Sync_Refs::SHORTCODE_PLAIN[ $tag[1] ] ) ) {
 					$this->walk( $item['value'], $place, 0, false, '', 1 );
+				}
+			}
+		}
+		if ( array() === $numbers && 1 === preg_match( '/^[^\s?]*\?\S*=\S*\z/', trim( $text ) ) ) {
+			// An address without a host, alone in a field or a setting: /?attachment_id=42 is the page of the image.
+			foreach ( AB_MCP_Sync_Urls::hits_of( trim( $text ), $this->ctx ) as $hit ) {
+				if ( ! isset( $hit['id'] ) ) {
+					$this->doubts( $this->numbers( $text ), $place );
+				} elseif ( 'post' === $hit['space'] ) {
+					$this->add( true, (int) $hit['id'], $place );
 				}
 			}
 		}

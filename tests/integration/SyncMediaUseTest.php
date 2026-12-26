@@ -106,6 +106,10 @@ final class SyncMediaUseTest extends TestCase {
 			add_post_meta( $post, $key, wp_slash( $value( $id ) ) );
 			return array( "post:$post", static fn() => delete_post_meta( $post, $key ) );
 		};
+		$link   = static fn( callable $url ) => static function ( int $id ) use ( $url ) {
+			$item = wp_update_nav_menu_item( wp_create_nav_menu( 'Links' ), 0, array( 'menu-item-title' => 'Logo', 'menu-item-url' => $url( $id ), 'menu-item-type' => 'custom', 'menu-item-status' => 'publish' ) );
+			return array( "post:$item", static fn() => wp_delete_post( $item, true ) );
+		};
 		$at     = self::UPLOADS . '2026/12/';
 		return array(
 			'content, an image block'                 => array( $text( static fn( $id ) => "<!-- wp:image {\"id\":$id} --><figure class=\"wp-block-image\"><img src=\"{$at}logo-1024x683.jpg\" class=\"wp-image-$id\"/></figure><!-- /wp:image -->" ) ),
@@ -113,6 +117,7 @@ final class SyncMediaUseTest extends TestCase {
 			'content, the class of an image alone'    => array( $text( static fn( $id ) => "<img src=\"/bild\" class=\"alignleft wp-image-$id\">" ) ),
 			'content, the name in another case'       => array( $text( static fn() => "<a href=\"{$at}Logo.JPG\">Logo</a>" ) ),
 			'content, an address in an address'       => array( $text( static fn() => '<a href="https://example.com/?u=https%3A%2F%2Flive.example%2Fwp-content%2Fuploads%2F2026%2F12%2Flogo.jpg">x</a>' ) ),
+			'content, a link to its page'             => array( $text( static fn( $id ) => "<a href=\"/?attachment_id=$id\">Logo</a>" ) ),
 			'content, a file made beside it'          => array( $text( static fn() => "<img src=\"{$at}logo.jpg.webp\">" ) ),
 			'a gallery with numbers alone'            => array( $text( static fn( $id ) => "<!-- wp:gallery {\"ids\":[5,$id]} --><figure></figure><!-- /wp:gallery -->" ) ),
 			'a gallery shortcode with numbers'        => array( $text( static fn( $id ) => "[gallery ids=\"5,$id\"]" ) ),
@@ -135,6 +140,11 @@ final class SyncMediaUseTest extends TestCase {
 					return array( "post:$item", static fn() => wp_delete_post( $item, true ) );
 				},
 			),
+			'a menu item, the address of its page'    => array( $link( static fn( $id ) => home_url( "/?attachment_id=$id" ) ) ),
+			'a menu item, a link to its page'         => array( $link( static fn( $id ) => "/?attachment_id=$id" ) ),
+			'a menu item, a link by its number'       => array( $link( static fn( $id ) => "/index.php?lang=de&p=$id#oben" ) ),
+			'a widget, a link to its page'            => array( $option( 'widget_plugin', static fn( $id ) => array( 2 => array( 'link' => "/?attachment_id=$id" ), '_multiwidget' => 1 ) ) ),
+			'a navigation, a link to its page'        => array( $text( static fn( $id ) => "<!-- wp:navigation-link {\"label\":\"Logo\",\"url\":\"/?attachment_id=$id\"} /-->", array( 'post_type' => 'wp_navigation' ) ) ),
 			'the image widget'                        => array( $option( 'widget_media_image', static fn( $id ) => array( 3 => array( 'attachment_id' => $id, 'url' => '', 'width' => 5 ), '_multiwidget' => 1 ) ) ),
 			'the gallery widget'                      => array( $option( 'widget_media_gallery', static fn( $id ) => array( 3 => array( 'ids' => array( $id ) ), '_multiwidget' => 1 ) ) ),
 			'a widget with blocks'                    => array( $option( 'widget_block', static fn( $id ) => array( 9 => array( 'content' => "<!-- wp:image {\"id\":$id} /-->" ), '_multiwidget' => 1 ) ) ),
@@ -245,6 +255,8 @@ final class SyncMediaUseTest extends TestCase {
 		$old = self::image( '2025/01/logo.jpg' );
 		self::assertSame( array( 'none', 'none' ), array_column( AB_MCP_Sync_Media_Use::uses( array( $id, $old ) ), 'state' ), 'Two files of one name in two folders.' );
 		$at   = self::UPLOADS;
+		$menu = wp_update_nav_menu_item( wp_create_nav_menu( 'Links' ), 0, array( 'menu-item-title' => 'Suche', 'menu-item-url' => "/?s=$id&paged=$id&attachment_id=1$id", 'menu-item-type' => 'custom', 'menu-item-status' => 'publish' ) );
+		self::assertSame( "/?s=$id&paged=$id&attachment_id=1$id", get_post_meta( $menu, '_menu_item_url', true ) );
 		$post = self::post( "<img src=\"{$at}2026/12/anderes-logo.jpg\"> <img src=\"{$at}2026/12/logo.jpeg\"> <img src=\"{$at}2026/12/logo-300x200.jpg\"> Im Jahr $id. 1$id" );
 		add_post_meta( $post, '_edit_last', (string) $id );
 		add_post_meta( $post, '_menu_item_menu_item_parent', (string) $id );
@@ -297,6 +309,8 @@ final class SyncMediaUseTest extends TestCase {
 			'the number in a widget of a plugin'  => array( static fn( int $id ) => update_option( 'widget_plugin', array( 2 => array( 'bild' => $id ) ) ) ),
 			'a block of a plugin'                 => array( static fn( int $id ) => self::post( "<!-- wp:plugin/bild {\"mediaId\":$id} /-->" ) ),
 			'a shortcode of a plugin'             => array( static fn( int $id ) => self::post( "[plugin_bild image_id=\"$id|full\"]" ) ),
+			'a link from the page around it'      => array( static fn( int $id ) => self::post( "<a href=\"?attachment_id=$id\">Logo</a>" ) ),
+			'such a link in a setting of a theme' => array( static fn( int $id ) => update_option( 'theme_mods_altes-theme', array( 'knopf' => "?attachment_id=$id" ) ) ),
 			'the name in a folder nobody knows'   => array( static fn() => self::post( '<img src="https://cdn.example/w_300/logo.jpg">' ) ),
 		);
 	}
