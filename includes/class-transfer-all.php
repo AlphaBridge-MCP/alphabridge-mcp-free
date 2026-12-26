@@ -2497,23 +2497,25 @@ final class AB_MCP_Transfer_All {
 	 * new images that stay; not, runs not taken back; done, runs whose way
 	 * back ended; of, its runs; stays, the other rests, new pages and posts
 	 * that stay (changed on the live site since), never said as images
-	 * (Beh-A A3); copy, new images that stay as their staging copy did
-	 * not say it has them: a run with nothing else left counts as neither whole
+	 * (Beh-A A3); alone, new images that stay as their staging copy did
+	 * not say it has them, by their number here, and beside, whether another
+	 * new one stays for another reason: a run with nothing else left counts as neither whole
 	 * nor part, nor does one with only something new left for what uses it.
 	 *
 	 * @param array $back The way back of a chain.
-	 * @return array{whole:int,part:int,rest:int,not:int,done:int,of:int,stays:int,copy:int}
+	 * @return array{whole:int,part:int,rest:int,not:int,done:int,of:int,stays:int,alone:int[],beside:bool}
 	 */
 	private static function back_said( array $back ) {
 		$out = array(
-			'whole' => 0,
-			'part'  => 0,
-			'rest'  => 0,
-			'not'   => 0,
-			'done'  => 0,
-			'of'    => count( (array) $back['runs'] ),
-			'stays' => 0,
-			'copy'  => 0,
+			'whole'  => 0,
+			'part'   => 0,
+			'rest'   => 0,
+			'not'    => 0,
+			'done'   => 0,
+			'of'     => count( (array) $back['runs'] ),
+			'stays'  => 0,
+			'alone'  => array(),
+			'beside' => false,
 		);
 		foreach ( (array) $back['runs'] as $one ) {
 			$out['done'] += '' === (string) $one['is'] ? 0 : 1;
@@ -2523,7 +2525,8 @@ final class AB_MCP_Transfer_All {
 			$out['whole'] += 'back' === $result['state'] && array() === $rest ? 1 : 0;
 			$left          = (array) ( $result['left'] ?? array() );
 			$copy          = count( array_keys( $left, 'copy', true ) );
-			$out['copy']  += $copy;
+			$out['alone']  = array_merge( $out['alone'], (array) ( $result['alone'] ?? array() ) );
+			$out['beside'] = $out['beside'] || ! empty( $result['beside'] );
 			// Beside those, what is left for what uses it has its own line as well (uses_of()).
 			$own           = $copy + count( (array) ( $result['uses'] ?? array() ) );
 			$out['part']  += 'partly' === $result['state'] && ( 0 === $own || count( $left ) > $own ) ? 1 : 0;
@@ -2572,17 +2575,32 @@ final class AB_MCP_Transfer_All {
 
 	/**
 	 * What uses the new objects the ways back of these runs left for that, by
-	 * their kind and number here (AB_MCP_Transfer::result(), uses). Reads only.
+	 * their kind and number here (AB_MCP_Transfer::result(), uses); where a new
+	 * image is among what stays for another reason than its staging copy, also
+	 * each of those that stay for that one (state alone). Reads only.
 	 *
 	 * @param int[] $runs The runs.
 	 * @return array<string,array{state:string,places:array[],kind:string,live:int}>
 	 */
 	public static function uses_of( array $runs ) {
-		$out = array();
+		$out    = array();
+		$alone  = array();
+		$beside = false;
 		foreach ( $runs as $id ) {
-			$ways = AB_MCP_Sync_Run::reverts_of( $id );
-			$run  = is_array( $ways ) && array() !== $ways ? AB_MCP_Sync_Run::get( $id ) : null;
-			$out += is_array( $run ) ? (array) ( AB_MCP_Transfer::result( $run + array( 'kept' => true ) )['uses'] ?? array() ) : array();
+			$ways   = AB_MCP_Sync_Run::reverts_of( $id );
+			$run    = is_array( $ways ) && array() !== $ways ? AB_MCP_Sync_Run::get( $id ) : null;
+			$result = is_array( $run ) ? AB_MCP_Transfer::result( $run + array( 'kept' => true ) ) : array();
+			$out   += (array) ( $result['uses'] ?? array() );
+			$alone  = array_merge( $alone, (array) ( $result['alone'] ?? array() ) );
+			$beside = $beside || ! empty( $result['beside'] );
+		}
+		foreach ( $beside ? $alone : array() as $live ) {
+			$out[ 'attachment:' . $live ] = array(
+				'state'  => 'alone',
+				'places' => array(),
+				'kind'   => 'attachment',
+				'live'   => $live,
+			);
 		}
 		return $out;
 	}

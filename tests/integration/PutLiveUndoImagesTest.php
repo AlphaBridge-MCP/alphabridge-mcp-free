@@ -553,7 +553,10 @@ final class PutLiveUndoImagesTest extends TestCase {
 		self::assertSame( 1, $asks->asked, $what );
 	}
 
-	/** What each step and the card say of new images the copy may no longer have. */
+	/** What the step of one says of it, and the page «Takeover» by its name beside others that stay. */
+	private const ALONE = 'The staging copy no longer has it or could not be reached. It may be the only copy left. If you no longer need it, delete it under Media.';
+
+	/** What the card says of new images the copy may no longer have. */
 	private const COPY_GONE = 'The new images stay on the live site, because its staging copy no longer has them or could not be reached. They may be the only copies left. If you no longer need them, delete them under Media.';
 
 	/**
@@ -592,7 +595,7 @@ final class PutLiveUndoImagesTest extends TestCase {
 			self::assertNotSame( array(), $said, $what );
 			foreach ( $said as $one ) {
 				self::assertSame( array( 'copy', true ), array( $one[0], $one[2] ), $what );
-				self::assertStringEndsWith( self::COPY_GONE, $one[1], $what );
+				self::assertStringEndsWith( self::ALONE, $one[1], $what );
 			}
 			self::assertStringContainsString( self::COPY_GONE, self::card(), $what );
 			self::assertStringNotContainsString( 'could not be fully undone', self::card(), $what );
@@ -624,7 +627,7 @@ final class PutLiveUndoImagesTest extends TestCase {
 		$none = static fn(): \WP_Error => new \WP_Error( 'http_request_failed', 'No answer.' );
 		$ways = static function ( bool $led ) use ( $says ): void {
 			foreach ( $says() as $where => $said ) {
-				self::assertSame( $led, str_contains( $said, self::COPY_GONE ), $where . ': ' . $said );
+				self::assertSame( $led, str_contains( $said, self::COPY_GONE ) || str_contains( $said, self::ALONE ), $where . ': ' . $said );
 			}
 		};
 		$number = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Zahlen', 'post_content' => 'Text.', 'meta_input' => array( 'anzahl' => (string) $id ) ) );
@@ -647,7 +650,82 @@ final class PutLiveUndoImagesTest extends TestCase {
 		self::assertStringContainsString( self::COPY_GONE, self::card() );
 		self::assertStringNotContainsString( 'could not be fully undone', self::card() );
 		self::assertStringContainsString( self::COPY_GONE, $says()['row'] );
-		self::assertStringContainsString( self::COPY_GONE, $says()['step'] );
+		self::assertStringContainsString( self::ALONE, $says()['step'] );
+	}
+
+	/**
+	 * Prüft: of two new images of one page, one that a page of the live site
+	 * uses since then and one that the copy no longer has: only the second,
+	 * by its name, leads to deleting it; the first says where it is used, also
+	 * where the copy no longer has it either. No sentence on all new images
+	 * then, neither on «Takeover», nor in the row of the run, nor on the card,
+	 * nor at a step. Once nothing uses the first, that sentence holds for both.
+	 * Sonst: red at f7f2e96c, the page leads to deleting «the new images», one
+	 * of which a public page shows.
+	 */
+	public function testOnlyTheImageNothingUsesLeadsToDeletingIt(): void {
+		self::copy( 'a_copy' );
+		$there = array();
+		$text  = '';
+		foreach ( array( 'benutzt', 'allein' ) as $name ) {
+			$there[ $name ] = self::upload_b( "$name.jpg", 'image/jpeg', self::jpeg( 400, 300, array( 200, 90, strlen( $name ) ) ), array(), $name );
+			$text          .= "<!-- wp:image {\"id\":{$there[ $name ]}} --><figure class=\"wp-block-image\"><img src=\"" . PutLiveCopyTest::COPY . '/' . self::UPLOADS . '/' . self::file_b( $there[ $name ] ) . "\" class=\"wp-image-{$there[ $name ]}\"/></figure><!-- /wp:image -->";
+		}
+		self::b( array( array( 'op' => 'insert_post', 'args' => self::args( 'page', 'neu', $text ), 'as' => 'page' ) ) );
+		self::assertSame( self::LIVE, self::copy( 'first_click' ), self::card() );
+		$library = self::library_a();
+		self::assertCount( 2, $library );
+		$used  = (int) current( array_filter( $library, static fn( string $file ): bool => str_contains( $file, 'benutzt' ), ARRAY_FILTER_USE_KEY ) );
+		$shows = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Über uns', 'post_content' => '<img src="' . wp_get_attachment_url( $used ) . '">' ) );
+		$run   = max( ( new \ReflectionMethod( PutLiveTest::class, 'click_runs' ) )->invoke( null, (string) self::copy( 'click' )['id'] ) );
+		$row   = static fn(): string => html_entity_decode( wp_strip_all_tags( ( new \ReflectionMethod( \AB_MCP_Transfer_View::class, 'result_html' ) )->invoke( null, AB_MCP_Transfer::result( \AB_MCP_Sync_Run::get( $run ) + array( 'kept' => true ) ) ) ), ENT_QUOTES );
+		$page  = static fn(): string => html_entity_decode( wp_strip_all_tags( \AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() ) ), ENT_QUOTES );
+		$alone = 'Still on the live site: image “allein”. ' . self::ALONE;
+		$where = 'Still on the live site: image “benutzt”. It is still used here: page “Über uns”.';
+
+		self::b( array( array( 'op' => 'delete_post', 'post' => $there['allein'] ) ) );
+		// «Undo all» of the page, to its end.
+		$all = static function (): void {
+			for ( $i = 0; $i < 60; $i++ ) {
+				$chain = AB_MCP_Transfer::view()['chain'];
+				$back  = $chain['back'];
+				self::assertIsString( \AB_MCP_Transfer_All::back( (string) $chain['print'], (string) ( $back['open'] ? $back['print'] : $back['preview']['print'] ), true ) );
+				if ( ! AB_MCP_Transfer::view()['chain']['back']['open'] ) {
+					return;
+				}
+			}
+			self::fail( '«Undo all» did not end.' );
+		};
+		foreach ( array( 'the copy still has the one in use', 'nor that one', 'with «Undo all»' ) as $what ) {
+			'with «Undo all»' === $what ? $all() : self::copy( 'undone' );
+			self::assertEquals( $library, self::library_a(), $what );
+			self::assertSame( array( $where, $alone ), self::where(), $what );
+			self::assertStringContainsString( $alone, $row(), $what );
+			foreach ( array( $page(), $row(), self::card() ) as $said ) {
+				self::assertStringNotContainsString( self::COPY_GONE, $said, $what );
+			}
+			self::assertSame( array( 1, 1 ), array( substr_count( $page(), 'delete it under Media' ), substr_count( $row(), 'delete it under Media' ) ), $what );
+			self::assertStringNotContainsString( 'under Media', self::card(), $what );
+			$steps = array();
+			foreach ( \AB_MCP_Sync_Run::reverts_of( $run ) as $way ) {
+				foreach ( \AB_MCP_Sync_Run::steps( (int) $way['run_id'] ) as $step ) {
+					if ( 'failed' === $step['state'] ) {
+						$steps[] = (string) $step['result']['message'];
+					}
+				}
+			}
+			self::assertSame( array( 'Not written: ' . self::ALONE ), array_values( array_unique( preg_grep( '/Media/', $steps ) ) ), $what );
+			self::b( array( array( 'op' => 'delete_post', 'post' => $there['benutzt'] ) ) );
+		}
+
+		wp_delete_post( $shows, true );
+		self::copy( 'undone' );
+		self::assertSame( array(), self::where() );
+		self::assertStringContainsString( self::COPY_GONE, $row() );
+		self::assertStringContainsString( self::COPY_GONE, self::card() );
+		$all();
+		self::assertSame( array(), self::where() );
+		self::assertStringContainsString( self::COPY_GONE, $page() );
 	}
 
 	/**

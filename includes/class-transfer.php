@@ -2526,7 +2526,10 @@ final class AB_MCP_Transfer {
 	 * says so, its way back that a person changed it (stays()) or, where that
 	 * had no step for it, later of $run (the keys the way back was planned
 	 * without: AB_MCP_Transfer_All::undo_plan()); one of WAITS where its way
-	 * back is still open for that alone; failed for anything else.
+	 * back is still open for that alone; failed for anything else; alone, the
+	 * new images left whose staging copy did not say it has them, by their
+	 * number here, and beside, whether another new image stays for another
+	 * reason, so that what is said of the one is never said of both.
 	 * A step of the way back counts once it is done or unclear.
 	 * A run of the code (objects empty, its units under plan.code) reads
 	 * each unit as an object, by its steps that write on this site
@@ -2574,7 +2577,10 @@ final class AB_MCP_Transfer {
 			'files'    => 0,
 			'left'     => array(),
 			'uses'     => array(),
+			'alone'    => array(),
+			'beside'   => false,
 		);
+		$new  = array();
 		$used = self::uses( $run, $reverts );
 		$mine = $n > 0 ? (int) $n : $piece;
 		$went = false;
@@ -2614,7 +2620,9 @@ final class AB_MCP_Transfer {
 				);
 			}
 			if ( ! in_array( $as, array( 'back', 'rest' ), true ) ) {
-				$keep( self::one_key( null, (int) ( $step['pair_id'] ?? 0 ), 'run:' . (int) $run['run_id'] . ':' . $name ), (int) $step['seq'] );
+				$key = self::one_key( null, (int) ( $step['pair_id'] ?? 0 ), 'run:' . (int) $run['run_id'] . ':' . $name );
+				$keep( $key, (int) $step['seq'] );
+				$new += 'attachment' === (string) $object['kind'] && true === ( $step['result']['created'] ?? null ) ? array( $key => $live ) : array();
 			}
 			foreach ( $mine === (int) ( $object['n'] ?? 0 ) ? (array) ( $step['result']['left_out'] ?? array() ) : array() as $site ) {
 				$out['stays'][] = (array) $site;
@@ -2640,6 +2648,8 @@ final class AB_MCP_Transfer {
 			$out['state'] = array() === $out['written'] && array() === $out['part'] ? 'back' : 'partly';
 		}
 		$out['way_back'] = $kept && $undo;
+		$out['alone']    = array_values( array_intersect_key( $new, array_filter( $out['left'], static fn( $why ): bool => 'copy' === $why ) ) );
+		$out['beside']   = count( $new ) > count( $out['alone'] ) || $out['images'] > 0;
 		return $out;
 	}
 
@@ -3876,7 +3886,8 @@ final class AB_MCP_Transfer {
 	 * findings, and the sentence ends with the steps it left out and the
 	 * way on (AB_MCP_Sync_Engine::left_out_note(); T4-9, P1 of the steering),
 	 * after those it closed without their writer, open (closed_note()); then
-	 * why new images stay, where their staging copy did not say it has them.
+	 * why new images stay, where that is for all of them that their staging
+	 * copy did not say it has them.
 	 *
 	 * @param int $run_id The run.
 	 * @return string|WP_Error
@@ -3923,6 +3934,11 @@ final class AB_MCP_Transfer {
 		$closed = AB_MCP_Sync_Run::get( (int) $run_id );
 		$steps  = AB_MCP_Sync_Run::steps( (int) $run_id );
 		$copy   = is_array( $steps ) && in_array( 'copy', array_column( array_column( $steps, 'result' ), 'for' ), true );
+		foreach ( $copy ? array_map( 'intval', (array) ( $run['plan']['reverts'] ?? array() ) ) : array() as $id ) {
+			// Where another new image stays for another reason, the step of each says it.
+			$made = AB_MCP_Sync_Run::get( $id );
+			$copy = $copy && is_array( $made ) && empty( self::result( $made )['beside'] );
+		}
 		$open   = is_array( $closed ) ? trim( AB_MCP_Sync_Engine::closed_note( $closed, true ) . ' ' . AB_MCP_Sync_Engine::left_out_note( $closed ) . ( $copy ? ' ' . AB_MCP_Sync_Out::stays_copy() : '' ) ) : '';
 		if ( $rests > 0 ) {
 			/* translators: 1: run number of the way back, 2: objects left as a rest. */

@@ -2706,7 +2706,7 @@ final class AB_MCP_Sync_Attachment_Writer {
 		if ( ! self::copy_has( $journal ) ) {
 			$why = self::needed( $id, false );
 			if ( '' === $why ) {
-				$why         = AB_MCP_Sync_Out::stays_copy();
+				$why         = AB_MCP_Sync_Out::stays_alone();
 				self::$stays = array( $why, 'copy' );
 			}
 			return $why;

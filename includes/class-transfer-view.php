@@ -2550,7 +2550,8 @@ final class AB_MCP_Transfer_View {
 			if ( $said['rest'] > 0 ) {
 				$lines[] = self::rest_text( $said['rest'] );
 			}
-			if ( (int) ( $said['copy'] ?? 0 ) > 0 ) {
+			if ( array() !== (array) ( $said['alone'] ?? array() ) && empty( $said['beside'] ) ) {
+				// Else each by its name (uses_html()).
 				$lines[] = AB_MCP_Sync_Out::stays_copy();
 			}
 			if ( $said['stays'] > 0 ) {
@@ -2604,9 +2605,29 @@ final class AB_MCP_Transfer_View {
 	}
 
 	/**
+	 * Why one new image stays whose staging copy did not say it has it, by its
+	 * name: said beside another that stays for what needs it, so that nothing
+	 * leads to deleting that one (AB_MCP_Sync_Out::stays_copy() says it of all).
+	 *
+	 * @param int $id The image here.
+	 * @return string Plain text.
+	 */
+	private static function alone_text( $id ) {
+		$word = self::object_word(
+			array(
+				'kind'     => 'attachment',
+				'live_ref' => (string) $id,
+			)
+		);
+		/* translators: %s: a new image, by kind and name, e.g. image “team.jpg”. The sentence why it stays follows. */
+		return sprintf( __( 'Still on the live site: %s.', 'alphabridge-mcp' ), $word ) . ' ' . AB_MCP_Sync_Out::stays_alone();
+	}
+
+	/**
 	 * What an Undo left new on the live site for what uses it, a line each:
 	 * where it is used, by name (use_word()); of an image nothing is sure of
-	 * that, where it may be, and what else to do. None for what is gone or in
+	 * that, where it may be, and what else to do; beside these an image whose
+	 * staging copy did not say it has it (alone_text()). None for what is gone or in
 	 * the trash, nor where all that used it is. A menu has one line for itself
 	 * and its items, which stay with it, and an item of its own is what uses
 	 * it only where nothing else does.
@@ -2625,7 +2646,11 @@ final class AB_MCP_Transfer_View {
 			$others = array_filter( (array) $use['places'], static fn( array $place ): bool => 'post' !== $place['in'] || ! in_array( (int) $place['id'], $items, true ) );
 			$places = array_unique( array_filter( array_map( array( self::class, 'use_word' ), array() === $others ? (array) $use['places'] : $others ) ) );
 			$listed = array_filter( is_array( $menus ) ? $menus : array(), static fn( $menu ): bool => isset( $uses[ 'menu:' . (int) $menu ] ) );
-			if ( array() === $places || array() !== $listed || ! ( $here instanceof WP_Term || ( $here instanceof WP_Post && 'trash' !== $here->post_status ) ) ) {
+			if ( ( array() === $places && 'alone' !== $use['state'] ) || array() !== $listed || ! ( $here instanceof WP_Term || ( $here instanceof WP_Post && 'trash' !== $here->post_status ) ) ) {
+				continue;
+			}
+			if ( 'alone' === $use['state'] ) {
+				$html .= '<p class="ab-note">' . esc_html( self::alone_text( $id ) ) . '</p>';
 				continue;
 			}
 			$word  = self::object_word(
@@ -3219,8 +3244,8 @@ final class AB_MCP_Transfer_View {
 			/* translators: %s: the objects that stay on the live site as a rest, by name, separated by commas. */
 			$lines[] = sprintf( __( 'New on the live site and still there: %s. Before you delete it, check whether you still need it.', 'alphabridge-mcp' ), implode( ', ', $result['rest'] ) );
 		}
-		if ( in_array( 'copy', (array) ( $result['left'] ?? array() ), true ) ) {
-			$lines[] = AB_MCP_Sync_Out::stays_copy();
+		if ( array() !== (array) ( $result['alone'] ?? array() ) ) {
+			$lines = array_merge( $lines, empty( $result['beside'] ) ? array( AB_MCP_Sync_Out::stays_copy() ) : array_map( array( self::class, 'alone_text' ), array_filter( $result['alone'], 'get_post' ) ) );
 		}
 		if ( 'done' !== $result['state'] && empty( $result['own_rest'] ) ) {
 			$lines[] = __( 'To put it live again, click Put this state live above.', 'alphabridge-mcp' );
