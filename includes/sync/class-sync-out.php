@@ -933,6 +933,40 @@ final class AB_MCP_Sync_Out {
 	}
 
 	/**
+	 * What the sentence of a writer on something new that stays names as what
+	 * uses it, in the names of the tools, whatever language it is in:
+	 * «(post 12, menu_item 7, term 4, widget nav_menu-2, option x)». As places
+	 * (AB_MCP_Sync_Media_Use::uses()); what is none a person can look up (a
+	 * comment, an object that is not there) is left out.
+	 *
+	 * @param string $said The sentence.
+	 * @return array<int,array{in:string,id:int|string,at:string}>
+	 */
+	public static function named_in( $said ) {
+		$out = array();
+		$one = '[a-z_]+ [^\s,()]+';
+		foreach ( 1 === preg_match( "/\\(($one(?:, $one)*)\\)/", (string) $said, $m ) ? explode( ', ', $m[1] ) : array() as $name ) {
+			list( $kind, $ref ) = explode( ' ', $name );
+			$in                 = array(
+				'post'      => 'post',
+				'menu_item' => 'post',
+				'term'      => 'term',
+				'menu'      => 'term',
+				'widget'    => 'option',
+				'option'    => 'option',
+			)[ $kind ] ?? '';
+			if ( '' !== $in ) {
+				$out[] = array(
+					'in' => $in,
+					'id' => 'widget' === $kind ? 'widget_' . preg_replace( '/-[0-9]+\z/', '', $ref ) : ( 'option' === $in ? $ref : (int) $ref ),
+					'at' => 'widget' === $kind ? $ref : '',
+				);
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Why new images stay, for the person as well: the staging copy, which
 	 * brings them again, did not say that it still has them
 	 * (AB_MCP_Sync_Attachment_Writer::take_out()).

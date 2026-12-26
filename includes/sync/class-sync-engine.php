@@ -4447,7 +4447,7 @@ final class AB_MCP_Sync_Engine {
 			// As its step left it, and only its use here holds it: open until nothing uses it.
 			$for = self::stays_for( $step, $object, $live_id, $made_by, $out );
 			self::shared_first( $run_id, $seq, $took, $live_id, $made_by, $ctx['source'] );
-			return self::fail_step( $run_id, $seq, 'begun', in_array( $for, array( 'copy', 'plugin' ), true ) ? $out : $out . ' ' . AB_MCP_Sync_Out::stays_used(), null, true, null, $for, self::stays_at( $for, $made_by, $out ) );
+			return self::fail_step( $run_id, $seq, 'begun', in_array( $for, array( 'copy', 'plugin' ), true ) ? $out : $out . ' ' . AB_MCP_Sync_Out::stays_used(), null, true, null, $for, self::stays_at( $for, $step, $live_id, $made_by, $out ) );
 		}
 		$unclear = is_array( $out ) && isset( $out['unclear'] );
 		$state   = $unclear ? 'unclear' : 'done';
@@ -4570,17 +4570,32 @@ final class AB_MCP_Sync_Engine {
 	}
 
 	/**
-	 * What uses a new object that is still here for that (stays_for()), where
-	 * the writer of its kind says it (AB_MCP_Sync_Attachment_Writer::
-	 * stays_at()).
+	 * What uses a new object that is still here for that (stays_for()): of a
+	 * post or page what hangs on it (AB_MCP_Sync_Post_Writer::used()), of a
+	 * file as its writer says it (AB_MCP_Sync_Attachment_Writer::stays_at()),
+	 * of any other kind as the sentence of its writer names it
+	 * (AB_MCP_Sync_Out::named_in()).
 	 *
-	 * @param string $for  What it waits for (stays_for()).
-	 * @param string $w    The writer of its kind.
-	 * @param string $said Why it stays, as out_of() answered.
-	 * @return array
+	 * @param string     $for     What it waits for (stays_for()).
+	 * @param array      $step    This step: its entry in parts (out or trash).
+	 * @param int|string $live_id The object here.
+	 * @param string     $w       The writer of its kind.
+	 * @param string     $said    Why it stays, as out_of() answered.
+	 * @return array{state:string,places:array[]}|array{} None where nothing names it.
 	 */
-	private static function stays_at( $for, $w, $said ) {
-		return 'used' === $for && self::seam( $w, 'stays_at' ) ? $w::stays_at( $said ) : array();
+	private static function stays_at( $for, array $step, $live_id, $w, $said ) {
+		if ( 'used' !== $for ) {
+			return array();
+		}
+		if ( empty( $step['parts']['trash'] ) && self::seam( $w, 'stays_at' ) ) {
+			return $w::stays_at( $said );
+		}
+		$on     = empty( $step['parts']['trash'] ) ? null : AB_MCP_Sync_Rows::hanging( (int) $live_id );
+		$places = AB_MCP_Sync_Out::named_in( null === $on ? $said : '(' . implode( ', ', preg_filter( '/^/', 'post ', array_merge( $on['items'], $on['navigations'], $on['under'] ) ) ) . ')' );
+		return array() === $places ? array() : array(
+			'state'  => 'used',
+			'places' => $places,
+		);
 	}
 
 	/**
@@ -5860,7 +5875,7 @@ final class AB_MCP_Sync_Engine {
 	 *                            (stays_for()), '' for nothing a person is
 	 *                            told by its name.
 	 * @param array      $uses    Of one that waits for its uses, what uses it
-	 *                            (AB_MCP_Sync_Attachment_Writer::stays_at()).
+	 *                            (stays_at()).
 	 * @return array|WP_Error
 	 */
 	private static function fail_step( $run_id, $seq, $from, $message, $journal = null, $again = false, $left = null, $for = '', array $uses = array() ) {

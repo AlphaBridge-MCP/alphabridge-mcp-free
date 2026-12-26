@@ -2499,7 +2499,7 @@ final class AB_MCP_Transfer_All {
 	 * that stay (changed on the live site since), never said as images
 	 * (Beh-A A3); copy, new images that stay as their staging copy did
 	 * not say it has them: a run with nothing else left counts as neither whole
-	 * nor part, nor does one with only an image left for what uses it.
+	 * nor part, nor does one with only something new left for what uses it.
 	 *
 	 * @param array $back The way back of a chain.
 	 * @return array{whole:int,part:int,rest:int,not:int,done:int,of:int,stays:int,copy:int}
@@ -2524,7 +2524,7 @@ final class AB_MCP_Transfer_All {
 			$left          = (array) ( $result['left'] ?? array() );
 			$copy          = count( array_keys( $left, 'copy', true ) );
 			$out['copy']  += $copy;
-			// Beside those, an image left for what uses it has its own line as well (uses_of()).
+			// Beside those, what is left for what uses it has its own line as well (uses_of()).
 			$own           = $copy + count( (array) ( $result['uses'] ?? array() ) );
 			$out['part']  += 'partly' === $result['state'] && ( 0 === $own || count( $left ) > $own ) ? 1 : 0;
 			$out['not']   += in_array( $result['state'], array( 'back', 'partly' ), true ) ? 0 : 1;
@@ -2541,7 +2541,7 @@ final class AB_MCP_Transfer_All {
 	 * print, moved); held and said (back_said()) of one that ended; and,
 	 * for the person whose chain it is and while none is open, preview,
 	 * what a click takes back now (back_of()), or ask where the page shows
-	 * its button without numbers (older()); uses, the new images a way back
+	 * its button without numbers (older()); uses, the new objects a way back
 	 * of its runs left for what uses them (uses_of()). Null for a chain
 	 * without a run.
 	 *
@@ -2571,13 +2571,13 @@ final class AB_MCP_Transfer_All {
 	}
 
 	/**
-	 * What uses the new images the ways back of these runs left for that, by
-	 * their number here (AB_MCP_Transfer::result(), uses). Reads only.
+	 * What uses the new objects the ways back of these runs left for that, by
+	 * their kind and number here (AB_MCP_Transfer::result(), uses). Reads only.
 	 *
 	 * @param int[] $runs The runs.
-	 * @return array<int,array{state:string,places:array[]}>
+	 * @return array<string,array{state:string,places:array[],kind:string,live:int}>
 	 */
-	private static function uses_of( array $runs ) {
+	public static function uses_of( array $runs ) {
 		$out = array();
 		foreach ( $runs as $id ) {
 			$ways = AB_MCP_Sync_Run::reverts_of( $id );

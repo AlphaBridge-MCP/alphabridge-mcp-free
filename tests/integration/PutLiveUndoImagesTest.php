@@ -396,6 +396,86 @@ final class PutLiveUndoImagesTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: a new page that stayed for what uses it has its line on the page
+	 * «Takeover» as well, with its name, and what uses it by name: the menu
+	 * item that names it and the page under it. No line leads to deleting it.
+	 * With it in the trash its line is gone.
+	 * Sonst: at 51fae5bb the page says nothing of the new page, though the card
+	 * says that it shows where.
+	 */
+	public function testThePageSaysWhereANewPageThatStayedIsUsed(): void {
+		list( , $page ) = self::put_live();
+		$item = wp_update_nav_menu_item( wp_create_nav_menu( 'Haupt' ), 0, array( 'menu-item-title' => 'Zum Neuen', 'menu-item-object-id' => $page, 'menu-item-object' => 'page', 'menu-item-type' => 'post_type', 'menu-item-status' => 'publish' ) );
+		$below = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Darunter', 'post_parent' => $page ) );
+		self::copy( 'undone' );
+		self::assertSame( 'publish', get_post_status( $page ) );
+		self::assertStringContainsString( '2 changes are still there because your live site uses them now. More settings → Takeover shows where.', self::card() );
+		$image = 'Still on the live site: image “neues-bild”. It is still used here: page “Neu”.';
+		$where = self::where();
+		sort( $where );
+		self::assertSame( array( $image, 'Still on the live site: page “Neu”. It is still used here: menu item “Zum Neuen”, page “Darunter”.' ), $where );
+
+		wp_delete_post( $item, true );
+		self::copy( 'undone' );
+		$where = self::where();
+		sort( $where );
+		self::assertSame( array( $image, 'Still on the live site: page “Neu”. It is still used here: page “Darunter”.' ), $where );
+
+		wp_delete_post( $below, true );
+		wp_trash_post( $page );
+		self::assertSame( array(), self::where() );
+	}
+
+	/**
+	 * Prüft: the lines of a new menu and a new category, whose writers say in
+	 * their sentence what uses them, in the names of the tools: each by its
+	 * name here, with the widget, the page and the setting that use it by
+	 * theirs; no advice to delete it. The items of the menu, which stay with
+	 * it, have no line of their own and do not count as what uses it; one in a
+	 * menu that was there before has a line.
+	 * Of a sentence that names none, or only what a person cannot look up,
+	 * there is no line.
+	 */
+	public function testThePageSaysWhereANewMenuAndANewCategoryAreUsed(): void {
+		$menu  = wp_create_nav_menu( 'Fusszeile' );
+		$old   = wp_create_nav_menu( 'Haupt' );
+		$items = array();
+		foreach ( array( 'Kontakt' => $menu, 'Partner' => $old, 'Darunter' => $old ) as $title => $in ) {
+			$items[ $title ] = wp_update_nav_menu_item( $in, 0, array( 'menu-item-title' => $title, 'menu-item-url' => 'https://example.com/', 'menu-item-type' => 'custom', 'menu-item-status' => 'publish' ) );
+		}
+		$term = (int) wp_insert_term( 'Aktionen', 'category' )['term_id'];
+		$post = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Über uns' ) );
+		update_option( 'widget_nav_menu', array( 9 => array( 'title' => 'Links', 'nav_menu' => $menu ), '_multiwidget' => 1 ) );
+		update_option( 'sidebars_widgets', array( 'wp_inactive_widgets' => array(), 'fuss' => array( 'nav_menu-9' ), 'array_version' => 3 ) );
+		register_sidebar( array( 'id' => 'fuss', 'name' => 'Footer' ) );
+		$said = static fn( string $by ): string => "Something on this site still uses it ($by), so it stays.";
+		$uses = array();
+		foreach ( array(
+			array( 'menu', $menu, $said( "widget nav_menu-9, menu_item {$items['Kontakt']}" ) ),
+			array( 'menu_item', $items['Kontakt'], $said( 'widget nav_menu-9' ) ),
+			array( 'menu_item', $items['Partner'], $said( "menu_item {$items['Darunter']}" ) ),
+			array( 'term', $term, $said( "post $post, option default_category" ) ),
+			array( 'term', (int) get_option( 'default_category' ), 'This account may not delete it (delete_term), so it stays.' ),
+			array( 'post', $post, $said( 'comment 3, object 9' ) ),
+		) as list( $kind, $live, $sentence ) ) {
+			$uses[ "$kind:$live" ] = array( 'kind' => $kind, 'live' => $live, 'state' => 'used', 'places' => \AB_MCP_Sync_Out::named_in( $sentence ) );
+		}
+		try {
+			$html = ( new \ReflectionMethod( \AB_MCP_Transfer_View::class, 'uses_html' ) )->invoke( null, $uses );
+		} finally {
+			unregister_sidebar( 'fuss' );
+		}
+		self::assertSame(
+			array(
+				'Still on the live site: menu “Fusszeile”. It is still used here: widget “Links” in “Footer”.',
+				'Still on the live site: menu item “Partner”. It is still used here: menu item “Darunter”.',
+				'Still on the live site: category “Aktionen”. It is still used here: page “Über uns”, setting “Default Post Category”.',
+			),
+			explode( "\n", html_entity_decode( wp_strip_all_tags( str_replace( '</p>', "\n", $html ) ), ENT_QUOTES ) )
+		);
+	}
+
+	/**
 	 * Prüft: a new page a person edited on the live site since the click stays
 	 * with «Undo», and its image with it, as the page shows it: the card says
 	 * of both that they could not be undone, and not that the live site only

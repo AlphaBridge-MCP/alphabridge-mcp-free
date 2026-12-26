@@ -692,6 +692,7 @@ final class AB_MCP_Transfer_View {
 			$html .= self::interrupted_html( $view['interrupted'], (int) ( $view['run']['run']['run_id'] ?? 0 ) );
 		}
 		$html .= null === $in ? '' : self::pieces_html( $view, $in, $chain[0], $chain[1] );
+		$html .= self::uses_html( (array) ( $view['uses'] ?? array() ) );
 		$store = null !== $active || 'production' === $view['side'] ? self::store_html( $view['store'] ) : '';
 		if ( null !== $active && ! $view['status']['tables'] ) {
 			return $html . '<p class="ab-direct__status">' . esc_html( $view['status']['next'] ) . '</p>' . self::technical_html( $view, $store ) . '</section>';
@@ -2603,35 +2604,44 @@ final class AB_MCP_Transfer_View {
 	}
 
 	/**
-	 * The new images an Undo left on the live site for what uses them, a line
-	 * each: where it is used, by name (use_word()); where nothing is sure of
-	 * that, where it may be, and what else to do. None for an image that is
-	 * gone, nor where all that used it is.
+	 * What an Undo left new on the live site for what uses it, a line each:
+	 * where it is used, by name (use_word()); of an image nothing is sure of
+	 * that, where it may be, and what else to do. None for what is gone or in
+	 * the trash, nor where all that used it is. A menu has one line for itself
+	 * and its items, which stay with it, and an item of its own is what uses
+	 * it only where nothing else does.
 	 *
-	 * @param array<int,array{state:string,places:array[]}> $uses By the number of the image.
+	 * @param array<string,array{state:string,places:array[],kind:string,live:int}> $uses By kind and number here.
 	 * @return string HTML, escaped.
 	 */
 	private static function uses_html( array $uses ) {
 		$html = '';
-		foreach ( $uses as $id => $use ) {
-			$places = array_unique( array_filter( array_map( array( self::class, 'use_word' ), (array) $use['places'] ) ) );
-			if ( array() === $places || ! get_post( (int) $id ) instanceof WP_Post ) {
+		foreach ( $uses as $use ) {
+			$id     = (int) $use['live'];
+			$kind   = (string) $use['kind'];
+			$here   = in_array( $kind, array( 'term', 'menu' ), true ) ? get_term( $id ) : get_post( $id );
+			$menus  = 'menu_item' === $kind ? wp_get_object_terms( $id, 'nav_menu', array( 'fields' => 'ids' ) ) : array();
+			$items  = 'menu' === $kind ? array_map( 'intval', (array) get_objects_in_term( $id, 'nav_menu' ) ) : array();
+			$others = array_filter( (array) $use['places'], static fn( array $place ): bool => 'post' !== $place['in'] || ! in_array( (int) $place['id'], $items, true ) );
+			$places = array_unique( array_filter( array_map( array( self::class, 'use_word' ), array() === $others ? (array) $use['places'] : $others ) ) );
+			$listed = array_filter( is_array( $menus ) ? $menus : array(), static fn( $menu ): bool => isset( $uses[ 'menu:' . (int) $menu ] ) );
+			if ( array() === $places || array() !== $listed || ! ( $here instanceof WP_Term || ( $here instanceof WP_Post && 'trash' !== $here->post_status ) ) ) {
 				continue;
 			}
-			$image = self::object_word(
+			$word  = self::object_word(
 				array(
-					'kind'     => 'attachment',
+					'kind'     => $kind,
 					'live_ref' => (string) $id,
 				)
 			);
 			$html .= '<p class="ab-note">' . esc_html(
 				sprintf(
 					'used' === $use['state']
-						/* translators: 1: a new image, by kind and name, e.g. image “team.jpg”, 2: what uses it, by kind and name, separated by commas, e.g. page “About us”, setting “Site Icon”. */
+						/* translators: 1: something new, by kind and name, e.g. image “team.jpg”, menu “Footer”, 2: what uses it, by kind and name, separated by commas, e.g. page “About us”, setting “Site Icon”. */
 						? __( 'Still on the live site: %1$s. It is still used here: %2$s.', 'alphabridge-mcp' )
 						/* translators: 1: a new image, by kind and name, e.g. image “team.jpg”, 2: what may use it, by kind and name, separated by commas, e.g. page “About us”. */
 						: __( 'Still on the live site: %1$s. It may still be used here: %2$s. If you no longer need it, delete it under Media.', 'alphabridge-mcp' ),
-					$image,
+					$word,
 					implode( ', ', $places )
 				)
 			) . '</p>';
@@ -2640,8 +2650,8 @@ final class AB_MCP_Transfer_View {
 	}
 
 	/**
-	 * A place that uses an image (AB_MCP_Sync_Media_Use::uses()) as a person
-	 * knows it: the page, post, menu item or category by its title, whatever
+	 * A place that uses something new (AB_MCP_Sync_Media_Use::uses(),
+	 * AB_MCP_Sync_Out::named_in()) as a person knows it: the page, post, menu item or category by its title, whatever
 	 * field of it names the image; a widget with its area; a setting as
 	 * WordPress calls it, of a theme not active the theme; else the name of the
 	 * option or of the table. '' for one that is gone or in the trash.
@@ -2697,7 +2707,6 @@ final class AB_MCP_Transfer_View {
 		$word = self::change_word( $one );
 		return '' !== $word ? $word : $one['subtype'] . ' ' . $id;
 	}
-
 
 	/**
 	 * The form of «Undo all» and of going on with it: the nonce bound

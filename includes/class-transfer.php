@@ -840,6 +840,7 @@ final class AB_MCP_Transfer {
 			'entrance' => $entrance,
 			'chain'    => AB_MCP_Transfer_All::shown(),
 			'put'      => $anchored ? AB_MCP_Put_Live::shown( $entrance ) : null,
+			'uses'     => $anchored ? AB_MCP_Put_Live::uses() : array(),
 		);
 	}
 
@@ -2607,7 +2608,10 @@ final class AB_MCP_Transfer {
 			$live = (int) ( $step['result']['live_ref'] ?? AB_MCP_Transfer_Held::draft( $step ) );
 			$name = self::named( $object, $step, $live );
 			if ( isset( $used[ (int) $step['seq'] ] ) ) {
-				$out['uses'][ $live ] = $used[ (int) $step['seq'] ];
+				$out['uses'][ $object['kind'] . ':' . $live ] = $used[ (int) $step['seq'] ] + array(
+					'kind' => (string) $object['kind'],
+					'live' => $live,
+				);
 			}
 			if ( ! in_array( $as, array( 'back', 'rest' ), true ) ) {
 				$keep( self::one_key( null, (int) ( $step['pair_id'] ?? 0 ), 'run:' . (int) $run['run_id'] . ':' . $name ), (int) $step['seq'] );
@@ -2743,9 +2747,9 @@ final class AB_MCP_Transfer {
 	}
 
 	/**
-	 * What uses the new images of a run its way back left for that, by the
+	 * What uses the new objects of a run its way back left for that, by the
 	 * seq of their steps (result_of()), as the last way back that met each
-	 * noted it (AB_MCP_Sync_Attachment_Writer::stays_at()).
+	 * noted it (AB_MCP_Sync_Engine::stays_at()).
 	 *
 	 * @param array   $run     The run.
 	 * @param array[] $reverts The steps of its ways back, the oldest first.
