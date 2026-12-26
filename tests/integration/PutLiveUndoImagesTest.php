@@ -147,6 +147,39 @@ final class PutLiveUndoImagesTest extends TestCase {
 		return array( (int) end( $library ), (int) key( self::pages_a( 'Neu' ) ) );
 	}
 
+	/** The bytes of an MP3 with this cover inside, from which WordPress makes an image of its own as the file is uploaded. */
+	private static function mp3( string $cover ): string {
+		$apic = "\x00image/jpeg\x00\x03\x00" . $cover;
+		$tag  = 'APIC' . pack( 'N', strlen( $apic ) ) . "\x00\x00" . $apic;
+		$size = strlen( $tag );
+		return "ID3\x03\x00\x00" . pack( 'C4', $size >> 21 & 127, $size >> 14 & 127, $size >> 7 & 127, $size & 127 ) . $tag
+			. str_repeat( "\xFF\xFB\x90\x00" . str_repeat( "\x00", 413 ), 40 );
+	}
+
+	/**
+	 * Prüft: an audio file and the cover image WordPress made of it, both new
+	 * and the file in a new page, leave with one «Undo»: the file, which shows
+	 * the image, goes before it.
+	 */
+	public function testANewAudioFileAndItsCoverImageLeaveWithOneUndo(): void {
+		$files = self::files_a();
+		self::copy( 'a_copy' );
+		$audio = self::upload_b( 'lied.mp3', 'audio/mpeg', self::mp3( self::jpeg( 400, 300, array( 20, 90, 200 ) ) ) );
+		$url   = PutLiveCopyTest::COPY . '/' . self::UPLOADS . '/' . self::file_b( $audio );
+		self::b( array( array( 'op' => 'insert_post', 'args' => self::args( 'page', 'neu', "<!-- wp:audio {\"id\":$audio} --><figure class=\"wp-block-audio\"><audio controls src=\"$url\"></audio></figure><!-- /wp:audio -->" ), 'as' => 'page' ) ) );
+		self::assertSame( self::LIVE, self::copy( 'first_click' ), self::card() );
+		$library = self::library_a();
+		self::assertCount( 2, $library, 'The file and its cover.' );
+		$sound = (int) $library[ self::file_b( $audio ) ];
+		$cover = (int) current( array_diff( $library, array( $sound ) ) );
+		self::assertSame( (string) $cover, get_post_meta( $sound, '_thumbnail_id', true ) );
+
+		self::copy( 'undone' );
+		self::assertSame( array(), self::library_a(), self::card() . (string) wp_json_encode( self::said_of_images() ) );
+		self::assertSame( $files, self::files_a() );
+		self::assertStringContainsString( self::WHOLE, self::card() );
+	}
+
 	/** What the ways back of the runs of the click said last of each image they left. */
 	private static function said_of_images(): array {
 		$said = array();
