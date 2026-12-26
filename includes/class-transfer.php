@@ -3860,23 +3860,24 @@ final class AB_MCP_Transfer {
 		}
 		$time    = AB_MCP_Sync_Resources::time_for_call();
 		$started = AB_MCP_Sync_Engine::now();
-		$answer  = null;
-		$there   = null;
-		$back    = is_array( $run ) ? (array) ( $run['plan']['reverts'] ?? array() ) : array();
 		$next    = static fn() => AB_MCP_Sync_Revert::call(
 			array(
 				'action' => 'next',
 				'run_id' => (int) $run_id,
 			)
 		);
-		for ( $i = 0; $i < self::NEXT_CALLS && ( 0 === $i || self::carries_step( $time, $started ) ); $i++ ) {
-			list( $answer, $there ) = AB_MCP_Sync_Attachment_Writer::asked_once( $there, $back, static fn() => self::as_owner( $run, $next ) );
-			if ( is_wp_error( $answer ) ) {
-				return $answer;
+		$steps   = static function () use ( $run, $next, $time, $started ) {
+			for ( $i = 0; $i < self::NEXT_CALLS && ( 0 === $i || self::carries_step( $time, $started ) ); $i++ ) {
+				$answer = self::as_owner( $run, $next );
+				if ( is_wp_error( $answer ) || in_array( (string) $answer['state'], AB_MCP_Sync_Schema::CLOSED, true ) ) {
+					break;
+				}
 			}
-			if ( in_array( (string) $answer['state'], AB_MCP_Sync_Schema::CLOSED, true ) ) {
-				break;
-			}
+			return $answer;
+		};
+		$answer  = AB_MCP_Sync_Attachment_Writer::asked_once( null, is_array( $run ) ? (array) ( $run['plan']['reverts'] ?? array() ) : array(), $steps )[0];
+		if ( is_wp_error( $answer ) ) {
+			return $answer;
 		}
 		if ( ! is_array( $answer ) || ! in_array( (string) $answer['state'], AB_MCP_Sync_Schema::CLOSED, true ) ) {
 			/* translators: %d: run number. */

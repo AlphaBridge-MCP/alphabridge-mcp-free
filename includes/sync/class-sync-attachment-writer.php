@@ -117,7 +117,7 @@ final class AB_MCP_Sync_Attachment_Writer {
 	/** What asks the copy for its files (copy_has()); null for AB_MCP_Sync_Fetcher. Set by tests only. */
 	public static $fetcher = null;
 
-	/** @var array|null While asked_once() runs: what the copy said (said; null before it was asked), and what names the attachments to ask for together (refs). */
+	/** @var array|null While asked_once() runs: what the copy said (said; null before it was asked), the images nothing here used (unused), and what names those to ask for together (made: made_in()). */
 	private static $once = null;
 
 	/** @var string[] What take_out() said last of a file it left, and what that waits for (stays_for()). */
@@ -2685,9 +2685,8 @@ final class AB_MCP_Sync_Attachment_Writer {
 	 * No backup holds the files: they lie on the staging copy, and the next
 	 * click brings them again. So it goes only where that copy says that it
 	 * still has them, each the same (copy_has()), as its step wrote it
-	 * (as_written()), without comments, and where nothing here uses it: asked
-	 * right before it goes (AB_MCP_Sync_Media_Use::uses()), as nothing brings
-	 * it back here.
+	 * (as_written()), without comments, and where nothing here uses it
+	 * (use_of()), as nothing brings it back here.
 	 *
 	 * A page in the trash is no use of it. The files that lay here before the
 	 * run, and those another attachment names, stay where they are.
@@ -2725,7 +2724,7 @@ final class AB_MCP_Sync_Attachment_Writer {
 			return $kept->get_error_message();
 		}
 		require_once __DIR__ . '/class-sync-media-use.php';
-		$use      = AB_MCP_Sync_Media_Use::uses( array( $id ) )[ $id ];
+		$use      = self::use_of( $id );
 		$comments = AB_MCP_Sync_Rows::comments( $id );
 		if ( null === $comments || ( 'none' !== $use['state'] && array() === $use['places'] ) ) {
 			return $unread;
@@ -2772,11 +2771,12 @@ final class AB_MCP_Sync_Attachment_Writer {
 	}
 
 	/**
-	 * While $fn runs, the copy is asked once for the files of every image an
-	 * «Undo» may take out (copy_has()): an «Undo» takes out many, and a copy
-	 * that does not answer costs seconds each time. What it said stands for
-	 * SAID_FOR seconds, also over the requests of that «Undo». Within another
-	 * call that one stands.
+	 * While $fn runs, one question is for every image an «Undo» may take out:
+	 * that to the copy for its files (copy_has()), as a copy that does not
+	 * answer costs seconds each time, and that whether anything here uses
+	 * them (use_of()), as each reads the whole site. What the copy said stands
+	 * for SAID_FOR seconds, also over the requests of that «Undo»; what this
+	 * site uses never longer than $fn. Within another call that one stands.
 	 *
 	 * @param array|null $said What the copy said in an earlier request of the same «Undo», null for nothing.
 	 * @param int[]      $runs The runs it takes back.
@@ -2786,8 +2786,9 @@ final class AB_MCP_Sync_Attachment_Writer {
 	public static function asked_once( $said, array $runs, callable $fn ) {
 		$within     = self::$once;
 		self::$once = $within ?? array(
-			'said' => $said,
-			'refs' => static fn(): array => self::made_in( $runs ),
+			'said'   => $said,
+			'unused' => array(),
+			'made'   => static fn(): array => self::made_in( $runs ),
 		);
 		try {
 			$gave = $fn();
@@ -2798,23 +2799,47 @@ final class AB_MCP_Sync_Attachment_Writer {
 	}
 
 	/**
-	 * The attachments of the copy these runs made new here, by their ref there.
+	 * The attachments these runs made new here: ref on the copy => id here.
 	 *
 	 * @param int[] $runs Runs.
-	 * @return string[]
+	 * @return array<int|string,int>
 	 */
 	private static function made_in( array $runs ) {
-		$refs = array();
+		$made = array();
 		foreach ( $runs as $run ) {
 			$steps = AB_MCP_Sync_Run::steps( (int) $run );
 			foreach ( is_array( $steps ) ? $steps : array() as $step ) {
 				$object = $step['parts']['object'] ?? array();
-				if ( 'attachment' === ( $object['kind'] ?? null ) && 'create' === ( $object['op'] ?? null ) ) {
-					$refs[ (string) $object['staging_ref'] ] = (string) $object['staging_ref'];
+				if ( 'attachment' === ( $object['kind'] ?? null ) && 'create' === ( $object['op'] ?? null ) && (int) ( $object['live_ref'] ?? 0 ) > 0 ) {
+					$made[ (string) $object['staging_ref'] ] = (int) $object['live_ref'];
 				}
 			}
 		}
-		return array_values( $refs );
+		return $made;
+	}
+
+	/**
+	 * Whether anything here uses an image (AB_MCP_Sync_Media_Use::uses()).
+	 * One search is for every image of the «Undo» (asked_once()), and only
+	 * that nothing uses one stands, for this call: what used it then may have
+	 * left with this «Undo» since, as a page or an audio file with this
+	 * cover, so that is asked again right before.
+	 *
+	 * @param int $id The attachment here.
+	 * @return array{state:string,places:array[]}
+	 */
+	private static function use_of( $id ) {
+		if ( in_array( $id, self::$once['unused'] ?? array(), true ) ) {
+			return array(
+				'state'  => 'none',
+				'places' => array(),
+			);
+		}
+		$uses = AB_MCP_Sync_Media_Use::uses( array_merge( array( $id ), null === self::$once ? array() : array_values( ( self::$once['made'] )() ) ) );
+		if ( null !== self::$once ) {
+			self::$once['unused'] = array_keys( array_filter( $uses, static fn( array $one ): bool => 'none' === $one['state'] ) );
+		}
+		return $uses[ $id ];
 	}
 
 	/**
@@ -2831,13 +2856,13 @@ final class AB_MCP_Sync_Attachment_Writer {
 	private static function copy_has( array $journal ) {
 		$ref  = (string) ( $journal['object']['staging_ref'] ?? '' );
 		$said = self::$once['said'] ?? null;
-		$said = is_array( $said ) && (int) ( $said['at'] ?? 0 ) > time() - self::SAID_FOR ? $said : array(
+		$said = (int) ( $said['at'] ?? 0 ) > time() - self::SAID_FOR ? $said : array(
 			'at'    => time(),
 			'files' => array(),
 		);
 		if ( ! isset( $said['files'][ $ref ] ) ) {
 			require_once __DIR__ . '/class-sync-pickup.php';
-			$more  = null === self::$once ? array() : array_diff( ( self::$once['refs'] )(), array( $ref ), array_map( 'strval', array_keys( $said['files'] ) ) );
+			$more  = null === self::$once ? array() : array_diff( array_map( 'strval', array_keys( ( self::$once['made'] )() ) ), array( $ref ), array_map( 'strval', array_keys( $said['files'] ) ) );
 			$refs  = array_slice( array_merge( array( $ref ), $more ), 0, AB_MCP_Sync_Order::MAX_REFS );
 			$there = AB_MCP_Sync_Pickup::files_there( $refs, self::$fetcher );
 			foreach ( $refs as $one ) {
