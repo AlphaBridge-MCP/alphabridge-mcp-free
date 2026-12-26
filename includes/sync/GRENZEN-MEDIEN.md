@@ -578,17 +578,20 @@ zurück. Prüffälle `PutLiveUndoImagesTest`, `SyncMediaUseTest`.
   dass sie das Bild noch hat, und gefragt wird nur eine Kopie unter https.
   Weg: das Bild unter «Medien» selbst löschen.
 - **Kopie nicht erreichbar, mit einer Fassung, die diese Frage nicht kennt,
-  mit einem anderen Schlüssel oder neu gemacht, oder das Bild ist dort gelöscht
-  oder geändert:** «Undo» geht, das Bild bleibt, weil es das letzte Exemplar
-  sein könnte. Weg: ebenso. Karte, Seite und Schritt raten nur dann zum
-  Löschen, wenn auf dieser Site nichts das Bild braucht; sonst sagen sie, was
-  es braucht.
+  mit einem anderen Schlüssel oder neu gemacht, oder das Bild ist dort
+  gelöscht, im Papierkorb der Mediathek oder geändert:** «Undo» geht, das Bild
+  bleibt, weil es das letzte Exemplar sein könnte. Weg: ebenso. Karte, Seite
+  und Schritt raten nur dann zum Löschen, wenn auf dieser Site nichts das Bild
+  braucht; sonst sagen sie, was es braucht. Für alle neuen Bilder zusammen
+  steht der Rat nur, wo er für jedes gebliebene stimmt, sonst beim einzelnen
+  Namen. Nach einer Suche, die nicht zu Ende kam, steht keiner.
 - **Verbindung zur Kopie auf dieser Site entfernt:** «Undo» der Karte geht erst
   wieder mit einer bestätigten Verbindung (schon vor L1-4 so); bis dahin
   bleiben Seite und Bild live. Weg: die Kopie wieder verbinden oder eine neue
   machen, dann «Undo».
 - **Wo es noch verwendet wird,** sagt die Seite «Übernahme» nach dem Stand des
-  letzten «Undo», nicht nach dem von jetzt.
+  letzten «Undo», nicht nach dem von jetzt; ebenso für eine neue Seite, ein
+  Menü, eine Kategorie und anderes Neues, dessen Schreiber den Ort nennt.
 - **Nummer in der eigenen Tabelle eines Plugins:** Merkt sich ein Plugin ein
   Bild nur mit seiner Nummer in einer eigenen Tabelle, sieht die Suche das
   nicht, und das Bild geht. Grund: Was eine blosse Zahl dort meint, weiss nur
