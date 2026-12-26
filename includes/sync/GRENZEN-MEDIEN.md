@@ -17,9 +17,10 @@ entsteht, nennt ihre Meldung den Weg.
   PDF, beide in einer neuen Seite (Beitragsbild, Bild-Block, Datei-Block),
   das Bild unter der Seite: die Anhänge zuerst, dann die Seite, dann der
   Elternschritt des Bilds; jede Datei exklusiv gelegt, bytegleich wie auf
-  Staging. Der Rückweg lässt die drei neuen Objekte als Rest stehen, ihre
-  Paare `residual`, jede gelegte Datei liegt weiter und steht mit Pfad im
-  Ergebnis. Prüffall
+  Staging. Der Rückweg legt die Seite in den Papierkorb und entfernt die
+  neuen Anhänge samt Dateien (unten «Rückweg eines neuen Bildes»). Im
+  Prüffall ist die Kopie unter http, darum bleiben sie dort, ihre Paare
+  aktiv und ihr Schritt offen. Prüffall
   `SyncMediaTest::testANewImageWithItsSizesAndANewPdfInANewPageGoOverAndTheWayBackLeavesThemWithTheirFiles`.
 - Ein geänderter Titel, Alternativtext oder eine geänderte Beschreibung
   eines Anhangs, den beide Sites haben, dazu eine neue Seite, unter die er
@@ -176,9 +177,11 @@ entsteht, nennt ihre Meldung den Weg.
   unterbrochen wie jeden anderen Schritt (`GRENZEN-LAUF.md`). Grund: ein
   Anhang ist eine Einheit des Journals; 48 MiB kopiert eine Site in
   Sekunden.
-- Eigene Dateien eines zurückgenommenen Laufs bleiben liegen und stehen mit
-  Pfad im Ergebnis des Schritts und seines Rückwegs (`files`). Free allein
-  löscht sie nie; Weg von Hand (SFTP). Mit Pro (Z8b Zweig 9, P3) nennt ein
+- Eigene Dateien eines zurückgenommenen Laufs bleiben liegen, wo ihr Anhang
+  bleibt, und stehen mit Pfad im Ergebnis des Schritts und seines Rückwegs
+  (`files`). Mit einem neuen Anhang, den der Rückweg entfernt, gehen sie
+  (unten «Rückweg eines neuen Bildes»); sonst löscht Free allein sie nie, Weg
+  von Hand (SFTP). Mit Pro (Z8b Zweig 9, P3) nennt ein
   neuer Bericht jede als Datei der Uploads nur auf dieser Site (`upload`,
   `only_live`); mit ihrer Nummer in `select` und `accept` verlegt ein Lauf sie
   in seine Sicherung, nur wo Pros `AB_MCP_Pro_Sync_Media_Tidy::own()` ja sagt
@@ -561,6 +564,48 @@ bleiben. Das Aufräumen eigener Dateien (GM-9-8 bis GM-9-13) bleibt in Pro.
   Anhangs schon zurücklegt, legt er die übrigen Dateien des Satzes trotzdem zurück (nur in den Sekunden des Rückwegs).
 - **Handweg:** Rechte nicht während eines Rückwegs entziehen; sonst den Anhang danach in der Mediathek prüfen.
 
+## Rückweg eines neuen Bildes (L1-4)
+
+Der Rückweg entfernt einen Anhang, den der Lauf neu anlegte, samt allen
+Dateien (`AB_MCP_Sync_Attachment_Writer::take_out()`), nur wo er noch ist wie
+nach seinem Schritt, die Kopie dieselben Dateien noch hat und auf dieser Site
+nichts ihn verwendet (`AB_MCP_Sync_Media_Use::uses()`). Sonst bleibt er, sein
+Schritt bleibt offen, und die Karte sagt, warum; ein nächstes «Undo» fragt
+neu. WordPress löscht einen Anhang endgültig, darum hält jeder Zweifel ihn
+zurück. Prüffälle `PutLiveUndoImagesTest`, `SyncMediaUseTest`.
+
+- **Kopie unter http:** Neue Bilder bleiben immer. Die Kopie muss bestätigen,
+  dass sie das Bild noch hat, und gefragt wird nur eine Kopie unter https.
+  Weg: das Bild unter «Medien» selbst löschen.
+- **Kopie nicht erreichbar, getrennt, mit einer Fassung, die diese Frage nicht
+  kennt, oder das Bild ist dort gelöscht oder geändert:** Es bleibt, weil es
+  das letzte Exemplar sein könnte. Weg: ebenso. Karte, Seite und Schritt raten
+  nur dann zum Löschen, wenn auf dieser Site nichts das Bild braucht; sonst
+  sagen sie, was es braucht.
+- **Wo es noch verwendet wird,** sagt die Seite «Übernahme» nach dem Stand des
+  letzten «Undo», nicht nach dem von jetzt.
+- **Nummer in der eigenen Tabelle eines Plugins:** Merkt sich ein Plugin ein
+  Bild nur mit seiner Nummer in einer eigenen Tabelle, sieht die Suche das
+  nicht, und das Bild geht. Grund: Was eine blosse Zahl dort meint, weiss nur
+  das Plugin. Ein Dateiname in einer solchen Tabelle hält das Bild. Weg: der
+  nächste Klick bringt das Bild wieder, mit neuer Nummer; im Plugin neu wählen.
+- **Ebenso nicht gesehen:** ein Name in einer Spalte vom Typ blob, gepackte
+  oder verschlüsselte Daten, ein Bild, das nur der Code eines Themes nennt, und
+  ein Link auf die Seite des Bildes in lesbarer Form (`/bildname/`). Weg:
+  ebenso.
+- **Im Zweifel bleibt das Bild:** seine Nummer in einem Feld oder einer
+  Einstellung, die niemand deuten kann (auch zufällig gleich, bei kleinen
+  Nummern eher), ein Dateiname hinter einem Ordner, den niemand deuten kann
+  (ein CDN), ein Plugin mit einer Liste aller Bilder in einer eigenen Tabelle
+  (ausgenommen sind nur die zwei von Yoast SEO, `DIRECTORIES`), eine Suche, die
+  länger als 5 s dauert.
+- **Dauer:** Gelesen wird die ganze Datenbank, einmal je Aufruf und nochmals
+  vor einem Bild, das zuvor verwendet schien; dazu fragt der Schreiber je Bild,
+  ob ein anderer Anhang dieselben Dateien nennt. Gemessen mit 20'000 Beiträgen
+  und 200'000 Feldern: rund 80 s für 50 Bilder, ein Bild je Aufruf.
+- **Endet die Anfrage mitten im Löschen,** kann eine Datei ohne Eintrag liegen
+  bleiben: WordPress entfernt zuerst die Zeilen, dann die Dateien.
+
 ## Geschützte Ordner (Z8b, Medienweg nach Grenze 12)
 
 Ein Anhang, der eine Datei in einen Ordner legen würde, den auf Staging
@@ -655,7 +700,6 @@ je mit dem Grund, warum sie kein Gebrauchsfall ist:
 - Ersetzen vorhandener Mediendateien: vorwärts und zurück mit dem Ersetzer
   von Free (Z8b Zweig 9, P1 und P2, seit dem Umbau U1 in Free; oben unter
   «Pfade und Eigentum»); Aufräumen eigener Dateien: AlphaBridge Pro (P3);
-  Rückweg neu angelegter Attachments mit Verweisgraphen: Z8b (Plan, «Folgen
-  für spätere Etappen»).
+  Rückweg neu angelegter Attachments: oben «Rückweg eines neuen Bildes».
 - Löschen eines Anhangs: Z8d (`*:delete`); ein auf Staging gelöschter
   Anhang erscheint als «auf Staging gelöscht».
