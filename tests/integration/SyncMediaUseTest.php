@@ -357,6 +357,26 @@ final class SyncMediaUseTest extends TestCase {
 		self::assertSame( 'used', self::state( $id ) );
 	}
 
+	public function testManyLongPagesDoNotFillTheMemory(): void {
+		global $wpdb;
+		$id   = self::image();
+		$used = self::image( '2026/12/benutzt.jpg' );
+		$text = str_repeat( 'Viel Text. ', 11000 );
+		$post = 0;
+		for ( $i = 0; $i < 200; $i++ ) {
+			$wpdb->insert( $wpdb->posts, array( 'post_type' => 'page', 'post_status' => 'publish', 'post_content' => $text . $i . ( 150 === $i ? self::UPLOADS . '2026/12/benutzt.jpg' : '' ) ) );
+			$post = 150 === $i ? (int) $wpdb->insert_id : $post;
+		}
+		$wpdb->flush();
+		memory_reset_peak_usage();
+		$before = memory_get_usage();
+		$is     = AB_MCP_Sync_Media_Use::uses( array( $id, $used ) );
+		$filled = memory_get_peak_usage() - $before;
+		self::assertSame( array( 'none', 'used' ), array_column( $is, 'state' ) );
+		self::assertSame( array( "post:$post" ), array_map( static fn( $one ) => $one['in'] . ':' . $one['id'], $is[ $used ]['places'] ) );
+		self::assertLessThan( 24 * 1048576, $filled, 'The bytes of a page have a limit, not its rows alone.' );
+	}
+
 	public function testItAsksAnewAndWritesNothing(): void {
 		global $wpdb;
 		$id      = self::image();

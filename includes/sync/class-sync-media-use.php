@@ -69,7 +69,15 @@ final class AB_MCP_Sync_Media_Use {
 	/** Rows read at a time. */
 	const PAGE = 200;
 
-	/** Bytes of a cell read with its page; a row with a larger one is read by itself. */
+	/**
+	 * Bytes of a row read with its page, and of the larger ones read together
+	 * after it (a row larger than that by itself): what is held at a time has
+	 * a limit however long the pages of a site are.
+	 */
+	const SMALL = 16384;
+	const BYTES = 4194304;
+
+	/** Bytes of a cell read from a table that has no such key (rows_like()). */
 	const LARGE = 131072;
 
 	/**
@@ -900,17 +908,34 @@ final class AB_MCP_Sync_Media_Use {
 		$from  = ' FROM ' . self::quoted( $table ) . ' WHERE ';
 		$after = null;
 		do {
-			$rows = $this->select( "SELECT {$name} AS ab_key, " . self::cells( $columns ) . $from . $where . ( null === $after ? '' : " AND {$name} > {$after}" ) . " ORDER BY {$name} ASC LIMIT " . self::PAGE );
+			$rows  = $this->select( "SELECT {$name} AS ab_key, " . self::cells( $columns, self::SMALL ) . $from . $where . ( null === $after ? '' : " AND {$name} > {$after}" ) . " ORDER BY {$name} ASC LIMIT " . self::PAGE );
+			$more  = is_array( $rows ) && self::PAGE === count( $rows );
+			$large = array();
+			$bytes = 0;
 			foreach ( $rows ?? array() as $row ) {
 				$after = (int) $row['ab_key'];
-				if ( (int) $row['ab_bytes'] > self::LARGE ) {
-					$whole = $this->select( 'SELECT ' . implode( ', ', array_map( array( self::class, 'quoted' ), $columns ) ) . $from . "{$name} = {$after}" );
-					$row   = $whole[0] ?? array();
-				}
+				$size  = (int) $row['ab_bytes'];
 				unset( $row['ab_key'], $row['ab_bytes'] );
-				yield $after => array_map( 'strval', $row );
+				if ( $size <= self::SMALL ) {
+					yield $after => array_map( 'strval', $row );
+					continue;
+				}
+				$bytes = array() === $large || $bytes + $size > self::BYTES ? $size : $bytes + $size;
+				if ( $size === $bytes ) {
+					$large[] = array();
+				}
+				$large[ count( $large ) - 1 ][] = $after;
 			}
-		} while ( is_array( $rows ) && self::PAGE === count( $rows ) );
+			unset( $rows, $row );
+			foreach ( $large as $keys ) {
+				$whole = $this->select( "SELECT {$name} AS ab_key, " . implode( ', ', array_map( array( self::class, 'quoted' ), $columns ) ) . $from . "{$name} IN ( " . implode( ', ', $keys ) . ' )' );
+				foreach ( $whole ?? array() as $row ) {
+					$key = (int) $row['ab_key'];
+					unset( $row['ab_key'] );
+					yield $key => array_map( 'strval', $row );
+				}
+			}
+		} while ( $more );
 	}
 
 	/**
@@ -933,7 +958,7 @@ final class AB_MCP_Sync_Media_Use {
 			}
 		}
 		$left = max( 1, (int) ( 1000 * ( $this->until - self::now() ) ) );
-		$rows = array() === $likes ? array() : $this->select( "SELECT /*+ MAX_EXECUTION_TIME({$left}) */ " . self::cells( $columns ) . ' FROM ' . self::quoted( $table ) . ' WHERE ' . implode( ' OR ', $likes ) . ' LIMIT ' . ( self::PAGE + 1 ) );
+		$rows = array() === $likes ? array() : $this->select( "SELECT /*+ MAX_EXECUTION_TIME({$left}) */ " . self::cells( $columns, self::LARGE ) . ' FROM ' . self::quoted( $table ) . ' WHERE ' . implode( ' OR ', $likes ) . ' LIMIT ' . ( self::PAGE + 1 ) );
 		$out  = array();
 		foreach ( $rows ?? array() as $row ) {
 			if ( count( $rows ) > self::PAGE || (int) $row['ab_bytes'] > self::LARGE ) {
@@ -949,15 +974,16 @@ final class AB_MCP_Sync_Media_Use {
 	 * The columns of a page, a large cell left out, and the bytes of the row.
 	 *
 	 * @param string[] $columns Columns.
+	 * @param int      $large   The bytes above which a cell is left out.
 	 * @return string
 	 */
-	private static function cells( array $columns ) {
+	private static function cells( array $columns, $large ) {
 		$bytes = array();
 		$cells = array();
 		foreach ( $columns as $column ) {
 			$name    = self::quoted( $column );
 			$bytes[] = "COALESCE( LENGTH( {$name} ), 0 )";
-			$cells[] = "IF( LENGTH( {$name} ) > " . self::LARGE . ", NULL, {$name} ) AS {$name}";
+			$cells[] = "IF( LENGTH( {$name} ) > " . $large . ", NULL, {$name} ) AS {$name}";
 		}
 		return implode( ' + ', $bytes ) . ' AS ab_bytes, ' . implode( ', ', $cells );
 	}
