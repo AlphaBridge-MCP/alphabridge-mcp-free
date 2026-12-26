@@ -2158,11 +2158,16 @@ final class AB_MCP_Transfer_All {
 				continue;
 			}
 			$objects = array();
+			$last    = array();
 			$each    = array(
 				'changed' => 0,
 				'rest'    => 0,
 				'later'   => array(),
 			);
+			$of      = static fn( array $item ): string => (int) ( $item['pair_id'] ?? 0 ) > 0 ? 'pair:' . (int) $item['pair_id'] : 'seq:' . (int) $item['seq'];
+			foreach ( (array) $plan['shown'] as $item ) {
+				$last[ $of( $item ) ] = max( $last[ $of( $item ) ] ?? 0, (int) $item['seq'] );
+			}
 			foreach ( (array) $plan['shown'] as $item ) {
 				if ( isset( $later[ (int) $item['seq'] ] ) ) {
 					$key                   = $as( (int) $item['seq'], (int) ( $item['pair_id'] ?? 0 ) );
@@ -2170,8 +2175,8 @@ final class AB_MCP_Transfer_All {
 					$each['later'][ $key ] = true;
 					continue;
 				}
-				$key             = (int) ( $item['pair_id'] ?? 0 ) > 0 ? 'pair:' . (int) $item['pair_id'] : 'seq:' . (int) $item['seq'];
-				$objects[ $key ] = max( $objects[ $key ] ?? 0, self::goes( $run, $item, $source ) );
+				$key             = $of( $item );
+				$objects[ $key ] = max( $objects[ $key ] ?? 0, self::goes( $run, array( 'last' => $last[ $key ] ) + $item, $source ) );
 			}
 			foreach ( $objects as $goes ) {
 				$out['whole']    += $goes < 2 ? 1 : 0;
@@ -2199,11 +2204,10 @@ final class AB_MCP_Transfer_All {
 	 * whole into the trash, 2 changed since, 3 a new object that stays (a
 	 * rest). The steps of one object count once, as the highest of them
 	 * (back_of()): a new image its run made and hung under its post in two
-	 * steps stays, so it does not count as going back whole as well (free#195
-	 * P2-2).
+	 * steps is one object (free#195 P2-2), here as the last of them left it.
 	 *
 	 * @param array      $run    The run.
-	 * @param array      $item   A step as the plan shows it.
+	 * @param array      $item   A step as the plan shows it, and last, the last step of the plan that wrote its object.
 	 * @param array|null $source The source of this site (as_written()).
 	 * @return int
 	 */
@@ -2454,20 +2458,21 @@ final class AB_MCP_Transfer_All {
 	/**
 	 * Whether the object of a step of a plan of the way back is on this
 	 * site as $run wrote it: the hash of the live object now is the target
-	 * of the step (its parts.object.target), what the engine compares
-	 * before it takes a new object out (take_out()). A pair discarded since
+	 * of the last step that wrote it (its parts.object.target), what the
+	 * engine compares before it takes a new object out (take_out()), the
+	 * later steps taken back by then. A pair discarded since
 	 * is no reason against it, as the engine takes the object out without
 	 * it (Beh-A A1); one a later run wrote is left out before (later_of()).
 	 * Where one does not read (the step, the pair, the live object): false.
 	 *
 	 * @param array      $run    The run.
-	 * @param array      $item   A step as the plan shows it.
+	 * @param array      $item   A step as goes() takes it.
 	 * @param array|null $source The source of this site (AB_MCP_Sync_Inventory::source()), read once.
 	 * @return bool
 	 */
 	private static function as_written( array $run, array $item, &$source ) {
 		$pair   = (int) ( $item['pair_id'] ?? 0 ) > 0 ? AB_MCP_Sync_Pairs::get( (int) $item['pair_id'] ) : null;
-		$step   = AB_MCP_Sync_Run::step( (int) $run['run_id'], (int) ( $item['seq'] ?? 0 ) );
+		$step   = AB_MCP_Sync_Run::step( (int) $run['run_id'], (int) ( $item['last'] ?? $item['seq'] ?? 0 ) );
 		$target = is_array( $step ) ? (string) ( $step['parts']['object']['target'] ?? '' ) : '';
 		if ( is_wp_error( $pair ) || '' === $target || ! AB_MCP_Sync_Engine::is_ref( $item['live_ref'] ?? null ) ) {
 			return false;

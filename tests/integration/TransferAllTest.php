@@ -947,8 +947,8 @@ final class TransferAllTest extends TestCase {
 	 * hash of the live object and the snapshot of its pair); the new page
 	 * lies in the trash; the new post changed on the live site since stays
 	 * and is said as a page or post, never as an image (Beh-A A3); the new
-	 * image stays and is counted as a rest; the page says «Taken back whole:
-	 * 2 of 4.» with the rests; the new category: Free leaves it out of the
+	 * image stays, as this copy, without https, cannot say that it has it, and
+	 * the page says so; it says «Taken back whole: 2 of 4.» with the rests; the new category: Free leaves it out of the
 	 * takeover (case 11), so there is none on the live site to take (N1);
 	 * (2) a page changed on the live site after the preview counts as
 	 * changed in the next preview, and it stays as it is now (partly);
@@ -965,8 +965,8 @@ final class TransferAllTest extends TestCase {
 	 * begins it anew in (1) (Beh-B B1); (9) the new image of the new post
 	 * written again by a later run counts once as later, though its run
 	 * made it and set its parent in two steps (Beh-C M3); (10) not written
-	 * again, that image counts once, as a new image that stays, never as
-	 * going back whole as well (free#195 P2-2); (11) behind five newer
+	 * again, that image counts once, as one that goes, never as changed on
+	 * the live site since for the parent its own run set; (11) behind five newer
 	 * chains of the person, the page computes what Take all back takes for
 	 * the five newest only; this sixth one keeps its form without numbers,
 	 * to the same handler with the nonce bound to its print and an empty
@@ -981,8 +981,8 @@ final class TransferAllTest extends TestCase {
 	 * 9e5bb7eb (5) takes the run of the page back and makes its pair
 	 * unclear, (1) says «2 new images stay» and (7) shows no form; at
 	 * 4785d1e2 (1) meets the ended way back of (8) and gives its sentence;
-	 * at e61fb145 (9) counts the image twice; at 7be08530 (10) counts the
-	 * image whole beside its rest and (11) computes all six.
+	 * at e61fb145 (9) counts the image twice; at f9d7277c (10) counts the
+	 * image as changed; at 7be08530 (11) computes all six.
 	 */
 	public function testTakeAllBackTakesEachRunOfTheChainBackTheYoungestFirst(): void {
 		$replaced = array( 'eins', 'zwei', 'drei' );
@@ -1070,9 +1070,9 @@ final class TransferAllTest extends TestCase {
 		$shown = self::back_now();
 		self::assertSame( $back, array_column( $shown['runs'], 'run' ), '(5)' );
 		self::assertSame(
-			array( 'whole' => 4, 'trash' => 2, 'changed' => 0, 'rest' => 1, 'later' => 1, 'gone' => 0, 'already' => 0, 'unread' => 0, 'open' => 0 ),
+			array( 'whole' => 5, 'trash' => 2, 'changed' => 0, 'rest' => 0, 'later' => 1, 'gone' => 0, 'already' => 0, 'unread' => 0, 'open' => 0 ),
 			self::counts( $shown ),
-			'(5) the page of the tool run counts as later; (10) the new image once, as a rest.'
+			'(5) the page of the tool run counts as later; (10) the new image once, as one that goes.'
 		);
 
 		// (9) The new image of the new post written again by a later run
@@ -1171,14 +1171,14 @@ final class TransferAllTest extends TestCase {
 		// (2) The preview now counts both as changed.
 		$now = self::back_now();
 		self::assertSame(
-			array( 'whole' => 2, 'trash' => 1, 'changed' => 2, 'rest' => 1, 'later' => 1, 'gone' => 0, 'already' => 0, 'unread' => 0, 'open' => 0 ),
+			array( 'whole' => 3, 'trash' => 1, 'changed' => 2, 'rest' => 0, 'later' => 1, 'gone' => 0, 'already' => 0, 'unread' => 0, 'open' => 0 ),
 			self::counts( $now ),
 			'(2)'
 		);
 		$text = self::text( AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() ) );
-		self::assertStringContainsString( 'Undo all puts 2 changes back as they were before.', $text );
+		self::assertStringContainsString( 'Undo all puts 3 changes back as they were before.', $text );
 		self::assertStringContainsString( '2 were changed on the live site since then. What was changed there stays.', $text );
-		self::assertStringContainsString( '1 new image stays on the live site. Before you delete it under Media, check whether you still need it.', $text );
+		self::assertStringNotContainsString( 'new image stays', $text );
 		self::assertStringContainsString( '1 went live again later and stays as it is. To undo it, open Details in its later row under “What went live so far”.', $text, '(5)' );
 
 		// (8) The first run meets the lock of a fetching before its way back
@@ -1219,8 +1219,8 @@ final class TransferAllTest extends TestCase {
 		self::assertSame( 'inherit', get_post( self::attachment_a( '2026/10/herbst.jpg' ) )->post_status, 'The new image stays.' );
 		self::assertFalse( get_term_by( 'name', 'Neuigkeiten', 'category' ) );
 		$text = self::text( AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() ) );
-		self::assertStringContainsString( 'Undone completely: 2 of 4. 1 could only be undone in part: what was changed on the live site since then stays as it is now. 1 new image stays on the live site. Before you delete it under Media, check whether you still need it. 1 new page or post stays on the live site. Before you delete it, check whether you still need it.', $text );
-		self::assertStringNotContainsString( 'new images stay', $text, '(1) the new post is no image.' );
+		self::assertStringContainsString( 'Undone completely: 2 of 4. 1 could only be undone in part: what was changed on the live site since then stays as it is now. The new images stay on the live site, because its staging copy no longer has them or could not be reached. They may be the only copies left. If you no longer need them, delete them under Media. 1 new page or post stays on the live site. Before you delete it, check whether you still need it.', $text );
+		self::assertStringNotContainsString( '2 new images stay', $text, '(1) the new post is no image.' );
 		self::assertStringNotContainsString( 'It stopped there', $text );
 
 		// (5): the page of the tool run, its run and its pair as the tool left them.

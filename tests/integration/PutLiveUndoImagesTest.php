@@ -143,6 +143,47 @@ final class PutLiveUndoImagesTest extends TestCase {
 		self::assertSame( (string) reset( $library ), get_post_meta( (int) $pages[0], '_thumbnail_id', true ) );
 	}
 
+	/**
+	 * Prüft: images uploaded while a new page was written hang under it, one
+	 * in its text and one as its featured image: the run makes each of them
+	 * and then hangs it there. The page «Takeover» says that «Undo all» puts
+	 * all three back, none of them changed since; one «Undo» takes them out,
+	 * and the next click brings them again, each under the new page.
+	 * Sonst: red at f9d7277c, «Undo all» says that both images were changed on
+	 * the live site since then and stay.
+	 */
+	public function testImagesUploadedWhileTheirPageWasWrittenLeaveWithIt(): void {
+		$files = self::files_a();
+		self::copy( 'a_copy' );
+		$page  = (int) self::b( array( array( 'op' => 'insert_post', 'args' => self::args( 'page', 'neu', '' ), 'as' => 'page' ) ) )['page'];
+		$text  = self::upload_b( 'im-text.jpg', 'image/jpeg', self::jpeg( 400, 300, array( 200, 90, 20 ) ), array( 'post_parent' => $page ), 'Text' );
+		$title = self::upload_b( 'titelbild.jpg', 'image/jpeg', self::jpeg( 400, 300, array( 20, 90, 200 ) ), array( 'post_parent' => $page ), 'Titel' );
+		$url   = PutLiveCopyTest::COPY . '/' . self::UPLOADS . '/' . self::file_b( $text );
+		self::b( array( array( 'op' => 'update_post', 'args' => array( 'ID' => $page, 'post_content' => "<!-- wp:image {\"id\":$text} --><figure class=\"wp-block-image\"><img src=\"$url\" class=\"wp-image-$text\"/></figure><!-- /wp:image -->", 'meta_input' => array( '_thumbnail_id' => $title ) ) ) ) );
+		$under = static function (): array {
+			$library = self::library_a();
+			$made    = array_keys( self::pages_a( 'Neu' ), 'publish', true );
+			return array( count( $library ), count( $made ), array_unique( array_map( 'wp_get_post_parent_id', array_values( $library ) ) ) === $made, get_post_thumbnail_id( (int) ( $made[0] ?? 0 ) ) === ( $library[ current( preg_grep( '/titelbild\.jpg$/', array_keys( $library ) ) ) ] ?? null ) );
+		};
+		self::assertSame( self::LIVE, self::copy( 'first_click' ) );
+		self::assertSame( array( 2, 1, true, true ), $under() );
+
+		$back = ( new \ReflectionMethod( PutLiveTest::class, 'text' ) )->invoke( null, \AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() ) );
+		self::assertStringContainsString( 'Undo all puts 3 changes back as they were before.', $back );
+		self::assertStringContainsString( '1 of them is new. It goes to the trash, and you can restore it from there.', $back );
+		self::assertStringNotContainsString( 'changed on the live site since then. What was changed there stays.', $back );
+
+		self::copy( 'undone' );
+		self::assertSame( array( 'trash' ), array_values( self::pages_a( 'Neu' ) ), self::card() );
+		self::assertSame( array( array(), $files ), array( self::library_a(), self::files_a() ), self::card() );
+		self::assertStringContainsString( self::WHOLE, self::card() );
+
+		self::copy( 'fetched' );
+		self::copy( 'asked' );
+		self::assertSame( self::LIVE, self::copy( 'yes' ), self::card() );
+		self::assertSame( array( 2, 1, true, true ), $under() );
+	}
+
 	/** A new page with a new image live: the image, the name of its file without its end, and the page. */
 	private static function put_live( string $file = 'neues-bild.jpg' ): array {
 		self::copy( 'a_copy' );
