@@ -4406,7 +4406,7 @@ final class PutLiveTest extends TestCase {
 			self::assertSame( 0, (int) self::click_now()['undone'] );
 			self::assertSame( array( 'neu1' ), self::published(), 'Published still: a menu item points to it.' );
 			$text = self::card();
-			self::assertStringContainsString( '1 change could not be fully undone. More settings → Takeover shows which one and what to do.', $text );
+			self::assertStringContainsString( '1 change is still there because your live site uses it now. More settings → Takeover shows where. Once nothing uses it, click Undo again.', $text );
 			self::assertStringNotContainsString( 'Your live site is as it was before.', $text );
 
 			self::assertInstanceOf( \WP_Post::class, wp_delete_post( $item, true ) );

@@ -3920,7 +3920,7 @@ final class SyncRemoveTest extends TestCase {
 		self::assertSame( array( 'failed', 'Not written: ' . $why . self::USED ), self::last_said( $new ) );
 		self::assertSame( array( 'active', 0 ), array( self::state( $new )['pair']['state'], self::click_of( $click )['undone'] ) );
 		list( $text, $print ) = self::card();
-		self::assertStringContainsString( '1 change could not be fully undone.', $text );
+		self::assertStringContainsString( '1 change is still there because your live site uses it now.', $text );
 		self::assertSame( $click['print'], $print );
 		wp_delete_post( $user, true );
 		self::copy_of( 'undone' );
