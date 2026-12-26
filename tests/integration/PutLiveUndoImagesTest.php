@@ -396,6 +396,38 @@ final class PutLiveUndoImagesTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: where the search for the uses of a new image does not come to its
+	 * end, a place in doubt it found by then leads to nothing: the image stays,
+	 * and neither the page, nor the step, nor the card leads to deleting it, as
+	 * what was not read may show it. Searched whole, the doubt is said again.
+	 * Sonst: red at K2, the page says «It may still be used here» and leads to
+	 * deleting it.
+	 */
+	public function testASearchThatDidNotEndLeadsToDeletingNothing(): void {
+		global $wpdb;
+		list( $id ) = self::put_live();
+		wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Zahlen', 'post_content' => 'Text.', 'meta_input' => array( 'anzahl' => (string) $id ) ) );
+		$refuse = static fn( $sql ) => 1 === preg_match( '/^SELECT .*\bab_key\b.* FROM `?' . $wpdb->usermeta . '\b/s', (string) $sql ) ? 'SELECT nichts FROM nirgends' : $sql;
+		$shown  = $wpdb->suppress_errors( true );
+		add_filter( 'query', $refuse );
+		try {
+			self::copy( 'undone' );
+		} finally {
+			remove_filter( 'query', $refuse );
+			$wpdb->suppress_errors( $shown );
+		}
+		self::assertSame( array( $id ), array_values( self::library_a() ) );
+		self::assertSame( array(), self::where() );
+		self::assertStringContainsString( self::PARTLY, self::card() );
+		self::assertStringContainsString( 'could not be read whole, so it is not taken out.', self::said_of_images()[0][1] );
+		foreach ( array( self::card(), self::said_of_images()[0][1], wp_strip_all_tags( \AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() ) ) ) as $said ) {
+			self::assertStringNotContainsString( 'under Media', $said );
+		}
+		self::copy( 'undone' );
+		self::assertSame( array( 'Still on the live site: image “neues-bild”. It may still be used here: page “Zahlen”. If you no longer need it, delete it under Media.' ), self::where() );
+	}
+
+	/**
 	 * Prüft: a new page that stayed for what uses it has its line on the page
 	 * «Takeover» as well, with its name, and what uses it by name: the menu
 	 * item that names it and the page under it. No line leads to deleting it.

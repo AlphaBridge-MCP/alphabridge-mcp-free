@@ -178,7 +178,8 @@ final class AB_MCP_Sync_Media_Use {
 	 *         By id: none, used or unsure, and where: post, term, user, option
 	 *         or the name of a table, the id there (of an option its name) and
 	 *         the column, the field or the setting. For unsure the places that
-	 *         are in doubt, none where the search did not end.
+	 *         are in doubt, none where the search did not end or could
+	 *         not look for a name of its files.
 	 */
 	public static function uses( array $ids, $seconds = self::SECONDS ) {
 		$ids = array_values( array_unique( array_map( 'intval', $ids ) ) );
@@ -195,7 +196,8 @@ final class AB_MCP_Sync_Media_Use {
 			$known      = ! $ask->failed && isset( $ask->ids[ $id ] ) && ! isset( $ask->unnamed[ $id ] );
 			$out[ $id ] = array(
 				'state'  => array() !== $sure ? 'used' : ( $known && array() === $doubt ? 'none' : 'unsure' ),
-				'places' => array_values( array() !== $sure ? $sure : $doubt ),
+				// Of a search that did not end none in doubt: whoever looks there only would delete what the rest may show.
+				'places' => array_values( array() !== $sure ? $sure : ( $known ? $doubt : array() ) ),
 			);
 		}
 		return $out;

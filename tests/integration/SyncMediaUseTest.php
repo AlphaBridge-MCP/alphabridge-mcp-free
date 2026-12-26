@@ -339,6 +339,20 @@ final class SyncMediaUseTest extends TestCase {
 		};
 		self::assertSame( array( 'unsure', 'used' ), array_column( AB_MCP_Sync_Media_Use::uses( array( $id, $used ), 5 ), 'state' ) );
 		self::assertSame( array( 'unsure', 'unsure' ), array_column( AB_MCP_Sync_Media_Use::uses( array( $id, $used ), 0 ), 'state' ) );
+		// A place in doubt found before it ended is not named: there may be more, and one that is sure.
+		AB_MCP_Sync_Media_Use::$clock = null;
+		$field                        = self::post( 'Text.' );
+		add_post_meta( $field, 'anzahl', (string) $id );
+		self::assertSame( array( array( 'in' => 'post', 'id' => $field, 'at' => 'anzahl' ) ), AB_MCP_Sync_Media_Use::uses( array( $id ) )[ $id ]['places'] );
+		$refuse = static fn( $sql ) => 1 === preg_match( "/FROM `?{$wpdb->usermeta}\\b/", $sql ) ? 'SELECT nichts FROM nirgends' : $sql;
+		$shown  = $wpdb->suppress_errors( true );
+		add_filter( 'query', $refuse );
+		try {
+			self::assertSame( array( array( 'state' => 'unsure', 'places' => array() ), 'used' ), array( AB_MCP_Sync_Media_Use::uses( array( $id ) )[ $id ], self::state( $used ) ) );
+		} finally {
+			remove_filter( 'query', $refuse );
+			$wpdb->suppress_errors( $shown );
+		}
 	}
 
 	public function testItReadsEveryPageAndEveryLargeRow(): void {
