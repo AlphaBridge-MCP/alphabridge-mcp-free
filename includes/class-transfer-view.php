@@ -2627,10 +2627,10 @@ final class AB_MCP_Transfer_View {
 	 * What an Undo left new on the live site for what uses it, a line each:
 	 * where it is used, by name (use_word()); of an image nothing is sure of
 	 * that, where it may be, and what else to do; beside these an image whose
-	 * staging copy did not say it has it (alone_text()). None for what is gone or in
-	 * the trash, nor where all that used it is. A menu has one line for itself
-	 * and its items, which stay with it, and an item of its own is what uses
-	 * it only where nothing else does.
+	 * staging copy did not say it has it (alone_text()). None for what is gone
+	 * or in the trash, nor where all that used it is. A menu has one line for
+	 * itself and its items, which stay with it, and an item of its own is what
+	 * uses it only where nothing else does.
 	 *
 	 * @param array<string,array{state:string,places:array[],kind:string,live:int}> $uses By kind and number here.
 	 * @return string HTML, escaped.
@@ -2676,10 +2676,11 @@ final class AB_MCP_Transfer_View {
 
 	/**
 	 * A place that uses something new (AB_MCP_Sync_Media_Use::uses(),
-	 * AB_MCP_Sync_Out::named_in()) as a person knows it: the page, post, menu item or category by its title, whatever
-	 * field of it names the image; a widget with its area; a setting as
-	 * WordPress calls it, of a theme not active the theme; else the name of the
-	 * option or of the table. '' for one that is gone or in the trash.
+	 * AB_MCP_Sync_Out::named_in()) as a person knows it: the page, post, menu
+	 * item or category by its title, whatever field of it names the image; a
+	 * widget with its area; a setting as WordPress calls it, of a theme not
+	 * active the theme; else the name of the option or of the table. '' for
+	 * one that is gone or in the trash.
 	 *
 	 * @param array{in:string,id:int|string,at:string} $place The place.
 	 * @return string Plain text.
