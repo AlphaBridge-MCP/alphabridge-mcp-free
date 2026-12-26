@@ -885,8 +885,13 @@ final class SyncMediaTest extends TestCase {
 		self::assertSame( 'Symbol 2026', self::row_a( $symbol_a )['post_title'] );
 		self::assertSame( array( 'Ein Symbol' ), self::meta_a( $symbol_a, '_wp_attachment_image_alt' ) );
 		self::assertFileExists( $uploads . '/2026/11/bild.jpg', 'The new image beside the import of old.' );
+		// A person renames the new image here: it is no longer as its step left it.
+		$neu = self::attachment_a( '2026/11/bild.jpg' );
+		wp_update_post( array( 'ID' => $neu, 'post_title' => 'Von Hand' ) );
 		$back = self::back( (int) $run['run_id'] );
 		self::assertSame( 'closed_findings', $back['state'], 'The new image stays as a rest: ' . json_encode( $back ) );
+		$rest = array_values( array_filter( $back['steps'], static fn( array $step ): bool => isset( $step['result']['rest'] ) ) );
+		self::assertSame( array( array( (string) $neu ), true ), array( array_column( array_column( array_column( $rest, 'result' ), 'rest' ), 'live_ref' ), in_array( '2026/11/bild.jpg', array_column( $rest[0]['result']['files'] ?? array(), 'path' ), true ) ), 'With the files the run laid: ' . json_encode( $back ) );
 		$row_now = self::row_a( $a );
 		unset( $row_now['post_modified'], $row_now['post_modified_gmt'], $row_before['post_modified'], $row_before['post_modified_gmt'] );
 		self::assertSame( $row_before, $row_now, 'The row of the JPEG back byte for byte.' );

@@ -245,7 +245,7 @@ e('engine-verify-last', 'written() of run_verify(): only the last step that wrot
   "\t\t$later   = ( $last[ ( $one['parts']['object']['kind'] ?? 'post' ) . ':' . (string) $live_id ] ?? (int) $one['seq'] ) !== (int) $one['seq'];",
   "\t\t$later   = false;", 'it', NORMAL)
 e('engine-revert-rest-files', 'revert_new(): the files of a new attachment named on the way back', EN,
-  "\t\t\t$result = self::with_files( $result, $journal, $made_by );", "", 'it', NORMAL)
+  "\t\t\t$result = self::with_files( $result, $journal, $made_by );", "", 'it', WEBP)
 e('engine-revert-files', 'revert_boundary(): the files of a step of an attachment here named on the way back', EN,
   "\t\t$result = self::with_files( $result, $journal, $w );\n\t\t$ended  = self::end_step( $run_id, $seq, array( 'state' => $all_back ? 'done' : 'unclear'",
   "\t\t$ended  = self::end_step( $run_id, $seq, array( 'state' => $all_back ? 'done' : 'unclear'", 'it', EDIT)
