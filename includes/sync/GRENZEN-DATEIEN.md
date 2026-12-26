@@ -35,7 +35,13 @@ die dauerhafte Angabe), Quelle, «trifft Normalfall» und Begründung.
   ihres Ordners auf beiden Seiten ganz gelesen, gesendet und sicher sind, auch wenn sie verschieden sind (ob eine Liste
   hier ihren Pfad nennt, prüft Pro im Plan mit `named_by()`); das Entfernen bleibt wie oben. Die Ordner oben ausserhalb
   der Jahresordner halten Einheiten wie ein Jahresordner (`upload_pick()`), ausser den Caches der Builder je
-  Beitrags-ID (`UPLOAD_CACHES`, nur gezählt); `attached_groups()` summiert jeden Ordner. Dort wird eine auf Staging
+  Beitrags-ID (`UPLOAD_CACHES`, nur gezählt) und dem, was WooCommerce dort selbst ablegt (Protokolle, Belege, Berichte,
+  Importe und Listen für andere Kanäle in `UPLOAD_CACHES`, Produkt-Ausgaben oben in den Uploads und die Länderdatei in
+  `woocommerce_uploads` in `UPLOAD_FILES`, ebenso nur gezählt: keine Änderung der Person, und Kunden- und Bestelldaten
+  bleiben auf ihrer Website; ein Eintrag der Mediathek, dessen Datei dort liegt, gehört ebenso nicht zur Übernahme,
+  `AB_MCP_Sync_Kind_Attachment::rows()`; schickt ihn eine Kopie mit älterer Fassung doch, schreibt diese Website ihn
+  nicht, `AB_MCP_Sync_Attachment_Writer::target_of()`, und ausdrücklich verlangt gibt die Kopie weder ihn noch eine Datei
+  von dort heraus); `attached_groups()` summiert jeden Ordner. Dort wird eine auf Staging
   entfernte Datei behalten (`unit_gone()`), und ein Ordner, den auf Staging eine Datei des Servers schützt und hier
   nicht dieselbe, ist ganz gesperrt (`files:guarded_folder`, `guarded()`).
 
@@ -77,3 +83,15 @@ die dauerhafte Angabe), Quelle, «trifft Normalfall» und Begründung.
   durch.
 - **Trifft Normalfall:** nein. Sie fällt live aus wie auf Staging (der Browser verwirft die Schrift und nimmt die
   Ersatzschrift); kein Datenverlust, kein Code: Endung und Prüfung des Kerns bleiben.
+
+### CSS und JavaScript in den Uploads (Zweig «Ablage», R5)
+
+- Eine CSS-Datei ist schon am Namen gesperrt, weil WordPress ihren Inhalt als reinen Text liest und darum jede ablehnt (`PLAIN`, 152 von 152 des Kerns 7.1.3); JavaScript bleibt offen, denn seinen Inhalt erkennt es meistens (210 von 233). Ein Skript, das die Prüfung doch ablehnt, kündigt die Rückfrage an, und es bleibt auf der Kopie.
+
+### Sprachdateien mit demselben Klick (Zweig «Ablage», N1)
+
+- Eine auf der Kopie geänderte Sprachdatei geht mit, wo der Anfangsstand der Kopie oder ein Holen mit gleichem Stand sie kennt und Live sie seither nicht änderte (`AB_MCP_Sync_Env::began()`, `COPY_PARTS`). Eine auf der Kopie gelöschte bleibt auf Live, ohne ein Wort; hat Live sie seither auch geändert, zählt sie zur einen Zeile der Übersetzungen (`AB_MCP_Put_Live::folded()`). Eine Kopie, deren Anfangsstand vor dieser Fassung entstand, kennt keine Sprachdatei: Dort bleibt, was schon vor dem ersten Holen verschieden war.
+
+### Viele Dateien in einem Klick (Zweig «Ablage»)
+
+- Eine Runde des Klicks bringt höchstens 600 Sprachdateien, Dateien in uploads und Schriften zusammen (`AB_MCP_Put_Live::ROUND_FILES`, zwei Schritte je Datei gegen `MAX_STEPS`), die übrigen kommen in den nächsten Runden desselben Klicks. Gezählt wird die Zahl, nicht die Grösse: Sind die Dateien einer Runde zusammen grösser, als die Ablage aufnimmt, hält der Klick mit dem Satz zu den grössten Dateien an.

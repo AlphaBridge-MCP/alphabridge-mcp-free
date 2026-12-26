@@ -2313,6 +2313,35 @@ final class SyncEnvTest extends TestCase {
 	}
 
 	/**
+	 * A style sheet in the uploads (rule R5 of «Ablage»). Prüft: WordPress
+	 * reads its content as plain text and refuses it for every account, so
+	 * the name is locked already, in the report where only the copy has it as
+	 * well; where this server cannot read a type by the content, the name
+	 * alone counts, as in WordPress. A script, whose content WordPress mostly
+	 * knows, is asked by its content only.
+	 * Sonst: the question announces files no run ever writes.
+	 */
+	public function testAStyleSheetInTheUploadsIsLockedByItsName(): void {
+		$GLOBALS['ab_test_can'] = static fn(): bool => true;
+		// As WordPress 7.1.3 (wp_get_mime_types()).
+		add_filter( 'upload_mimes', static fn( array $t ): array => $t + array( 'css' => 'text/css' ) );
+		try {
+			foreach ( array( '2026/12/x.css', 'theme-styles/Post-7.CSS' ) as $ref ) {
+				self::assertSame( 'files:code_in_uploads', \AB_MCP_Sync_File_Kind::admit( 'upload', $ref ), $ref );
+				$e = self::one( self::file_unit( 'upload', $ref ), null );
+				self::assertSame( array( 'only_staging', 'locked', array( 'files:code_in_uploads', 'Z8' ), 1 ), array( $e['result'], $e['action'], self::lock_of( $e ), \AB_MCP_Transfer::stayed( $e ) ), "$ref counts with what stays." );
+			}
+			self::assertNull( \AB_MCP_Sync_File_Kind::admit( 'upload', '2026/12/x.js' ) );
+			\AB_MCP_Test_Seam::install( \AB_MCP_Sync_File_Kind::class, 'naht_sync_file_kind', \AB_MCP_Sync_File_Kind_Calls::class, array( array( 'method' => 'fileinfo', 'kind' => 'return', 'value' => false ) ) );
+			self::assertNull( \AB_MCP_Sync_File_Kind::admit( 'upload', '2026/12/x.css' ), 'Without fileinfo WordPress takes it.' );
+		} finally {
+			\AB_MCP_Test_Seam::restore_all();
+			unset( $GLOBALS['ab_test_filters']['upload_mimes'] );
+			$GLOBALS['ab_test_can'] = null;
+		}
+	}
+
+	/**
 	 * Prüft: T7-F2-4 (Z8b branch 7, F2; Ü4, Ü5), since limit 12 of Z8b the
 	 * caches of builders: what the root of the uploads counts (the caches,
 	 * elementor/css) is locked with its reason and way (check the pages,
@@ -2600,9 +2629,10 @@ final class SyncEnvTest extends TestCase {
 	 * same ID is overwritten by that of another post.
 	 */
 	public function testAFolderAtTheTopOfTheUploadsHoldsUnitsAndACacheOfABuilderIsCountedOnly(): void {
-		self::assertSame( array( 'elementor/css', 'bb-plugin/cache', 'bricks/css', 'oxygen/css', 'generateblocks', 'uag-plugin/assets' ), array_keys( AB_MCP_Sync_Env::UPLOAD_CACHES ) );
+		$shop = array( 'wc-logs', 'woocommerce_transient_files', 'woocommerce_uploads/reports', 'wc-imports', 'product-feeds' );
+		self::assertSame( array( 'elementor/css', 'bb-plugin/cache', 'bricks/css', 'oxygen/css', 'generateblocks', 'uag-plugin/assets', ...$shop ), array_keys( AB_MCP_Sync_Env::UPLOAD_CACHES ) );
 		foreach ( AB_MCP_Sync_Env::UPLOAD_CACHES as $cache => $source ) {
-			self::assertMatchesRegularExpression( '/^[A-Z][A-Za-z ]+: .*\bID\b/', $source, $cache . ': with its source, a file per post ID.' );
+			self::assertMatchesRegularExpression( in_array( $cache, $shop, true ) ? '/^WooCommerce: /' : '/^[A-Z][A-Za-z ]+: .*\bID\b/', $source, $cache . ': with its source, a file per post ID or what WooCommerce writes by itself.' );
 		}
 		$this->file( 'eigen/a.pdf', 'pdf!' );
 		$this->file( 'eigen/sub/b.pdf', 'pdf' );
@@ -2622,6 +2652,70 @@ final class SyncEnvTest extends TestCase {
 		$acc  = self::acc();
 		self::assertSame( 'done', AB_MCP_Sync_Env::walk( $this->dir, null, $acc, PHP_INT_MAX, $skip, null, true ) );
 		self::assertSame( array( 2, 5 ), array( $acc['files'], $acc['bytes'] ), 'The root counts the two caches only.' );
+	}
+
+	/**
+	 * What WooCommerce writes into the uploads by itself (its logs, the
+	 * receipts that expire, the reports for download, the files given to an
+	 * import, the lists for other channels, an export of the products until
+	 * it is downloaded, the database of the countries) is no unit, only
+	 * counted in the root, at its place and nowhere else; the files a
+	 * product sells and those of the same name elsewhere are units. An entry
+	 * of the media library is left to its site by the same places, in any
+	 * spelling.
+	 */
+	public function testWhatWooCommerceWritesIntoTheUploadsByItselfIsCountedOnly(): void {
+		$own   = array(
+			'wc-logs/fatal-errors-2026-12-26-ab.log',
+			'wc-logs/.htaccess',
+			'woocommerce_transient_files/2026-12-27/ab',
+			'woocommerce_uploads/reports/wc-customers-report-export-1.csv',
+			'woocommerce_uploads/reports/wc-customers-report-export-1.csv.headers',
+			'woocommerce_uploads/reports/.htaccess',
+			'wc-product-export-26-12-2026-1.csv',
+			'wc-product-export-26-12-2026-1.csv.headers',
+			'wc-imports/product-list.csv',
+			'wc-imports/.htaccess',
+			'product-feeds/feed-2026-12-26.json',
+			'woocommerce_uploads/Ab1-GeoLite2-Country.mmdb',
+		);
+		$units = array(
+			'2026/12/wc-logs/bild.pdf',
+			'2026/12/wc-product-export-1.csv',
+			'2026/12/woocommerce_uploads/reports/a.csv',
+			'Ab1-GeoLite2-Country.mmdb',
+			'my-wc-product-export-1.csv',
+			'shop/wc-imports/a.csv',
+			'shop/wc-logs/a.log',
+			'wc-product-export-1.csv.pdf',
+			'wc-product-export-1.pdf',
+			'wc-product-export-2.csv/a.pdf',
+			'woocommerce_uploads/.htaccess',
+			'woocommerce_uploads/2026/12/Ab1-GeoLite2-Country.mmdb',
+			'woocommerce_uploads/2026/12/book.zip',
+			'woocommerce_uploads/reports.pdf',
+		);
+		foreach ( array_merge( $own, $units ) as $path ) {
+			$this->file( $path, 'xy' );
+		}
+		$walk = array( 'until' => INF, 'visited' => 0, 'last' => null );
+		$args = array( 'upload', $this->dir, null, array( 'attached' => array() ), &$walk );
+		$read = iterator_to_array( ( new \ReflectionMethod( AB_MCP_Sync_Env::class, 'candidates' ) )->invokeArgs( null, $args ), false );
+		$refs = array_column( $read, 0 );
+		sort( $refs );
+		self::assertSame( $units, $refs );
+		$skip = ( new \ReflectionMethod( AB_MCP_Sync_Env::class, 'skip_of' ) )->invoke( null, 'uploads' );
+		$acc  = self::acc();
+		self::assertSame( 'done', AB_MCP_Sync_Env::walk( $this->dir, null, $acc, PHP_INT_MAX, $skip, null, true ) );
+		self::assertSame( array( count( $own ), 2 * count( $own ) ), array( $acc['files'], $acc['bytes'] ), 'The root counts these and nothing else.' );
+		$left = static fn( string $path ): bool => \AB_MCP_Sync_Media::left_to_its_site( array( array( 'key' => '_edit_lock', 'value' => '1' ), array( 'key' => '_wp_attached_file', 'value' => $path ), array( 'key' => '_wp_attached_file', 'value' => 'x.jpg' ) ) );
+		foreach ( array_merge( $own, array( 'WC-Imports/a.csv', 'elementor/css/scan.jpg' ) ) as $path ) {
+			self::assertTrue( $left( $path ), 'An entry of the media library: ' . $path );
+		}
+		foreach ( array_merge( $units, array( '', 'wc-imports', '2026/12/neu.jpg' ) ) as $path ) {
+			self::assertSame( 'wc-imports' === $path, $left( $path ), 'Any other entry: ' . $path );
+		}
+		self::assertFalse( \AB_MCP_Sync_Media::left_to_its_site( array() ), 'No file named.' );
 	}
 
 	/**

@@ -133,6 +133,7 @@ final class SyncSafeCallsTest extends TestCase {
 		'AB_MCP_Shape::field'                  => 'A field of the array it is given, or null.',
 		'AB_MCP_Protected_Store::files'        => 'The files of a group, by name.',
 		'AB_MCP_Protected_Store::remove'       => 'Removes a group of the store.',
+		'AB_MCP_Protected_Store::make_room'    => 'Removes groups of the area in for a package the budgets refuse, by their sidecars and the ids of the open runs.',
 		'AB_MCP_Protected_Store::unwritable'   => 'Reads the reason and the findings of a proof it is given; no stored value.',
 		'AB_MCP_Protected_Store::close'        => 'Marks a group of the store as closed (its sidecar).',
 		'AB_MCP_Store_Budget::unpack_refusal'  => 'Compares the counts it is given with the limits of unpacking (UNPACK); no stored value.',
@@ -508,6 +509,11 @@ final class SyncSafeCallsTest extends TestCase {
 			'AB_MCP_Protected_Store::put_tree' => array( 1, 'Calls::backup(): the copy of an old file into the group of the step (media-<run>-<seq>), read back by the store and against was by the replacer.' ),
 			'AB_MCP_Update_Log::mark_replaced' => array( 1, 'Calls::replaced(): the note of the replacement of a file of the uploads (upload:<key>, the key AB_MCP_Sync_Media::fold()), written after its rename() moved the file; noted() reads its row back past every cache (Calls::option()) and unpacks it without classes.' ),
 		),
+		// The folder of the uploads (AB_MCP_Sync_Media::uploads()) comes from
+		// the rows; only where code hangs on its filter is WordPress asked too.
+		'class-sync-media.php'         => array(
+			'wp_upload_dir' => array( 1, 'as_worked_out(): only where code hangs on the filter upload_dir, and only once the rows of the folder and of its address are read raw and hold texts (from_rows(), AB_MCP_Sync_Rows::uploads_url()): whether WordPress gives the same two with that code; an answer of yes or no, the folder itself comes from the rows. It makes no folder; the time zone it reads names the month alone, which nothing here takes.' ),
+		),
 		'class-sync-media-package.php' => array(
 			'__' => array( 15, 'the refusals and errors the tools wp_site_* pass on, in the language of the site as they are made; the locale of the site and its bundled translation are read, no value the takeover compares or hashes; checked_before() alone reads a placeholder of a value not shown, and a credential it finds there hides that value in the answer, never a write (branch 13 text/z8, Codex rounds 1 and 2).' ),
 		),
@@ -603,7 +609,7 @@ final class SyncSafeCallsTest extends TestCase {
 			'AB_MCP_Staging_Gate::as_person' => array( 3, 'locked(): begin() and go_on() run only for a person (manage_options, no token), so the import and the report are hers; ask_status(): the question to the copy whether an AI is connected there, only for a person (V); ask_board(): the same for its sharing and the steps there (R1).' ),
 			'AB_MCP_Transfer::load'         => array( 1, 'load(): the classes of the report the pickup reckons.' ),
 			'AB_MCP_Transfer::piece_refs'   => array( 1, 'report_step(): the refs of the pieces of the first page of the report of the person and of what goes with them, read only, for the orders of objects and media (P3).' ),
-			'__'                            => array( 36, 'said(), run(), with_ways() and contents_way(): the sentences of each case of the pickup (with the stage pairs, P1 of «Paaren») and of the entrance with their way, in the language of the site as they are made; no value the takeover compares or hashes.; not_idle(), the refusal of the decision of a person while the pickup does not stand still (P2b of «Paaren»)' ),
+			'__'                            => array( 37, 'said(), run(), with_ways() and contents_way(): the sentences of each case of the pickup (with the stage pairs, P1 of «Paaren») and of the entrance with their way, in the language of the site as they are made; no value the takeover compares or hashes.; not_idle(), the refusal of the decision of a person while the pickup does not stand still (P2b of «Paaren»)' ),
 			'_n'                            => array( 2, 'goes_on() and run(): how many packages are here so far, how many files did not come along, for the page.' ),
 			'current_user_can'              => array( 1, 'share_password(): the password of the copy only for who manages this site (R2).' ),
 			'delete_option'                 => array( 6, 'fresh() and cancel(): the open order and the state of the pickup go; no value of the takeover; forget_board(): what is known of the sharing of the copy goes with its pair (R1); settle_board(): so it does where the pair went otherwise; board_kept(): so it does, with a password of before, where a newer state could not be stored (R2).' ),
@@ -866,7 +872,7 @@ final class SyncSafeCallsTest extends TestCase {
 	public function testTheScanSeesTheCodeAtAll(): void {
 		list( $calls ) = self::scan();
 		self::assertGreaterThan( 10, count( glob( dirname( __DIR__ ) . '/includes/sync/*.php' ) ) );
-		self::assertSame( 1, $calls['class-sync-media.php']['has_filter'] ?? 0, 'A function call.' );
+		self::assertSame( 2, $calls['class-sync-media.php']['has_filter'] ?? 0, 'A function call.' );
 		self::assertArrayHasKey( 'AB_MCP_Undo_Meta::rows', $calls['class-sync-rows.php'], 'A static call.' );
 		self::assertArrayHasKey( 'AB_MCP_Option_Guard::is_blocked', $calls['class-sync-option-schema.php'], 'A call through self:: of a parent.' );
 		self::assertArrayHasKey( '->next_tag', $calls['class-sync-html.php'], 'A method.' );
