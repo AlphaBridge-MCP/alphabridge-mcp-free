@@ -1138,6 +1138,24 @@ final class PutLivePageTest extends TestCase {
 	}
 
 	/**
+	 * A protected folder of the uploads with files of the look that stay has
+	 * one row of its own, a sentence with the name of the folder and what the
+	 * person can do; it counts as one change, and no sentence calls it a file.
+	 */
+	public function testAProtectedFolderHasOneRowWithItsName(): void {
+		$entry = array( 'kind' => 'environment', 'subtype' => 'upload_folder', 'ref' => 'my-gallery', 'result' => 'differs', 'action' => 'locked', 'locks' => array( array( 'key' => 'files:protected_folder' ) ) );
+		self::assertSame( array( 1, 'protected' ), array( \AB_MCP_Transfer::stayed( $entry ), \AB_MCP_Transfer::why_stays( $entry, 1 ) ) );
+		$one  = static fn( string $ref ): array => array( 'kind' => 'upload_folder', 'subtype' => '', 'live' => '0', 'ref' => $ref, 'name' => '', 'why' => 'protected' );
+		$html = \AB_MCP_Transfer_View::stays_html( array( 'upload_folder|my-gallery' => $one( 'my-gallery' ), 'upload_folder|redux' => $one( 'redux' ) ), array(), true );
+		foreach ( array( 'my-gallery', 'redux' ) as $folder ) {
+			self::assertSame( 1, substr_count( $html, "Files in this folder stay on the copy, because the folder is protected: uploads/$folder. If they belong to the look of your site, bring them to the live site yourself, in the plugin that uses them." ) );
+		}
+		self::assertSame( 2, substr_count( $html, 'ab-staging-transfer__piece' ) );
+		self::assertStringNotContainsString( 'other item', $html );
+		self::assertSame( '', \AB_MCP_Transfer_View::change_word( $one( 'my-gallery' ) ), 'The card counts it, and names no file.' );
+	}
+
+	/**
 	 * Prüft, an area of widgets counts as a change of the copy only where a
 	 * visitor could see one: not the widgets in no area, nor an area empty on
 	 * both sites, or empty on one and not there on the other. Where a side
