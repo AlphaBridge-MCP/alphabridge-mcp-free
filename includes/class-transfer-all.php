@@ -1412,7 +1412,7 @@ final class AB_MCP_Transfer_All {
 			}
 			$before        = self::steps_left( $way );
 			// The staging copy is asked once for the images of all its runs (there).
-			list( $answer, $there ) = AB_MCP_Sync_Attachment_Writer::asked_once( $back['there'] ?? null, static fn() => AB_MCP_Transfer::go_on( $way ) );
+			list( $answer, $there ) = AB_MCP_Sync_Attachment_Writer::asked_once( $back['there'] ?? null, array_column( $back['runs'], 'run' ), static fn() => AB_MCP_Transfer::go_on( $way ) );
 			$back                   = ( null === $there ? array() : array( 'there' => $there ) ) + $back;
 			$back['moved']          = time();
 			$closed        = AB_MCP_Sync_Run::get( $way );
@@ -1877,7 +1877,7 @@ final class AB_MCP_Transfer_All {
 	 * does not read now: what stayed of it is not known, so the Undo is not
 	 * said as whole (sentence 14); used and copy, what its step left open and
 	 * why (AB_MCP_Transfer::WAITS): this site uses it now, or it is a new image
-	 * whose staging copy is not there.
+	 * whose staging copy did not say it has it.
 	 * A run of the code (its units under code.units, objects empty) counts
 	 * each unit by its name as an object (AB_MCP_Transfer::result_of(), by
 	 * its steps that write on this site): a plugin its way back left out (a
@@ -2489,8 +2489,8 @@ final class AB_MCP_Transfer_All {
 	 * new images that stay; not, runs not taken back; done, runs whose way
 	 * back ended; of, its runs; stays, the other rests, new pages and posts
 	 * that stay (changed on the live site since), never said as images
-	 * (Beh-A A3); copy, new images that stay as their staging copy is not
-	 * there: a run with nothing else left counts as neither whole nor part.
+	 * (Beh-A A3); copy, new images that stay as their staging copy did
+	 * not say it has them: a run with nothing else left counts as neither whole nor part.
 	 *
 	 * @param array $back The way back of a chain.
 	 * @return array{whole:int,part:int,rest:int,not:int,done:int,of:int,stays:int,copy:int}

@@ -131,6 +131,7 @@ final class PutLiveUndoImagesTest extends TestCase {
 		self::assertSame( array(), self::library_a(), self::card() );
 		self::assertSame( $files, self::files_a(), 'Every file of it.' );
 		self::assertStringContainsString( self::WHOLE, self::card() );
+		self::assertSame( array( "The attachment $image was made by the run and is taken out by the way back with its files: it was as its step left it, and its pair is discarded, as before the run. The backup of this step (backup) holds its entry, not its files: those are on the staging site, and the next run brings them again." ), self::said_of_images( 'done', 'The attachment ' ), 'What the tools say of it.' );
 
 		self::copy( 'fetched' );
 		self::copy( 'asked' );
@@ -184,14 +185,14 @@ final class PutLiveUndoImagesTest extends TestCase {
 		self::assertStringContainsString( self::WHOLE, self::card() );
 	}
 
-	/** What the ways back of the runs of the click said last of each image they left. */
-	private static function said_of_images(): array {
+	/** What the ways back of the runs of the click said last of each image they left; or, of the steps in $state, the messages that begin with $begins. */
+	private static function said_of_images( string $state = 'failed', string $begins = '' ): array {
 		$said = array();
 		foreach ( ( new \ReflectionMethod( PutLiveTest::class, 'click_runs' ) )->invoke( null, (string) self::copy( 'click' )['id'] ) as $run ) {
 			foreach ( \AB_MCP_Sync_Run::reverts_of( $run ) as $way ) {
 				foreach ( \AB_MCP_Sync_Run::steps( (int) $way['run_id'] ) as $step ) {
-					if ( 'failed' === $step['state'] ) {
-						$said[ $run ] = array( $step['result']['for'] ?? '', $step['result']['message'], $step['result']['again'] ?? false );
+					if ( $state === $step['state'] && str_starts_with( (string) ( $step['result']['message'] ?? '' ), $begins ) ) {
+						$said[ $run ] = '' === $begins ? array( $step['result']['for'] ?? '', $step['result']['message'], $step['result']['again'] ?? false ) : $step['result']['message'];
 					}
 				}
 			}
@@ -258,6 +259,16 @@ final class PutLiveUndoImagesTest extends TestCase {
 		self::assertStringContainsString( self::PARTLY, self::card(), 'A comment is no use of it.' );
 		wp_delete_comment( $comment, true );
 
+		add_filter( 'pre_delete_attachment', '__return_false' );
+		try {
+			self::copy( 'undone' );
+		} finally {
+			remove_filter( 'pre_delete_attachment', '__return_false' );
+		}
+		self::assertSame( $laid, self::files_a(), 'Nor where another plugin keeps it.' );
+		self::assertSame( array( 'plugin', 'Not written: Another plugin of this site kept WordPress from deleting it, so it stays in your media library. If you do not want it there, delete it yourself under Media.', true ), self::said_of_images()[0] );
+		self::assertStringContainsString( self::PARTLY, self::card() );
+
 		$page = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Daneben', 'post_content' => '<img src="' . str_replace( 'neues-bild', 'ganz-neues-bild', $url ) . '">' ) );
 		$size = get_option( 'thumbnail_size_w' );
 		update_option( 'thumbnail_size_w', $id );
@@ -318,7 +329,7 @@ final class PutLiveUndoImagesTest extends TestCase {
 		self::assertFalse( has_filter( 'wp_delete_file' ), 'What holds them back is gone again.' );
 	}
 
-	/** Answers for the copy: $answer( url ), or its own where that gives null; how often it was asked for its key. */
+	/** Answers for the copy: $answer( url, its own answer ), or its own where that gives null; how often it was asked for its files. */
 	private static function asks( callable $answer ): object {
 		return new class( $answer ) {
 			/** @var callable */
@@ -329,19 +340,33 @@ final class PutLiveUndoImagesTest extends TestCase {
 				$this->answer = $answer;
 			}
 			public function get( $url, array $args = array() ) {
-				++$this->asked;
-				return ( $this->answer )( (string) $url ) ?? ( new PutLiveCopyFetcher() )->get( $url, $args );
+				$order        = str_contains( (string) $url, '/staging-order&' );
+				$this->asked += $order ? 1 : 0;
+				$own          = static fn() => ( new PutLiveCopyFetcher() )->get( $url, $args );
+				return $order ? ( $this->answer )( $own ) ?? $own() : $own();
 			}
 		};
 	}
 
+	/** «Undo» with these answers of the copy, which it asks once for the files of all its images. */
+	private static function undone_with( callable $answer, string $what ): void {
+		$asks = self::asks( $answer );
+		AB_MCP_Sync_Attachment_Writer::$fetcher = $asks;
+		self::copy( 'undone' );
+		self::assertSame( 1, $asks->asked, $what );
+	}
+
+	/** What each step and the card say of new images the copy may no longer have. */
+	private const COPY_GONE = 'The new images stay on the live site, because its staging copy no longer has them or could not be reached. They may be the only copies left. If you no longer need them, delete them under Media.';
+
 	/**
-	 * Prüft: while the staging copy does not answer, or another site or key
-	 * answers there, the new images stay, as they may be the only ones left,
-	 * and the card says so; one «Undo» asks the copy once for all of them.
-	 * Once the copy is there again, «Undo» takes them out.
+	 * Prüft: while the staging copy does not answer, does not know the
+	 * question, or answers what its confirmed key did not sign, the new images
+	 * stay, as they may be the only ones left, and the card says so; one
+	 * «Undo» asks the copy once for all of them. Once the copy answers again,
+	 * «Undo» takes them out.
 	 */
-	public function testNewImagesStayWhileTheirCopyIsNotThere(): void {
+	public function testNewImagesStayWhileTheirCopyDoesNotAnswerForThem(): void {
 		$files = self::files_a();
 		self::copy( 'a_copy' );
 		self::a_page_with_its_image( 'neu', 'eins.jpg' );
@@ -349,41 +374,74 @@ final class PutLiveUndoImagesTest extends TestCase {
 		self::assertSame( self::LIVE, self::copy( 'first_click' ) );
 		$library = self::library_a();
 		self::assertCount( 2, $library );
-		$laid = self::files_a();
-		$says = 'The new images stay on the live site, because its staging copy is no longer there or could not be reached. They may be the only copies left. If you no longer need them, delete them under Media.';
-		$key  = static function ( string $url ) {
-			$is                      = ( new PutLiveCopyFetcher() )->get( $url );
-			$said                    = json_decode( (string) $is['body'], true );
-			$other                   = \AB_MCP_Sync_Key::site_form( 'https://andere.example' );
-			$said['site']            = $other;
-			$is['body']              = (string) wp_json_encode( $said );
+		$laid   = self::files_a();
+		$forged = static function ( callable $own ) {
+			$is                            = $own();
+			$said                          = json_decode( (string) $is['body'], true );
+			$said['manifest']['signature'] = base64_encode( str_repeat( 'x', 64 ) );
+			$is['body']                    = (string) wp_json_encode( $said );
 			return $is;
 		};
 		foreach ( array(
 			'no answer'       => static fn() => new \WP_Error( 'http_request_failed', 'Nichts da.' ),
-			'no staging site' => static fn() => array( 'response' => array( 'code' => 404 ), 'headers' => array(), 'body' => '{"code":"rest_no_route"}' ),
-			'another site'    => $key,
+			'an older version' => static fn() => array( 'response' => array( 'code' => 404 ), 'headers' => array(), 'body' => '{"code":"rest_no_route"}' ),
+			'another key'     => $forged,
 		) as $what => $answer ) {
-			$asks = self::asks( $answer );
-			AB_MCP_Sync_Attachment_Writer::$fetcher = $asks;
-			self::copy( 'undone' );
-			self::assertSame( 1, $asks->asked, $what );
+			self::undone_with( $answer, $what );
 			self::assertSame( $library, self::library_a(), $what );
 			self::assertSame( $laid, self::files_a(), $what );
 			self::assertSame( array( 'trash' ), array_values( self::pages_a( 'Neu' ) ), $what );
-			foreach ( self::said_of_images() as $said ) {
-				self::assertSame( array( 'copy', true ), array( $said[0], $said[2] ), $what );
-				self::assertStringEndsWith( $says, $said[1], $what );
+			$said = self::said_of_images();
+			self::assertNotSame( array(), $said, $what );
+			foreach ( $said as $one ) {
+				self::assertSame( array( 'copy', true ), array( $one[0], $one[2] ), $what );
+				self::assertStringEndsWith( self::COPY_GONE, $one[1], $what );
 			}
-			self::assertStringContainsString( $says, self::card(), $what );
+			self::assertStringContainsString( self::COPY_GONE, self::card(), $what );
 			self::assertStringNotContainsString( 'could not be fully undone', self::card(), $what );
 		}
-		$asks = self::asks( static fn() => null );
-		AB_MCP_Sync_Attachment_Writer::$fetcher = $asks;
-		self::copy( 'undone' );
-		self::assertSame( 1, $asks->asked );
+		self::undone_with( static fn() => null, 'the copy' );
 		self::assertSame( array(), self::library_a(), self::card() );
 		self::assertSame( $files, self::files_a() );
 		self::assertStringContainsString( self::WHOLE, self::card() );
+	}
+
+	/**
+	 * Prüft: an image deleted on the copy since the click stays on the live
+	 * site, and so does one of which a file is another there, while the one
+	 * the copy still has goes: one question for all three. Once a file is as
+	 * it was again, «Undo» takes its image out as well.
+	 */
+	public function testAnImageTheCopyNoLongerHasStays(): void {
+		self::copy( 'a_copy' );
+		$there = array();
+		foreach ( array( 'eins', 'zwei', 'drei' ) as $name ) {
+			$there[ $name ] = self::a_page_with_its_image( $name, "$name.jpg" )[0];
+		}
+		$zwei = self::file_b( $there['zwei'] );
+		self::assertSame( self::LIVE, self::copy( 'first_click' ) );
+		$library = self::library_a();
+		self::assertCount( 3, $library );
+		$laid  = self::files_a();
+		$bytes = base64_encode( (string) file_get_contents( self::uploads_root( 'b' ) . '/' . $zwei ) );
+		self::b(
+			array(
+				array( 'op' => 'delete_post', 'post' => $there['eins'] ),
+				array( 'op' => 'put_file', 'path' => $zwei, 'bytes' => base64_encode( self::jpeg( 400, 300, array( 1, 2, 3 ) ) ) ),
+			)
+		);
+
+		self::undone_with( static fn() => null, 'the copy' );
+		$stay = array_filter( $library, static fn( string $file ): bool => ! str_contains( $file, 'drei' ), ARRAY_FILTER_USE_KEY );
+		self::assertCount( 2, $stay );
+		self::assertEquals( $stay, self::library_a(), self::card() );
+		self::assertSame( array_values( array_filter( $laid, static fn( string $file ): bool => ! str_contains( $file, 'drei' ) ) ), self::files_a() );
+		self::assertStringContainsString( self::COPY_GONE, self::card() );
+		self::assertStringNotContainsString( 'could not be fully undone', self::card() );
+
+		self::b( array( array( 'op' => 'put_file', 'path' => $zwei, 'bytes' => $bytes ) ) );
+		self::undone_with( static fn() => null, 'as it was' );
+		self::assertSame( array( 'eins' ), array_map( static fn( string $file ): string => basename( $file, '.jpg' ), array_keys( self::library_a() ) ), self::card() );
+		self::assertStringContainsString( self::COPY_GONE, self::card() );
 	}
 }

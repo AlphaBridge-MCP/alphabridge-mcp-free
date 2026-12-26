@@ -933,14 +933,14 @@ final class AB_MCP_Sync_Out {
 	}
 
 	/**
-	 * Why new images stay, for the person as well: what brings them again, the
-	 * staging copy, is not there
+	 * Why new images stay, for the person as well: the staging copy, which
+	 * brings them again, did not say that it still has them
 	 * (AB_MCP_Sync_Attachment_Writer::take_out()).
 	 *
 	 * @return string
 	 */
 	public static function stays_copy() {
-		return __( 'The new images stay on the live site, because its staging copy is no longer there or could not be reached. They may be the only copies left. If you no longer need them, delete them under Media.', 'alphabridge-mcp' );
+		return __( 'The new images stay on the live site, because its staging copy no longer has them or could not be reached. They may be the only copies left. If you no longer need them, delete them under Media.', 'alphabridge-mcp' );
 	}
 
 	/**

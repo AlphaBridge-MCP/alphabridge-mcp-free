@@ -1789,8 +1789,8 @@ final class AB_MCP_Transfer_View {
 	 * not held and it came to its end (undone: one whose first request ended
 	 * before it kept its plan has every number 0 as well, and nothing went
 	 * back; «Undo» goes on); else a sentence for each: 15 (changed and later), 23
-	 * (gone), 25 (rest), that of new images whose staging copy is not there
-	 * (copy), 26 (unread, findings, used, and the runs a held Undo did not
+	 * (gone), 25 (rest), that of new images their staging copy did not say
+	 * it has (copy), 26 (unread, findings, used, and the runs a held Undo did not
 	 * take back), and sentence 22 where another run of the site held it, or
 	 * that AlphaBridge was still busy on the site: then nothing failed, and
 	 * the runs left are not said as such. Where used is all that is left, not
@@ -3118,7 +3118,7 @@ final class AB_MCP_Transfer_View {
 			// What its button takes back, one pair, and what becomes of the
 			// images it made new (Behebung L11, K4).
 			/* translators: %s: what the takeover wrote, by name, separated by commas. */
-			$each = sprintf( __( 'With Undo you take back each of these on its own: %s. New images are removed from the live site, unless something there still uses them.', 'alphabridge-mcp' ), implode( ', ', $result['written'] ) );
+			$each = sprintf( __( 'With Undo you take back each of these on its own: %s. New images are removed from the live site, unless something there still uses them or the copy no longer has them.', 'alphabridge-mcp' ), implode( ', ', $result['written'] ) );
 			// Not where a step ended halfway: what it wrote is in no name here, its button is in the details.
 			$lines   = empty( $result['unsure'] ) ? array_merge( $lines, array( $each ) ) : $lines;
 			$links[] = '<a href="' . esc_url( self::url( array( 'run' => (int) $result['run_id'] ), AB_MCP_Transfer::ANCHOR_RUN ) ) . '">' . esc_html( _x( 'Undo', 'button that takes a put-live back', 'alphabridge-mcp' ) ) . '</a>';
@@ -3575,7 +3575,7 @@ final class AB_MCP_Transfer_View {
 		if ( array() !== $run['pairs'] ) {
 			$html .= '<h4>' . esc_html__( 'Undo single changes', 'alphabridge-mcp' ) . '</h4>';
 			// How to undo one only where a row below has its button.
-			$html .= array() === array_filter( array_column( $run['pairs'], 'plan_state' ) ) ? '' : '<p class="ab-note">' . esc_html__( 'You can undo each change on its own. The table says what happens to it. What was changed on the live site since then stays as it is.', 'alphabridge-mcp' ) . ' ' . esc_html__( 'New pages and posts go to the trash if nothing depends on them; you can restore them from there. New images are removed from the live site, unless something there still uses them.', 'alphabridge-mcp' ) . '</p>';
+			$html .= array() === array_filter( array_column( $run['pairs'], 'plan_state' ) ) ? '' : '<p class="ab-note">' . esc_html__( 'You can undo each change on its own. The table says what happens to it. What was changed on the live site since then stays as it is.', 'alphabridge-mcp' ) . ' ' . esc_html__( 'New pages and posts go to the trash if nothing depends on them; you can restore them from there. New images are removed from the live site, unless something there still uses them or the copy no longer has them.', 'alphabridge-mcp' ) . '</p>';
 			$html .= '<div class="ab-table-wrap"><table class="ab-table ab-staging-transfer__back"><thead><tr><th scope="col">' . esc_html__( 'Step', 'alphabridge-mcp' ) . '</th><th scope="col">' . esc_html__( 'Change', 'alphabridge-mcp' ) . '</th><th scope="col">' . esc_html__( 'What Undo does', 'alphabridge-mcp' ) . '</th><th scope="col"><span class="screen-reader-text">' . esc_html__( 'Actions', 'alphabridge-mcp' ) . '</span></th></tr></thead><tbody>';
 			$will  = array(
 				'back'                => __( 'goes back to the version before', 'alphabridge-mcp' ),

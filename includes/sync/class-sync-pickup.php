@@ -2210,6 +2210,54 @@ final class AB_MCP_Sync_Pickup {
 		return self::said( $code );
 	}
 
+	/* --------------------------------------------- does the copy have it */
+
+	/**
+	 * The files the staging copy has now for attachments of it, each read
+	 * there from its disk: an order of these objects, as fetching makes one,
+	 * whose package is read as it arrives (AB_MCP_Sync_Import::passing()) and
+	 * never kept, under the lock of the pickup, so never beside a fetch. The
+	 * state of the pickup is not touched.
+	 *
+	 * Not only for a person, unlike fetching: «Undo» asks it before it takes
+	 * new images out (AB_MCP_Sync_Attachment_Writer::take_out()), also where
+	 * an AI has it take them back, and nothing of the answer goes to either.
+	 *
+	 * @param string[]    $refs    Attachments of the copy, at most AB_MCP_Sync_Order::MAX_REFS.
+	 * @param object|null $fetcher See begin().
+	 * @return array<string,array[]>|null By ref: path, sha256 and size of each
+	 *                                    file. None for one that is not there
+	 *                                    or whose list does not read whole;
+	 *                                    null where the copy gave no answer.
+	 */
+	public static function files_there( array $refs, $fetcher = null ) {
+		self::load();
+		$lock = AB_MCP_Sync_Order::lock( self::OPTION_LOCK, self::LOCK_TTL );
+		if ( null === $lock ) {
+			return null;
+		}
+		try {
+			$fetcher = null === $fetcher ? new AB_MCP_Sync_Fetcher() : $fetcher;
+			$refs    = array_map( 'strval', array_values( $refs ) );
+			// Such a package is for one report; this one is for none, so it names what it is for.
+			$for     = hash( 'sha256', 'files of ' . implode( ',', $refs ) );
+			$package = self::order( 'objects', null, $fetcher, $for, array_map( static fn( string $ref ): array => array( 'kind' => 'attachment', 'ref' => $ref ), $refs ) );
+			$lines   = is_array( $package ) ? AB_MCP_Sync_Import::passing( $package, array( 'purpose' => 'objects', 'report_hash' => $for ), $fetcher ) : null;
+		} finally {
+			AB_MCP_Sync_Order::unlock( self::OPTION_LOCK, $lock );
+		}
+		if ( null === $lines ) {
+			return null;
+		}
+		$out = array();
+		foreach ( $lines as $line ) {
+			if ( 'attachment' === ( $line['kind'] ?? null ) && in_array( $line['ref'] ?? null, $refs, true ) && is_array( $line['form']['files'] ?? null ) ) {
+				$out[ $line['ref'] ] = $line['form']['files'];
+			}
+		}
+		return $out;
+	}
+
 	/* ---------------------------------------------- is an AI connected */
 
 	/**

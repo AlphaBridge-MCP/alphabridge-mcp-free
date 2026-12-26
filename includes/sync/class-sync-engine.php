@@ -4447,7 +4447,7 @@ final class AB_MCP_Sync_Engine {
 			// As its step left it, and only its use here holds it: open until nothing uses it.
 			$for = self::stays_for( $step, $object, $live_id, $made_by, $out );
 			self::shared_first( $run_id, $seq, $took, $live_id, $made_by, $ctx['source'] );
-			return self::fail_step( $run_id, $seq, 'begun', 'copy' === $for ? $out : $out . ' ' . AB_MCP_Sync_Out::stays_used(), null, true, null, $for );
+			return self::fail_step( $run_id, $seq, 'begun', in_array( $for, array( 'copy', 'plugin' ), true ) ? $out : $out . ' ' . AB_MCP_Sync_Out::stays_used(), null, true, null, $for );
 		}
 		$unclear = is_array( $out ) && isset( $out['unclear'] );
 		$state   = $unclear ? 'unclear' : 'done';
@@ -4547,9 +4547,10 @@ final class AB_MCP_Sync_Engine {
 
 	/**
 	 * Why a new object whose way back stays open (still_used()) is still here,
-	 * for the person: used, this site uses it; copy, its staging copy is not
-	 * there (both AB_MCP_Sync_Attachment_Writer::stays_for()); '' for a reason
-	 * of its own, such as a right this account lacks.
+	 * for the person: used, this site uses it; copy, its staging copy did
+	 * not say it has it; plugin, another plugin keeps it (the three
+	 * AB_MCP_Sync_Attachment_Writer::stays_for()); '' for a reason of its
+	 * own, such as a right this account lacks.
 	 *
 	 * @param array      $step    This step: its entry in parts (out or trash).
 	 * @param array      $object  The object of the journal.
@@ -4616,6 +4617,11 @@ final class AB_MCP_Sync_Engine {
 		}
 		if ( is_array( $out ) && ! empty( $out['trash'] ) ) {
 			return self::trash_said( $object, $live_id, $discarded );
+		}
+		if ( is_array( $out ) && $discarded && 'attachment' === $object['kind'] ) {
+			// Its files are in no backup (AB_MCP_Sync_Attachment_Writer::take_out()).
+			/* translators: %s: id of the attachment on this site. */
+			return sprintf( __( 'The attachment %s was made by the run and is taken out by the way back with its files: it was as its step left it, and its pair is discarded, as before the run. The backup of this step (backup) holds its entry, not its files: those are on the staging site, and the next run brings them again.', 'alphabridge-mcp' ), $live_id );
 		}
 		if ( is_array( $out ) ) {
 			return $discarded

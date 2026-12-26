@@ -111,10 +111,13 @@ final class AB_MCP_Sync_Attachment_Writer {
 	/** Called right before a file is opened to be laid (open) and right after its bytes are written (written): callable( string $full, string $when ): void. Set by tests only (another hand between the check and the open, or as the file is written). */
 	public static $probe = null;
 
-	/** What asks the copy for its key (copy_there()); null for AB_MCP_Sync_Fetcher. Set by tests only. */
+	/** Seconds what the copy said of its files stands within one «Undo» (asked_once()); then it is asked again. */
+	const SAID_FOR = 300;
+
+	/** What asks the copy for its files (copy_has()); null for AB_MCP_Sync_Fetcher. Set by tests only. */
 	public static $fetcher = null;
 
-	/** @var array|null The one answer of the copy while asked_once() runs, null in it before it was asked. */
+	/** @var array|null While asked_once() runs: what the copy said (said; null before it was asked), and what names the attachments to ask for together (refs). */
 	private static $once = null;
 
 	/** @var string[] What take_out() said last of a file it left, and what that waits for (stays_for()). */
@@ -2680,10 +2683,11 @@ final class AB_MCP_Sync_Attachment_Writer {
 	 * media: its rows first, then its files, so a request that ends between
 	 * the two leaves a file nobody names, never an entry without its file.
 	 * No backup holds the files: they lie on the staging copy, and the next
-	 * click brings them again. So it goes only while that copy is there
-	 * (copy_there()), as its step wrote it (as_written()), without comments,
-	 * and where nothing here uses it: asked right before it goes
-	 * (AB_MCP_Sync_Media_Use::uses()), as nothing brings it back here.
+	 * click brings them again. So it goes only where that copy says that it
+	 * still has them, each the same (copy_has()), as its step wrote it
+	 * (as_written()), without comments, and where nothing here uses it: asked
+	 * right before it goes (AB_MCP_Sync_Media_Use::uses()), as nothing brings
+	 * it back here.
 	 *
 	 * A page in the trash is no use of it. The files that lay here before the
 	 * run, and those another attachment names, stay where they are.
@@ -2697,7 +2701,7 @@ final class AB_MCP_Sync_Attachment_Writer {
 	public static function take_out( $live_id, array $journal, array $backup, callable $keep ) {
 		unset( $backup );
 		$id = (int) $live_id;
-		if ( ! self::copy_there() ) {
+		if ( ! self::copy_has( $journal ) ) {
 			self::$stays = array( AB_MCP_Sync_Out::stays_copy(), 'copy' );
 			return self::$stays[0];
 		}
@@ -2747,15 +2751,18 @@ final class AB_MCP_Sync_Attachment_Writer {
 		if ( null === $left ) {
 			return true;
 		}
-		return $left === $now
-			? __( 'WordPress did not delete it: the id is not a file in the media library (look it up with wp_list_media), or a plugin stopped it. Check it with wp_get_media, and ask the site administrator if it keeps failing.', 'alphabridge-mcp' )
-			: new WP_Error( 'ab_mcp_sync_out_unclear', $changed );
+		if ( $left !== $now ) {
+			return new WP_Error( 'ab_mcp_sync_out_unclear', $changed );
+		}
+		self::$stays = array( __( 'Another plugin of this site kept WordPress from deleting it, so it stays in your media library. If you do not want it there, delete it yourself under Media.', 'alphabridge-mcp' ), 'plugin' );
+		return self::$stays[0];
 	}
 
 	/**
 	 * What a file take_out() left waits for, by what it said: copy, its staging
-	 * copy is not there; used, only what this site does with it holds it; ''
-	 * for anything else, also where something other than take_out() said it.
+	 * copy did not say that it has it; used, only what this site does with it
+	 * holds it; plugin, another plugin does not let it go; '' for anything
+	 * else, also where something other than take_out() said it.
 	 *
 	 * @param string $said Why it stays.
 	 * @return string
@@ -2765,44 +2772,102 @@ final class AB_MCP_Sync_Attachment_Writer {
 	}
 
 	/**
-	 * While $fn runs, the copy is asked once at most (copy_there()): an «Undo»
-	 * takes out many files, and a copy that does not answer costs seconds each
-	 * time. Within another call that one stands.
+	 * While $fn runs, the copy is asked once for the files of every image an
+	 * «Undo» may take out (copy_has()): an «Undo» takes out many, and a copy
+	 * that does not answer costs seconds each time. What it said stands for
+	 * SAID_FOR seconds, also over the requests of that «Undo». Within another
+	 * call that one stands.
 	 *
-	 * @param bool|null $known What an earlier request of the same «Undo» was answered, null for nothing.
-	 * @param callable  $fn    What takes them out.
-	 * @return array{0:mixed,1:bool|null} What $fn gave, and the answer; null where nothing asked.
+	 * @param array|null $said What the copy said in an earlier request of the same «Undo», null for nothing.
+	 * @param int[]      $runs The runs it takes back.
+	 * @param callable   $fn   What takes them out.
+	 * @return array{0:mixed,1:array|null} What $fn gave, and what the copy said: at, and by the ref of an attachment there the print of its files ('' for one it did not say it has); null where nothing asked.
 	 */
-	public static function asked_once( $known, callable $fn ) {
+	public static function asked_once( $said, array $runs, callable $fn ) {
 		$within     = self::$once;
-		self::$once = $within ?? array( $known );
+		self::$once = $within ?? array(
+			'said' => $said,
+			'refs' => static fn(): array => self::made_in( $runs ),
+		);
 		try {
 			$gave = $fn();
-			return array( $gave, self::$once[0] );
+			return array( $gave, self::$once['said'] );
 		} finally {
 			self::$once = null === $within ? null : self::$once;
 		}
 	}
 
 	/**
-	 * Whether the staging copy of this site is still there: at the address
-	 * stored here a site answers with the very key confirmed here. Another
-	 * key, no staging site there, no answer, an address without https
-	 * (AB_MCP_Sync_Anchor::key_there()) or no copy at all: it is not.
+	 * The attachments of the copy these runs made new here, by their ref there.
 	 *
+	 * @param int[] $runs Runs.
+	 * @return string[]
+	 */
+	private static function made_in( array $runs ) {
+		$refs = array();
+		foreach ( $runs as $run ) {
+			$steps = AB_MCP_Sync_Run::steps( (int) $run );
+			foreach ( is_array( $steps ) ? $steps : array() as $step ) {
+				$object = $step['parts']['object'] ?? array();
+				if ( 'attachment' === ( $object['kind'] ?? null ) && 'create' === ( $object['op'] ?? null ) ) {
+					$refs[ (string) $object['staging_ref'] ] = (string) $object['staging_ref'];
+				}
+			}
+		}
+		return array_values( $refs );
+	}
+
+	/**
+	 * Whether the staging copy of this site says that it still has the very
+	 * files a step laid here, each by its path, size and SHA-256
+	 * (AB_MCP_Sync_Pickup::files_there()): with them the next click brings
+	 * the image again. No answer, one of another key, an address without
+	 * https, an attachment deleted there or one with another file: it does
+	 * not say so.
+	 *
+	 * @param array $journal The journal of the step that made the image here.
 	 * @return bool
 	 */
-	private static function copy_there() {
-		if ( isset( self::$once[0] ) ) {
-			return self::$once[0];
+	private static function copy_has( array $journal ) {
+		$ref  = (string) ( $journal['object']['staging_ref'] ?? '' );
+		$said = self::$once['said'] ?? null;
+		$said = is_array( $said ) && (int) ( $said['at'] ?? 0 ) > time() - self::SAID_FOR ? $said : array(
+			'at'    => time(),
+			'files' => array(),
+		);
+		if ( ! isset( $said['files'][ $ref ] ) ) {
+			require_once __DIR__ . '/class-sync-pickup.php';
+			$more  = null === self::$once ? array() : array_diff( ( self::$once['refs'] )(), array( $ref ), array_map( 'strval', array_keys( $said['files'] ) ) );
+			$refs  = array_slice( array_merge( array( $ref ), $more ), 0, AB_MCP_Sync_Order::MAX_REFS );
+			$there = AB_MCP_Sync_Pickup::files_there( $refs, self::$fetcher );
+			foreach ( $refs as $one ) {
+				$said['files'][ $one ] = isset( $there[ $one ] ) ? self::files_print( $there[ $one ] ) : '';
+			}
+			if ( null !== self::$once ) {
+				self::$once['said'] = $said;
+			}
 		}
-		$here  = AB_MCP_Sync_Anchor::active();
-		$there = null === $here ? null : AB_MCP_Sync_Anchor::key_there( self::$fetcher );
-		$is    = is_string( $there ) && hash_equals( (string) $here['key_id'], $there );
-		if ( null !== self::$once ) {
-			self::$once = array( $is );
+		$laid = self::files_print( (array) ( $journal['files'] ?? array() ) );
+		return '' !== $laid && hash_equals( $laid, $said['files'][ $ref ] );
+	}
+
+	/**
+	 * A list of files as one value: the path, size and SHA-256 of each, in
+	 * any order. '' for none, and for a list that is not one.
+	 *
+	 * @param array $files Files: path, sha256, size.
+	 * @return string
+	 */
+	private static function files_print( array $files ) {
+		$out = array();
+		foreach ( $files as $file ) {
+			if ( ! is_string( $file['path'] ?? null ) || ! is_string( $file['sha256'] ?? null ) || ! is_int( $file['size'] ?? null ) ) {
+				return '';
+			}
+			$out[] = $file['sha256'] . ':' . $file['size'] . ':' . $file['path'];
 		}
-		return $is;
+		sort( $out, SORT_STRING );
+		return array() === $out ? '' : substr( hash( 'sha256', implode( "\n", $out ) ), 0, 32 );
 	}
 
 	/**

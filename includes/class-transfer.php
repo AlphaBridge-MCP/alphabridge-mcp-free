@@ -129,7 +129,7 @@ final class AB_MCP_Transfer {
 	 */
 	const LIVE_STEPS = array( 'swap', 'activate', 'deactivate', 'theme_choice', 'remove' );
 
-	/** What a new object waits for whose way back is still open (AB_MCP_Sync_Engine::stays_for()): nothing here uses it any more, or its staging copy is there again. */
+	/** What a new object waits for whose way back is still open (AB_MCP_Sync_Engine::stays_for()): nothing here uses it any more, or its staging copy says that it has it. */
 	const WAITS = array( 'used', 'copy' );
 
 	/**
@@ -3847,7 +3847,7 @@ final class AB_MCP_Transfer {
 	 * findings, and the sentence ends with the steps it left out and the
 	 * way on (AB_MCP_Sync_Engine::left_out_note(); T4-9, P1 of the steering),
 	 * after those it closed without their writer, open (closed_note()); then
-	 * why new images stay, where their staging copy is not there.
+	 * why new images stay, where their staging copy did not say it has them.
 	 *
 	 * @param int $run_id The run.
 	 * @return string|WP_Error
@@ -3862,6 +3862,7 @@ final class AB_MCP_Transfer {
 		$started = AB_MCP_Sync_Engine::now();
 		$answer  = null;
 		$there   = null;
+		$back    = is_array( $run ) ? (array) ( $run['plan']['reverts'] ?? array() ) : array();
 		$next    = static fn() => AB_MCP_Sync_Revert::call(
 			array(
 				'action' => 'next',
@@ -3869,7 +3870,7 @@ final class AB_MCP_Transfer {
 			)
 		);
 		for ( $i = 0; $i < self::NEXT_CALLS && ( 0 === $i || self::carries_step( $time, $started ) ); $i++ ) {
-			list( $answer, $there ) = AB_MCP_Sync_Attachment_Writer::asked_once( $there, static fn() => self::as_owner( $run, $next ) );
+			list( $answer, $there ) = AB_MCP_Sync_Attachment_Writer::asked_once( $there, $back, static fn() => self::as_owner( $run, $next ) );
 			if ( is_wp_error( $answer ) ) {
 				return $answer;
 			}
