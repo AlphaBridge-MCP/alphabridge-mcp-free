@@ -648,13 +648,13 @@ final class SyncPickupTest extends TestCase {
 	 */
 	public function testUnitsOfOneFileComeTogetherInOnePackageAKind(): void {
 		$json = self::files( 12, 'json' );
-		$pdf  = self::files( 3, 'pdf' );
+		$jpg  = self::files( 3, 'jpg' );
 		self::assertSame(
 			array(
 				'orders' => array( 12, 3 ),
-				'came'   => array( $json, $pdf ),
+				'came'   => array( $json, $jpg ),
 			),
-			self::files_fetched( array( 'language' => $json, 'upload' => $pdf ) )
+			self::files_fetched( array( 'language' => $json, 'upload' => $jpg ) )
 		);
 	}
 
