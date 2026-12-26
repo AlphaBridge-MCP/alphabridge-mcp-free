@@ -63,6 +63,7 @@ $ex = 'includes/sync/class-sync-export.php';
 $im = 'includes/sync/class-sync-import.php';
 $p  = 'includes/sync/class-sync-proposal.php';
 $net = 'includes/sync/class-sync-net.php';
+$me = 'includes/sync/class-sync-media.php';
 
 return array(
 	array(
@@ -184,12 +185,12 @@ return array(
 	),
 	array(
 		'id'      => 'inventar/uploads-entry',
-		'clause'  => 'kept_entry(): an attachment stays with a private or protected folder',
-		'file'    => $en,
-		'search'  => "\t\tif ( self::cache_way( \$path, false ) || self::private_upload( \$path ) || null !== self::protected_above( \$path ) ) {",
-		'replace' => "\t\tif ( self::cache_way( \$path, false ) ) {",
-		'run'     => $unit( 'SyncEnvTest', 'testAnEntryStaysWithItsFolderAndAnOrdinaryImageGoes' ),
-		'expect'  => '/testAnEntryStaysWithItsFolderAndAnOrdinaryImageGoes/',
+		'clause'  => 'leave(): an attachment in a protected folder stays where nothing on the staging site shows it',
+		'file'    => $me,
+		'search'  => "( ! \$goes && AB_MCP_Sync_Env::protected_upload( \$file, \$there ) )",
+		'replace' => "false",
+		'run'     => $unit( 'SyncEnvTest', 'testAnEntryOfAProtectedFolderGoesWhereAPageOfTheStagingSiteShowsIt' ),
+		'expect'  => '/testAnEntryOfAProtectedFolderGoesWhereAPageOfTheStagingSiteShowsIt/',
 	),
 	array(
 		'id'      => 'inventar/walk-attached',

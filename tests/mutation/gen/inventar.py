@@ -22,7 +22,8 @@ EX = 'includes/sync/class-sync-export.php'
 IM = 'includes/sync/class-sync-import.php'
 P = 'includes/sync/class-sync-proposal.php'
 NET = 'includes/sync/class-sync-net.php'
-FILEVAR = {EN: '$en', RE: '$re', EX: '$ex', IM: '$im', P: '$p', NET: '$net'}
+ME = 'includes/sync/class-sync-media.php'
+FILEVAR = {EN: '$en', RE: '$re', EX: '$ex', IM: '$im', P: '$p', NET: '$net', ME: '$me'}
 
 RUNS = {
     'env': ('unit', 'SyncEnvTest'),
@@ -77,8 +78,8 @@ e('uploads-look', 'look(): of the uploads only a file of a type of the look of a
   "\t\treturn self::in_shop( $path ) || in_array( strtolower( (string) pathinfo( (string) $path, PATHINFO_EXTENSION ) ), self::UPLOAD_LOOK, true );", "\t\treturn true;", 'env', PRIVATE)
 e('uploads-protected', 'protected_folder(): a file of UPLOAD_GUARDS protects its folder', EN,
   "\t\t\t\t$is = true;\n\t\t\t\tbreak;", "\t\t\t\tbreak;", 'env', PRIVATE)
-e('uploads-entry', 'kept_entry(): an attachment stays with a private or protected folder', EN,
-  "\t\tif ( self::cache_way( $path, false ) || self::private_upload( $path ) || null !== self::protected_above( $path ) ) {", "\t\tif ( self::cache_way( $path, false ) ) {", 'env', 'testAnEntryStaysWithItsFolderAndAnOrdinaryImageGoes')
+e('uploads-entry', 'leave(): an attachment in a protected folder stays where nothing on the staging site shows it', ME,
+  "( ! $goes && AB_MCP_Sync_Env::protected_upload( $file, $there ) )", "false", 'env', 'testAnEntryOfAProtectedFolderGoesWhereAPageOfTheStagingSiteShowsIt')
 e('walk-attached', 'walk(): a path of a file list of an attachment counted apart', EN,
   "\t\t\t\tif ( null !== $known && isset( $known[ $path ] ) ) {", "\t\t\t\tif ( false ) {", 'env', 'testAWalkCountsTheAttachedPathsApart')
 e('walk-bytes', 'walk(): the sizes summed', EN,
@@ -739,6 +740,7 @@ $ex = 'includes/sync/class-sync-export.php';
 $im = 'includes/sync/class-sync-import.php';
 $p  = 'includes/sync/class-sync-proposal.php';
 $net = 'includes/sync/class-sync-net.php';
+$me = 'includes/sync/class-sync-media.php';
 
 return array(''')
 for (id_, clause, file, search, replace, run, expect) in entries:

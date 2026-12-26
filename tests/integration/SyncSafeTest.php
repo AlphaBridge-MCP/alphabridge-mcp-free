@@ -327,13 +327,14 @@ final class SyncSafeTest extends TestCase {
 	 * An entry of the media library whose file lies in a folder the takeover
 	 * leaves to its site is not there for it: neither for the inventory nor
 	 * for the canonical form nor for a package, by a relative path, one with
-	 * a leading ./ and an absolute one, in a folder a file of it protects and
-	 * where a row says that someone sent it; any other entry is, also where
-	 * such a file lies at the top, in the year or in the month folder.
+	 * a leading ./ and an absolute one, and where a row says that someone
+	 * sent it; any other entry is, also one in a folder a file of it
+	 * protects: the report decides it by what shows it
+	 * (AB_MCP_Sync_Media::leave()).
 	 */
 	public function testAnEntryOfTheMediaLibraryInAFolderLeftToItsSiteIsNotThereForTheTakeover(): void {
 		$ids = array();
-		foreach ( array( 'wc-imports/orders.csv', './wc-imports/orders.csv', WP_CONTENT_DIR . '/uploads/wc-imports/more.csv', 'Forminator/1/cv.jpg', 'ab-it-shut/sub/bild.jpg', '2026/12/ab-it-shut/bild.jpg', '2026/12/marked.jpg', '2026/12/wc-imports/orders.csv', './2026/12/bild.jpg', 'oben.jpg', 'ab-it-open/bild.jpg' ) as $path ) {
+		foreach ( array( 'wc-imports/orders.csv', './wc-imports/orders.csv', WP_CONTENT_DIR . '/uploads/wc-imports/more.csv', 'Forminator/1/cv.jpg', '2026/12/marked.jpg', 'ab-it-shut/sub/bild.jpg', '2026/12/ab-it-shut/bild.jpg', '2026/12/wc-imports/orders.csv', './2026/12/bild.jpg', 'oben.jpg', 'ab-it-open/bild.jpg' ) as $path ) {
 			$ids[ $path ] = wp_insert_post( array( 'post_type' => 'attachment', 'post_status' => 'private', 'post_title' => basename( $path ), 'post_mime_type' => 'text/csv' ) );
 			add_post_meta( $ids[ $path ], '_wp_attached_file', $path );
 		}
@@ -345,7 +346,7 @@ final class SyncSafeTest extends TestCase {
 			self::assertNotFalse( file_put_contents( $root . $file, '' ) );
 		}
 		$ids    = array_map( 'strval', $ids );
-		$there  = array_values( array_slice( $ids, 7 ) );
+		$there  = array_values( array_slice( $ids, 5 ) );
 		$source = AB_MCP_Sync_Inventory::source( AB_MCP_IT_Sync_Steps::addresses() );
 		$kind   = AB_MCP_Sync_Db_Kinds::for_pair( 'attachment' );
 		$ask    = static fn( string $id ): array => array( 'kind' => 'attachment', 'ref' => $id, 'source' => $source );

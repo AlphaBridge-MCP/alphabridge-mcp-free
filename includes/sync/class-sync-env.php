@@ -1676,7 +1676,7 @@ final class AB_MCP_Sync_Env {
 				return self::units_stop( $lines, $at );
 			}
 			$until = $alone ? max( (float) $deadline, self::now() + $least ) : $deadline;
-			$read  = 'protected' === $flag ? self::protected_read( $dir, $name, $until, $alone ) : self::read_unit( $kind, $dir, $name, $flag, $side, $until, $alone );
+			$read  = 'protected' === $flag ? self::protected_read( $dir, $name, $until, $alone, $ctx['attached'] ) : self::read_unit( $kind, $dir, $name, $flag, $side, $until, $alone );
 			if ( $read['stopped'] ) {
 				return self::units_stop( $lines, $at );
 			}
@@ -2095,16 +2095,17 @@ final class AB_MCP_Sync_Env {
 	/**
 	 * What of a protected folder of the uploads belongs to the look of a site
 	 * (look()): the size of each such file by its path, for the count and the
-	 * sum of its line. No file is opened. The files of the attachments count
-	 * as well: they stay with the folder (kept_entry()).
+	 * sum of its line. No file is opened. A file of an attachment does not
+	 * count: it goes with its entry (AB_MCP_Sync_Media::leave()).
 	 *
-	 * @param string $dir      The folder of the uploads.
-	 * @param string $name     The protected folder, below it.
-	 * @param float  $deadline Until when.
-	 * @param bool   $first    See unit_step(): not read whole by then, it is not read again.
+	 * @param string             $dir      The folder of the uploads.
+	 * @param string             $name     The protected folder, below it.
+	 * @param float              $deadline Until when.
+	 * @param bool               $first    See unit_step(): not read whole by then, it is not read again.
+	 * @param array<string,true> $attached The paths of the file lists of the attachments.
 	 * @return array{stopped:bool,sizes:array<string,int>|null} sizes null: not read whole.
 	 */
-	private static function protected_read( $dir, $name, $deadline, $first ) {
+	private static function protected_read( $dir, $name, $deadline, $first, array $attached ) {
 		$sizes = array();
 		$acc   = array_fill_keys( array( 'attached', 'bytes', 'files', 'skipped' ), 0 ) + array( 'after' => null );
 		$end   = self::walk(
@@ -2112,10 +2113,10 @@ final class AB_MCP_Sync_Env {
 			null,
 			$acc,
 			$deadline,
-			static function ( $in, $file, $rel = '' ) use ( &$sizes, $name ) {
+			static function ( $in, $file, $rel = '' ) use ( &$sizes, $name, $attached ) {
 				$path = $name . '/' . ( '' === $rel ? '' : $rel . '/' ) . $file;
 				$full = $in . '/' . $file;
-				if ( self::look( $path ) && ! self::cache_way( $path, false ) && ! is_link( $full ) && is_file( $full ) ) {
+				if ( self::look( $path ) && ! isset( $attached[ $path ] ) && ! self::cache_way( $path, false ) && ! is_link( $full ) && is_file( $full ) ) {
 					$sizes[ $path ] = (int) @filesize( $full ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a file gone in between has no size.
 				}
 				return false;
@@ -2814,17 +2815,29 @@ final class AB_MCP_Sync_Env {
 
 	/**
 	 * Whether the takeover leaves an attachment to its site for the folder
-	 * its file lies in: a cache of a builder or a folder of WooCommerce
-	 * (cache_way()), a private folder (private_upload()), or one this site
-	 * or the other one protects (protected_folder(), protected_in()). Its
-	 * type is not asked: what a person laid in the media library goes live.
+	 * its file lies in, whatever shows it: a cache of a builder or a folder
+	 * of WooCommerce (cache_way()), or a private folder (private_upload()).
+	 * Its type is not asked: what a person laid in the media library goes
+	 * live. One in a protected folder goes where a page shows it
+	 * (protected_upload(), AB_MCP_Sync_Media::leave()).
+	 *
+	 * @param string $path The file, below the uploads.
+	 * @return bool
+	 */
+	public static function kept_entry( $path ) {
+		return self::cache_way( $path, false ) || self::private_upload( $path );
+	}
+
+	/**
+	 * Whether a file of the uploads lies in a folder this site or the other
+	 * one protects (protected_folder(), protected_in()).
 	 *
 	 * @param string             $path  The file, below the uploads.
 	 * @param array<string,true> $there protected_in() of the other site.
 	 * @return bool
 	 */
-	public static function kept_entry( $path, array $there = array() ) {
-		if ( self::cache_way( $path, false ) || self::private_upload( $path ) || null !== self::protected_above( $path ) ) {
+	public static function protected_upload( $path, array $there = array() ) {
+		if ( null !== self::protected_above( $path ) ) {
 			return true;
 		}
 		for ( $up = dirname( (string) $path ); array() !== $there && '.' !== $up && '/' !== $up; $up = dirname( $up ) ) {
@@ -2911,7 +2924,7 @@ final class AB_MCP_Sync_Env {
 	 * @return bool
 	 */
 	public static function loose_upload( $path ) {
-		return self::look( $path ) && ! self::kept_entry( $path );
+		return self::look( $path ) && ! self::kept_entry( $path ) && ! self::protected_upload( $path );
 	}
 
 	/**

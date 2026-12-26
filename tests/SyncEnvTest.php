@@ -2666,7 +2666,7 @@ final class SyncEnvTest extends TestCase {
 		foreach ( iterator_to_array( ( new \ReflectionMethod( AB_MCP_Sync_Env::class, 'candidates' ) )->invokeArgs( null, $args ), false ) as list( $ref, $what ) ) {
 			$out[0][ $ref ] = $what;
 			if ( 'protected' === $what ) {
-				$out[1][ $ref ] = $of( 'protected_line', $ref, $of( 'protected_read', $this->dir, $ref, PHP_INT_MAX, true ) );
+				$out[1][ $ref ] = $of( 'protected_line', $ref, $of( 'protected_read', $this->dir, $ref, PHP_INT_MAX, true, $attached ) );
 			}
 		}
 		return $out;
@@ -2695,6 +2695,7 @@ final class SyncEnvTest extends TestCase {
 		self::assertSame( array( '2026/12/privat', 'gallery', 'members' ), array_column( $lines, 'version' ), 'By the name a person knows, none further down.' );
 		self::assertSame( array( 1, 2, 1 ), array_column( $lines, 'files' ), 'Only files of the look.' );
 		self::assertDoesNotMatchRegularExpression( '/anna|one|two|list|\.jpg/', (string) json_encode( array_values( $lines ) ), 'No file and no name further down.' );
+		self::assertSame( array( 1, 1, 1 ), array_column( $this->chosen_here( array( 'gallery/two.png' => true ) )[1], 'files' ), 'A file of an attachment goes with its entry and does not count.' );
 		foreach ( $lines as $line ) {
 			self::assertTrue( AB_MCP_Sync_Env::shaped( $line ) );
 		}
@@ -2756,10 +2757,11 @@ final class SyncEnvTest extends TestCase {
 	/**
 	 * An entry of the media library stays on its site where its file lies in
 	 * a private folder, in any spelling, or where a row of it says that
-	 * someone sent it; a document a person laid in the library goes, as does
-	 * an ordinary image with a file that protects the uploads, its year or
-	 * its month folder. Of a folder only the other site protects, its lines
-	 * and the field guards of its inventory say it, also those of a version
+	 * someone sent it; a document a person laid in the library goes. One in a
+	 * protected folder is told apart, not left out: what shows it decides. A
+	 * file that protects the uploads, a year or a month folder says nothing
+	 * of an image. Of a folder only the other site protects, its lines and
+	 * the field guards of its inventory say it, also those of a version
 	 * before.
 	 */
 	public function testAnEntryStaysWithItsFolderAndAnOrdinaryImageGoes(): void {
@@ -2784,30 +2786,71 @@ final class SyncEnvTest extends TestCase {
 		);
 		foreach ( $there as $case => $of ) {
 			foreach ( array( 'gallery/a.jpg' => true, 'gallery/sub/a.jpg' => true, '2026/12/privat/a.jpg' => true, 'a.jpg' => false, '2026/a.jpg' => false, '2026/12/a.jpg' => false, 'woocommerce_uploads/a.pdf' => false, 'slider/a.jpg' => false ) as $path => $kept ) {
-				self::assertSame( $kept, \AB_MCP_Sync_Env::kept_entry( $path, $of ), $case . ': ' . $path );
+				self::assertSame( array( $kept, false ), array( \AB_MCP_Sync_Env::protected_upload( $path, $of ), $left( array( '_wp_attached_file', $path ) ) ), $case . ': ' . $path );
 			}
 		}
 	}
 
 	/**
-	 * The report has no entry that one of the two sites leaves to itself, on
-	 * neither side, also where a staging site with a version before sends it;
-	 * its pair is marked and compared on no side, so it is not called deleted.
-	 * Every other entry and pair stays as it is.
+	 * The report has no entry that stays on its site, on neither side, also
+	 * where a staging site with a version before sends it; its pair is marked
+	 * and compared on no side, so it is not called deleted. Every other entry
+	 * and pair stays as it is.
 	 */
 	public function testAnEntryLeftToItsSiteIsInNoLineAndItsPairIsNotCompared(): void {
-		$line = static fn( string $ref, $file ): array => array( 'kind' => 'attachment', 'ref' => $ref, 'identity' => array( 'post_type' => 'attachment', 'file' => $file ) );
-		$pair = static fn( int $id, string $staging, string $live, string $kind = 'attachment' ): array => array( 'id' => $id, 'kind' => $kind, 'staging_ref' => $staging, 'live_ref' => $live );
-		$page = array( 'kind' => 'post', 'ref' => '7', 'identity' => array( 'file' => 'forminator/no-attachment' ) );
-		$s    = array( $line( '1', 'forminator/cv.pdf' ), $line( '2', '2026/12/a.jpg' ), $line( '3', array( '~b' => base64_encode( "forminator/\xE4.pdf" ) ) ), $page );
-		$l    = array( $line( '14', 'gallery/a.jpg' ), $line( '12', '2026/12/a.jpg' ) );
-		$p    = array( $pair( 1, '1', '11' ), $pair( 2, '2', '12' ), $pair( 4, '4', '14' ), $pair( 7, '1', '14', 'post' ) );
-		$was  = array( $s, $l, $p );
+		$page = self::showing( array( '1', '3' ), array( 'identity' => array( 'file' => 'forminator/no-attachment' ) ) );
+		$s    = array( self::entry_line( '1', 'forminator/cv.pdf' ), self::entry_line( '2', '2026/12/a.jpg' ), self::entry_line( '3', array( '~b' => base64_encode( "forminator/\xE4.pdf" ) ) ), $page );
+		$l    = array( self::entry_line( '14', 'gallery/a.jpg' ), self::entry_line( '12', '2026/12/a.jpg' ), self::entry_line( '13', '2026/12/other.jpg' ) );
+		$p    = array( self::entry_pair( '1', '11' ), self::entry_pair( '2', '12' ), self::entry_pair( '3', '13' ), self::entry_pair( '4', '14' ), array( 'kind' => 'post' ) + self::entry_pair( '1', '14' ) );
+		$was  = array( $s, $l );
 		\AB_MCP_Sync_Media::leave( $s, $l, $p, array( self::file_unit( 'upload', 'gallery/index.html' ) ), null );
-		self::assertSame( array( array( $was[0][1], $page ), array( $was[1][1] ) ), array( $s, $l ) );
-		self::assertSame( array( true, null, true, null ), array_map( static fn( array $one ) => $one['kept'] ?? null, $p ) );
+		self::assertSame( array( array( $was[0][1], $page ), array( $was[1][1] ) ), array( $s, $l ), 'In a private folder also where a page shows it.' );
+		self::assertSame( array( true, null, true, true, null ), array_map( static fn( array $one ) => $one['kept'] ?? null, $p ) );
 		$none = \AB_MCP_Sync_Decision::report( array(), array(), array( array( 'kept' => true ) + self::site_file_pair( 'attachment', '14', 4 ) ), '__return_true' );
 		self::assertSame( array(), $none['entries'], 'No entry of its pair.' );
+	}
+
+	/**
+	 * An entry in a folder either site protects is an image as any other
+	 * where a page of the staging site shows it, on both sites, by its pair or
+	 * its file; where none does it is in no line and its pair is not compared.
+	 * Another attachment shows nothing, nor does a term of that number or a
+	 * page whose references did not read whole.
+	 */
+	public function testAnEntryOfAProtectedFolderGoesWhereAPageOfTheStagingSiteShowsIt(): void {
+		$on    = array( self::file_unit( 'upload', 'gallery/index.html' ) );
+		$pages = array(
+			'shown'                    => array( self::showing( array( '1' ) ), true ),
+			'by a setting'             => array( array( 'kind' => 'option' ) + self::showing( array( '1' ) ), true ),
+			'by none'                  => array( self::showing( array( '9' ) ), false ),
+			'by an attachment'         => array( array( 'kind' => 'attachment', 'identity' => array( 'file' => 'top.jpg' ) ) + self::showing( array( '1' ) ), false ),
+			'a term of that number'    => array( self::showing( array( '1' ), array(), 'term' ), false ),
+			'references not read whole' => array( self::showing( array( '1' ), array( 'complete' => false ) ), false ),
+		);
+		foreach ( $pages as $case => list( $page, $goes ) ) {
+			// 1 and 2 are one file in two languages, 3 and 4 other files; the pair of 1 has another name here.
+			$s   = array( self::entry_line( '1', 'gallery/a.jpg' ), self::entry_line( '2', 'gallery/a.jpg' ), self::entry_line( '3', 'gallery/b.jpg' ), $page );
+			$l   = array( self::entry_line( '11', 'gallery/a-1.jpg' ), self::entry_line( '12', 'gallery/a.jpg' ), self::entry_line( '13', 'gallery/b.jpg' ), self::entry_line( '14', 'gallery/c.jpg' ) );
+			$p   = array( self::entry_pair( '1', '11' ), self::entry_pair( '3', '13' ), self::entry_pair( '4', '14' ) );
+			\AB_MCP_Sync_Media::leave( $s, $l, $p, $on, null );
+			self::assertSame( array( $goes ? array( '1', '2', '7' ) : array( '7' ), $goes ? array( '11', '12' ) : array() ), array( array_column( $s, 'ref' ), array_column( $l, 'ref' ) ), $case );
+			self::assertSame( array( $goes ? null : true, true, true ), array_map( static fn( array $one ) => $one['kept'] ?? null, $p ), $case );
+		}
+	}
+
+	/** A line of an attachment. */
+	private static function entry_line( string $ref, $file ): array {
+		return array( 'kind' => 'attachment', 'ref' => $ref, 'identity' => array( 'post_type' => 'attachment', 'file' => $file ) );
+	}
+
+	/** An active pair of two attachments. */
+	private static function entry_pair( string $staging, string $live ): array {
+		return array( 'id' => (int) $live, 'kind' => 'attachment', 'staging_ref' => $staging, 'live_ref' => $live );
+	}
+
+	/** The line of a page (7) with references to these numbers. */
+	private static function showing( array $ids, array $over = array(), string $space = 'post' ): array {
+		return $over + array( 'kind' => 'post', 'ref' => '7', 'identity' => array(), 'complete' => true, 'refs' => array_map( static fn( string $id ): array => array( 'space' => $space, 'id' => (int) $id, 'at' => 'post_content', 'strength' => 'strong' ), $ids ) );
 	}
 
 	/** A folder of the uploads is protected from the moment the file lies in it, also in the request that asked before. */

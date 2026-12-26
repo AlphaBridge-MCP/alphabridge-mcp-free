@@ -591,14 +591,26 @@ je mit dem Grund, warum sie kein Gebrauchsfall ist:
 
 Ein Eintrag der Mediathek gehört nicht zur Übernahme, wenn seine Hauptdatei
 in einem Ordner für Anhänge und Sicherungen (`AB_MCP_Sync_Env::UPLOAD_PRIVATE`)
-oder in einem geschützten Ordner liegt (`protected_folder()`; nie uploads
-selbst, ein Jahres- oder ein Monatsordner) oder ein Meta-Feld sagt, dass
-jemand ihn eingesandt hat (`PRIVATE_META`). Er steht in keiner Rückfrage,
-Liste, Zahl und in keinem Protokoll (`AB_MCP_Sync_Media::left_to_its_site()`,
-`leave()`), sein Paar wird nicht verglichen, und seine Dateien gelten weiter
-als belegt. Die Art der Datei wird nicht gefragt: Ein PDF, das die Person
-selbst hochlud, geht mit.
+liegt oder ein Meta-Feld sagt, dass jemand ihn eingesandt hat
+(`PRIVATE_META`), auch wenn eine Seite ihn zeigt. Liegt sie in einem
+geschützten Ordner (`protected_folder()`; nie uploads selbst, ein Jahres-
+oder ein Monatsordner), gehört er nur dann nicht dazu, wenn ihn auf der
+Kopie nichts zeigt: keine Zeile, die kein Anhang ist und deren Verweise ganz
+gelesen sind, nennt ihn. Zeigt ihn eine, ist er ein Bild wie jedes, auch
+wenn die Seite selbst gerade nicht mitgeht. Was bleibt, steht in keiner
+Rückfrage, Liste, Zahl und in keinem Protokoll
+(`AB_MCP_Sync_Media::left_to_its_site()`, `leave()`), sein Paar wird nicht
+verglichen, und seine Dateien gelten weiter als belegt. Die Art der Datei
+wird nicht gefragt: Ein PDF, das die Person selbst hochlud, geht mit.
 
+- Wer den Anhang eines Formulars aus einem geschützten Ordner selbst auf eine
+  Seite stellt, bringt ihn live. Aus einem Ordner beim Namen
+  (`UPLOAD_PRIVATE`) geht er auch dann nicht, und die Seite bleibt mit ihrem
+  Grund auf der Kopie.
+- Der Name eines Eintrags aus einem geschützten Ordner steht im Paket des
+  Inventars, das nur AlphaBridge auf Live liest; seine Datei holt der Klick
+  nicht. Wer sie auf der Kopie mit der Nummer des Eintrags ausdrücklich
+  verlangt (`wp_site_export` mit purpose media), bekommt sie.
 - Legt ein Formular die Anhänge ohne Merkmal in den Jahresordner (Everest
   Forms mit «Store file in WordPress Media Library»), ist der Eintrag von
   einem Bild der Person nicht zu unterscheiden: Er geht mit und steht mit
