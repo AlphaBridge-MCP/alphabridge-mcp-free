@@ -2689,7 +2689,8 @@ final class AB_MCP_Transfer_View {
 	 * item or category by its title, whatever field of it names the image; a
 	 * widget with its area; a setting as WordPress calls it, of a theme not
 	 * active the theme; else the name of the option or of the table. '' for
-	 * one that is gone or in the trash.
+	 * one that is gone, a widget or a setting of a theme from its row, or in
+	 * the trash.
 	 *
 	 * @param array{in:string,id:int|string,at:string} $place The place.
 	 * @return string Plain text.
@@ -2698,6 +2699,7 @@ final class AB_MCP_Transfer_View {
 		$in  = (string) $place['in'];
 		$id  = (string) $place['id'];
 		$at  = (string) $place['at'];
+		$key = '';
 		$one = array(
 			'kind'    => $in,
 			'subtype' => '',
@@ -2722,6 +2724,7 @@ final class AB_MCP_Transfer_View {
 		} elseif ( 'option' !== $in ) {
 			return $in;
 		} elseif ( 0 === strpos( $id, 'widget_' ) && 0 === strpos( $at, substr( $id, 7 ) . '-' ) ) {
+			$key   = substr( $at, strlen( $id ) - 6 );
 			$areas = array_filter( array_intersect_key( (array) get_option( 'sidebars_widgets' ), (array) $GLOBALS['wp_registered_sidebars'] ), static fn( $ids ): bool => in_array( $at, (array) $ids, true ) );
 			$one   = array(
 				'kind'    => 'widget',
@@ -2730,13 +2733,14 @@ final class AB_MCP_Transfer_View {
 				'subtype' => (string) ( array_key_first( $areas ) ?? translate( 'Inactive Widgets', 'default' ) ),
 			) + $one;
 		} elseif ( 0 === strpos( $id, 'theme_mods_' ) ) {
+			$key  = $at;
 			$here = 'theme_mods_' . get_option( 'stylesheet' ) === $id;
 			$one  = array(
 				'kind' => $here ? 'option' : 'theme',
 				'ref'  => ! $here ? substr( $id, 11 ) : ( '' === $at ? $id : $at ),
 			) + $one;
 		}
-		if ( '' === $one['subtype'] && in_array( $in, array( 'post', 'term' ), true ) ) {
+		if ( ( '' === $one['subtype'] && in_array( $in, array( 'post', 'term' ), true ) ) || ( '' !== $key && ! isset( ( (array) get_option( $id ) )[ $key ] ) ) ) {
 			return '';
 		}
 		$word = self::change_word( $one );

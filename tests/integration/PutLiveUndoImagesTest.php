@@ -396,6 +396,53 @@ final class PutLiveUndoImagesTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: a widget or a setting of a theme that is gone since the last
+	 * «Undo» is no place any more, as a page in the trash is none: the line
+	 * names what else uses the image, and goes with the last of them. A widget
+	 * in no area is called so as long as there is one.
+	 * Sonst: at e89e396c a deleted widget is one in “Inactive Widgets”.
+	 */
+	public function testAWidgetAndASettingThatAreGoneAreNoPlace(): void {
+		self::put_live();
+		$id   = (int) current( self::library_a() );
+		$url  = (string) wp_get_attachment_url( $id );
+		$text = static fn( string $title ): array => array( 'title' => $title, 'text' => '<img src="' . $url . '">', 'filter' => true, 'visual' => true );
+		$put  = static function ( array $footer, array $inactive ) use ( $text ): void {
+			update_option( 'widget_text', array_map( $text, $footer + $inactive ) + array( '_multiwidget' => 1 ) );
+			$ids = static fn( array $all ): array => array_map( static fn( int $n ): string => "text-$n", array_keys( $all ) );
+			update_option( 'sidebars_widgets', array( 'wp_inactive_widgets' => $ids( $inactive ), 'fuss' => $ids( $footer ), 'array_version' => 3 ) );
+		};
+		$line = static fn( string $where ): array => array( 'Still on the live site: image “neues-bild”. It is still used here: ' . $where . '.' );
+		$mods = 'theme_mods_' . get_option( 'stylesheet' );
+		$old  = array_map( 'get_option', array( 'widget_text' => 'widget_text', 'sidebars_widgets' => 'sidebars_widgets', $mods => $mods ) );
+		register_sidebar( array( 'id' => 'fuss', 'name' => 'Footer' ) );
+		try {
+			$put( array( 2 => 'Kontakt' ), array( 3 => 'Alt' ) );
+			self::copy( 'undone' );
+			self::assertSame( $line( 'widget “Kontakt” in “Footer”, widget “Alt” in “Inactive Widgets”' ), self::where() );
+			$put( array(), array( 2 => 'Kontakt', 3 => 'Alt' ) );
+			self::assertSame( $line( 'widget “Kontakt” in “Inactive Widgets”, widget “Alt” in “Inactive Widgets”' ), self::where(), 'In no area it is still one.' );
+			$put( array(), array( 3 => 'Alt' ) );
+			self::assertSame( $line( 'widget “Alt” in “Inactive Widgets”' ), self::where() );
+			$put( array(), array() );
+			self::assertSame( array(), self::where() );
+
+			update_option( $mods, array( 'custom_logo' => $id, 'header_image' => $url ) );
+			self::copy( 'undone' );
+			self::assertSame( $line( 'setting “Logo”, setting “Header Image”' ), self::where() );
+			update_option( $mods, array( 'header_image' => $url ) );
+			self::assertSame( $line( 'setting “Header Image”' ), self::where() );
+			delete_option( $mods );
+			self::assertSame( array(), self::where() );
+		} finally {
+			unregister_sidebar( 'fuss' );
+			array_walk( $old, static fn( $value, $name ) => false === $value ? delete_option( $name ) : update_option( $name, $value ) );
+		}
+		self::copy( 'undone' );
+		self::assertSame( array( array(), array() ), array( self::where(), self::library_a() ) );
+	}
+
+	/**
 	 * Prüft: where the search for the uses of a new image does not come to its
 	 * end, a place in doubt it found by then leads to nothing: the image stays,
 	 * and neither the page, nor the step, nor the card leads to deleting it, as

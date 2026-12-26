@@ -592,6 +592,8 @@ zurück. Prüffälle `PutLiveUndoImagesTest`, `SyncMediaUseTest`.
 - **Wo es noch verwendet wird,** sagt die Seite «Übernahme» nach dem Stand des
   letzten «Undo», nicht nach dem von jetzt; ebenso für eine neue Seite, ein
   Menü, eine Kategorie und anderes Neues, dessen Schreiber den Ort nennt.
+  Ein Ort, den es seither nicht mehr gibt, fällt weg: gelöscht oder im
+  Papierkorb, ein gelöschtes Widget, eine entfernte Einstellung eines Themes.
 - **Nummer in der eigenen Tabelle eines Plugins:** Merkt sich ein Plugin ein
   Bild nur mit seiner Nummer in einer eigenen Tabelle, sieht die Suche das
   nicht, und das Bild geht. Grund: Was eine blosse Zahl dort meint, weiss nur
