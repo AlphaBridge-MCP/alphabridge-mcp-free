@@ -1365,6 +1365,9 @@ final class AB_MCP_Transfer_All {
 	 * $keep keeps the way back each time ((1), (3)); where it gives a
 	 * WP_Error back (the Undo, whose click this site did not keep; A2 after
 	 * Codex at the end of P), nothing goes on and that is the answer.
+	 * there, kept with it, is what the staging copy was asked once for the
+	 * new images of all its runs (AB_MCP_Sync_Attachment_Writer::
+	 * asked_once()); the next click of the person asks anew.
 	 *
 	 * @param array    $back The way back of the chain.
 	 * @param callable $keep Keeps the way back: function ( array $back ), a WP_Error where it was not kept.
@@ -1408,8 +1411,10 @@ final class AB_MCP_Transfer_All {
 				}
 			}
 			$before        = self::steps_left( $way );
-			$answer        = AB_MCP_Transfer::go_on( $way );
-			$back['moved'] = time();
+			// The staging copy is asked once for the images of all its runs (there).
+			list( $answer, $there ) = AB_MCP_Sync_Attachment_Writer::asked_once( $back['there'] ?? null, static fn() => AB_MCP_Transfer::go_on( $way ) );
+			$back                   = ( null === $there ? array() : array( 'there' => $there ) ) + $back;
+			$back['moved']          = time();
 			$closed        = AB_MCP_Sync_Run::get( $way );
 			if ( is_array( $closed ) && in_array( (string) $closed['state'], AB_MCP_Sync_Schema::CLOSED, true ) ) {
 				$back['runs'][ $k ]['is'] = 'closed_reverted' === $closed['state'] ? 'back' : 'findings';
@@ -1535,7 +1540,7 @@ final class AB_MCP_Transfer_All {
 		// The page sends only an open Undo by itself; any other step is a click.
 		$click = ! self::back_open( $back );
 		$since = $click ? 0 : (int) ( $back['busy'] ?? 0 );
-		$back  = is_array( $back ) ? array_diff_key( $back, array( 'busy' => true ) + ( $click ? array( 'twice' => true ) : array() ) ) : null;
+		$back  = is_array( $back ) ? array_diff_key( $back, array( 'busy' => true ) + ( $click ? array( 'twice' => true, 'there' => true ) : array() ) ) : null;
 		$step  = self::undo_step( $put, $user, $seed, $back, $keep, $more, $accept, $changed, $click, $busy );
 		if ( in_array( $step[0]['code'] ?? '', self::LOCKED, true ) ) {
 			$since = $since > 0 ? $since : time();
@@ -1870,7 +1875,9 @@ final class AB_MCP_Transfer_All {
 	 * back did not close as taken back where nothing of that explains it;
 	 * unread, beside the runs whose plan did not read, each run whose result
 	 * does not read now: what stayed of it is not known, so the Undo is not
-	 * said as whole (sentence 14).
+	 * said as whole (sentence 14); used and copy, what its step left open and
+	 * why (AB_MCP_Transfer::WAITS): this site uses it now, or it is a new image
+	 * whose staging copy is not there.
 	 * A run of the code (its units under code.units, objects empty) counts
 	 * each unit by its name as an object (AB_MCP_Transfer::result_of(), by
 	 * its steps that write on this site): a plugin its way back left out (a
@@ -1900,6 +1907,8 @@ final class AB_MCP_Transfer_All {
 			'files'    => 0,
 			'unread'   => 0,
 			'findings' => 0,
+			'used'     => 0,
+			'copy'     => 0,
 			'moved'    => 0,
 		);
 		if ( ! is_array( $back ) ) {
@@ -1919,7 +1928,7 @@ final class AB_MCP_Transfer_All {
 			$rest    = is_array( $result ) ? (int) ( $result['images'] ?? 0 ) : 0;
 			$other   = is_array( $result ) ? max( 0, count( (array) ( $result['rest'] ?? array() ) ) - $rest ) : 0;
 			foreach ( $stays as $key => $why ) {
-				$left[ $key ] = 'changed' === ( $left[ $key ] ?? 'changed' ) ? $why : $left[ $key ];
+				$left[ $key ] = AB_MCP_Transfer::weightier( $left[ $key ] ?? 'changed', $why );
 			}
 
 			$own              = count( $stays ) + $rest + $other;
@@ -1937,7 +1946,9 @@ final class AB_MCP_Transfer_All {
 		}
 		$later            = $back['later'] ?? 0;
 		$out['changed']   = count( array_keys( $left, 'changed', true ) );
-		$out['findings'] += count( $left ) - $out['changed'];
+		$out['used']      = count( array_keys( $left, 'used', true ) );
+		$out['copy']      = count( array_keys( $left, 'copy', true ) );
+		$out['findings'] += count( $left ) - $out['changed'] - $out['used'] - $out['copy'];
 		$out['later']     = is_array( $later ) ? count( array_diff_key( array_fill_keys( $later, true ), $left ) ) : (int) $later;
 		// Held before it read its runs: every run of the click is left.
 		$out['pending'] += array() === (array) ( $back['runs'] ?? array() ) ? (int) ( $back['left'] ?? 0 ) : 0;
@@ -2478,10 +2489,11 @@ final class AB_MCP_Transfer_All {
 	 * new images that stay; not, runs not taken back; done, runs whose way
 	 * back ended; of, its runs; stays, the other rests, new pages and posts
 	 * that stay (changed on the live site since), never said as images
-	 * (Beh-A A3).
+	 * (Beh-A A3); copy, new images that stay as their staging copy is not
+	 * there: a run with nothing else left counts as neither whole nor part.
 	 *
 	 * @param array $back The way back of a chain.
-	 * @return array{whole:int,part:int,rest:int,not:int,done:int,of:int,stays:int}
+	 * @return array{whole:int,part:int,rest:int,not:int,done:int,of:int,stays:int,copy:int}
 	 */
 	private static function back_said( array $back ) {
 		$out = array(
@@ -2492,6 +2504,7 @@ final class AB_MCP_Transfer_All {
 			'done'  => 0,
 			'of'    => count( (array) $back['runs'] ),
 			'stays' => 0,
+			'copy'  => 0,
 		);
 		foreach ( (array) $back['runs'] as $one ) {
 			$out['done'] += '' === (string) $one['is'] ? 0 : 1;
@@ -2499,7 +2512,10 @@ final class AB_MCP_Transfer_All {
 			$result       = is_array( $run ) ? AB_MCP_Transfer::result( $run + array( 'kept' => true ) ) : array( 'state' => 'unread' );
 			$rest         = (array) ( $result['rest'] ?? array() );
 			$out['whole'] += 'back' === $result['state'] && array() === $rest ? 1 : 0;
-			$out['part']  += 'partly' === $result['state'] ? 1 : 0;
+			$left          = (array) ( $result['left'] ?? array() );
+			$copy          = count( array_keys( $left, 'copy', true ) );
+			$out['copy']  += $copy;
+			$out['part']  += 'partly' === $result['state'] && ( 0 === $copy || count( $left ) > $copy ) ? 1 : 0;
 			$out['not']   += in_array( $result['state'], array( 'back', 'partly' ), true ) ? 0 : 1;
 			$images        = (int) ( $result['images'] ?? 0 );
 			$out['rest']  += $images;

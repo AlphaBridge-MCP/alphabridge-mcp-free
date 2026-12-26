@@ -62,6 +62,7 @@
             <file>PutLiveTest.php</file>
             <file>PutLiveNewPostTest.php</file>
             <file>PutLiveCopyTest.php</file>
+            <file>PutLiveUndoImagesTest.php</file>
             <file>PutLiveFieldsTest.php</file>
             <file>PutLiveAcfTest.php</file>
             <file>PutLiveElementorTest.php</file>

@@ -174,29 +174,20 @@ final class SyncMediaTest extends TestCase {
 		foreach ( array( 'attachment:2026/10/garten.jpg', 'attachment:2026/10/flyer.pdf', 'post:galerie' ) as $name ) {
 			self::assertSame( 'equal', self::entry( $again['all'], $name )['result'], $name );
 		}
-		// The way back: the two new attachments stay as rests, their files too;
-		// the new page goes into the trash (Thomas' word «a», 15.12.2026: the
+		// The way back: the two new attachments stay, their files too, as the
+		// staging site of these cases has no https address and so cannot be
+		// asked whether it still has them; their steps stay open.
+		// The new page goes into the trash (Thomas' word «a», 15.12.2026: the
 		// way back of every run, T2-P4b; before, a rest as well).
 		$back = self::back( (int) $run['run_id'] );
 		self::assertSame( 'closed_findings', $back['state'], json_encode( $back ) );
 		self::assertSame( $files_b, self::uploads_of( 'a' ), 'No file is deleted, not even one the run laid.' );
-		$named = array();
-		$rests = array();
-		foreach ( $back['steps'] as $step ) {
-			if ( isset( $step['result']['rest'] ) ) {
-				$rests[] = $step['result']['rest']['kind'];
-			}
-			foreach ( $step['result']['files'] ?? array() as $file ) {
-				$named[] = $file['path'];
-			}
-		}
-		sort( $rests );
-		sort( $named );
-		self::assertSame( array( 'attachment', 'attachment' ), $rests );
+		$open = array_values( array_filter( $back['steps'], static fn( array $step ): bool => 'failed' === $step['state'] ) );
+		self::assertSame( array( 'copy', 'copy' ), array_map( static fn( array $step ) => $step['result']['for'] ?? '', $open ), (string) json_encode( $back ) );
+		self::assertSame( array( true, true ), array_map( static fn( array $step ) => $step['result']['again'] ?? null, $open ) );
 		self::assertSame( 'trash', get_post_status( (int) $page_a->ID ), 'The new page is in the trash.' );
-		self::assertSame( array_keys( $files_b ), $named, 'The way back names every file the run laid.' );
 		self::assertSame( '0', self::row_a( $image_a )['post_parent'], 'The parent step went back: the image hangs under no post.' );
-		self::assertSame( 'residual', AB_MCP_Sync_Pairs::find_live( $source, 'attachment', (string) $image_a )['state'] );
+		self::assertSame( 'active', AB_MCP_Sync_Pairs::find_live( $source, 'attachment', (string) $image_a )['state'], 'It is still the image of the staging site.' );
 		self::assertSame( array( array( 'trash_post', (int) $page_a->ID ) ), $this->deletions, 'Nothing was deleted, forward or back; the new page went into the trash.' );
 		// The file list of the form is what wp_delete_attachment_files()
 		// would delete (decision 26, Befund R2-14): measured through its filter,

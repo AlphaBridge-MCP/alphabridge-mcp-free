@@ -933,6 +933,17 @@ final class AB_MCP_Sync_Out {
 	}
 
 	/**
+	 * Why new images stay, for the person as well: what brings them again, the
+	 * staging copy, is not there
+	 * (AB_MCP_Sync_Attachment_Writer::take_out()).
+	 *
+	 * @return string
+	 */
+	public static function stays_copy() {
+		return __( 'The new images stay on the live site, because its staging copy is no longer there or could not be reached. They may be the only copies left. If you no longer need them, delete them under Media.', 'alphabridge-mcp' );
+	}
+
+	/**
 	 * Whether a setting of PLACES these runs wrote can go back now: it is as
 	 * its step left it, and the page it named is published. After an Undo has
 	 * asked each run that means the page came back only behind it, by an older

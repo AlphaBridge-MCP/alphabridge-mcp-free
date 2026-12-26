@@ -4445,8 +4445,9 @@ final class AB_MCP_Sync_Engine {
 		}
 		if ( is_string( $out ) && self::still_used( $step, $took, $live_id, $made_by, $ctx['source'] ) ) {
 			// As its step left it, and only its use here holds it: open until nothing uses it.
+			$for = self::stays_for( $step, $object, $live_id, $made_by, $out );
 			self::shared_first( $run_id, $seq, $took, $live_id, $made_by, $ctx['source'] );
-			return self::fail_step( $run_id, $seq, 'begun', $out . ' ' . AB_MCP_Sync_Out::stays_used(), null, true );
+			return self::fail_step( $run_id, $seq, 'begun', 'copy' === $for ? $out : $out . ' ' . AB_MCP_Sync_Out::stays_used(), null, true, null, $for );
 		}
 		$unclear = is_array( $out ) && isset( $out['unclear'] );
 		$state   = $unclear ? 'unclear' : 'done';
@@ -4542,6 +4543,29 @@ final class AB_MCP_Sync_Engine {
 		return ! empty( $step['parts']['trash'] )
 			? AB_MCP_Sync_Post_Writer::used( $live_id )
 			: null === self::out_refused( $live_id, $w, $journal, $w::guard_of( $live_id, $w::subtype_of( $object ) ) );
+	}
+
+	/**
+	 * Why a new object whose way back stays open (still_used()) is still here,
+	 * for the person: used, this site uses it; copy, its staging copy is not
+	 * there (both AB_MCP_Sync_Attachment_Writer::stays_for()); '' for a reason
+	 * of its own, such as a right this account lacks.
+	 *
+	 * @param array      $step    This step: its entry in parts (out or trash).
+	 * @param array      $object  The object of the journal.
+	 * @param int|string $live_id The object here.
+	 * @param string     $w       The writer of its kind.
+	 * @param string     $said    Why it stays, as out_of() answered.
+	 * @return string
+	 */
+	private static function stays_for( array $step, array $object, $live_id, $w, $said ) {
+		if ( empty( $step['parts']['trash'] ) && self::seam( $w, 'stays_for' ) ) {
+			return $w::stays_for( $said );
+		}
+		$kind = (string) $object['kind'];
+		$sub  = $w::subtype_of( $object );
+		$held = AB_MCP_Sync_Out::structure( $kind, $sub ) ? AB_MCP_Sync_Out::holds( $kind, $sub, (int) $live_id ) : null;
+		return in_array( $held['key'] ?? '', array( 'unread', 'right', 'default', 'language' ), true ) ? '' : 'used';
 	}
 
 	/**
@@ -5812,14 +5836,17 @@ final class AB_MCP_Sync_Engine {
 	 * @param array|null $left    Where a rule of the object itself refused it
 	 *                            and nothing else hangs on it, finding(), so
 	 *                            that only its piece stays behind.
+	 * @param string     $for     Of one marked again, what it waits for
+	 *                            (stays_for()), '' for nothing a person is
+	 *                            told by its name.
 	 * @return array|WP_Error
 	 */
-	private static function fail_step( $run_id, $seq, $from, $message, $journal = null, $again = false, $left = null ) {
+	private static function fail_step( $run_id, $seq, $from, $message, $journal = null, $again = false, $left = null, $for = '' ) {
 		/* translators: %s: why, one or more whole sentences. */
 		$why = sprintf( __( 'Not written: %s', 'alphabridge-mcp' ), $message );
 		$set = array(
 			'state'  => 'failed',
-			'result' => array( 'message' => AB_MCP_Sync_Post_Writer::stored( $why ) ) + ( $again ? array( 'again' => true ) : array() ) + ( null === $left ? array() : array( 'left' => $left ) ),
+			'result' => array( 'message' => AB_MCP_Sync_Post_Writer::stored( $why ) ) + ( $again ? array( 'again' => true ) : array() ) + ( '' === $for ? array() : array( 'for' => $for ) ) + ( null === $left ? array() : array( 'left' => $left ) ),
 		);
 		if ( null !== $journal ) {
 			$set['parts'] = $journal;

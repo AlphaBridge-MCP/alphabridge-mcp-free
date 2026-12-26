@@ -1410,18 +1410,23 @@ final class StagingPieceRowsTest extends TestCase {
 		$steps[2]['state'] = 'skipped';
 		self::assertStringContainsString( 'This stopped before the end. Nothing changed on the live site.', $row( $run, $steps ) );
 
-		// The new image alone is there: it stays either way.
+		// A new object alone is there that no way back takes out (a page, on a site without a trash): it stays either way.
 		list( $run, $steps ) = self::taken( 'closed_findings' );
-		$new                 = array( 'object' => array( 'kind' => 'attachment', 'op' => 'create', 'identity' => array( 'file' => '2026/10/team.jpg' ) ) );
+		$new                 = array( 'object' => array( 'kind' => 'post', 'op' => 'create', 'identity' => array( 'post_type' => 'page', 'post_name' => 'team-neu' ) ) );
 		self::assertSame( 'done', $steps[1]['state'] );
 		self::assertTrue( AB_MCP_Transfer::result_of( $run, $steps, array(), true )['way_back'] );
 		$steps[1]['parts'] = $new;
 		$steps[2]['state'] = 'skipped';
 		self::assertFalse( AB_MCP_Transfer::result_of( $run, $steps, array(), true )['way_back'] );
-		self::assertStringContainsString( 'team.jpg', $row( $run, $steps ) );
+		self::assertStringContainsString( 'team-neu', $row( $run, $steps ) );
 		self::assertStringNotContainsString( 'With Undo you take back', $row( $run, $steps ) );
+		// A new image alone goes, so it has its way back.
+		$image    = $steps;
+		$image[1] = array( 'parts' => array( 'object' => array( 'kind' => 'attachment', 'op' => 'create', 'identity' => array( 'file' => '2026/10/team.jpg' ) ) ) ) + $image[1];
+		self::assertTrue( AB_MCP_Transfer::result_of( $run, $image, array(), true )['way_back'] );
+		self::assertStringContainsString( 'With Undo you take back each of these on its own: team.jpg.', $row( $run, $image ) );
 
-		// Beside it the page whose step ended halfway: its backup is there, so the way to it stays, without a list that names the image alone.
+		// Beside it the page whose step ended halfway: its backup is there, so the way to it stays, without a list that names the new one alone.
 		$steps[2]['state']           = 'unclear';
 		$steps[2]['result']          = array( 'closed_checked_by' => 3 );
 		$steps[2]['parts']['backup'] = array( 'ref' => 'x' );

@@ -129,6 +129,9 @@ final class AB_MCP_Transfer {
 	 */
 	const LIVE_STEPS = array( 'swap', 'activate', 'deactivate', 'theme_choice', 'remove' );
 
+	/** What a new object waits for whose way back is still open (AB_MCP_Sync_Engine::stays_for()): nothing here uses it any more, or its staging copy is there again. */
+	const WAITS = array( 'used', 'copy' );
+
 	/**
 	 * The rows with the choice of the staging version whose contents come
 	 * with fetching (P2a of «Paaren», plan-paaren §6: the first 20).
@@ -2520,7 +2523,8 @@ final class AB_MCP_Transfer {
 	 * it has none, and why: changed only where every step of it that stays
 	 * says so, its way back that a person changed it (stays()) or, where that
 	 * had no step for it, later of $run (the keys the way back was planned
-	 * without: AB_MCP_Transfer_All::undo_plan()); failed for anything else.
+	 * without: AB_MCP_Transfer_All::undo_plan()); one of WAITS where its way
+	 * back is still open for that alone; failed for anything else.
 	 * A step of the way back counts once it is done or unclear.
 	 * A run of the code (objects empty, its units under plan.code) reads
 	 * each unit as an object, by its steps that write on this site
@@ -2572,8 +2576,8 @@ final class AB_MCP_Transfer {
 		$went = false;
 		$undo = false;
 		$keep = static function ( $key, $seq ) use ( &$out, $stays, $later ): void {
-			$why                 = $stays[ $seq ] ?? ( isset( $later[ $key ] ) ? 'changed' : 'failed' );
-			$out['left'][ $key ] = 'changed' === ( $out['left'][ $key ] ?? 'changed' ) ? $why : $out['left'][ $key ];
+			$why                 = isset( $later[ $key ] ) && in_array( $stays[ $seq ] ?? '', self::WAITS, true ) ? 'changed' : ( $stays[ $seq ] ?? ( isset( $later[ $key ] ) ? 'changed' : 'failed' ) );
+			$out['left'][ $key ] = self::weightier( $out['left'][ $key ] ?? 'changed', $why );
 		};
 		foreach ( $steps as $step ) {
 			$object = $objects[ (int) ( $step['seq'] ?? 0 ) ] ?? null;
@@ -2645,6 +2649,20 @@ final class AB_MCP_Transfer {
 	}
 
 	/**
+	 * Of two reasons why one thing stays, over its steps and runs, the one that
+	 * counts: changed only where every one says so, and one of WAITS only where
+	 * none is of another kind.
+	 *
+	 * @param string $was A reason (left of result_of()).
+	 * @param string $why Another.
+	 * @return string
+	 */
+	public static function weightier( $was, $why ) {
+		$rank = array_flip( array_merge( array( 'changed' ), self::WAITS, array( 'failed' ) ) );
+		return ( $rank[ $why ] ?? count( $rank ) ) > ( $rank[ $was ] ?? count( $rank ) ) ? $why : $was;
+	}
+
+	/**
 	 * The units of a run of the code by the seq of their steps that write
 	 * on this site (plan.code units, LIVE_STEPS; result_of()): each by its
 	 * kind and ref (plugin hello-dolly), the same name for every step of
@@ -2689,7 +2707,9 @@ final class AB_MCP_Transfer {
 	 * it since (stays of its result: AB_MCP_Sync_Revert::admit()); failed for
 	 * anything else. Nothing for a step no way back had one for, nor for one
 	 * a later way back may still take back (planned in one closed as checked,
-	 * or marked again): what the next plan says of it counts (later).
+	 * or marked again): what the next plan says of it counts (later); but
+	 * where such a step names what it waits for (WAITS), that, for as long as
+	 * no plan says otherwise.
 	 *
 	 * @param array   $run     The run.
 	 * @param array[] $reverts The steps of its ways back, the oldest first.
@@ -2706,6 +2726,9 @@ final class AB_MCP_Transfer {
 				$why[ $seq ] = 'changed';
 			} elseif ( 'planned' === ( $step['state'] ?? null ) || true === ( $step['result']['again'] ?? null ) ) {
 				unset( $why[ $seq ] );
+				if ( in_array( $step['result']['for'] ?? null, self::WAITS, true ) ) {
+					$why[ $seq ] = $step['result']['for'];
+				}
 			} else {
 				$why[ $seq ] = 'failed';
 			}
@@ -3823,7 +3846,8 @@ final class AB_MCP_Transfer {
 	 * carries a step (carries_step()). A way back that left steps out closes with
 	 * findings, and the sentence ends with the steps it left out and the
 	 * way on (AB_MCP_Sync_Engine::left_out_note(); T4-9, P1 of the steering),
-	 * after those it closed without their writer, open (closed_note()).
+	 * after those it closed without their writer, open (closed_note()); then
+	 * why new images stay, where their staging copy is not there.
 	 *
 	 * @param int $run_id The run.
 	 * @return string|WP_Error
@@ -3837,6 +3861,7 @@ final class AB_MCP_Transfer {
 		$time    = AB_MCP_Sync_Resources::time_for_call();
 		$started = AB_MCP_Sync_Engine::now();
 		$answer  = null;
+		$there   = null;
 		$next    = static fn() => AB_MCP_Sync_Revert::call(
 			array(
 				'action' => 'next',
@@ -3844,7 +3869,7 @@ final class AB_MCP_Transfer {
 			)
 		);
 		for ( $i = 0; $i < self::NEXT_CALLS && ( 0 === $i || self::carries_step( $time, $started ) ); $i++ ) {
-			$answer = self::as_owner( $run, $next );
+			list( $answer, $there ) = AB_MCP_Sync_Attachment_Writer::asked_once( $there, static fn() => self::as_owner( $run, $next ) );
 			if ( is_wp_error( $answer ) ) {
 				return $answer;
 			}
@@ -3865,7 +3890,9 @@ final class AB_MCP_Transfer {
 				: sprintf( __( 'Taken back (run %d of the way back): the pair is as it was before the run.', 'alphabridge-mcp' ), (int) $run_id );
 		}
 		$closed = AB_MCP_Sync_Run::get( (int) $run_id );
-		$open   = is_array( $closed ) ? trim( AB_MCP_Sync_Engine::closed_note( $closed, true ) . ' ' . AB_MCP_Sync_Engine::left_out_note( $closed ) ) : '';
+		$steps  = AB_MCP_Sync_Run::steps( (int) $run_id );
+		$copy   = is_array( $steps ) && in_array( 'copy', array_column( array_column( $steps, 'result' ), 'for' ), true );
+		$open   = is_array( $closed ) ? trim( AB_MCP_Sync_Engine::closed_note( $closed, true ) . ' ' . AB_MCP_Sync_Engine::left_out_note( $closed ) . ( $copy ? ' ' . AB_MCP_Sync_Out::stays_copy() : '' ) ) : '';
 		if ( $rests > 0 ) {
 			/* translators: 1: run number of the way back, 2: objects left as a rest. */
 			return sprintf( _n( 'The way back (run %1$d) is closed with findings: %2$d object the run made stays as a rest; remove it by hand in wp-admin where it should go. Its steps below say what was left and why.', 'The way back (run %1$d) is closed with findings: %2$d objects the run made stay as a rest; remove them by hand in wp-admin where they should go. Its steps below say what was left and why.', $rests, 'alphabridge-mcp' ), (int) $run_id, $rests ) . ( '' === $open ? '' : ' ' . $open );

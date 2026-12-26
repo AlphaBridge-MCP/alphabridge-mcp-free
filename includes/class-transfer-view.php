@@ -1806,7 +1806,7 @@ final class AB_MCP_Transfer_View {
 			return '';
 		}
 		$changed = (int) $undo['changed'] + (int) $undo['later'];
-		$partly  = (int) $undo['unread'] + (int) $undo['findings'] + ( $held && ! $open && ! $busy ? (int) $undo['pending'] : 0 );
+		$partly  = (int) $undo['unread'] + (int) $undo['findings'] + (int) ( $undo['used'] ?? 0 ) + ( $held && ! $open && ! $busy ? (int) $undo['pending'] : 0 );
 		$said    = array();
 		if ( $held && $open ) {
 			$said[] = __( 'Undo is on hold: another takeover is still open on this site. Go on with it or abort it under More settings → Takeover. Then click Undo again.', 'alphabridge-mcp' );
@@ -1831,6 +1831,9 @@ final class AB_MCP_Transfer_View {
 					: _n( '%d new image stays on the live site. Before you delete it under Media, check whether you still need it.', '%d new images stay on the live site. Before you delete them under Media, check whether you still need them.', (int) $undo['rest'], 'alphabridge-mcp' ),
 				(int) $undo['rest']
 			);
+		}
+		if ( (int) ( $undo['copy'] ?? 0 ) > 0 ) {
+			$said[] = AB_MCP_Sync_Out::stays_copy();
 		}
 		if ( $partly > 0 ) {
 			/* translators: %d: changes not undone in full. */
@@ -2528,6 +2531,9 @@ final class AB_MCP_Transfer_View {
 			if ( $said['rest'] > 0 ) {
 				$lines[] = self::rest_text( $said['rest'] );
 			}
+			if ( (int) ( $said['copy'] ?? 0 ) > 0 ) {
+				$lines[] = AB_MCP_Sync_Out::stays_copy();
+			}
 			if ( $said['stays'] > 0 ) {
 				/* translators: %d: how many. */
 				$lines[] = sprintf( _n( '%d new page or post stays on the live site. Before you delete it, check whether you still need it.', '%d new pages and posts stay on the live site. Before you delete them, check whether you still need them.', $said['stays'], 'alphabridge-mcp' ), $said['stays'] );
@@ -3088,6 +3094,9 @@ final class AB_MCP_Transfer_View {
 		} elseif ( array() !== $result['rest'] ) {
 			/* translators: %s: the objects that stay on the live site as a rest, by name, separated by commas. */
 			$lines[] = sprintf( __( 'New on the live site and still there: %s. Before you delete it, check whether you still need it.', 'alphabridge-mcp' ), implode( ', ', $result['rest'] ) );
+		}
+		if ( in_array( 'copy', (array) ( $result['left'] ?? array() ), true ) ) {
+			$lines[] = AB_MCP_Sync_Out::stays_copy();
 		}
 		if ( 'done' !== $result['state'] && empty( $result['own_rest'] ) ) {
 			$lines[] = __( 'To put it live again, click Put this state live above.', 'alphabridge-mcp' );
