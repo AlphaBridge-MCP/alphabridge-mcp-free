@@ -120,7 +120,7 @@ final class AB_MCP_Sync_Attachment_Writer {
 	/** @var array|null While asked_once() runs: what the copy said (said; null before it was asked), the images nothing here used (unused), and what names those to ask for together (made: made_in()). */
 	private static $once = null;
 
-	/** @var string[] What take_out() said last of a file it left, and what that waits for (stays_for()). */
+	/** @var array What take_out() said last of a file it left, what that waits for (stays_for()), and what uses it (stays_at()). */
 	private static $stays = array( '', '' );
 
 	/* ------------------------------------------------------------ prepare */
@@ -2729,11 +2729,11 @@ final class AB_MCP_Sync_Attachment_Writer {
 		if ( null === $comments || ( 'none' !== $use['state'] && array() === $use['places'] ) ) {
 			return $unread;
 		}
-		$needs = array_merge( array_map( static fn( array $at ): string => trim( $at['in'] . ' ' . $at['id'] ), $use['places'] ), (array) preg_filter( '/^/', 'comment ', array_map( 'strval', $comments ) ) );
+		$needs = array_merge( array_unique( array_map( static fn( array $at ): string => trim( $at['in'] . ' ' . $at['id'] ), $use['places'] ) ), (array) preg_filter( '/^/', 'comment ', array_map( 'strval', $comments ) ) );
 		if ( array() !== $needs ) {
 			/* translators: %s: what stays and needs it, as the tools name it, separated by commas (post 12, menu_item 5, term 3); at most ten. */
 			$why         = sprintf( __( 'Something that stays on this site still needs it (%s), so it is not taken out.', 'alphabridge-mcp' ), implode( ', ', array_slice( $needs, 0, 10 ) ) );
-			self::$stays = array( $why, array() === $comments ? 'used' : '' );
+			self::$stays = array( $why, array() === $comments ? 'used' : '', $use );
 			return $why;
 		}
 		if ( self::current( $id ) !== $now ) {
@@ -2768,6 +2768,18 @@ final class AB_MCP_Sync_Attachment_Writer {
 	 */
 	public static function stays_for( $said ) {
 		return $said === self::$stays[0] ? self::$stays[1] : '';
+	}
+
+	/**
+	 * What uses a file take_out() left, by what it said: state, used where it
+	 * is sure and unsure where it only may, and its places, both as
+	 * AB_MCP_Sync_Media_Use::uses() gives them; none where nothing does.
+	 *
+	 * @param string $said Why it stays.
+	 * @return array
+	 */
+	public static function stays_at( $said ) {
+		return $said === self::$stays[0] && 'used' === self::$stays[1] ? self::$stays[2] : array();
 	}
 
 	/**

@@ -284,6 +284,76 @@ final class PutLiveUndoImagesTest extends TestCase {
 		self::assertSame( 'publish', get_post_status( $page ) );
 	}
 
+	/** The lines of the page «Takeover» on the images an Undo left. */
+	private static function where(): array {
+		$doc = new \DOMDocument();
+		$doc->loadHTML( '<!doctype html><meta charset="utf-8"><body>' . \AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() ), LIBXML_NOERROR | LIBXML_NOWARNING );
+		return array_map( static fn( $node ): string => $node->textContent, iterator_to_array( ( new \DOMXPath( $doc ) )->query( '//p[starts-with(., "Still on the live site: ")]' ), false ) );
+	}
+
+	/**
+	 * Prüft: of an image of the click that stayed for what uses it, the page
+	 * «Takeover» says where, as the card promises: the page by its title, also
+	 * where a field of a plugin names the image, a widget with its
+	 * area, the logo and the icon of the site as WordPress calls them, the
+	 * theme where it is not active. Where nobody can say whether a number is
+	 * the image, it says that it may be used there, and what else to do; not
+	 * beside a use that is sure. With what used it in the trash the line is gone.
+	 * Sonst: at a72b5563 the page says nothing of the image.
+	 */
+	public function testThePageSaysWhereAnImageThatStayedIsUsed(): void {
+		self::put_live();
+		$id    = (int) current( self::library_a() );
+		$url   = (string) wp_get_attachment_url( $id );
+		$post  = static fn( string $title, string $text, array $meta = array() ): int => wp_insert_post( wp_slash( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => $title, 'post_content' => $text, 'meta_input' => $meta ) ) );
+		$page  = static fn( string $title, string $text, array $meta = array() ) => static function () use ( $post, $title, $text, $meta ): callable {
+			$made = $post( $title, $text, $meta );
+			return static fn() => wp_delete_post( $made, true );
+		};
+		$set   = static fn( array $options ) => static function () use ( $options ): callable {
+			$old = array_map( 'get_option', array_combine( array_keys( $options ), array_keys( $options ) ) );
+			array_walk( $options, static fn( $value, $name ) => update_option( $name, $value ) );
+			return static fn() => array_walk( $old, static fn( $value, $name ) => false === $value ? delete_option( $name ) : update_option( $name, $value ) );
+		};
+		$text  = static fn( string $title ): array => array( 'title' => $title, 'text' => '<img src="' . $url . '">', 'filter' => true, 'visual' => true );
+		$sure  = static fn( string $where ): string => 'Still on the live site: image “neues-bild”. It is still used here: ' . $where . '.';
+		$maybe = static fn( string $where ): string => 'Still on the live site: image “neues-bild”. It may still be used here: ' . $where . '. If you no longer need it, delete it under Media.';
+		$field = array( '_elementor_data' => (string) wp_json_encode( array( array( 'id' => 'a1', 'elType' => 'widget', 'widgetType' => 'image', 'settings' => array( 'image' => array( 'url' => '', 'id' => $id ) ), 'elements' => array() ) ) ) );
+		register_sidebar( array( 'id' => 'fuss', 'name' => 'Footer' ) );
+		$cases = array(
+			array( $page( 'Über uns', '<img src="' . $url . '">' ), $sure( 'page “Über uns”' ) ),
+			array( $set( array( 'widget_text' => array( 2 => $text( 'Kontakt' ), 3 => $text( 'Alt' ), '_multiwidget' => 1 ), 'sidebars_widgets' => array( 'wp_inactive_widgets' => array( 'text-3' ), 'fuss' => array( 'text-2' ), 'array_version' => 3 ) ) ), $sure( 'widget “Kontakt” in “Footer”, widget “Alt” in “Inactive Widgets”' ) ),
+			array( $set( array( 'site_icon' => $id ) ), $sure( 'setting “Site Icon”' ) ),
+			array( $set( array( 'theme_mods_' . get_option( 'stylesheet' ) => array( 'custom_logo' => $id, 'header_image' => $url ) ) ), $sure( 'setting “Logo”, setting “Header Image”' ) ),
+			array( $set( array( 'theme_mods_altes-theme' => array( 'custom_logo' => $id ) ) ), $sure( 'theme “altes-theme”' ) ),
+			// Without ACF here nobody says what its field holds.
+			array( $page( 'Team', 'Text.', array( 'bild' => (string) $id, '_bild' => 'field_bild' ) ), $maybe( 'page “Team”' ) ),
+			array( $page( 'Angebot', 'Text.', $field ), $sure( 'page “Angebot”' ) ),
+			array( $page( 'Zahlen', 'Text.', array( 'anzahl' => (string) $id ) ), $maybe( 'page “Zahlen”' ) ),
+			array( $set( array( 'acme_zahl' => (string) $id ) ), $maybe( 'setting “acme_zahl”' ) ),
+		);
+		try {
+			foreach ( $cases as list( $use, $line ) ) {
+				$out = $use();
+				self::copy( 'undone' );
+				self::assertSame( array( $line ), self::where() );
+				self::assertStringContainsString( self::USED, self::card(), $line );
+				$out();
+			}
+		} finally {
+			unregister_sidebar( 'fuss' );
+		}
+		$two = array( $post( 'Zahlen', 'Text.', array( 'anzahl' => (string) $id ) ), $post( 'Über uns', '<img src="' . $url . '">' ) );
+		self::copy( 'undone' );
+		self::assertSame( array( $sure( 'page “Über uns”' ) ), self::where(), 'What is sure alone.' );
+		wp_trash_post( $two[1] );
+		self::assertSame( array(), self::where(), 'In the trash it is no use of it.' );
+		wp_delete_post( $two[0], true );
+		self::copy( 'undone' );
+		self::assertSame( array( array(), array() ), array( self::where(), self::library_a() ) );
+		self::assertStringContainsString( self::WHOLE, self::card() );
+	}
+
 	/**
 	 * Prüft: a new page a person edited on the live site since the click stays
 	 * with «Undo», and its image with it, as the page shows it: the card says

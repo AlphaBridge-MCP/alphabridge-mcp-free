@@ -2530,8 +2530,9 @@ final class AB_MCP_Transfer_All {
 	 * print, moved); held and said (back_said()) of one that ended; and,
 	 * for the person whose chain it is and while none is open, preview,
 	 * what a click takes back now (back_of()), or ask where the page shows
-	 * its button without numbers (older()). Null for a chain without a
-	 * run.
+	 * its button without numbers (older()); uses, the new images a way back
+	 * of its runs left for what uses them (uses_of()). Null for a chain
+	 * without a run.
 	 *
 	 * @param array $chain   The chain, settled and ended.
 	 * @param bool  $mine    Whether it is the chain of the person who reads.
@@ -2551,9 +2552,27 @@ final class AB_MCP_Transfer_All {
 			'said'    => null === $back ? null : self::back_said( $back ),
 			'preview' => null,
 			'ask'     => false,
+			'uses'    => $mine && ! self::back_open( $back ) ? self::uses_of( self::ran( $chain ) ) : array(),
 		);
 		$out['ask']     = $mine && ! $out['open'] && ! $preview;
 		$out['preview'] = $mine && ! $out['open'] && $preview ? self::back_of( $chain ) : null;
+		return $out;
+	}
+
+	/**
+	 * What uses the new images the ways back of these runs left for that, by
+	 * their number here (AB_MCP_Transfer::result(), uses). Reads only.
+	 *
+	 * @param int[] $runs The runs.
+	 * @return array<int,array{state:string,places:array[]}>
+	 */
+	private static function uses_of( array $runs ) {
+		$out = array();
+		foreach ( $runs as $id ) {
+			$ways = AB_MCP_Sync_Run::reverts_of( $id );
+			$run  = is_array( $ways ) && array() !== $ways ? AB_MCP_Sync_Run::get( $id ) : null;
+			$out += is_array( $run ) ? (array) ( AB_MCP_Transfer::result( $run + array( 'kept' => true ) )['uses'] ?? array() ) : array();
+		}
 		return $out;
 	}
 

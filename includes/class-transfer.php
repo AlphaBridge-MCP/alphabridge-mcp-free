@@ -2572,7 +2572,9 @@ final class AB_MCP_Transfer {
 			'images'   => 0,
 			'files'    => 0,
 			'left'     => array(),
+			'uses'     => array(),
 		);
+		$used = self::uses( $run, $reverts );
 		$mine = $n > 0 ? (int) $n : $piece;
 		$went = false;
 		$undo = false;
@@ -2604,6 +2606,9 @@ final class AB_MCP_Transfer {
 			}
 			$live = (int) ( $step['result']['live_ref'] ?? AB_MCP_Transfer_Held::draft( $step ) );
 			$name = self::named( $object, $step, $live );
+			if ( isset( $used[ (int) $step['seq'] ] ) ) {
+				$out['uses'][ $live ] = $used[ (int) $step['seq'] ];
+			}
 			if ( ! in_array( $as, array( 'back', 'rest' ), true ) ) {
 				$keep( self::one_key( null, (int) ( $step['pair_id'] ?? 0 ), 'run:' . (int) $run['run_id'] . ':' . $name ), (int) $step['seq'] );
 			}
@@ -2735,6 +2740,25 @@ final class AB_MCP_Transfer {
 			}
 		}
 		return $why;
+	}
+
+	/**
+	 * What uses the new images of a run its way back left for that, by the
+	 * seq of their steps (result_of()), as the last way back that met each
+	 * noted it (AB_MCP_Sync_Attachment_Writer::stays_at()).
+	 *
+	 * @param array   $run     The run.
+	 * @param array[] $reverts The steps of its ways back, the oldest first.
+	 * @return array<int,array{state:string,places:array[]}>
+	 */
+	private static function uses( array $run, array $reverts ) {
+		$out = array();
+		foreach ( $reverts as $step ) {
+			if ( 'revert' === ( $step['op'] ?? null ) && isset( $step['parts']['forward_seq'] ) && 'planned' !== ( $step['state'] ?? null ) && (int) ( $step['parts']['forward_run'] ?? $run['run_id'] ) === (int) $run['run_id'] ) {
+				$out[ (int) $step['parts']['forward_seq'] ] = is_array( $step['result']['uses'] ?? null ) ? $step['result']['uses'] : null;
+			}
+		}
+		return array_filter( $out );
 	}
 
 	/**

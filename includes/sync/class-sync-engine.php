@@ -4447,7 +4447,7 @@ final class AB_MCP_Sync_Engine {
 			// As its step left it, and only its use here holds it: open until nothing uses it.
 			$for = self::stays_for( $step, $object, $live_id, $made_by, $out );
 			self::shared_first( $run_id, $seq, $took, $live_id, $made_by, $ctx['source'] );
-			return self::fail_step( $run_id, $seq, 'begun', in_array( $for, array( 'copy', 'plugin' ), true ) ? $out : $out . ' ' . AB_MCP_Sync_Out::stays_used(), null, true, null, $for );
+			return self::fail_step( $run_id, $seq, 'begun', in_array( $for, array( 'copy', 'plugin' ), true ) ? $out : $out . ' ' . AB_MCP_Sync_Out::stays_used(), null, true, null, $for, 'used' === $for && self::seam( $made_by, 'stays_at' ) ? $made_by::stays_at( $out ) : array() );
 		}
 		$unclear = is_array( $out ) && isset( $out['unclear'] );
 		$state   = $unclear ? 'unclear' : 'done';
@@ -5845,14 +5845,16 @@ final class AB_MCP_Sync_Engine {
 	 * @param string     $for     Of one marked again, what it waits for
 	 *                            (stays_for()), '' for nothing a person is
 	 *                            told by its name.
+	 * @param array      $uses    Of one that waits for its uses, what uses it
+	 *                            (AB_MCP_Sync_Attachment_Writer::stays_at()).
 	 * @return array|WP_Error
 	 */
-	private static function fail_step( $run_id, $seq, $from, $message, $journal = null, $again = false, $left = null, $for = '' ) {
+	private static function fail_step( $run_id, $seq, $from, $message, $journal = null, $again = false, $left = null, $for = '', array $uses = array() ) {
 		/* translators: %s: why, one or more whole sentences. */
 		$why = sprintf( __( 'Not written: %s', 'alphabridge-mcp' ), $message );
 		$set = array(
 			'state'  => 'failed',
-			'result' => array( 'message' => AB_MCP_Sync_Post_Writer::stored( $why ) ) + ( $again ? array( 'again' => true ) : array() ) + ( '' === $for ? array() : array( 'for' => $for ) ) + ( null === $left ? array() : array( 'left' => $left ) ),
+			'result' => array( 'message' => AB_MCP_Sync_Post_Writer::stored( $why ) ) + ( $again ? array( 'again' => true ) : array() ) + ( '' === $for ? array() : array( 'for' => $for ) ) + ( array() === $uses ? array() : array( 'uses' => $uses ) ) + ( null === $left ? array() : array( 'left' => $left ) ),
 		);
 		if ( null !== $journal ) {
 			$set['parts'] = $journal;

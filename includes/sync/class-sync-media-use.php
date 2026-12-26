@@ -448,8 +448,7 @@ final class AB_MCP_Sync_Media_Use {
 			if ( ! $this->hit( array( $raw ) ) || AB_MCP_Sync_Exclusions::option( $name ) ) {
 				continue;
 			}
-			$place = self::place( 'option', $name, '' );
-			$this->by_name( $raw, $place );
+			$place  = self::place( 'option', $name, '' );
 			$schema = AB_MCP_Sync_Option_Schema::CORE[ $name ] ?? null;
 			$is     = AB_MCP_Sync_Kinds::option( $name );
 			if ( null !== $schema ) {
@@ -463,6 +462,8 @@ final class AB_MCP_Sync_Media_Use {
 			} elseif ( 'option' === $is['kind'] && ! in_array( $name, self::PLAIN_OPTIONS, true ) ) {
 				$this->value( $raw, $place, 0, in_array( $name, self::IMAGE_OPTIONS, true ) );
 			}
+			// Last: a widget or a setting that names it is noted by itself (add()).
+			$this->by_name( $raw, $place );
 		}
 	}
 
@@ -484,6 +485,7 @@ final class AB_MCP_Sync_Media_Use {
 				continue; // _multiwidget.
 			}
 			$at = array( 'at' => $base . '-' . $n ) + $place;
+			$this->by_name( serialize( $settings ), $at ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- the settings as the row stores them.
 			if ( ! in_array( $base, AB_MCP_Sync_Refs::CORE_WIDGETS, true ) ) {
 				$this->walk( $settings, $at, 0, false );
 				continue;
@@ -511,6 +513,7 @@ final class AB_MCP_Sync_Media_Use {
 		$is_image = static fn( $path ) => AB_MCP_Sync_Refs::theme_image( $name, $path );
 		foreach ( is_array( $read['value'] ) ? $read['value'] : array( '' => $read['value'] ) as $key => $value ) {
 			if ( ! in_array( (string) $key, self::PLAIN_THEME, true ) && ! AB_MCP_Sync_Kinds::theme_never( $key ) ) {
+				$this->by_name( (string) maybe_serialize( $value ), array( 'at' => (string) $key ) + $place );
 				$this->walk( $value, array( 'at' => (string) $key ) + $place, 0, $is_image, (string) $key );
 			}
 		}
@@ -828,8 +831,9 @@ final class AB_MCP_Sync_Media_Use {
 	}
 
 	/**
-	 * Note a place, once for each object; never one in the rows of the image
-	 * itself.
+	 * Note a place, once for each object, in an option once for each widget or
+	 * setting it holds, and the option itself only where none of them is
+	 * noted; never one in the rows of the image itself.
 	 *
 	 * @param bool  $sure  Whether it uses the image.
 	 * @param int   $id    Image.
@@ -840,6 +844,13 @@ final class AB_MCP_Sync_Media_Use {
 			return;
 		}
 		$object = $place['in'] . ':' . $place['id'];
+		if ( 'option' === $place['in'] ) {
+			$parts = array_filter( array_keys( ( $sure ? $this->sure : $this->doubt )[ $id ] ?? array() ), static fn( $known ) => 0 === strpos( $known, $object . ':' ) );
+			if ( '' === $place['at'] && array() !== $parts ) {
+				return;
+			}
+			$object .= '' === $place['at'] ? '' : ':' . $place['at'];
+		}
 		if ( $sure && count( $this->sure[ $id ] ?? array() ) < self::PLACES ) {
 			$this->sure[ $id ][ $object ] = $this->sure[ $id ][ $object ] ?? $place;
 		} elseif ( ! $sure && count( $this->doubt[ $id ] ?? array() ) < self::PLACES ) {

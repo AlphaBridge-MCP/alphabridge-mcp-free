@@ -190,12 +190,18 @@ final class AB_MCP_Transfer_View {
 
 	/**
 	 * The names WordPress gives the settings of EVERYDAY and FIELDS
-	 * (AB_MCP_Sync_Option_Schema) on its own pages, in its own words
+	 * (AB_MCP_Sync_Option_Schema), and those of a theme that name an image
+	 * (use_word()), on its own pages, in its own words
 	 * (translated by WordPress, option_word()); one without a word here stands
 	 * by its option.
 	 */
 	const OPTION_WORDS = array(
 		'site_icon'                    => 'Site Icon',
+		'site_logo'                    => 'Logo',
+		'custom_logo'                  => 'Logo',
+		'header_image'                 => 'Header Image',
+		'header_image_data'            => 'Header Image',
+		'background_image'             => 'Background Image',
 		'date_format'                  => 'Date Format',
 		'time_format'                  => 'Time Format',
 		'start_of_week'                => 'Week Starts On',
@@ -2593,8 +2599,105 @@ final class AB_MCP_Transfer_View {
 		foreach ( $lines as $line ) {
 			$html .= '<p class="ab-note">' . esc_html( $line ) . '</p>';
 		}
-		return $html . $form;
+		return $html . $form . self::uses_html( (array) ( $back['uses'] ?? array() ) );
 	}
+
+	/**
+	 * The new images an Undo left on the live site for what uses them, a line
+	 * each: where it is used, by name (use_word()); where nothing is sure of
+	 * that, where it may be, and what else to do. None for an image that is
+	 * gone, nor where all that used it is.
+	 *
+	 * @param array<int,array{state:string,places:array[]}> $uses By the number of the image.
+	 * @return string HTML, escaped.
+	 */
+	private static function uses_html( array $uses ) {
+		$html = '';
+		foreach ( $uses as $id => $use ) {
+			$places = array_unique( array_filter( array_map( array( self::class, 'use_word' ), (array) $use['places'] ) ) );
+			if ( array() === $places || ! get_post( (int) $id ) instanceof WP_Post ) {
+				continue;
+			}
+			$image = self::object_word(
+				array(
+					'kind'     => 'attachment',
+					'live_ref' => (string) $id,
+				)
+			);
+			$html .= '<p class="ab-note">' . esc_html(
+				sprintf(
+					'used' === $use['state']
+						/* translators: 1: a new image, by kind and name, e.g. image “team.jpg”, 2: what uses it, by kind and name, separated by commas, e.g. page “About us”, setting “Site Icon”. */
+						? __( 'Still on the live site: %1$s. It is still used here: %2$s.', 'alphabridge-mcp' )
+						/* translators: 1: a new image, by kind and name, e.g. image “team.jpg”, 2: what may use it, by kind and name, separated by commas, e.g. page “About us”. */
+						: __( 'Still on the live site: %1$s. It may still be used here: %2$s. If you no longer need it, delete it under Media.', 'alphabridge-mcp' ),
+					$image,
+					implode( ', ', $places )
+				)
+			) . '</p>';
+		}
+		return $html;
+	}
+
+	/**
+	 * A place that uses an image (AB_MCP_Sync_Media_Use::uses()) as a person
+	 * knows it: the page, post, menu item or category by its title, whatever
+	 * field of it names the image; a widget with its area; a setting as
+	 * WordPress calls it, of a theme not active the theme; else the name of the
+	 * option or of the table. '' for one that is gone or in the trash.
+	 *
+	 * @param array{in:string,id:int|string,at:string} $place The place.
+	 * @return string Plain text.
+	 */
+	private static function use_word( array $place ) {
+		$in  = (string) $place['in'];
+		$id  = (string) $place['id'];
+		$at  = (string) $place['at'];
+		$one = array(
+			'kind'    => $in,
+			'subtype' => '',
+			'live'    => $id,
+			'ref'     => $id,
+			'name'    => '',
+		);
+		if ( 'post' === $in ) {
+			$one['subtype'] = 'trash' === get_post_status( (int) $id ) ? '' : (string) get_post_type( (int) $id );
+			$one['kind']    = array(
+				'attachment'    => 'attachment',
+				'nav_menu_item' => 'menu_item',
+			)[ $one['subtype'] ] ?? 'post';
+		} elseif ( 'term' === $in ) {
+			$term           = get_term( (int) $id );
+			$one['subtype'] = $term instanceof WP_Term ? $term->taxonomy : '';
+			$one['kind']    = 'nav_menu' === $one['subtype'] ? 'menu' : 'term';
+		} elseif ( 'user' === $in ) {
+			$user = get_userdata( (int) $id );
+			// phpcs:ignore WordPress.WP.I18n -- a text of WordPress itself, in its own text domain.
+			return $user ? sprintf( _x( '%1$s “%2$s”', 'a change on the copy', 'alphabridge-mcp' ), translate( 'User', 'default' ), $user->display_name ) : '';
+		} elseif ( 'option' !== $in ) {
+			return $in;
+		} elseif ( 0 === strpos( $id, 'widget_' ) && 0 === strpos( $at, substr( $id, 7 ) . '-' ) ) {
+			$areas = array_filter( array_intersect_key( (array) get_option( 'sidebars_widgets' ), (array) $GLOBALS['wp_registered_sidebars'] ), static fn( $ids ): bool => in_array( $at, (array) $ids, true ) );
+			$one   = array(
+				'kind'    => 'widget',
+				'ref'     => $at,
+				// phpcs:ignore WordPress.WP.I18n -- a text of WordPress itself, in its own text domain.
+				'subtype' => (string) ( array_key_first( $areas ) ?? translate( 'Inactive Widgets', 'default' ) ),
+			) + $one;
+		} elseif ( 0 === strpos( $id, 'theme_mods_' ) ) {
+			$here = 'theme_mods_' . get_option( 'stylesheet' ) === $id;
+			$one  = array(
+				'kind' => $here ? 'option' : 'theme',
+				'ref'  => ! $here ? substr( $id, 11 ) : ( '' === $at ? $id : $at ),
+			) + $one;
+		}
+		if ( '' === $one['subtype'] && in_array( $in, array( 'post', 'term' ), true ) ) {
+			return '';
+		}
+		$word = self::change_word( $one );
+		return '' !== $word ? $word : $one['subtype'] . ' ' . $id;
+	}
+
 
 	/**
 	 * The form of «Undo all» and of going on with it: the nonce bound
