@@ -4447,7 +4447,7 @@ final class AB_MCP_Sync_Engine {
 			// As its step left it, and only its use here holds it: open until nothing uses it.
 			$for = self::stays_for( $step, $object, $live_id, $made_by, $out );
 			self::shared_first( $run_id, $seq, $took, $live_id, $made_by, $ctx['source'] );
-			return self::fail_step( $run_id, $seq, 'begun', in_array( $for, array( 'copy', 'plugin' ), true ) ? $out : $out . ' ' . AB_MCP_Sync_Out::stays_used(), null, true, null, $for, 'used' === $for && self::seam( $made_by, 'stays_at' ) ? $made_by::stays_at( $out ) : array() );
+			return self::fail_step( $run_id, $seq, 'begun', in_array( $for, array( 'copy', 'plugin' ), true ) ? $out : $out . ' ' . AB_MCP_Sync_Out::stays_used(), null, true, null, $for, self::stays_at( $for, $made_by, $out ) );
 		}
 		$unclear = is_array( $out ) && isset( $out['unclear'] );
 		$state   = $unclear ? 'unclear' : 'done';
@@ -4567,6 +4567,20 @@ final class AB_MCP_Sync_Engine {
 		$sub  = $w::subtype_of( $object );
 		$held = AB_MCP_Sync_Out::structure( $kind, $sub ) ? AB_MCP_Sync_Out::holds( $kind, $sub, (int) $live_id ) : null;
 		return in_array( $held['key'] ?? '', array( 'unread', 'right', 'default', 'language' ), true ) ? '' : 'used';
+	}
+
+	/**
+	 * What uses a new object that is still here for that (stays_for()), where
+	 * the writer of its kind says it (AB_MCP_Sync_Attachment_Writer::
+	 * stays_at()).
+	 *
+	 * @param string $for  What it waits for (stays_for()).
+	 * @param string $w    The writer of its kind.
+	 * @param string $said Why it stays, as out_of() answered.
+	 * @return array
+	 */
+	private static function stays_at( $for, $w, $said ) {
+		return 'used' === $for && self::seam( $w, 'stays_at' ) ? $w::stays_at( $said ) : array();
 	}
 
 	/**

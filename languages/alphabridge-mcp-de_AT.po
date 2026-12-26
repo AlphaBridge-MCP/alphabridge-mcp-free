@@ -13103,7 +13103,7 @@ msgid "Still on the live site: %1$s. It may still be used here: %2$s. If you no 
 msgstr "Noch auf der Live-Website: %1$s. Vielleicht wird es noch hier verwendet: %2$s. Brauchst du es nicht mehr, lösche es unter „Medien“."
 
 msgid "The new images stay on the live site, because its staging copy no longer has them or could not be reached. They may be the only copies left. If you no longer need them, delete them under Media."
-msgstr "Die neuen Bilder bleiben auf der Live-Website, weil ihre Staging-Kopie sie nicht mehr hat oder nicht erreichbar war. Sie sind vielleicht die einzigen Exemplare. Brauchst du sie nicht mehr, lösche sie unter „Medien“."
+msgstr "Die neuen Bilder bleiben auf der Live-Website, weil ihre Staging-Kopie sie nicht mehr hat oder nicht erreichbar war. Vielleicht sind es die einzigen Exemplare. Brauchst du sie nicht mehr, lösche sie unter „Medien“."
 
 #, php-format
 msgid "%d change could not be fully undone. More settings → Takeover shows which one and what to do."

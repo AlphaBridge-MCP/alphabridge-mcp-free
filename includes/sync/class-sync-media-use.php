@@ -513,7 +513,7 @@ final class AB_MCP_Sync_Media_Use {
 		$is_image = static fn( $path ) => AB_MCP_Sync_Refs::theme_image( $name, $path );
 		foreach ( is_array( $read['value'] ) ? $read['value'] : array( '' => $read['value'] ) as $key => $value ) {
 			if ( ! in_array( (string) $key, self::PLAIN_THEME, true ) && ! AB_MCP_Sync_Kinds::theme_never( $key ) ) {
-				$this->by_name( (string) maybe_serialize( $value ), array( 'at' => (string) $key ) + $place );
+				$this->by_name( is_string( $value ) ? $value : serialize( $value ), array( 'at' => (string) $key ) + $place ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- the setting as the row stores it.
 				$this->walk( $value, array( 'at' => (string) $key ) + $place, 0, $is_image, (string) $key );
 			}
 		}
