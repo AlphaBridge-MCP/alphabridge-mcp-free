@@ -587,6 +587,28 @@ je mit dem Grund, warum sie kein Gebrauchsfall ist:
   ein Ordnername mit Zugangsdaten legt kein Plugin an, und mit der
   Umgebung des Berichts gilt der Schutz auch dann.
 
+## Einträge, die auf ihrer Website bleiben (Zweig «Uploads»)
+
+Ein Eintrag der Mediathek gehört nicht zur Übernahme, wenn seine Hauptdatei
+in einem Ordner für Anhänge und Sicherungen (`AB_MCP_Sync_Env::UPLOAD_PRIVATE`)
+oder in einem geschützten Ordner liegt (`protected_folder()`; nie uploads
+selbst, ein Jahres- oder ein Monatsordner) oder ein Meta-Feld sagt, dass
+jemand ihn eingesandt hat (`PRIVATE_META`). Er steht in keiner Rückfrage,
+Liste, Zahl und in keinem Protokoll (`AB_MCP_Sync_Media::left_to_its_site()`,
+`leave()`), sein Paar wird nicht verglichen, und seine Dateien gelten weiter
+als belegt. Die Art der Datei wird nicht gefragt: Ein PDF, das die Person
+selbst hochlud, geht mit.
+
+- Legt ein Formular die Anhänge ohne Merkmal in den Jahresordner (Everest
+  Forms mit «Store file in WordPress Media Library»), ist der Eintrag von
+  einem Bild der Person nicht zu unterscheiden: Er geht mit und steht mit
+  seinem Namen in der Rückfrage. Weg für die Person: den Eintrag auf der
+  Kopie vor dem Klick löschen. Was auf Live gelöscht ist, kommt nicht
+  zurück (Ausgangsstand der Kopie).
+- Ist der Eintrag eines Paars auf Live gelöscht und auf der Kopie einer, der
+  dort bleibt, sieht der Bericht auf beiden Seiten keinen: Er nennt das Paar
+  «auf beiden Seiten gelöscht», ohne Namen, und tut nichts.
+
 ## Nicht als Mutation geführt
 
 - Die Texte der Meldungen; die Sperre `attachment:file_too_large` (ein
