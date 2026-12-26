@@ -2226,8 +2226,9 @@ final class AB_MCP_Sync_Pickup {
 	 * @param string[]    $refs    Attachments of the copy, at most AB_MCP_Sync_Order::MAX_REFS.
 	 * @param object|null $fetcher See begin().
 	 * @return array<string,array[]>|null By ref: path, sha256 and size of each
-	 *                                    file. None for one that is not there
-	 *                                    or whose list does not read whole;
+	 *                                    file. None for one that is not there,
+	 *                                    lies in the trash there, or whose list
+	 *                                    does not read whole;
 	 *                                    null where the copy gave no answer.
 	 */
 	public static function files_there( array $refs, $fetcher = null ) {
@@ -2251,7 +2252,8 @@ final class AB_MCP_Sync_Pickup {
 		}
 		$out = array();
 		foreach ( $lines as $line ) {
-			if ( 'attachment' === ( $line['kind'] ?? null ) && in_array( $line['ref'] ?? null, $refs, true ) && is_array( $line['form']['files'] ?? null ) ) {
+			// In the trash of the media library there (MEDIA_TRASH) it is about to go, as WordPress empties that by itself.
+			if ( 'attachment' === ( $line['kind'] ?? null ) && in_array( $line['ref'] ?? null, $refs, true ) && is_array( $line['form']['files'] ?? null ) && is_string( $line['form']['row']['post_status'] ?? null ) && 'trash' !== $line['form']['row']['post_status'] ) {
 				$out[ $line['ref'] ] = $line['form']['files'];
 			}
 		}

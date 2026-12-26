@@ -798,4 +798,32 @@ final class PutLiveUndoImagesTest extends TestCase {
 		self::assertSame( array( 'eins' ), array_map( static fn( string $file ): string => basename( $file, '.jpg' ), array_keys( self::library_a() ) ), self::card() );
 		self::assertStringContainsString( self::COPY_GONE, self::card() );
 	}
+
+	/**
+	 * Prüft: an image that lies in the trash of the media library of the copy
+	 * (MEDIA_TRASH) is as good as deleted there, as WordPress empties the trash
+	 * by itself: it stays on the live site, and the card says why. Restored on
+	 * the copy, «Undo» takes it out.
+	 * Sonst: red at K4, the image leaves the live site while the copy is about
+	 * to delete the last one.
+	 */
+	public function testAnImageInTheTrashOfTheCopyStays(): void {
+		self::copy( 'a_copy' );
+		$there = self::a_page_with_its_image( 'neu', 'neues-bild.jpg' )[0];
+		self::assertSame( self::LIVE, self::copy( 'first_click' ) );
+		$library = self::library_a();
+		self::assertCount( 1, $library );
+		$laid = self::files_a();
+		self::assertTrue( self::b( array( array( 'op' => 'trash_post', 'post' => $there, 'as' => 'trash' ) ) )['trash'] );
+
+		self::undone_with( static fn() => null, 'In the trash' );
+		self::assertSame( array( $library, $laid ), array( self::library_a(), self::files_a() ), self::card() );
+		self::assertSame( array( 'trash' ), array_values( self::pages_a( 'Neu' ) ) );
+		self::assertStringContainsString( self::COPY_GONE, self::card() );
+
+		self::b( array( array( 'op' => 'update_post', 'args' => array( 'ID' => $there, 'post_status' => 'inherit' ) ) ) );
+		self::undone_with( static fn() => null, 'Restored' );
+		self::assertSame( array(), self::library_a(), self::card() );
+		self::assertStringContainsString( self::WHOLE, self::card() );
+	}
 }
