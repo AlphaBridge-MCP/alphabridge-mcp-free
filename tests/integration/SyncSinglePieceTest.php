@@ -419,7 +419,7 @@ final class SyncSinglePieceTest extends TestCase {
 		self::assertArrayHasKey( '2026/10/herbst.jpg', self::uploads_of( 'a' ) );
 		self::assertSame( 'active', AB_MCP_Sync_Pairs::find_staging( $source, 'attachment', (string) $b['image'] )['state'] ?? null );
 		self::assertCount( 1, array_filter( AB_MCP_Sync_Run::steps( $back ), static fn( $s ) => 'revert' === $s['op'] && 'copy' === ( $s['result']['for'] ?? '' ) && true === ( $s['result']['again'] ?? null ) ), 'The step of the image stays open.' );
-		self::assertStringContainsString( 'The new images stay on the live site, because its staging copy is no longer there or could not be reached.', $said );
+		self::assertStringContainsString( 'The new images stay on the live site, because its staging copy no longer has them or could not be reached.', $said );
 		self::assertNotFalse( wp_untrash_post( $post ) );
 		self::assertNotSame( 'trash', get_post_status( $post ), 'Restorable from the trash.' );
 	}

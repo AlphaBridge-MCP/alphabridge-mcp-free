@@ -604,7 +604,7 @@ final class SyncPieceEntranceTest extends TestCase {
 		$source = (string) AB_MCP_Sync_Anchor::active()['source_id'];
 		self::assertNull( AB_MCP_Sync_Pairs::find_staging( $source, 'post', (string) $b['post'] ), 'The pair of the post is gone.' );
 		self::assertSame( 'active', AB_MCP_Sync_Pairs::find_staging( $source, 'attachment', (string) $b['image'] )['state'] ?? null );
-		self::assertStringContainsString( 'The new images stay on the live site, because its staging copy is no longer there or could not be reached.', $back );
+		self::assertStringContainsString( 'The new images stay on the live site, because its staging copy no longer has them or could not be reached.', $back );
 	}
 
 	/**
