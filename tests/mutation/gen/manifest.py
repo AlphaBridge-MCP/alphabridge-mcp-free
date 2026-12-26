@@ -120,7 +120,7 @@ for vcs in ('.git', '.svn', '.hg'):
     e('z2-vcs-self' + vcs.replace('.', '-'), 'Z2 unit(): the folder of the unit itself named ' + vcs + ' locks it (A1)', FM,
       VCS_SELF, VCS_SELF.replace('in_array( basename( (string) $name ), self::VCS, true )', "in_array( basename( (string) $name ), array_diff( self::VCS, array( '" + vcs + "' ) ), true )"), 'man', 'testTheFolderOfTheUnitItselfOfVersionControlLocksIt')
 e('z2-vcs-nested', 'Z2 upload_pick(): a folder of version control below the uploads is a unit, which unit() locks (A1; since Z8b limit 12 the uploads have their own pick)', EN,
-  "\t\t\treturn in_array( $name, AB_MCP_Sync_File_Manifest::VCS, true ) ? 'unit' : 'into';\n\t\t}\n\t\treturn isset( $attached[ $path ] )", "\t\t\treturn 'into';\n\t\t}\n\t\treturn isset( $attached[ $path ] )", 'it', 'testTheRowsOfTheSeriesThatFailOrChangeWhileReadAreNeverComparedHalf')
+  "\t\t\treturn in_array( $name, AB_MCP_Sync_File_Manifest::VCS, true ) ? 'unit' : ( self::protected_folder( $path, $full ) ? 'protected' : 'into' );\n\t\t}\n\t\treturn isset( $attached[ $path ] )", "\t\t\treturn 'into';\n\t\t}\n\t\treturn isset( $attached[ $path ] )", 'it', 'testTheRowsOfTheSeriesThatFailOrChangeWhileReadAreNeverComparedHalf')
 e('z2-theme-root', 'Z2 unit(): a theme only from the folder of the themes, else code:theme_root and not read (Codex round 1, B1)', FM,
   "\t\t\tif ( 'theme' === $kind && ( null === self::theme_root() || rtrim( (string) $base, '/' ) !== rtrim( (string) self::theme_root(), '/' ) ) ) {", "\t\t\tif ( false ) {", 'man', 'testAThemeIsReadOnlyFromTheFolderOfTheThemes')
 e('z2-theme-root-kind', 'Z2 theme_roots(): the themes of a further root go through unit() as themes (B1)', EN,
@@ -151,7 +151,7 @@ e('unit-pairs', 'compare(): a unit with its pair', EN,
 e('unit-entries-whole', 'entries_of(): the paths only where every file of a side is at hand', EN,
   "\t\t\t$out[ $unit ] = null !== $files && is_array( $line ) && ! isset( $line['held'] ) && count( $files ) === (int) $line['files'] ? $files : null;", "\t\t\t$out[ $unit ] = null !== $files && is_array( $line ) && ! isset( $line['held'] ) ? $files : null;", 'env', 'testThePathsOfAUnitWhoseFilesDifferAreShownNeverByMtime')
 e('unit-first-time', 'read(): the first unit of a call has time of its own (every call moves on)', EN,
-  "\t\t\t$read = self::read_unit( $kind, $dir, $name, $flag, $side, $alone ? max( (float) $deadline, self::now() + $least ) : $deadline, $alone );", "\t\t\t$read = self::read_unit( $kind, $dir, $name, $flag, $side, $deadline, $alone );", 'itenv', 'testTheUploadsAreCountedOverPartsOutsideTheFileListsOfAttachments')
+  "\t\t\t$until = $alone ? max( (float) $deadline, self::now() + $least ) : $deadline;", "\t\t\t$until = $deadline;", 'itenv', 'testTheUploadsAreCountedOverPartsOutsideTheFileListsOfAttachments')
 e('unit-plugin-no-version', 'candidates(): a plugin of one file without a version is a unit (Codex round 1, B2)', EN,
   "( 'plugin' === $kind && array_key_exists( $name, $ctx['mains'] ) )", "( 'plugin' === $kind && isset( $ctx['mains'][ $name ] ) )", 'it', 'testAReportBetweenTwoUsualSitesShowsCodeAsEqualOrDifferent')
 e('unit-one-side-lock', 'unit_item(): on one side only, a lock of that side first (Codex round 1, B3)', DE,
