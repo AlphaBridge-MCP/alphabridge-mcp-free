@@ -611,6 +611,12 @@ wird nicht gefragt: Ein PDF, das die Person selbst hochlud, geht mit.
   Inventars, das nur AlphaBridge auf Live liest; seine Datei holt der Klick
   nicht. Wer sie auf der Kopie mit der Nummer des Eintrags ausdrücklich
   verlangt (`wp_site_export` mit purpose media), bekommt sie.
+- Ob nur die Kopie einen Ordner schützt, sagen Live die Zeilen der Umgebung
+  und das Feld `guards` des Inventars. Entsteht ein Bericht ohne Umgebung
+  (eine Reihe, die länger ist, als ein Bericht nimmt; ein Bericht über die
+  Werkzeuge ohne ihre Pakete), kennt er einen Ordner nicht, den nur eine
+  `index.html` der Kopie schützt: Ein Eintrag darin gilt dann als
+  gewöhnlicher.
 - Legt ein Formular die Anhänge ohne Merkmal in den Jahresordner (Everest
   Forms mit «Store file in WordPress Media Library»), ist der Eintrag von
   einem Bild der Person nicht zu unterscheiden: Er geht mit und steht mit
