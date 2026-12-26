@@ -1877,7 +1877,8 @@ final class AB_MCP_Transfer_All {
 	 * does not read now: what stayed of it is not known, so the Undo is not
 	 * said as whole (sentence 14); used and copy, what its step left open and
 	 * why (AB_MCP_Transfer::WAITS): this site uses it now, or it is a new image
-	 * whose staging copy did not say it has it.
+	 * whose staging copy did not say it has it, this too only where all else
+	 * went back, as rest.
 	 * A run of the code (its units under code.units, objects empty) counts
 	 * each unit by its name as an object (AB_MCP_Transfer::result_of(), by
 	 * its steps that write on this site): a plugin its way back left out (a
@@ -1940,9 +1941,11 @@ final class AB_MCP_Transfer_All {
 			$out['unread']   += '' !== $is && null === $result ? 1 : 0;
 			$out['findings'] += $other + ( 'findings' === $is && null !== $result && 0 === $own ? 1 : 0 );
 		}
-		if ( $out['rest'] > 0 && ! self::all_else_back( (array) ( $back['ids'] ?? array_column( (array) ( $back['runs'] ?? array() ), 'run' ) ) ) ) {
+		if ( $out['rest'] + count( array_keys( $left, 'copy', true ) ) > 0 && ! self::all_else_back( (array) ( $back['ids'] ?? array_column( (array) ( $back['runs'] ?? array() ), 'run' ) ) ) ) {
 			$out['findings'] += $out['rest'];
 			$out['rest']      = 0;
+			// Their sentence leads to deleting them as well (AB_MCP_Sync_Out::stays_copy()).
+			$left = array_map( static fn( $why ) => 'copy' === $why ? 'failed' : $why, $left );
 		}
 		$later            = $back['later'] ?? 0;
 		$out['changed']   = count( array_keys( $left, 'changed', true ) );
@@ -1973,7 +1976,7 @@ final class AB_MCP_Transfer_All {
 		foreach ( $ids as $id ) {
 			$result = self::undo_result( (int) $id, array() );
 			$backs  = null === $result ? null : AB_MCP_Sync_Run::reverts_of( (int) $id );
-			if ( ! is_array( $backs ) || count( (array) $result['left'] ) + count( (array) $result['rest'] ) > (int) $result['images'] ) {
+			if ( ! is_array( $backs ) || count( array_diff( (array) $result['left'], array( 'copy' ) ) ) + count( (array) $result['rest'] ) > (int) $result['images'] ) {
 				return false;
 			}
 			foreach ( array_merge( array( array( 'run_id' => $id ) ), $backs ) as $i => $way ) {
@@ -2495,7 +2498,8 @@ final class AB_MCP_Transfer_All {
 	 * back ended; of, its runs; stays, the other rests, new pages and posts
 	 * that stay (changed on the live site since), never said as images
 	 * (Beh-A A3); copy, new images that stay as their staging copy did
-	 * not say it has them: a run with nothing else left counts as neither whole nor part.
+	 * not say it has them: a run with nothing else left counts as neither whole
+	 * nor part, nor does one with only an image left for what uses it.
 	 *
 	 * @param array $back The way back of a chain.
 	 * @return array{whole:int,part:int,rest:int,not:int,done:int,of:int,stays:int,copy:int}
@@ -2520,7 +2524,9 @@ final class AB_MCP_Transfer_All {
 			$left          = (array) ( $result['left'] ?? array() );
 			$copy          = count( array_keys( $left, 'copy', true ) );
 			$out['copy']  += $copy;
-			$out['part']  += 'partly' === $result['state'] && ( 0 === $copy || count( $left ) > $copy ) ? 1 : 0;
+			// Beside those, an image left for what uses it has its own line as well (uses_of()).
+			$own           = $copy + count( (array) ( $result['uses'] ?? array() ) );
+			$out['part']  += 'partly' === $result['state'] && ( 0 === $own || count( $left ) > $own ) ? 1 : 0;
 			$out['not']   += in_array( $result['state'], array( 'back', 'partly' ), true ) ? 0 : 1;
 			$images        = (int) ( $result['images'] ?? 0 );
 			$out['rest']  += $images;

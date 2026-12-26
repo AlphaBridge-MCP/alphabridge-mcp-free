@@ -376,6 +376,7 @@ final class PutLiveNewPostTest extends TestCase {
 		self::put( 'undo_all', $print );
 		$card = self::put( 'card' );
 		self::assertStringNotContainsString( 'Before you delete', $card );
+		self::assertStringNotContainsString( 'delete them under Media', $card );
 		self::assertStringContainsString( '2 changes could not be fully undone.', $card );
 	}
 
@@ -385,7 +386,8 @@ final class PutLiveNewPostTest extends TestCase {
 	 * rounds the card does not say that nothing uses the image, for the draft
 	 * does.
 	 * Sonst: red at 211b62ac, «1 new image stays on the live site, but
-	 * nothing uses it any more. Delete it under Media …».
+	 * nothing uses it any more. Delete it under Media …»; at 0f6933fe, «The
+	 * new images stay …», with the same way.
 	 */
 	public function testAnImageADraftOfALaterRoundUsesIsNotSaidToBeUnused(): void {
 		list( , $print ) = self::posts( array( 'neu1', 'neu2' ), array(), true );
@@ -398,6 +400,7 @@ final class PutLiveNewPostTest extends TestCase {
 		self::put( 'undo_all', $print );
 		$card = self::put( 'card' );
 		self::assertStringNotContainsString( 'Before you delete', $card );
+		self::assertStringNotContainsString( 'delete them under Media', $card );
 		self::assertStringContainsString( '2 changes could not be fully undone.', $card );
 	}
 
@@ -455,6 +458,7 @@ final class PutLiveNewPostTest extends TestCase {
 		self::assertSame( array( 'draft', self::WHOLE ), array( get_post_status( $first ), self::stands( $first ) ), 'With its image.' );
 		$card = self::put( 'card' );
 		self::assertStringNotContainsString( 'Before you delete', $card );
+		self::assertStringNotContainsString( 'delete them under Media', $card );
 		self::assertStringContainsString( '3 changes could not be fully undone.', $card );
 	}
 

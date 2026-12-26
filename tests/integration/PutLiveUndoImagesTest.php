@@ -410,6 +410,12 @@ final class PutLiveUndoImagesTest extends TestCase {
 		self::assertSame( array( array( 'used', true ) ), array_map( static fn( array $said ): array => array( $said[0], $said[2] ), self::said_of_images() ) );
 		self::assertStringContainsString( '2 changes could not be fully undone. More settings → Takeover shows which ones and what to do.', self::card() );
 		self::assertStringNotContainsString( 'still there because', self::card() );
+
+		// Nor does it lead to deleting the image of that page where the copy does not answer for it.
+		self::undone_with( static fn() => new \WP_Error( 'http_request_failed', 'No answer.' ), 'No answer' );
+		self::assertStringContainsString( '2 changes could not be fully undone.', self::card() );
+		self::assertStringNotContainsString( self::COPY_GONE, self::card() );
+		self::assertSame( array( 'Still on the live site: image “neues-bild”. It is still used here: page “Neu und besser”.' ), self::where() );
 	}
 
 	/**
@@ -515,6 +521,53 @@ final class PutLiveUndoImagesTest extends TestCase {
 		self::assertSame( array(), self::library_a(), self::card() );
 		self::assertSame( $files, self::files_a() );
 		self::assertStringContainsString( self::WHOLE, self::card() );
+	}
+
+	/**
+	 * Prüft: while the copy does not say that it has the image, nothing leads
+	 * to deleting it as long as something here uses it or may use it, neither
+	 * the card, nor «Takeover», nor the row of its run, nor the step: with a
+	 * number nobody can say the meaning of, then with a page that shows it.
+	 * Once nothing needs it, they say why it stays.
+	 * Sonst: red at 0f6933fe, a person deletes the image a public page shows.
+	 */
+	public function testNothingLeadsToDeletingAnImageThatIsStillNeeded(): void {
+		list( $id, $page ) = self::put_live();
+		$run  = max( ( new \ReflectionMethod( PutLiveTest::class, 'click_runs' ) )->invoke( null, (string) self::copy( 'click' )['id'] ) );
+		$text = static fn( string $html ): string => trim( (string) preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES ) ) );
+		$says = static fn(): array => array(
+			'card' => self::card(),
+			'page' => $text( \AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() ) ),
+			'row'  => $text( ( new \ReflectionMethod( \AB_MCP_Transfer_View::class, 'result_html' ) )->invoke( null, AB_MCP_Transfer::result( \AB_MCP_Sync_Run::get( $run ) + array( 'kept' => true ) ) ) ),
+			'step' => self::said_of_images()[0][1],
+		);
+		$none = static fn(): \WP_Error => new \WP_Error( 'http_request_failed', 'No answer.' );
+		$ways = static function ( bool $led ) use ( $says ): void {
+			foreach ( $says() as $where => $said ) {
+				self::assertSame( $led, str_contains( $said, self::COPY_GONE ), $where . ': ' . $said );
+			}
+		};
+		$number = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Zahlen', 'post_content' => 'Text.', 'meta_input' => array( 'anzahl' => (string) $id ) ) );
+		self::undone_with( $none, 'The number' );
+		self::assertSame( 'trash', get_post_status( $page ) );
+		$ways( false );
+		self::assertSame( array(), self::where() );
+		self::assertStringContainsString( self::PARTLY, self::card() );
+
+		wp_delete_post( $number, true );
+		$shows = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Über uns', 'post_content' => '<img src="' . wp_get_attachment_url( $id ) . '">' ) );
+		self::undone_with( $none, 'The page' );
+		$ways( false );
+		self::assertSame( array( 'Still on the live site: image “neues-bild”. It is still used here: page “Über uns”.' ), self::where() );
+		self::assertStringContainsString( self::USED, self::card() );
+
+		wp_delete_post( $shows, true );
+		self::undone_with( $none, 'Nothing' );
+		self::assertSame( array( $id ), array_values( self::library_a() ) );
+		self::assertStringContainsString( self::COPY_GONE, self::card() );
+		self::assertStringNotContainsString( 'could not be fully undone', self::card() );
+		self::assertStringContainsString( self::COPY_GONE, $says()['row'] );
+		self::assertStringContainsString( self::COPY_GONE, $says()['step'] );
 	}
 
 	/**

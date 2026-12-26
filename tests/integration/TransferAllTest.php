@@ -947,8 +947,8 @@ final class TransferAllTest extends TestCase {
 	 * hash of the live object and the snapshot of its pair); the new page
 	 * lies in the trash; the new post changed on the live site since stays
 	 * and is said as a page or post, never as an image (Beh-A A3); the new
-	 * image stays, as this copy, without https, cannot say that it has it, and
-	 * the page says so; it says «Taken back whole: 2 of 4.» with the rests; the new category: Free leaves it out of the
+	 * image stays with it, and the page says that the post still uses it,
+	 * never how to delete it; it says «Taken back whole: 2 of 4.» with the rests; the new category: Free leaves it out of the
 	 * takeover (case 11), so there is none on the live site to take (N1);
 	 * (2) a page changed on the live site after the preview counts as
 	 * changed in the next preview, and it stays as it is now (partly);
@@ -1219,8 +1219,9 @@ final class TransferAllTest extends TestCase {
 		self::assertSame( 'inherit', get_post( self::attachment_a( '2026/10/herbst.jpg' ) )->post_status, 'The new image stays.' );
 		self::assertFalse( get_term_by( 'name', 'Neuigkeiten', 'category' ) );
 		$text = self::text( AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() ) );
-		self::assertStringContainsString( 'Undone completely: 2 of 4. 1 could only be undone in part: what was changed on the live site since then stays as it is now. The new images stay on the live site, because its staging copy no longer has them or could not be reached. They may be the only copies left. If you no longer need them, delete them under Media. 1 new page or post stays on the live site. Before you delete it, check whether you still need it.', $text );
-		self::assertStringNotContainsString( '2 new images stay', $text, '(1) the new post is no image.' );
+		self::assertStringContainsString( 'Undone completely: 2 of 4. 1 could only be undone in part: what was changed on the live site since then stays as it is now. 1 new page or post stays on the live site. Before you delete it, check whether you still need it.', $text );
+		self::assertStringContainsString( 'Still on the live site: image “Herbst”. It is still used here: post “Herbstfest”.', $text );
+		self::assertStringNotContainsString( 'new images stay', $text, '(1) the new post is no image, and nothing leads to deleting the one it shows.' );
 		self::assertStringNotContainsString( 'It stopped there', $text );
 
 		// (5): the page of the tool run, its run and its pair as the tool left them.

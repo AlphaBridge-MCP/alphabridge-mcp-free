@@ -2688,6 +2688,9 @@ final class AB_MCP_Sync_Attachment_Writer {
 	 * (as_written()), without comments, and where nothing here uses it
 	 * (use_of()), as nothing brings it back here.
 	 *
+	 * What it says where the copy does not have it leads to deleting it by
+	 * hand, so it says that only of one nothing here uses or may use (needed()).
+	 *
 	 * A page in the trash is no use of it. The files that lay here before the
 	 * run, and those another attachment names, stay where they are.
 	 *
@@ -2701,14 +2704,17 @@ final class AB_MCP_Sync_Attachment_Writer {
 		unset( $backup );
 		$id = (int) $live_id;
 		if ( ! self::copy_has( $journal ) ) {
-			self::$stays = array( AB_MCP_Sync_Out::stays_copy(), 'copy' );
-			return self::$stays[0];
+			$why = self::needed( $id, false );
+			if ( '' === $why ) {
+				$why         = AB_MCP_Sync_Out::stays_copy();
+				self::$stays = array( $why, 'copy' );
+			}
+			return $why;
 		}
 		if ( ! current_user_can( 'delete_post', $id ) ) {
 			/* translators: %s: a capability, as WordPress names it (delete_post, delete_term). */
 			return sprintf( __( 'This account may not delete it (%s), so it is not taken out. Plan it again with an account that may delete it.', 'alphabridge-mcp' ), 'delete_post' );
 		}
-		$unread = __( 'It, or what hangs on it here (posts, menu items, terms under it), could not be read whole, so it is not taken out.', 'alphabridge-mcp' );
 		/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on this site. */
 		$changed = sprintf( __( 'The %1$s %2$s of this site changed since the plan (or cannot be read whole), so it is not taken out.', 'alphabridge-mcp' ), self::TYPE, $id );
 		$now     = self::current( $id );
@@ -2717,23 +2723,14 @@ final class AB_MCP_Sync_Attachment_Writer {
 			return $changed;
 		}
 		if ( null === $stay ) {
-			return $unread;
+			return self::unread_here();
 		}
 		$kept = $keep( $now );
 		if ( is_wp_error( $kept ) ) {
 			return $kept->get_error_message();
 		}
-		require_once __DIR__ . '/class-sync-media-use.php';
-		$use      = self::use_of( $id );
-		$comments = AB_MCP_Sync_Rows::comments( $id );
-		if ( null === $comments || ( 'none' !== $use['state'] && array() === $use['places'] ) ) {
-			return $unread;
-		}
-		$needs = array_merge( array_unique( array_map( static fn( array $at ): string => trim( $at['in'] . ' ' . $at['id'] ), $use['places'] ) ), (array) preg_filter( '/^/', 'comment ', array_map( 'strval', $comments ) ) );
-		if ( array() !== $needs ) {
-			/* translators: %s: what stays and needs it, as the tools name it, separated by commas (post 12, menu_item 5, term 3); at most ten. */
-			$why         = sprintf( __( 'Something that stays on this site still needs it (%s), so it is not taken out.', 'alphabridge-mcp' ), implode( ', ', array_slice( $needs, 0, 10 ) ) );
-			self::$stays = array( $why, array() === $comments ? 'used' : '', $use );
+		$why = self::needed( $id, true );
+		if ( '' !== $why ) {
 			return $why;
 		}
 		if ( self::current( $id ) !== $now ) {
@@ -2755,6 +2752,43 @@ final class AB_MCP_Sync_Attachment_Writer {
 		}
 		self::$stays = array( __( 'Another plugin of this site kept WordPress from deleting it, so it stays in your media library. If you do not want it there, delete it yourself under Media.', 'alphabridge-mcp' ), 'plugin' );
 		return self::$stays[0];
+	}
+
+	/**
+	 * Why a file has to stay for what is on this site: what uses it or may use
+	 * it (use_of()), its comments, or that this could not be read; '' where
+	 * nothing does.
+	 *
+	 * @param int  $id   The attachment here.
+	 * @param bool $copy Whether its staging copy says that it has it: where it
+	 *                   does not, a use that is only possible is not said as one
+	 *                   to look for, as the way with that is to delete the file.
+	 * @return string
+	 */
+	private static function needed( $id, $copy ) {
+		require_once __DIR__ . '/class-sync-media-use.php';
+		$use      = self::use_of( $id );
+		$comments = AB_MCP_Sync_Rows::comments( $id );
+		if ( null === $comments || ( 'none' !== $use['state'] && array() === $use['places'] ) ) {
+			return self::unread_here();
+		}
+		$needs = array_merge( array_unique( array_map( static fn( array $at ): string => trim( $at['in'] . ' ' . $at['id'] ), $use['places'] ) ), (array) preg_filter( '/^/', 'comment ', array_map( 'strval', $comments ) ) );
+		if ( array() === $needs ) {
+			return '';
+		}
+		/* translators: %s: what stays and needs it, as the tools name it, separated by commas (post 12, menu_item 5, term 3); at most ten. */
+		$why         = sprintf( __( 'Something that stays on this site still needs it (%s), so it is not taken out.', 'alphabridge-mcp' ), implode( ', ', array_slice( $needs, 0, 10 ) ) );
+		self::$stays = array( $why, array() === $comments && ( $copy || 'used' === $use['state'] ) ? 'used' : '', $use );
+		return $why;
+	}
+
+	/**
+	 * That a file, or what is on this site for it, was not read whole.
+	 *
+	 * @return string
+	 */
+	private static function unread_here() {
+		return __( 'It, or what hangs on it here (posts, menu items, terms under it), could not be read whole, so it is not taken out.', 'alphabridge-mcp' );
 	}
 
 	/**

@@ -2672,7 +2672,7 @@ final class AB_MCP_Transfer_View {
 			$one['kind']    = 'nav_menu' === $one['subtype'] ? 'menu' : 'term';
 		} elseif ( 'user' === $in ) {
 			$user = get_userdata( (int) $id );
-			// phpcs:ignore WordPress.WP.I18n -- a text of WordPress itself, in its own text domain.
+			/* translators: 1: what it is, as WordPress or a plugin names it (Tag, Product, …), 2: its name. */ // phpcs:ignore WordPress.WP.I18n -- a text of WordPress itself, in its own text domain.
 			return $user ? sprintf( _x( '%1$s “%2$s”', 'a change on the copy', 'alphabridge-mcp' ), translate( 'User', 'default' ), $user->display_name ) : '';
 		} elseif ( 'option' !== $in ) {
 			return $in;
