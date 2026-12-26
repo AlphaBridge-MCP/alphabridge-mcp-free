@@ -1007,6 +1007,11 @@ final class SyncEnvTest extends TestCase {
 		return array( 'complete' => true, 'count' => 0, 'env' => 'tables', 'ref' => 'tables' );
 	}
 
+	/** The line of the uploads of a staging site that chose their files by the rules of this version (UPLOADS_FORM), or of one with a version before. */
+	private static function chosen( int $form = AB_MCP_Sync_Env::UPLOADS_FORM ): array {
+		return array( 'attached' => 0, 'bytes' => 0, 'complete' => true, 'env' => 'files', 'files' => 0, 'guards' => $form, 'ref' => 'uploads', 'skipped' => 0, 'why' => null );
+	}
+
 	/** One entry of a comparison of one line on each side (null: none), the lists of tables whole on both. */
 	private static function one( ?array $s, ?array $l, array $more_s = array(), array $more_l = array() ): array {
 		$whole   = array( array( 'complete' => true, 'count' => 0, 'env' => 'tables', 'ref' => 'tables' ) );
@@ -1099,7 +1104,7 @@ final class SyncEnvTest extends TestCase {
 	private static function judged( array $staging, array $live, array $pairs = array() ): array {
 		$out = array();
 		// The file lists of the attachments as in one(), a line of the case first.
-		foreach ( AB_MCP_Sync_Env::compare( array_merge( array( self::media( array() ) ), $staging, array( self::whole() ) ), array_merge( array( self::media( array() ) ), $live, array( self::whole() ) ), $pairs )['entries'] as $entry ) {
+		foreach ( AB_MCP_Sync_Env::compare( array_merge( array( self::media( array() ), self::chosen() ), $staging, array( self::whole() ) ), array_merge( array( self::media( array() ) ), $live, array( self::whole() ) ), $pairs )['entries'] as $entry ) {
 			$out[ $entry['subtype'] . ':' . $entry['ref'] ] = $entry;
 		}
 		return $out;
@@ -2011,7 +2016,7 @@ final class SyncEnvTest extends TestCase {
 			'mu_plugin'     => self::file_unit( 'mu_plugin', 'a.php' ),
 			'language'      => self::file_unit( 'language', 'de_CH.mo' ),
 			'font'          => self::file_unit( 'font', 'a.woff2' ),
-			'upload'        => self::file_unit( 'upload', '2026/11/a.pdf' ),
+			'upload'        => self::file_unit( 'upload', '2026/11/a.jpg' ),
 			'table'         => array( 'env' => 'table', 'ref' => 'x', 'rows' => 1, 'schema' => str_repeat( 'a', 64 ) ),
 			'files:uploads' => array( 'attached' => 0, 'bytes' => 1, 'complete' => true, 'env' => 'files', 'files' => 1, 'ref' => 'uploads', 'skipped' => 0, 'why' => null ),
 		);
@@ -2049,10 +2054,10 @@ final class SyncEnvTest extends TestCase {
 			self::assertSame( array( array( 'key' => $lock['key'], 'stage' => $lock['stage'], 'reason' => $lock['reason'] ) ), $out['entries'][0]['locks'], $key );
 			self::assertSame( array( array( 'key' => $lock['key'], 'stage' => $lock['stage'], 'reason' => $lock['reason'], 'entries' => 1 ) ), $out['blocked'], $key . ': blocked, with how many entries.' );
 		}
-		self::assertSame( array( 'code:live_extra', 'code:link', 'code:theme_root', 'code:own', 'code:live_changed', 'code:main_gone', 'files:code_in_uploads', 'files:language_type', 'font:file_type', 'font:no_fileinfo', 'font:no_remove', 'files:media_file', 'files:guarded_folder' ), array_keys( AB_MCP_Sync_Env::CODE_LOCKS ), 'Z8b branch 7: the two locks of the type rule (AB_MCP_Sync_File_Kind::admit()), and a file of an attachment on one side (M2); limit 12: a folder a file of the server guards on staging only.' );
+		self::assertSame( array( 'code:live_extra', 'code:link', 'code:theme_root', 'code:own', 'code:live_changed', 'code:main_gone', 'files:code_in_uploads', 'files:language_type', 'font:file_type', 'font:no_fileinfo', 'font:no_remove', 'files:media_file', 'files:guarded_folder', 'files:protected_folder' ), array_keys( AB_MCP_Sync_Env::CODE_LOCKS ), 'Z8b branch 7: the two locks of the type rule (AB_MCP_Sync_File_Kind::admit()), and a file of an attachment on one side (M2); limit 12: a folder a file of the server guards on staging only; a protected folder, whose files stay.' );
 		foreach ( AB_MCP_Sync_Env::CODE_LOCKS as $key => $lock ) {
 			self::assertSame( 'Z8', $lock['stage'], $key . ': no stage lifts it, a person resolves it.' );
-			self::assertStringContainsString( 'new report', $lock['reason'] . ( 'code:theme_root' === $key ? ' new report' : '' ), $key . ': with its way.' );
+			self::assertStringContainsString( 'files:protected_folder' === $key ? 'bring them to the live site yourself' : 'new report', $lock['reason'] . ( 'code:theme_root' === $key ? ' new report' : '' ), $key . ': with its way.' );
 		}
 	}
 
@@ -2182,7 +2187,7 @@ final class SyncEnvTest extends TestCase {
 	private const SITE_FILES = array(
 		'mu_plugin' => 'site.php',
 		'language'  => 'plugins/shop-de_CH.mo',
-		'upload'    => '2026/11/list.pdf',
+		'upload'    => '2026/11/photo.jpg',
 	);
 
 	/** The pair of a file of the site, active, its files by the base $base on both sides. */
@@ -2202,7 +2207,7 @@ final class SyncEnvTest extends TestCase {
 
 	/**
 	 * Prüft: T7-F2-1 (Z8b branch 7, F2; G1, Ü3). A must-use file, a language
-	 * file .mo and a PDF in uploads/2026/11/, each with its pair and base:
+	 * file .mo and an image in uploads/2026/11/, each with its pair and base:
 	 * changed on staging, offered (take_over); only on staging, made
 	 * (create); changed on both sides, locked (code:live_changed), nothing
 	 * offered; only on this site, kept (keep), never touched, also where the
@@ -2249,8 +2254,10 @@ final class SyncEnvTest extends TestCase {
 	 * uploads (AB_MCP_Sync_File_Kind::admit()): x.php, x.phtml, x.php.jpg,
 	 * .htaccess, .user.ini, web.config, a file without an ending and a type
 	 * the account may not upload are refused (files:code_in_uploads), also
-	 * for an account with unfiltered_upload or every right; a PDF and a JPG
-	 * are free. In the report such a name is locked with its way where a
+	 * for an account with unfiltered_upload or every right, and so are a type
+	 * that does not belong to the look of a site (a PDF, a script) and a photo
+	 * in a folder where a plugin keeps what people sent; a JPG is free, and a
+	 * PDF a product sells. In the report such a name is locked with its way where a
 	 * takeover would write, with or without a pair; a held name as well, as
 	 * the report does not know it. With the path of the file its content too.
 	 * Sonst: PHP would come onto the live site over the uploads, with mere
@@ -2259,30 +2266,26 @@ final class SyncEnvTest extends TestCase {
 	 * x.php.jpg is admitted (red).
 	 */
 	public function testTheTypeRuleByNameLocksCodeInTheUploadsWithItsWay(): void {
-		$always  = array( '2026/11/x.php', '2026/11/x.phtml', '2026/11/x.php.jpg', '2026/11/X.PHP.JPG', '2026/11/x.php.', '2026/11/x.pht.png', '2026/11/x.phar', '.htaccess', '2026/11/.htaccess', '2026/11/.htpasswd', '2026/11/.user.ini', '2026/11/php.ini', 'web.config', '2026/11/README', '2026/11/x.svg', '2026/11/x.exe' );
-		$account = array( '2026/11/x.html', '2026/11/x.js' );
-		$free    = array( '2026/11/list.pdf', '2026/11/photo.jpg', '2026/11/Photo.JPEG' );
+		$always  = array( '2026/11/x.php', '2026/11/x.phtml', '2026/11/x.php.jpg', '2026/11/X.PHP.JPG', '2026/11/x.php.', '2026/11/x.pht.png', '2026/11/x.phar', '.htaccess', '2026/11/.htaccess', '2026/11/.htpasswd', '2026/11/.user.ini', '2026/11/php.ini', 'web.config', '2026/11/README', '2026/11/x.svg', '2026/11/x.exe', '2026/11/x.html', '2026/11/x.js', '2026/11/list.pdf', 'forminator/photo.jpg', 'WPO_wcpdf_ab/photo.jpg' );
+		$free    = array( '2026/11/photo.jpg', '2026/11/Photo.JPEG', 'slider/photo.jpg', 'woocommerce_uploads/2026/11/book.pdf' );
 		$cases   = array(
-			'no right'          => array( null, true ),
-			'unfiltered_upload' => array( static fn( string $cap ): bool => in_array( $cap, array( 'upload_files', 'unfiltered_upload' ), true ), true ),
-			// unfiltered_html lets WordPress upload html and js (get_allowed_mime_types()).
-			'every right'       => array( static fn(): bool => true, false ),
+			'no right'          => null,
+			'unfiltered_upload' => static fn( string $cap ): bool => in_array( $cap, array( 'upload_files', 'unfiltered_upload' ), true ),
+			// unfiltered_html lets WordPress upload html and js (get_allowed_mime_types()): neither is of the look.
+			'every right'       => static fn(): bool => true,
 		);
-		foreach ( $cases as $case => list( $can, $html_refused ) ) {
+		foreach ( $cases as $case => $can ) {
 			$GLOBALS['ab_test_can'] = $can;
 			foreach ( $always as $ref ) {
 				self::assertSame( 'files:code_in_uploads', \AB_MCP_Sync_File_Kind::admit( 'upload', $ref ), "$ref, $case." );
-			}
-			foreach ( $account as $ref ) {
-				self::assertSame( $html_refused ? 'files:code_in_uploads' : null, \AB_MCP_Sync_File_Kind::admit( 'upload', $ref ), "$ref, $case." );
 			}
 			foreach ( $free as $ref ) {
 				self::assertNull( \AB_MCP_Sync_File_Kind::admit( 'upload', $ref ), "$ref, $case." );
 			}
 		}
 		$GLOBALS['ab_test_can'] = null;
-		add_filter( 'upload_mimes', static fn( array $t ): array => array_diff_key( $t, array( 'pdf' => 1 ) ) );
-		self::assertSame( 'files:code_in_uploads', \AB_MCP_Sync_File_Kind::admit( 'upload', '2026/11/list.pdf' ), 'A type this account may not upload (upload_mimes).' );
+		add_filter( 'upload_mimes', static fn( array $t ): array => array_diff_key( $t, array( 'jpg|jpeg|jpe' => 1 ) ) );
+		self::assertSame( 'files:code_in_uploads', \AB_MCP_Sync_File_Kind::admit( 'upload', '2026/11/photo.jpg' ), 'A type this account may not upload (upload_mimes).' );
 		unset( $GLOBALS['ab_test_filters']['upload_mimes'] );
 
 		// In the report: locked with its way, where a takeover would write.
@@ -2300,7 +2303,7 @@ final class SyncEnvTest extends TestCase {
 		self::assertSame( array( 'equal', 'none' ), array( $e['result'], $e['action'] ), 'Equal: nothing is written, nothing to lock.' );
 		$held = array( 'held' => 'credential_field' ) + self::file_unit( 'upload', AB_MCP_Sync_Env::hashed( '2026/11/password=EXAMPLE.php' ) );
 		ksort( $held );
-		$e = self::one( $held, null );
+		$e = self::judged( array( $held ), array() )[ 'upload:' . $held['ref'] ];
 		self::assertSame( array( 'only_staging', 'locked', 'files:code_in_uploads' ), array( $e['result'], $e['action'], $e['locks'][0]['key'] ), 'A held name: the report does not know it, so the rule cannot admit it.' );
 
 		// With the path of the file (the stage of Pro): its content as well.
@@ -2309,7 +2312,7 @@ final class SyncEnvTest extends TestCase {
 		$this->file( 'list.pdf', "%PDF-1.4\n%\xe2\xe3\xcf\xd3\n1 0 obj\n<<>>\nendobj\n" );
 		self::assertSame( 'files:code_in_uploads', \AB_MCP_Sync_File_Kind::admit( 'upload', '2026/11/x.jpg', $this->dir . '/x.jpg' ), 'PHP in x.jpg.' );
 		self::assertNull( \AB_MCP_Sync_File_Kind::admit( 'upload', '2026/11/photo.jpg', $this->dir . '/photo.jpg' ) );
-		self::assertNull( \AB_MCP_Sync_File_Kind::admit( 'upload', '2026/11/list.pdf', $this->dir . '/list.pdf' ) );
+		self::assertNull( \AB_MCP_Sync_File_Kind::admit( 'upload', 'woocommerce_uploads/list.pdf', $this->dir . '/list.pdf' ) );
 	}
 
 	/**
@@ -2317,8 +2320,8 @@ final class SyncEnvTest extends TestCase {
 	 * reads its content as plain text and refuses it for every account, so
 	 * the name is locked already, in the report where only the copy has it as
 	 * well; where this server cannot read a type by the content, the name
-	 * alone counts, as in WordPress. A script, whose content WordPress mostly
-	 * knows, is asked by its content only.
+	 * alone counts, as in WordPress. A script does not belong to the look of a
+	 * site and stays by its name.
 	 * Sonst: the question announces files no run ever writes.
 	 */
 	public function testAStyleSheetInTheUploadsIsLockedByItsName(): void {
@@ -2328,10 +2331,10 @@ final class SyncEnvTest extends TestCase {
 		try {
 			foreach ( array( '2026/12/x.css', 'theme-styles/Post-7.CSS' ) as $ref ) {
 				self::assertSame( 'files:code_in_uploads', \AB_MCP_Sync_File_Kind::admit( 'upload', $ref ), $ref );
-				$e = self::one( self::file_unit( 'upload', $ref ), null );
+				$e = self::judged( array( self::file_unit( 'upload', $ref ) ), array() )[ 'upload:' . $ref ];
 				self::assertSame( array( 'only_staging', 'locked', array( 'files:code_in_uploads', 'Z8' ), 1 ), array( $e['result'], $e['action'], self::lock_of( $e ), \AB_MCP_Transfer::stayed( $e ) ), "$ref counts with what stays." );
 			}
-			self::assertNull( \AB_MCP_Sync_File_Kind::admit( 'upload', '2026/12/x.js' ) );
+			self::assertSame( 'files:code_in_uploads', \AB_MCP_Sync_File_Kind::admit( 'upload', '2026/12/x.js' ), 'A script is not of the look.' );
 			\AB_MCP_Test_Seam::install( \AB_MCP_Sync_File_Kind::class, 'naht_sync_file_kind', \AB_MCP_Sync_File_Kind_Calls::class, array( array( 'method' => 'fileinfo', 'kind' => 'return', 'value' => false ) ) );
 			self::assertNull( \AB_MCP_Sync_File_Kind::admit( 'upload', '2026/12/x.css' ), 'Without fileinfo WordPress takes it.' );
 		} finally {
@@ -2458,7 +2461,7 @@ final class SyncEnvTest extends TestCase {
 	 * differ (limit 11).
 	 */
 	public function testAFileOfTheUploadsThatMayBeAFileOfAnAttachmentOnOneSideIsNeitherMadeNorRemoved(): void {
-		$ref  = '2026/11/list.pdf';
+		$ref  = '2026/11/list.jpg';
 		$key  = 'upload:' . $ref;
 		$pair = array( self::site_file_pair( 'upload', $ref, 40 ) );
 		$here = self::media( array( '2026/11' => array( '2026/11/photo.jpg' ) ) );
@@ -2606,7 +2609,7 @@ final class SyncEnvTest extends TestCase {
 		self::assertSame( array( 'page', 'attached' ), array_column( $with['lines'], 'env' ), 'Asked for: the line attached.' );
 		$lists = self::media( array( '2026/11' => array( '2026/11/photo.jpg' ) ) );
 		self::assertSame( $lists, $with['lines'][1] );
-		$ref = '2026/11/neu.pdf';
+		$ref = '2026/11/neu.jpg';
 		$all = AB_MCP_Sync_Env::compare( array( self::file_unit( 'upload', $ref ), self::whole() ), array( $lists, self::whole() ) )['entries'];
 		self::assertSame( array( 'only_staging', 'locked', 'files:media_file' ), array( $all[0]['result'], $all[0]['action'], $all[0]['locks'][0]['key'] ), 'Not sent: not made.' );
 		self::assertStringContainsString( 'wp_site_export, purpose=env and attachment_lists=true', $all[0]['locks'][0]['reason'], 'With the way to the lists, the parameter by its name.' );
@@ -2652,6 +2655,102 @@ final class SyncEnvTest extends TestCase {
 		$acc  = self::acc();
 		self::assertSame( 'done', AB_MCP_Sync_Env::walk( $this->dir, null, $acc, PHP_INT_MAX, $skip, null, true ) );
 		self::assertSame( array( 2, 5 ), array( $acc['files'], $acc['bytes'] ), 'The root counts the two caches only.' );
+	}
+
+	/** The reading of the uploads of this test: each unit or protected folder with what it is, and the lines of the protected ones. */
+	private function chosen_here( array $attached = array() ): array {
+		$walk = array( 'until' => INF, 'visited' => 0, 'last' => null );
+		$args = array( 'upload', $this->dir, null, array( 'attached' => $attached ), &$walk );
+		$of   = static fn( string $name, ...$with ) => ( new \ReflectionMethod( AB_MCP_Sync_Env::class, $name ) )->invoke( null, ...$with );
+		$out  = array( array(), array() );
+		foreach ( iterator_to_array( ( new \ReflectionMethod( AB_MCP_Sync_Env::class, 'candidates' ) )->invokeArgs( null, $args ), false ) as list( $ref, $what ) ) {
+			$out[0][ $ref ] = $what;
+			if ( 'protected' === $what ) {
+				$out[1][ $ref ] = $of( 'protected_line', $ref, $of( 'protected_read', $this->dir, $ref, $attached, PHP_INT_MAX, true ) );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Of the uploads the staging site names only what may belong to the look
+	 * of the site: nothing in a folder where a plugin keeps what people sent
+	 * it, in any spelling and whether a file protects it or not, and nothing
+	 * in a protected folder, of which a line says how much there is and names
+	 * no file. A file that protects a folder counts nowhere at the top, in a
+	 * year or month folder and in the folder of the files a product sells,
+	 * but in every folder below a month. All of it is counted in the root.
+	 */
+	public function testTheStagingSiteNamesNoFileOfAPrivateOrProtectedFolder(): void {
+		$left = array( 'cfdb7_uploads/cv.jpg', 'Forminator/1_ab/uploads/cv.jpg', 'wpo_wcpdf_0c/attachments/invoice-1.pdf', 'ninja-forms-tmp/list.csv', 'formidable/6/cv.jpg', 'elementor/forms/cv.jpg', 'kadence_form_x/cv.png', 'eael-lr-private-7c/cv.jpg', 'Everes-Froms-Entries-CSV-file/a.csv', 'gallery/index.html', 'gallery/sub/one.jpg', 'gallery/list.csv', 'gallery/two.png', 'members/anna-muster/INDEX.PHP', 'members/anna-muster/anna.jpg', '2026/12/privat/one.jpg' );
+		$go   = array( '.htaccess', '2026/.htaccess', '2026/12/index.php', '2026/12/photo.jpg', '2026/12/privat/.htaccess', 'elementor/icons/a.svg', 'formidable/css/a.css', 'index.html', 'members/logo.png', 'slider/a.jpg', 'woocommerce_uploads/.htaccess', 'woocommerce_uploads/2026/12/book.pdf' );
+		foreach ( array_merge( $left, $go ) as $path ) {
+			$this->file( $path, 'xy' );
+		}
+		list( $what, $lines ) = $this->chosen_here();
+		$units = array_keys( $what, 'unit', true );
+		sort( $units );
+		self::assertSame( $go, $units );
+		self::assertSame( array( '2026/12/privat', 'gallery', 'members/anna-muster' ), array_keys( $lines ) );
+		self::assertSame( array( '2026/12/privat', 'gallery', 'members' ), array_column( $lines, 'version' ), 'By the name a person knows, none further down.' );
+		self::assertSame( array( 1, 2, 1 ), array_column( $lines, 'files' ), 'Only files of the look.' );
+		self::assertDoesNotMatchRegularExpression( '/anna|one|two|list|\.jpg/', (string) json_encode( array_values( $lines ) ), 'No file and no name further down.' );
+		foreach ( $lines as $line ) {
+			self::assertTrue( AB_MCP_Sync_Env::shaped( $line ) );
+		}
+		$acc = self::acc();
+		self::assertSame( 'done', AB_MCP_Sync_Env::walk( $this->dir, null, $acc, PHP_INT_MAX, ( new \ReflectionMethod( AB_MCP_Sync_Env::class, 'skip_of' ) )->invoke( null, 'uploads' ), null, true ) );
+		self::assertSame( count( $left ) + 1, $acc['files'], 'The root counts them, with the file that protects a folder below a month.' );
+	}
+
+	/**
+	 * The live site compares nothing of a folder either side protects: no
+	 * entry, no name, and nothing counts as deleted, whatever a pair says. It
+	 * names the folder once, where the staging site has files of the look
+	 * there that are others here.
+	 */
+	public function testAFolderEitherSideProtectsIsNotComparedAndNamedOnlyWhereItsFilesDiffer(): void {
+		$this->file( 'gallery/index.php', '' );
+		$this->file( 'gallery/a.jpg', 'xy' );
+		$same = array_values( $this->chosen_here()[1] );
+		$this->file( 'gallery/b.jpg', 'xyz' );
+		$more = array_values( $this->chosen_here()[1] );
+		$here = array( array( 'bytes' => 2 ) + self::file_unit( 'upload', 'gallery/a.jpg' ) );
+		$pair = array( self::site_file_pair( 'upload', 'gallery/a.jpg', 90 ), self::site_file_pair( 'upload', '2026/12/privat/a.jpg', 91 ) );
+		$of   = static fn( array $s, array $l ): array => array_diff( array_keys( self::judged( $s, $l, $pair ) ), array( 'files:uploads' ) );
+		self::assertSame( array(), $of( $same, $same ), 'Protected on both, the same files.' );
+		self::assertSame( array(), $of( $same, $here ), 'Protected on staging since: nothing removed here.' );
+		self::assertSame( array(), $of( $here, $same ), 'Protected here since: nothing goes there.' );
+		self::assertSame( array( 'upload_folder:gallery' ), array_values( $of( $more, $same ) ) );
+		self::assertSame( array( 'upload_folder:gallery' ), array_values( $of( $more, $here ) ) );
+		self::assertSame( array( 'upload_folder:gallery' ), array_values( $of( $more, array() ) ) );
+		self::assertSame( array(), $of( array(), $more ), 'Files only here are no change of the copy.' );
+		$e = self::judged( $more, $same )['upload_folder:gallery'];
+		self::assertSame( array( 'differs', 'locked', 'files:protected_folder', 1 ), array( $e['result'], $e['action'], $e['locks'][0]['key'], \AB_MCP_Transfer::stayed( $e ) ) );
+		self::assertSame( array( null, null ), array( $e['staging'], $e['live'] ) );
+	}
+
+	/**
+	 * Of a staging site with a version before, which names neither these
+	 * folders nor each file that protects one, the live site takes no file of
+	 * a folder at the top other than a year folder, nor of one protected below
+	 * a month: no entry, so no number and no name. The rest as before.
+	 */
+	public function testOfAStagingSiteWithAVersionBeforeNoFileOfTheFolderOfAPluginIsCompared(): void {
+		$s = array();
+		foreach ( array( 'forminator/1/cv.jpg', 'slider/a.jpg', '2026/12/photo.jpg', '2026/12/privat/.htaccess', '2026/12/privat/b.jpg', '2026/12/index.php', 'top.jpg' ) as $ref ) {
+			$s[] = self::file_unit( 'upload', $ref );
+		}
+		$held   = array( 'held' => 'credential_field' ) + self::file_unit( 'upload', AB_MCP_Sync_Env::hashed( 'forminator/password=EXAMPLE.jpg' ) );
+		$l      = array( self::media( array() ), self::file_unit( 'upload', 'slider/b.jpg' ), self::whole() );
+		$before = array( 'none' => array(), 'its form' => array( self::chosen( 1 ) ) );
+		foreach ( $before as $case => $form ) {
+			$all = AB_MCP_Sync_Env::compare( array_merge( array( self::media( array() ), self::whole(), $held ), $form, $s ), $l )['entries'];
+			self::assertSame( array( '2026/12/index.php', '2026/12/photo.jpg', 'top.jpg' ), array_values( array_diff( array_column( $all, 'ref' ), array( 'uploads' ) ) ), $case );
+		}
+		$all = self::judged( $s, array() );
+		self::assertSame( 'create', $all['upload:slider/a.jpg']['action'], 'With this version the images of a slider go.' );
+		self::assertArrayNotHasKey( 'upload:forminator/1/cv.jpg', $all, 'And of a private folder nothing ever.' );
 	}
 
 	/**
@@ -2748,10 +2847,10 @@ final class SyncEnvTest extends TestCase {
 		$e = self::judged( array( $guard, self::file_unit( 'upload', $book ) ), array( $guard ) )[ 'upload:' . $book ];
 		self::assertSame( array( 'only_staging', 'create' ), array( $e['result'], $e['action'] ), 'The same file of the server here: made.' );
 		self::assertArrayNotHasKey( 'locks', $e );
-		$all = self::judged( array( self::file_unit( 'upload', 'gravity_forms/1-a/index.php' ), self::file_unit( 'upload', 'gravity_forms/1-a/deep/x.pdf' ), self::file_unit( 'upload', 'gravity_forms/y.pdf' ), self::file_unit( 'upload', 'wpforms/web.config' ), self::file_unit( 'upload', 'wpforms/z.pdf' ) ), array() );
-		self::assertSame( 'files:guarded_folder', $all['upload:gravity_forms/1-a/deep/x.pdf']['locks'][0]['key'], 'index.php guards its folder and what lies below it.' );
-		self::assertSame( 'files:guarded_folder', $all['upload:wpforms/z.pdf']['locks'][0]['key'], 'web.config as well.' );
-		self::assertSame( array( 'only_staging', 'create' ), array( $all['upload:gravity_forms/y.pdf']['result'], $all['upload:gravity_forms/y.pdf']['action'] ), 'The folder above: made.' );
+		$all = self::judged( array( self::file_unit( 'upload', 'slider-a/1-a/index.php' ), self::file_unit( 'upload', 'slider-a/1-a/deep/x.jpg' ), self::file_unit( 'upload', 'slider-a/y.jpg' ), self::file_unit( 'upload', 'slider-b/web.config' ), self::file_unit( 'upload', 'slider-b/z.jpg' ) ), array() );
+		self::assertSame( 'files:guarded_folder', $all['upload:slider-a/1-a/deep/x.jpg']['locks'][0]['key'], 'index.php guards its folder and what lies below it.' );
+		self::assertSame( 'files:guarded_folder', $all['upload:slider-b/z.jpg']['locks'][0]['key'], 'web.config as well.' );
+		self::assertSame( array( 'only_staging', 'create' ), array( $all['upload:slider-a/y.jpg']['result'], $all['upload:slider-a/y.jpg']['action'] ), 'The folder above: made.' );
 	}
 
 	/**
@@ -2769,18 +2868,18 @@ final class SyncEnvTest extends TestCase {
 	 * was not read whole (rot: create).
 	 */
 	public function testInAFolderOfAPluginAFileRemovedOnStagingIsKeptAndOneOnlyThereIsMadeOnlyWithTheListsOfBothSides(): void {
-		$ref  = 'eigen/a.pdf';
+		$ref  = 'eigen/a.jpg';
 		$key  = 'upload:' . $ref;
 		$e    = self::judged( array(), array( self::file_unit( 'upload', $ref ) ), array( self::site_file_pair( 'upload', $ref, 60 ) ) )[ $key ];
 		self::assertSame( array( 'deleted_on_staging', 'keep' ), array( $e['result'], $e['action'] ), 'Removed on staging, unchanged here: kept (rot: remove).' );
 		self::assertArrayNotHasKey( 'locks', $e );
-		$e = self::judged( array(), array( self::file_unit( 'upload', '2026/11/a.pdf' ) ), array( self::site_file_pair( 'upload', '2026/11/a.pdf', 61 ) ) )['upload:2026/11/a.pdf'];
+		$e = self::judged( array(), array( self::file_unit( 'upload', '2026/11/a.jpg' ) ), array( self::site_file_pair( 'upload', '2026/11/a.jpg', 61 ) ) )['upload:2026/11/a.jpg'];
 		self::assertSame( 'remove', $e['action'], 'In a year folder: removed as before.' );
 		$lines = self::media( array() );
 		foreach ( array( 'not sent' => array(), 'not read whole' => array( array( 'cause' => 'attachments_unreadable', 'complete' => false, 'env' => 'attached', 'groups' => null, 'ref' => 'uploads', 'unsure' => null ) ) ) as $case => $staging ) {
-			$all = AB_MCP_Sync_Env::compare( array_merge( $staging, array( self::file_unit( 'upload', $ref ), self::whole() ) ), array( $lines, self::whole() ) )['entries'];
+			$all = AB_MCP_Sync_Env::compare( array_merge( $staging, array( self::chosen(), self::file_unit( 'upload', $ref ), self::whole() ) ), array( $lines, self::whole() ) )['entries'];
 			self::assertSame( array( 'only_staging', 'locked', 'files:media_file' ), array( $all[0]['result'], $all[0]['action'], $all[0]['locks'][0]['key'] ), "The list of staging $case: not made." );
-			$all = AB_MCP_Sync_Env::compare( array_merge( $staging, array( self::file_unit( 'upload', $ref ), self::whole() ) ), array_merge( $staging, array( self::whole() ) ) )['entries'];
+			$all = AB_MCP_Sync_Env::compare( array_merge( $staging, array( self::chosen(), self::file_unit( 'upload', $ref ), self::whole() ) ), array_merge( $staging, array( self::whole() ) ) )['entries'];
 			self::assertSame( 'locked', $all[0]['action'], "On both sides $case: never the same." );
 		}
 		$unsure = self::attached_of( array( 'paths' => array( 'eigen/logo.png' => array( 4 ) ), 'cursor' => null, 'complete' => true, 'unreadable' => array(), 'unsure' => array( 'eigen/old.jpg' ) ) );
@@ -2805,7 +2904,7 @@ final class SyncEnvTest extends TestCase {
 	 * not read (rot: take_over).
 	 */
 	public function testInAFolderOfAPluginAFileOnBothSidesIsTakenOverOnlyWithTheListsOfBothSides(): void {
-		$ref  = 'eigen/a.pdf';
+		$ref  = 'eigen/a.jpg';
 		$pair = array( self::site_file_pair( 'upload', $ref, 70 ) );
 		$s    = self::file_unit( 'upload', $ref, 'c' );
 		$l    = self::file_unit( 'upload', $ref );
@@ -2820,12 +2919,12 @@ final class SyncEnvTest extends TestCase {
 			'unsure here'               => array( array( self::media( array() ) ), array( self::media( array(), array( 'eigen' ) ) ) ),
 		);
 		foreach ( $cases as $case => $media ) {
-			$all = AB_MCP_Sync_Env::compare( array_merge( $media[0], array( $s, self::whole() ) ), array_merge( $media[1], array( $l, self::whole() ) ), $pair )['entries'];
+			$all = AB_MCP_Sync_Env::compare( array_merge( $media[0], array( self::chosen(), $s, self::whole() ) ), array_merge( $media[1], array( $l, self::whole() ) ), $pair )['entries'];
 			$e   = array_column( $all, null, 'ref' )[ $ref ];
 			self::assertSame( array( 'changed_on_staging', 'locked', array( 'files:media_file' ) ), array( $e['result'], $e['action'], array_column( $e['locks'] ?? array(), 'key' ) ), $case . ': not taken over (rot: take_over).' );
 			self::assertStringContainsString( 'then make a new report', $e['locks'][0]['reason'], $case . ': with its way.' );
 		}
-		$year = '2026/11/a.pdf';
+		$year = '2026/11/a.jpg';
 		$all  = AB_MCP_Sync_Env::compare( array( self::file_unit( 'upload', $year, 'c' ), self::whole() ), array( self::media( array() ), self::file_unit( 'upload', $year ), self::whole() ), array( self::site_file_pair( 'upload', $year, 71 ) ) )['entries'];
 		self::assertSame( 'take_over', array_column( $all, null, 'ref' )[ $year ]['action'], 'In a year folder as before.' );
 	}
@@ -2846,20 +2945,20 @@ final class SyncEnvTest extends TestCase {
 	 * a file list that names the guard hides it (rot: no unit).
 	 */
 	public function testAFileOfTheServerGuardsItsFolderBelowAYearFolderFromTheTopAndBeforeTheFileLists(): void {
-		$all = self::judged( array( self::file_unit( 'upload', '2026/11/privat/.htaccess', 'd' ), self::file_unit( 'upload', '2026/11/privat/x.pdf' ), self::file_unit( 'upload', '2026/11/y.pdf' ) ), array() );
-		$e   = $all['upload:2026/11/privat/x.pdf'];
+		$all = self::judged( array( self::file_unit( 'upload', '2026/11/privat/.htaccess', 'd' ), self::file_unit( 'upload', '2026/11/privat/x.jpg' ), self::file_unit( 'upload', '2026/11/y.jpg' ) ), array() );
+		$e   = $all['upload:2026/11/privat/x.jpg'];
 		self::assertSame( array( 'only_staging', 'locked', array( 'files:guarded_folder' ) ), array( $e['result'], $e['action'], array_column( $e['locks'] ?? array(), 'key' ) ), 'Below a year folder: locked whole (rot: create).' );
-		self::assertSame( 'create', $all['upload:2026/11/y.pdf']['action'], 'The month folder beside: made.' );
+		self::assertSame( 'create', $all['upload:2026/11/y.jpg']['action'], 'The month folder beside: made.' );
 		$top  = self::file_unit( 'upload', '.htaccess', 'd' );
-		$rest = array( self::file_unit( 'upload', 'eigen/a.pdf' ), self::file_unit( 'upload', 'eigen/sub/b.pdf' ), self::file_unit( 'upload', '2026/11/y.pdf' ), self::file_unit( 'upload', 'top.txt' ) );
+		$rest = array( self::file_unit( 'upload', 'eigen/a.jpg' ), self::file_unit( 'upload', 'eigen/sub/b.jpg' ), self::file_unit( 'upload', '2026/11/y.jpg' ), self::file_unit( 'upload', 'top.jpg' ) );
 		$all  = self::judged( array_merge( array( $top ), $rest ), array() );
-		foreach ( array( 'eigen/a.pdf', 'eigen/sub/b.pdf' ) as $ref ) {
+		foreach ( array( 'eigen/a.jpg', 'eigen/sub/b.jpg' ) as $ref ) {
 			self::assertSame( array( 'locked', array( 'files:guarded_folder' ) ), array( $all[ 'upload:' . $ref ]['action'], array_column( $all[ 'upload:' . $ref ]['locks'] ?? array(), 'key' ) ), $ref . ': guarded by the .htaccess of the top (rot: create).' );
 		}
-		self::assertStringContainsString( 'at the top of uploads', $all['upload:eigen/a.pdf']['locks'][0]['reason'], 'The reason names where the file lies.' );
-		self::assertStringContainsString( 'or remove it on the staging site', $all['upload:eigen/a.pdf']['locks'][0]['reason'], 'With both ways.' );
-		self::assertSame( array( 'create', 'create', 'locked' ), array( $all['upload:2026/11/y.pdf']['action'], $all['upload:top.txt']['action'], $all['upload:.htaccess']['action'] ), 'A year folder and the top as before; the .htaccess itself by the type rule.' );
-		self::assertSame( 'create', self::judged( array_merge( array( $top ), $rest ), array( $top ) )['upload:eigen/a.pdf']['action'], 'The same .htaccess here: made.' );
+		self::assertStringContainsString( 'at the top of uploads', $all['upload:eigen/a.jpg']['locks'][0]['reason'], 'The reason names where the file lies.' );
+		self::assertStringContainsString( 'or remove it on the staging site', $all['upload:eigen/a.jpg']['locks'][0]['reason'], 'With both ways.' );
+		self::assertSame( array( 'create', 'create', 'locked' ), array( $all['upload:2026/11/y.jpg']['action'], $all['upload:top.jpg']['action'], $all['upload:.htaccess']['action'] ), 'A year folder and the top as before; the .htaccess itself by the type rule.' );
+		self::assertSame( 'create', self::judged( array_merge( array( $top ), $rest ), array( $top ) )['upload:eigen/a.jpg']['action'], 'The same .htaccess here: made.' );
 		$this->file( '.htaccess', 'deny' );
 		$this->file( '.user.ini', 'x' );
 		$this->file( 'shop/web.config', '<x/>' );
@@ -2868,7 +2967,7 @@ final class SyncEnvTest extends TestCase {
 		$walk  = array( 'until' => INF, 'visited' => 0, 'last' => null );
 		$args  = array( 'upload', $this->dir, null, array( 'attached' => array( 'shop/web.config' => true, '2026/11/privat/.htaccess' => true ) ), &$walk );
 		$units = iterator_to_array( ( new \ReflectionMethod( AB_MCP_Sync_Env::class, 'candidates' ) )->invokeArgs( null, $args ), false );
-		self::assertSame( array( '.htaccess', '2026/11/privat/.htaccess', 'shop/vertrag.pdf', 'shop/web.config' ), array_column( $units, 0 ), 'Each file of the server a unit, also one a file list names; not the .user.ini of the top (rot: left out).' );
+		self::assertSame( array( array( '.htaccess', 'unit' ), array( '2026/11/privat', 'protected' ), array( '2026/11/privat/.htaccess', 'unit' ), array( 'shop', 'protected' ) ), $units, 'Each file of the server a unit, also one a file list names, below a year folder; a protected folder of a plugin as a whole; not the .user.ini of the top (rot: left out).' );
 	}
 
 	/**
