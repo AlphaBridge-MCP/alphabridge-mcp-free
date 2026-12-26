@@ -680,7 +680,7 @@ final class AB_MCP_Sync_Env {
 		// (protected_folder()).
 		'files:protected_folder' => array(
 			'stage'  => 'Z8',
-			'reason' => 'Files in this folder stay on the copy, because the folder is protected. If they belong to the look of your site, bring them to the live site yourself, in the plugin that uses them.',
+			'reason' => 'Files in this folder stay on the copy, because the folder is protected: %s. If they belong to the look of your site, bring them to the live site yourself, in the plugin that uses them.',
 		),
 	);
 
@@ -3709,7 +3709,7 @@ final class AB_MCP_Sync_Env {
 				'action'  => 'locked',
 				'staging' => null,
 				'live'    => null,
-				'locks'   => array( array( 'key' => 'files:protected_folder' ) + self::CODE_LOCKS['files:protected_folder'] ),
+				'locks'   => array( array( 'key' => 'files:protected_folder', 'reason' => sprintf( self::CODE_LOCKS['files:protected_folder']['reason'], 'uploads/' . $folder ) ) + self::CODE_LOCKS['files:protected_folder'] ),
 				'words'   => self::WORDS['differs'],
 			);
 		}
