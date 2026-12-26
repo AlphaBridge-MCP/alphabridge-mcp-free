@@ -2725,7 +2725,8 @@ final class AB_MCP_Sync_Env {
 
 	/**
 	 * Whether a path of the uploads is a folder of UPLOAD_PRIVATE or lies in
-	 * one, in any spelling.
+	 * one, in any spelling. An image right in the uploads is no folder,
+	 * whatever its name begins with.
 	 *
 	 * @param string $path   A path below the uploads.
 	 * @param bool   $folder Whether it is a folder (no link): one on the way to UPLOAD_PRIVATE_BUT is not private itself, what lies right in it is.
@@ -2734,6 +2735,9 @@ final class AB_MCP_Sync_Env {
 	public static function private_upload( $path, $folder = false ) {
 		static $private = null;
 		$path = strtolower( (string) $path );
+		if ( ! $folder && false === strpos( $path, '/' ) && self::look( $path ) ) {
+			return false;
+		}
 		if ( $path === self::UPLOAD_PRIVATE_BUT || 0 === strpos( $path, self::UPLOAD_PRIVATE_BUT . '/' ) || ( $folder && 0 === strpos( self::UPLOAD_PRIVATE_BUT, $path . '/' ) ) ) {
 			return false;
 		}

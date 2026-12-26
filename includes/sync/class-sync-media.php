@@ -402,8 +402,10 @@ final class AB_MCP_Sync_Media {
 	 * folder whose files stay (AB_MCP_Sync_Env::kept_entry()), and one in a
 	 * folder either site protects (protected_upload()) that nothing on the
 	 * staging site shows: no line there that is no attachment and whose
-	 * references are read whole names it. One that is shown is an image as
-	 * any other, and so is that of its pair or with its file on this site.
+	 * references are read whole names it, but one a plugin writes by itself
+	 * (AB_MCP_Sync_Start::by_hand()), such as what someone sent with a form.
+	 * One that is shown is an image as any other, and so is that of its pair
+	 * or with its file on this site.
 	 *
 	 * @param array[]      $staging Lines of the staging site.
 	 * @param array[]      $live    Lines of this site.
@@ -413,6 +415,7 @@ final class AB_MCP_Sync_Media {
 	 */
 	public static function leave( array &$staging, array &$live, array &$pairs, array $env, $guards ) {
 		require_once __DIR__ . '/class-sync-env.php';
+		require_once __DIR__ . '/class-sync-start.php';
 		$there = AB_MCP_Sync_Env::protected_in( $env, $guards );
 		// The main file of an attachment below the uploads; null for any other line.
 		$file_of = static function ( array $line ) {
@@ -425,7 +428,11 @@ final class AB_MCP_Sync_Media {
 		};
 		$named = array();
 		foreach ( $staging as $line ) {
-			foreach ( 'attachment' !== ( $line['kind'] ?? null ) && ! empty( $line['complete'] ) ? (array) ( $line['refs'] ?? array() ) : array() as $ref ) {
+			$kind = $line['kind'] ?? null;
+			if ( 'attachment' === $kind || empty( $line['complete'] ) || ( 'post' === $kind && ! AB_MCP_Sync_Start::by_hand( 'post', (string) ( $line['identity']['post_type'] ?? '' ) ) ) ) {
+				continue;
+			}
+			foreach ( (array) ( $line['refs'] ?? array() ) as $ref ) {
 				if ( 'post' === ( $ref['space'] ?? null ) ) {
 					$named[ (string) $ref['id'] ] = true;
 				}

@@ -2769,7 +2769,7 @@ final class SyncEnvTest extends TestCase {
 		foreach ( array( 'forminator/1_ab/uploads/cv.pdf', './Forminator/1_ab/cv.jpg', 'elementor/forms/cv.jpg', 'backwpup-restore-0c/a.jpg' ) as $path ) {
 			self::assertTrue( $left( array( '_wp_attached_file', $path ) ), $path );
 		}
-		foreach ( array( 'photo.jpg', '2026/12/photo.jpg', '2026/12/list.pdf', 'formidable/css/a.jpg', 'woocommerce_uploads/2026/12/book.pdf' ) as $path ) {
+		foreach ( array( 'photo.jpg', 'ninja-forms-logo.png', '2026/12/photo.jpg', '2026/12/list.pdf', 'formidable/css/a.jpg', 'woocommerce_uploads/2026/12/book.pdf' ) as $path ) {
 			self::assertFalse( $left( array( '_wp_attached_file', $path ) ), $path );
 		}
 		self::assertTrue( $left( array( '_wp_attached_file', '2026/12/photo.jpg' ), array( '_edit_lock', '1' ), array( '_eael_lr_private_upload', '1' ) ), 'By a row after the one of its file.' );
@@ -2798,7 +2798,7 @@ final class SyncEnvTest extends TestCase {
 	 * and pair stays as it is.
 	 */
 	public function testAnEntryLeftToItsSiteIsInNoLineAndItsPairIsNotCompared(): void {
-		$page = self::showing( array( '1', '3' ), array( 'identity' => array( 'file' => 'forminator/no-attachment' ) ) );
+		$page = self::showing( array( '1', '3' ), array( 'identity' => array( 'post_type' => 'page', 'file' => 'forminator/no-attachment' ) ) );
 		$s    = array( self::entry_line( '1', 'forminator/cv.pdf' ), self::entry_line( '2', '2026/12/a.jpg' ), self::entry_line( '3', array( '~b' => base64_encode( "forminator/\xE4.pdf" ) ) ), $page );
 		$l    = array( self::entry_line( '14', 'gallery/a.jpg' ), self::entry_line( '12', '2026/12/a.jpg' ), self::entry_line( '13', '2026/12/other.jpg' ) );
 		$p    = array( self::entry_pair( '1', '11' ), self::entry_pair( '2', '12' ), self::entry_pair( '3', '13' ), self::entry_pair( '4', '14' ), array( 'kind' => 'post' ) + self::entry_pair( '1', '14' ) );
@@ -2826,7 +2826,11 @@ final class SyncEnvTest extends TestCase {
 			'by an attachment'         => array( array( 'kind' => 'attachment', 'identity' => array( 'file' => 'top.jpg' ) ) + self::showing( array( '1' ) ), false ),
 			'a term of that number'    => array( self::showing( array( '1' ), array(), 'term' ), false ),
 			'references not read whole' => array( self::showing( array( '1' ), array( 'complete' => false ) ), false ),
+			'a template'               => array( self::showing( array( '1' ), array( 'identity' => array( 'post_type' => 'wp_template' ) ) ), true ),
+			'a type with pages'        => array( self::showing( array( '1' ), array( 'identity' => array( 'post_type' => 'ab_course' ) ) ), true ),
+			'an entry of a form'       => array( self::showing( array( '1' ), array( 'identity' => array( 'post_type' => 'ab_sent' ) ) ), false ),
 		);
+		$GLOBALS['ab_test_viewable'] = array( 'ab_course' );
 		foreach ( $pages as $case => list( $page, $goes ) ) {
 			// 1 and 2 are one file in two languages, 3 and 4 other files; the pair of 1 has another name here.
 			$s   = array( self::entry_line( '1', 'gallery/a.jpg' ), self::entry_line( '2', 'gallery/a.jpg' ), self::entry_line( '3', 'gallery/b.jpg' ), $page );
@@ -2850,7 +2854,7 @@ final class SyncEnvTest extends TestCase {
 
 	/** The line of a page (7) with references to these numbers. */
 	private static function showing( array $ids, array $over = array(), string $space = 'post' ): array {
-		return $over + array( 'kind' => 'post', 'ref' => '7', 'identity' => array(), 'complete' => true, 'refs' => array_map( static fn( string $id ): array => array( 'space' => $space, 'id' => (int) $id, 'at' => 'post_content', 'strength' => 'strong' ), $ids ) );
+		return $over + array( 'kind' => 'post', 'ref' => '7', 'identity' => array( 'post_type' => 'page' ), 'complete' => true, 'refs' => array_map( static fn( string $id ): array => array( 'space' => $space, 'id' => (int) $id, 'at' => 'post_content', 'strength' => 'strong' ), $ids ) );
 	}
 
 	/** A folder of the uploads is protected from the moment the file lies in it, also in the request that asked before. */
