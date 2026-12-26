@@ -577,11 +577,16 @@ zurück. Prüffälle `PutLiveUndoImagesTest`, `SyncMediaUseTest`.
 - **Kopie unter http:** Neue Bilder bleiben immer. Die Kopie muss bestätigen,
   dass sie das Bild noch hat, und gefragt wird nur eine Kopie unter https.
   Weg: das Bild unter «Medien» selbst löschen.
-- **Kopie nicht erreichbar, getrennt, mit einer Fassung, die diese Frage nicht
-  kennt, oder das Bild ist dort gelöscht oder geändert:** Es bleibt, weil es
-  das letzte Exemplar sein könnte. Weg: ebenso. Karte, Seite und Schritt raten
-  nur dann zum Löschen, wenn auf dieser Site nichts das Bild braucht; sonst
-  sagen sie, was es braucht.
+- **Kopie nicht erreichbar, mit einer Fassung, die diese Frage nicht kennt,
+  mit einem anderen Schlüssel oder neu gemacht, oder das Bild ist dort gelöscht
+  oder geändert:** «Undo» geht, das Bild bleibt, weil es das letzte Exemplar
+  sein könnte. Weg: ebenso. Karte, Seite und Schritt raten nur dann zum
+  Löschen, wenn auf dieser Site nichts das Bild braucht; sonst sagen sie, was
+  es braucht.
+- **Verbindung zur Kopie auf dieser Site entfernt:** «Undo» der Karte geht erst
+  wieder mit einer bestätigten Verbindung (schon vor L1-4 so); bis dahin
+  bleiben Seite und Bild live. Weg: die Kopie wieder verbinden oder eine neue
+  machen, dann «Undo».
 - **Wo es noch verwendet wird,** sagt die Seite «Übernahme» nach dem Stand des
   letzten «Undo», nicht nach dem von jetzt.
 - **Nummer in der eigenen Tabelle eines Plugins:** Merkt sich ein Plugin ein
