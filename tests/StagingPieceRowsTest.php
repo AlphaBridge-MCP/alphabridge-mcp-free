@@ -1654,6 +1654,28 @@ final class StagingPieceRowsTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: a piece that waits only for places without a name, each of an
+	 * image or a file (a block of the core that shows one, the featured
+	 * image), says so in words; one place of anything else beside it, or one
+	 * with a name, and the sentence that names them all stays.
+	 * Sonst: red at a72b5563, the row names post_content:core/image.id.
+	 */
+	public function testAPieceThatShowsAnImageOrAFileNobodyNamesSaysWhatToDo(): void {
+		$held = static fn( string $at, array $more = array() ): array => $more + array( 'at' => $at, 'space' => 'post', 'id' => 7, 'class' => 'I', 'name' => null, 'case' => 0, 'verdict' => 'locked', 'why' => 'x' );
+		$row  = static fn( array ...$held ): string => self::row( AB_MCP_Transfer_View::html( self::view( self::entrance( array( self::piece( 4, array( 'verdict' => 'locked', 'held' => $held ) ) ) ) ) ), 4 );
+		$new  = 'This shows an image or a file that the click does not put live. On the copy, take it out or put another one in its place, then click Put this state live again.';
+		foreach ( array( 'core/image.id', 'core/image:html:class', 'core/gallery.ids.0', 'core/gallery.ids.12', 'core/gallery:html:data_id', 'core/cover.id', 'core/cover:html:class', 'core/media-text.mediaId', 'core/media-text:html:class', 'core/file.id', 'core/video.id', 'core/audio.id' ) as $at ) {
+			self::assertStringContainsString( $new, $row( $held( 'post_content:' . $at ), $held( 'meta:_thumbnail_id' ) ), $at );
+		}
+		$term = array( 'at' => 'term:category', 'space' => 'term', 'kind' => 'term', 'subtype' => 'category', 'name' => 'category frisch' );
+		foreach ( array( $held( 'post_content:core/block.ref' ), $held( 'post_content:core/navigation-link.id' ), $held( 'post_content:core/image:html:href?page_id' ), $held( 'post_content:acme/image.id' ), $held( 'meta:rubrik' ), $held( '', $term ) ) as $other ) {
+			$said = $row( $held( 'post_content:core/image.id' ), $other );
+			self::assertStringNotContainsString( $new, $said, $other['at'] );
+			self::assertStringContainsString( ', which the click does not put live. If it is not on the live site yet, create it there yourself. Then click Put this state live again.', $said, $other['at'] );
+		}
+	}
+
+	/**
 	 * Prüft: two new pages that wait for nothing but each other say the way
 	 * out at one of them, by the name of the other (its title, or that of its
 	 * address), and at the other where it stands; of a page and the one it

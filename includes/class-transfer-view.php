@@ -3232,7 +3232,9 @@ final class AB_MCP_Transfer_View {
 	 * post or image of this list: that goes live first, or, where that waits
 	 * for this one in turn, the way out at one of the two; an image whose pair is unclear:
 	 * decide it first, in its row under «Different on the copy and on the live
-	 * site», then fetch again, M4 of «Paaren»; anything else: by hand); a lock; any other refusal of its
+	 * site», then fetch again, M4 of «Paaren»; an image or a file nobody
+	 * names, shows_media(): another one in its place on the copy; anything
+	 * else: by hand); a lock; any other refusal of its
 	 * plan.
 	 *
 	 * @param array $piece The piece.
@@ -3313,12 +3315,30 @@ final class AB_MCP_Transfer_View {
 				$piece['mutual']['name']
 			);
 		}
+		if ( array() === array_filter( (array) $piece['held'], static fn( $site ): bool => ! self::shows_media( (array) $site ) ) ) {
+			// The page goes on naming a number that has nothing behind it on the copy: only another image or file there helps.
+			return __( 'This shows an image or a file that the click does not put live. On the copy, take it out or put another one in its place, then click Put this state live again.', 'alphabridge-mcp' );
+		}
 		$names = array_values( array_unique( $names ) );
 		return $pieces
 			/* translators: %s: the pages, posts or images it needs first, by kind and name, separated by commas, e.g. page “Team”. */
 			? sprintf( _n( 'This waits for %s, which has to go live first. Once that is done, click Put this state live again.', 'This waits for %s, which have to go live first. Once that is done, click Put this state live again.', count( $names ), 'alphabridge-mcp' ), implode( ', ', $names ) )
 			/* translators: %s: what it needs first, by kind and name, separated by commas, e.g. category “News”. */
 			: sprintf( __( 'This needs %s, which the click does not put live. If it is not on the live site yet, create it there yourself. Then click Put this state live again.', 'alphabridge-mcp' ), implode( ', ', $names ) );
+	}
+
+	/**
+	 * Whether what holds a piece back is an image or a file nobody names: the
+	 * featured image, or the one a block of the core shows
+	 * (AB_MCP_Sync_Refs::BLOCKS and HTML), where the copy gives no object
+	 * for its number.
+	 *
+	 * @param array $site The place that holds it back.
+	 * @return bool
+	 */
+	private static function shows_media( array $site ) {
+		return ! isset( $site['kind'] ) && '' === (string) ( $site['name'] ?? '' )
+			&& 1 === preg_match( '~^(?:meta:_thumbnail_id|post_content:core/(?:(?:image|cover|file|video|audio)\.id|media-text\.mediaId|gallery\.ids\.\d+|(?:image|gallery|cover|media-text):html:(?:class|data_id)))$~D', (string) ( $site['at'] ?? '' ) );
 	}
 
 	/**
