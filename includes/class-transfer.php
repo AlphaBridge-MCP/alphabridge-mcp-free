@@ -1364,7 +1364,8 @@ final class AB_MCP_Transfer {
 	/**
 	 * Why a change of the copy stays there when a click goes, by what the
 	 * report says of it alone, the first that holds: gone, deleted on this
-	 * site since; removed, removed on the copy (contents, and a plugin or
+	 * site since; removed, removed on the copy (contents, a must-use plugin,
+	 * which no click takes out, and a plugin or
 	 * theme this site keeps; asked only of
 	 * what is proven removed; what a click could take out of this site
 	 * has out instead, taken_out()); part, something was removed
@@ -1393,7 +1394,7 @@ final class AB_MCP_Transfer {
 		if ( 'deleted_live_changed_staging' === $result && ( 'environment' !== $kind || in_array( $entry['subtype'] ?? null, AB_MCP_Sync_Decision::SWAPPED, true ) ) ) {
 			return 'gone';
 		}
-		if ( in_array( $result, self::REMOVED, true ) && ( AB_MCP_Sync_Start::content( $kind, (string) ( $entry['subtype'] ?? '' ) ) || ( 'keep' === $action && in_array( $entry['subtype'] ?? null, AB_MCP_Sync_Decision::SWAPPED, true ) ) ) ) {
+		if ( in_array( $result, self::REMOVED, true ) && ( 'mu_plugin' === ( $entry['subtype'] ?? null ) || AB_MCP_Sync_Start::content( $kind, (string) ( $entry['subtype'] ?? '' ) ) || ( 'keep' === $action && in_array( $entry['subtype'] ?? null, AB_MCP_Sync_Decision::SWAPPED, true ) ) ) ) {
 			return 'removed';
 		}
 		if ( ( 'option' === $kind && in_array( (string) ( $entry['staging']['ref'] ?? '' ), AB_MCP_Sync_Option_Schema::FIELDS, true ) ) || ( 'core' === ( $entry['subtype'] ?? null ) && 'locale' === ( $entry['ref'] ?? null ) ) ) {

@@ -730,10 +730,11 @@ verschieden den Anfangsstand. Was bleibt und warum:
   sagt niemand etwas. Ebenso, wenn jemand den Ordner von Hand löscht (SFTP)
   oder löschte, bevor die Kopie verbunden war.
 - Ein Must-use-Plugin der Kopie geht nie mit, weder ein geändertes noch ein
-  neues, mit und ohne AlphaBridge Pro, ausser jemand hat ein geändertes mit
-  `wp_site_pairs` ausdrücklich bestätigt: Hoster und Kopierwerkzeuge sperren
-  oder verbergen eine Kopie damit oder halten sie vom Mailen ab. Es ist
-  genannt, mit eigenem Grund (`must_use`), und zählt nicht zu dem, was Pro
+  neues noch ein gelöschtes, mit und ohne AlphaBridge Pro, auch nicht mit
+  bestätigtem Paar: Hoster und Kopierwerkzeuge sperren oder verbergen eine
+  Kopie damit oder halten sie vom Mailen ab. Es ist genannt, ein neues oder
+  geändertes mit eigenem Grund (`must_use`), ein gelöschtes wie anderes, das
+  auf der Kopie entfernt wurde (`removed`), und zählt nicht zu dem, was Pro
   mitnähme.
 - Must-use-Plugins, Sprachdateien, Schriften und Dateien in uploads bekommen
   hier keine Grundlage.
