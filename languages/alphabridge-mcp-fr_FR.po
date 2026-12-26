@@ -6107,8 +6107,8 @@ msgstr "Annuler des modifications une par une"
 msgid "You can undo each change on its own. The table says what happens to it. What was changed on the live site since then stays as it is."
 msgstr "Vous pouvez annuler chaque modification séparément. Le tableau dit ce qu’il en advient. Ce qui a été modifié depuis sur le site de production reste tel quel."
 
-msgid "New pages and posts go to the trash if nothing depends on them; you can restore them from there. New images stay on the live site."
-msgstr "Les nouvelles pages et les nouveaux articles vont dans la corbeille si rien n’en dépend ; vous pouvez les restaurer depuis là. Les nouvelles images restent sur le site de production."
+msgid "New pages and posts go to the trash if nothing depends on them; you can restore them from there. New images are removed from the live site, unless something there still uses them or the copy no longer has them."
+msgstr "Les nouvelles pages et les nouveaux articles vont dans la corbeille si rien n’en dépend ; vous pouvez les restaurer depuis là. Les nouvelles images sont retirées du site de production, sauf si quelque chose les y utilise encore ou si la copie ne les a plus."
 
 msgid "Step"
 msgstr "Étape"
@@ -11111,6 +11111,13 @@ msgid "Its pair could not be discarded: discard it by hand (wp_site_pairs action
 msgstr "Sa paire n’a pas pu être supprimée : supprimez-la à la main (wp_site_pairs action=discard) avant une autre exécution (%s)"
 
 #, php-format
+msgid "The attachment %s was made by the run and is taken out by the way back with its files: it was as its step left it, and its pair is discarded, as before the run. The backup of this step (backup) holds its entry, not its files: those are on the staging site, and the next run brings them again."
+msgstr "Le fichier joint %s a été créé par l’exécution et est retiré avec ses fichiers par le retour en arrière : il était tel que son étape l’a laissé, et sa paire est supprimée, comme avant l’exécution. La sauvegarde de cette étape (backup) contient son entrée, pas ses fichiers : ceux-ci se trouvent sur le site de staging, et la prochaine exécution les ramène."
+
+msgid "Another plugin of this site kept WordPress from deleting it, so it stays in your media library. If you do not want it there, delete it yourself under Media."
+msgstr "Une autre extension de ce site a empêché WordPress de supprimer ce fichier, il reste donc dans votre médiathèque. Si vous n’en voulez pas là, supprimez-le vous-même sous Médias."
+
+#, php-format
 msgid "The %1$s %2$s was made by the run and is taken out by the way back: it was as its step left it, what it held went into the backup of this step (backup) and read back before it was removed, and its pair is discarded, as before the run."
 msgstr "L’objet %1$s %2$s a été créé par l’exécution et est retiré par le retour en arrière : il était tel que son étape l’a laissé, ce qu’il contenait est allé dans la sauvegarde de cette étape (backup) et a été relu avant qu’il soit retiré, et sa paire est supprimée, comme avant l’exécution."
 
@@ -11331,8 +11338,8 @@ msgstr "Les publications %s en dépendent, et leurs adresses changeraient avec l
 msgid "It is the front page or the page of posts of this site (Settings → Reading), which WordPress resets when it lays it into the trash, so it is not laid into the trash."
 msgstr "C’est la page d’accueil ou la page des articles de ce site (Réglages → Lecture), que WordPress réinitialise lorsqu’il la met dans la corbeille, il n’est donc pas mis dans la corbeille."
 
-msgid "A new post or page the run made goes into the trash of this site where the preview names it with will «trash where unchanged»: where it is still as its step left it and nothing hangs on it that its backup does not hold (comments, menu items that name it, posts under it, the front page or the page of posts), what it holds first into the backup of its step, read back, and its pair is discarded; restore it from the trash in wp-admin where it should stay (WordPress brings it back as a draft). Otherwise, and where this site keeps no trash, it stays as a rest and the answer says why. Only a page that is the home page or the posts page now is no rest: its step stays open; choose another page under Settings → Reading first, then plan the way back again. Nor is something new that is as its step left it but still used here, as by a menu: its step stays open; once nothing here uses it any more, plan the way back again. Images stay as a rest; other kinds too where this site cannot take them out."
-msgstr "Un nouvel article ou une nouvelle page créé par l’exécution va dans la corbeille de ce site là où l’aperçu le nomme avec will «trash where unchanged» : là où il est encore tel que son étape l’a laissé et où rien n’en dépend que sa sauvegarde ne contienne pas (commentaires, éléments de menu qui le nomment, publications en dessous, la page d’accueil ou la page des articles), ce qu’il contient d’abord dans la sauvegarde de son étape, relue, et sa paire est supprimée ; le restaurer depuis la corbeille dans wp-admin s’il doit rester (WordPress le rétablit comme brouillon). Sinon, et là où ce site n’a pas de corbeille, il reste comme résidu et la réponse dit pourquoi. Seule une page qui est actuellement la page d’accueil ou la page des articles n’est pas un résidu : son étape reste ouverte ; choisissez d’abord une autre page sous Réglages → Lecture, puis planifiez à nouveau le retour en arrière. Un nouvel élément qui est encore tel que son étape l’a laissé, mais qui est utilisé ici, par exemple par un menu, n’est pas non plus un résidu : son étape reste ouverte ; dès que plus rien ne l’utilise ici, planifiez à nouveau le retour en arrière. Les images restent comme résidu ; les autres types aussi, là où ce site ne peut pas les retirer."
+msgid "A new post or page the run made goes into the trash of this site where the preview names it with will «trash where unchanged»: where it is still as its step left it and nothing hangs on it that its backup does not hold (comments, menu items that name it, posts under it, the front page or the page of posts), what it holds first into the backup of its step, read back, and its pair is discarded; restore it from the trash in wp-admin where it should stay (WordPress brings it back as a draft). Otherwise, and where this site keeps no trash, it stays as a rest and the answer says why. Only a page that is the home page or the posts page now is no rest: its step stays open; choose another page under Settings → Reading first, then plan the way back again. Nor is something new that is as its step left it but still used here, as by a menu: its step stays open; once nothing here uses it any more, plan the way back again. What this site cannot take out stays as a rest."
+msgstr "Un nouvel article ou une nouvelle page créé par l’exécution va dans la corbeille de ce site là où l’aperçu le nomme avec will «trash where unchanged» : là où il est encore tel que son étape l’a laissé et où rien n’en dépend que sa sauvegarde ne contienne pas (commentaires, éléments de menu qui le nomment, publications en dessous, la page d’accueil ou la page des articles), ce qu’il contient d’abord dans la sauvegarde de son étape, relue, et sa paire est supprimée ; le restaurer depuis la corbeille dans wp-admin s’il doit rester (WordPress le rétablit comme brouillon). Sinon, et là où ce site n’a pas de corbeille, il reste comme résidu et la réponse dit pourquoi. Seule une page qui est actuellement la page d’accueil ou la page des articles n’est pas un résidu : son étape reste ouverte ; choisissez d’abord une autre page sous Réglages → Lecture, puis planifiez à nouveau le retour en arrière. Un nouvel élément qui est encore tel que son étape l’a laissé, mais qui est utilisé ici, par exemple par un menu, n’est pas non plus un résidu : son étape reste ouverte ; dès que plus rien ne l’utilise ici, planifiez à nouveau le retour en arrière. Ce que ce site ne peut pas retirer reste comme résidu."
 
 msgid "The journal of its step names none of its parts with the hash it was written with, so it is not laid into the trash."
 msgstr "Le journal de son étape ne nomme aucune de ses parties avec le hachage avec lequel elle a été écrite, il n’est donc pas mis dans la corbeille."
@@ -11665,6 +11672,9 @@ msgid_plural "This waits for %s, which have to go live first. Once that is done,
 msgstr[0] "À mettre d’abord en ligne : %s. Cliquez ensuite de nouveau sur « Mettre cet état en ligne »."
 msgstr[1] "À mettre d’abord en ligne : %s. Cliquez ensuite de nouveau sur « Mettre cet état en ligne »."
 
+msgid "This shows an image or a file that the click does not put live. On the copy, take it out or put another one in its place, then click Put this state live again."
+msgstr "Une image ou un fichier que le clic ne met pas en ligne se trouve ici. Sur la copie, retirez cet élément ou mettez-en un autre à sa place, puis cliquez de nouveau sur « Mettre cet état en ligne »."
+
 #, php-format
 msgid "This needs %s, which the click does not put live. If it is not on the live site yet, create it there yourself. Then click Put this state live again."
 msgstr "Il faut pour cela : %s. Le clic ne le met pas en ligne. Si cela n’existe pas encore sur le site de production, créez-le vous-même là-bas. Cliquez ensuite de nouveau sur « Mettre cet état en ligne »."
@@ -11696,8 +11706,8 @@ msgid "To put it live again, click Put this state live above."
 msgstr "Pour le remettre en ligne, cliquez ci-dessus sur « Mettre cet état en ligne »."
 
 #, php-format
-msgid "With Undo you take back each of these on its own: %s. New images stay on the live site."
-msgstr "Avec « Revenir en arrière », vous annulez chacun de ces éléments séparément : %s. Les nouvelles images restent sur le site de production."
+msgid "With Undo you take back each of these on its own: %s. New images are removed from the live site, unless something there still uses them or the copy no longer has them."
+msgstr "Avec « Revenir en arrière », vous annulez chacun de ces éléments séparément : %s. Les nouvelles images sont retirées du site de production, sauf si quelque chose les y utilise encore ou si la copie ne les a plus."
 
 msgid "Your visitors see it at once."
 msgstr "Vos visiteurs le voient tout de suite."
@@ -13077,6 +13087,23 @@ msgid "%d new file stays on the live site. Before you delete it under Media, che
 msgid_plural "%d new files stay on the live site. Before you delete them under Media, check whether you still need them."
 msgstr[0] "%d nouveau fichier reste sur le site de production. Avant de le supprimer sous Médias, vérifiez si vous en avez encore besoin."
 msgstr[1] "%d nouveaux fichiers restent sur le site de production. Avant de les supprimer sous Médias, vérifiez si vous en avez encore besoin."
+
+#, php-format
+msgid "%d change is still there because your live site uses it now. More settings → Takeover shows where. Once nothing uses it, click Undo again."
+msgid_plural "%d changes are still there because your live site uses them now. More settings → Takeover shows where. Once nothing uses them, click Undo again."
+msgstr[0] "%d modification est encore là, car votre site de production l’utilise maintenant. Autres réglages → Reprise montre où. Dès que plus rien ne l’utilise, cliquez à nouveau sur Revenir en arrière."
+msgstr[1] "%d modifications sont encore là, car votre site de production les utilise maintenant. Autres réglages → Reprise montre où. Dès que plus rien ne les utilise, cliquez à nouveau sur Revenir en arrière."
+
+#, php-format
+msgid "Still on the live site: %1$s. It is still used here: %2$s."
+msgstr "Encore sur le site de production : %1$s. Elle est toujours utilisée ici : %2$s."
+
+#, php-format
+msgid "Still on the live site: %1$s. It may still be used here: %2$s. If you no longer need it, delete it under Media."
+msgstr "Encore sur le site de production : %1$s. Elle est peut-être encore utilisée ici : %2$s. Si vous n’en avez plus besoin, supprimez-la sous Médias."
+
+msgid "The new images stay on the live site, because its staging copy no longer has them or could not be reached. They may be the only copies left. If you no longer need them, delete them under Media."
+msgstr "Les nouvelles images restent sur le site de production, car leur copie de staging ne les a plus ou n’a pas pu être jointe. Ce sont peut-être les seuls exemplaires. Si vous n’en avez plus besoin, supprimez-les sous Médias."
 
 #, php-format
 msgid "%d change could not be fully undone. More settings → Takeover shows which one and what to do."
