@@ -1396,8 +1396,8 @@ return array(
 		'file'    => $en,
 		'search'  => "\t\t\t\t\$kept = is_array( \$pair ) && 'residual' !== \$pair['state'] ? AB_MCP_Sync_Pairs::set_state(",
 		'replace' => "\t\t\t\t\$kept = false ? AB_MCP_Sync_Pairs::set_state(",
-		'run'     => $it( 'SyncSinglePieceTest', 'testTakingBackARunOfOnePieceLaysItsNewPostIntoTheTrashAndLeavesItsImageAsARest' ),
-		'expect'  => '/testTakingBackARunOfOnePieceLaysItsNewPostIntoTheTrashAndLeavesItsImageAsARest/',
+		'run'     => $it( 'SyncSinglePieceTest', 'testWithoutATrashAtTheStepThePostStaysPublishedAsARest' ),
+		'expect'  => '/testWithoutATrashAtTheStepThePostStaysPublishedAsARest/',
 	),
 	array(
 		'id'      => 'lauf/engine-pair-restore',
@@ -2701,8 +2701,8 @@ return array(
 		'file'    => $rv,
 		'search'  => "\t\treturn 'done' === \$step['state'] && AB_MCP_Sync_Engine::seam( \$writer, 'take_out' ) ? self::OUT : 'rest';",
 		'replace' => "\t\treturn 'done' === \$step['state'] && null !== \$writer ? self::OUT : 'rest';",
-		'run'     => $it( 'SyncSinglePieceTest', 'testTakingBackARunOfOnePieceLaysItsNewPostIntoTheTrashAndLeavesItsImageAsARest' ),
-		'expect'  => '/testTakingBackARunOfOnePieceLaysItsNewPostIntoTheTrashAndLeavesItsImageAsARest/',
+		'run'     => $unit( 'StagingPieceRowsTest', 'testAnUnclearStepIsNotSaidAsNothingChangedAndOnlyWhatGoesBackHasTheWayBack' ),
+		'expect'  => '/testAnUnclearStepIsNotSaidAsNothingChangedAndOnlyWhatGoesBackHasTheWayBack/',
 	),
 	array(
 		'id'      => 'lauf/l10-out-only-by-number',
