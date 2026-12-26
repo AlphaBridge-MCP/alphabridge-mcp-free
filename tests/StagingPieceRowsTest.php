@@ -729,7 +729,7 @@ final class StagingPieceRowsTest extends TestCase {
 		self::assertArrayHasKey( 'See it on the live site', $links, implode( ', ', array_keys( $links ) ) );
 		self::assertStringEndsWith( 'run=7#' . AB_MCP_Transfer::ANCHOR_RUN, $links['Undo'] ?? '', 'The way back of its run, where its buttons stand, while its backups are kept.' );
 		self::assertStringContainsString( 'With Undo you take back each of these on its own: ', $row, 'What its button takes back (Behebung K4).' );
-		self::assertStringContainsString( 'New images stay on the live site.', $row, 'And what stays.' );
+		self::assertStringContainsString( 'New images are removed from the live site, unless something there still uses them.', $row, 'And what becomes of the images.' );
 
 		list( $run, $steps ) = self::taken( 'closed_findings' );
 		$piece               = self::piece( 4, array( 'title' => 'About us', 'result' => AB_MCP_Transfer::result_of( $run, $steps, array(), true ) ) );
