@@ -2666,7 +2666,7 @@ final class SyncEnvTest extends TestCase {
 		foreach ( iterator_to_array( ( new \ReflectionMethod( AB_MCP_Sync_Env::class, 'candidates' ) )->invokeArgs( null, $args ), false ) as list( $ref, $what ) ) {
 			$out[0][ $ref ] = $what;
 			if ( 'protected' === $what ) {
-				$out[1][ $ref ] = $of( 'protected_line', $ref, $of( 'protected_read', $this->dir, $ref, $attached, PHP_INT_MAX, true ) );
+				$out[1][ $ref ] = $of( 'protected_line', $ref, $of( 'protected_read', $this->dir, $ref, PHP_INT_MAX, true ) );
 			}
 		}
 		return $out;
@@ -2682,8 +2682,8 @@ final class SyncEnvTest extends TestCase {
 	 * but in every folder below a month. All of it is counted in the root.
 	 */
 	public function testTheStagingSiteNamesNoFileOfAPrivateOrProtectedFolder(): void {
-		$left = array( 'cfdb7_uploads/cv.jpg', 'Forminator/1_ab/uploads/cv.jpg', 'wpo_wcpdf_0c/attachments/invoice-1.pdf', 'ninja-forms-tmp/list.csv', 'formidable/6/cv.jpg', 'elementor/forms/cv.jpg', 'kadence_form_x/cv.png', 'eael-lr-private-7c/cv.jpg', 'Everes-Froms-Entries-CSV-file/a.csv', 'gallery/index.html', 'gallery/sub/one.jpg', 'gallery/list.csv', 'gallery/two.png', 'members/anna-muster/INDEX.PHP', 'members/anna-muster/anna.jpg', '2026/12/privat/one.jpg' );
-		$go   = array( '.htaccess', '2026/.htaccess', '2026/12/index.php', '2026/12/photo.jpg', '2026/12/privat/.htaccess', 'elementor/icons/a.svg', 'formidable/css/a.css', 'index.html', 'members/logo.png', 'slider/a.jpg', 'woocommerce_uploads/.htaccess', 'woocommerce_uploads/2026/12/book.pdf' );
+		$left = array( 'cfdb7_uploads/cv.jpg', 'Forminator/1_ab/uploads/cv.jpg', 'wpo_wcpdf_0c/attachments/invoice-1.pdf', 'ninja-forms-tmp/list.csv', 'formidable/6/cv.jpg', 'elementor/forms/cv.jpg', 'kadence_form_x/cv.png', 'eael-lr-private-7c/cv.jpg', 'Everes-Froms-Entries-CSV-file/a.csv', 'gallery/index.html', 'gallery/sub/one.jpg', 'gallery/list.csv', 'gallery/two.png', 'members/anna-muster/INDEX.PHP', 'members/anna-muster/anna.jpg', '2026/12/privat/.htaccess', '2026/12/privat/one.jpg', 'backwpup-restore-0c/db.css' );
+		$go   = array( '.htaccess', '2026/.htaccess', '2026/12/index.php', '2026/12/photo.jpg', 'elementor/icons/a.svg', 'formidable/css/a.css', 'index.html', 'members/logo.png', 'slider/a.jpg', 'woocommerce_uploads/.htaccess', 'woocommerce_uploads/2026/12/book.pdf' );
 		foreach ( array_merge( $left, $go ) as $path ) {
 			$this->file( $path, 'xy' );
 		}
@@ -2700,7 +2700,7 @@ final class SyncEnvTest extends TestCase {
 		}
 		$acc = self::acc();
 		self::assertSame( 'done', AB_MCP_Sync_Env::walk( $this->dir, null, $acc, PHP_INT_MAX, ( new \ReflectionMethod( AB_MCP_Sync_Env::class, 'skip_of' ) )->invoke( null, 'uploads' ), null, true ) );
-		self::assertSame( count( $left ) + 1, $acc['files'], 'The root counts them, with the file that protects a folder below a month.' );
+		self::assertSame( count( $left ), $acc['files'], 'The root counts them.' );
 	}
 
 	/**
@@ -2751,6 +2751,73 @@ final class SyncEnvTest extends TestCase {
 		$all = self::judged( $s, array() );
 		self::assertSame( 'create', $all['upload:slider/a.jpg']['action'], 'With this version the images of a slider go.' );
 		self::assertArrayNotHasKey( 'upload:forminator/1/cv.jpg', $all, 'And of a private folder nothing ever.' );
+	}
+
+	/**
+	 * An entry of the media library stays on its site where its file lies in
+	 * a private folder, in any spelling, or where a row of it says that
+	 * someone sent it; a document a person laid in the library goes, as does
+	 * an ordinary image with a file that protects the uploads, its year or
+	 * its month folder. Of a folder only the other site protects, its lines
+	 * and the field guards of its inventory say it, also those of a version
+	 * before.
+	 */
+	public function testAnEntryStaysWithItsFolderAndAnOrdinaryImageGoes(): void {
+		$left = static fn( array ...$rows ): bool => \AB_MCP_Sync_Media::left_to_its_site( array_map( static fn( array $row ): array => array( 'key' => $row[0], 'value' => $row[1] ), $rows ) );
+		foreach ( array( 'forminator/1_ab/uploads/cv.pdf', './Forminator/1_ab/cv.jpg', 'elementor/forms/cv.jpg', 'backwpup-restore-0c/a.jpg' ) as $path ) {
+			self::assertTrue( $left( array( '_wp_attached_file', $path ) ), $path );
+		}
+		foreach ( array( 'photo.jpg', '2026/12/photo.jpg', '2026/12/list.pdf', 'formidable/css/a.jpg', 'woocommerce_uploads/2026/12/book.pdf' ) as $path ) {
+			self::assertFalse( $left( array( '_wp_attached_file', $path ) ), $path );
+		}
+		self::assertTrue( $left( array( '_wp_attached_file', '2026/12/photo.jpg' ), array( '_edit_lock', '1' ), array( '_eael_lr_private_upload', '1' ) ), 'By a row after the one of its file.' );
+
+		$guards = array( '.htaccess', '2026/web.config', '2026/12/index.php', '2026/12/privat/index.html', 'gallery/index.php', 'woocommerce_uploads/.htaccess' );
+		foreach ( $guards as $path ) {
+			$this->file( $path, '' );
+		}
+		$fields = static fn( array $of ): array => array_map( static fn( string $path ): array => array( false === strpos( $path, '/' ) ? '' : dirname( $path ) . '/', basename( $path ), 'x' ), $of );
+		$there  = array(
+			'its lines'        => \AB_MCP_Sync_Env::protected_in( array_values( $this->chosen_here()[1] ) ),
+			'a version before' => \AB_MCP_Sync_Env::protected_in( array_map( static fn( string $path ): array => self::file_unit( 'upload', $path ), $guards ) ),
+			'the field'        => \AB_MCP_Sync_Env::protected_in( array(), $fields( $guards ) ),
+		);
+		foreach ( $there as $case => $of ) {
+			foreach ( array( 'gallery/a.jpg' => true, 'gallery/sub/a.jpg' => true, '2026/12/privat/a.jpg' => true, 'a.jpg' => false, '2026/a.jpg' => false, '2026/12/a.jpg' => false, 'woocommerce_uploads/a.pdf' => false, 'slider/a.jpg' => false ) as $path => $kept ) {
+				self::assertSame( $kept, \AB_MCP_Sync_Env::kept_entry( $path, $of ), $case . ': ' . $path );
+			}
+		}
+	}
+
+	/**
+	 * The report has no entry that one of the two sites leaves to itself, on
+	 * neither side, also where a staging site with a version before sends it;
+	 * its pair is marked and compared on no side, so it is not called deleted.
+	 * Every other entry and pair stays as it is.
+	 */
+	public function testAnEntryLeftToItsSiteIsInNoLineAndItsPairIsNotCompared(): void {
+		$line = static fn( string $ref, $file ): array => array( 'kind' => 'attachment', 'ref' => $ref, 'identity' => array( 'post_type' => 'attachment', 'file' => $file ) );
+		$pair = static fn( int $id, string $staging, string $live, string $kind = 'attachment' ): array => array( 'id' => $id, 'kind' => $kind, 'staging_ref' => $staging, 'live_ref' => $live );
+		$page = array( 'kind' => 'post', 'ref' => '7', 'identity' => array( 'file' => 'forminator/no-attachment' ) );
+		$s    = array( $line( '1', 'forminator/cv.pdf' ), $line( '2', '2026/12/a.jpg' ), $line( '3', array( '~b' => base64_encode( "forminator/\xE4.pdf" ) ) ), $page );
+		$l    = array( $line( '14', 'gallery/a.jpg' ), $line( '12', '2026/12/a.jpg' ) );
+		$p    = array( $pair( 1, '1', '11' ), $pair( 2, '2', '12' ), $pair( 4, '4', '14' ), $pair( 7, '1', '14', 'post' ) );
+		$was  = array( $s, $l, $p );
+		\AB_MCP_Sync_Media::leave( $s, $l, $p, array( self::file_unit( 'upload', 'gallery/index.html' ) ), null );
+		self::assertSame( array( array( $was[0][1], $page ), array( $was[1][1] ) ), array( $s, $l ) );
+		self::assertSame( array( true, null, true, null ), array_map( static fn( array $one ) => $one['kept'] ?? null, $p ) );
+		$none = \AB_MCP_Sync_Decision::report( array(), array(), array( array( 'kept' => true ) + self::site_file_pair( 'attachment', '14', 4 ) ), '__return_true' );
+		self::assertSame( array(), $none['entries'], 'No entry of its pair.' );
+	}
+
+	/** A folder of the uploads is protected from the moment the file lies in it, also in the request that asked before. */
+	public function testAProtectedFolderIsKnownAsSoonAsItIsProtected(): void {
+		$is = fn(): bool => ( new \ReflectionMethod( AB_MCP_Sync_Env::class, 'protected_folder' ) )->invoke( null, 'gallery', $this->dir . '/gallery' );
+		$this->file( 'gallery/a.jpg', 'xy' );
+		touch( $this->dir . '/gallery', time() - 60 );
+		self::assertSame( array( false, false ), array( $is(), $is() ) );
+		$this->file( 'gallery/Index.PHP', '' );
+		self::assertTrue( $is() );
 	}
 
 	/**
@@ -2967,7 +3034,7 @@ final class SyncEnvTest extends TestCase {
 		$walk  = array( 'until' => INF, 'visited' => 0, 'last' => null );
 		$args  = array( 'upload', $this->dir, null, array( 'attached' => array( 'shop/web.config' => true, '2026/11/privat/.htaccess' => true ) ), &$walk );
 		$units = iterator_to_array( ( new \ReflectionMethod( AB_MCP_Sync_Env::class, 'candidates' ) )->invokeArgs( null, $args ), false );
-		self::assertSame( array( array( '.htaccess', 'unit' ), array( '2026/11/privat', 'protected' ), array( '2026/11/privat/.htaccess', 'unit' ), array( 'shop', 'protected' ) ), $units, 'Each file of the server a unit, also one a file list names, below a year folder; a protected folder of a plugin as a whole; not the .user.ini of the top (rot: left out).' );
+		self::assertSame( array( array( '.htaccess', 'unit' ), array( '2026/11/privat', 'protected' ), array( 'shop', 'protected' ) ), $units, 'The file of the server at the top a unit; a protected folder as a whole, below a year folder as well, also where a file list names what protects it; not the .user.ini of the top (rot: left out).' );
 	}
 
 	/**

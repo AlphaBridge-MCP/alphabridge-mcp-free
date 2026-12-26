@@ -360,26 +360,86 @@ final class AB_MCP_Sync_Media {
 	}
 
 	/**
-	 * Whether the main file of an attachment lies where the takeover leaves
-	 * the files to their site: in a folder of AB_MCP_Sync_Env::UPLOAD_CACHES
-	 * or as one of UPLOAD_FILES, at its place and in any spelling
-	 * (AB_MCP_Sync_Env::cache_way()). An absolute path under the uploads
-	 * counts as the one relative to them, and a leading ./ names no other
-	 * place, as paths() takes both.
+	 * Whether the takeover leaves an attachment to its site: its main file
+	 * lies in a folder whose files stay (AB_MCP_Sync_Env::kept_entry()), or
+	 * a row says that someone sent it (AB_MCP_Sync_Env::PRIVATE_META).
 	 *
 	 * @param array[] $rows Its meta rows: key, value (meta_id order).
 	 * @return bool
 	 */
 	public static function left_to_its_site( array $rows ) {
+		require_once __DIR__ . '/class-sync-env.php';
+		$path = null;
 		foreach ( $rows as $row ) {
-			if ( '_wp_attached_file' === ( $row['key'] ?? null ) ) {
+			if ( AB_MCP_Sync_Env::PRIVATE_META === ( $row['key'] ?? null ) ) {
+				return true;
+			}
+			if ( null === $path && '_wp_attached_file' === ( $row['key'] ?? null ) ) {
 				$path = (string) ( $row['value'] ?? '' );
-				require_once __DIR__ . '/class-sync-env.php';
-				$path = '/' === substr( $path, 0, 1 ) ? self::under( $path, self::uploads()['dir'] ) : $path;
-				return AB_MCP_Sync_Env::cache_way( (string) preg_replace( '#^(?:\./)+#', '', $path ), false );
 			}
 		}
-		return false;
+		return null !== $path && AB_MCP_Sync_Env::kept_entry( self::below( $path ) );
+	}
+
+	/**
+	 * The path of _wp_attached_file below the uploads: an absolute one under
+	 * them counts as the one relative to them, and a leading ./ names no
+	 * other place, as paths() takes both.
+	 *
+	 * @param string $path The value as stored.
+	 * @return string
+	 */
+	private static function below( $path ) {
+		return (string) preg_replace( '#^(?:\./)+#', '', '/' === substr( $path, 0, 1 ) ? self::under( $path, self::uploads()['dir'] ) : $path );
+	}
+
+	/**
+	 * Take out of the lines of both sites every attachment one of them
+	 * leaves to its site, so that no entry, no number and no name comes of
+	 * it, also where a staging site with a version before sends it, and mark
+	 * its pair (kept): it is compared on no side, and never called deleted.
+	 * left_to_its_site() has left out what a site itself knows of; here the
+	 * folders the other one protects count too.
+	 *
+	 * @param array[]      $staging Lines of the staging site.
+	 * @param array[]      $live    Lines of this site.
+	 * @param array[]      $pairs   The pairs of the source; kept is set true on those of such an attachment.
+	 * @param array[]      $env     Lines of the environment of the staging site (none without one).
+	 * @param array[]|null $guards  The field guards of its inventory (guards_field()).
+	 */
+	public static function leave( array &$staging, array &$live, array &$pairs, array $env, $guards ) {
+		require_once __DIR__ . '/class-sync-env.php';
+		$there = AB_MCP_Sync_Env::protected_in( $env, $guards );
+		$out   = array();
+		$has   = array();
+		foreach ( array( 'staging' => &$staging, 'live' => &$live ) as $side => &$lines ) {
+			foreach ( $lines as $i => $line ) {
+				if ( 'attachment' !== ( $line['kind'] ?? null ) || ! isset( $line['ref'] ) ) {
+					continue;
+				}
+				$file = $line['identity']['file'] ?? '';
+				$file = is_array( $file ) ? (string) base64_decode( (string) ( $file['~b'] ?? '' ) ) : (string) $file; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- the byte form of the canonical form.
+				if ( '' !== $file && AB_MCP_Sync_Env::kept_entry( self::below( $file ), $there ) ) {
+					$out[ $side ][ (string) $line['ref'] ] = true;
+					unset( $lines[ $i ] );
+				} else {
+					$has[ $side ][ (string) $line['ref'] ] = true;
+				}
+			}
+			$lines = isset( $out[ $side ] ) ? array_values( $lines ) : $lines;
+		}
+		unset( $lines );
+		foreach ( $pairs as $i => $pair ) {
+			if ( 'attachment' !== $pair['kind'] ) {
+				continue;
+			}
+			// One this site leaves out by itself has no line: its rows say why.
+			$kept = isset( $out['staging'][ (string) $pair['staging_ref'] ] ) || isset( $out['live'][ (string) $pair['live_ref'] ] )
+				|| ( ! isset( $has['live'][ (string) $pair['live_ref'] ] ) && self::left_to_its_site( (array) AB_MCP_Sync_Rows::meta( 'post', (int) $pair['live_ref'] ) ) );
+			if ( $kept ) {
+				$pairs[ $i ]['kept'] = true;
+			}
+		}
 	}
 
 	/**

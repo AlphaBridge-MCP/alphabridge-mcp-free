@@ -513,7 +513,7 @@ final class AB_MCP_Sync_Env {
 		'wpforms'                      => 'WPForms: files sent with a form, and its cache (src/Migrations/Upgrade182.php).',
 		'mailpoet'                     => 'MailPoet: exports of the subscribers (seen on a site).',
 		'ithemes-security'             => 'Kadence Security: backups of the database and logs (core/core.php).',
-		'backwpup'                     => 'BackWPup: backups and logs (seen on a site).',
+		'backwpup*'                    => 'BackWPup: backups and logs, and backwpup-restore-<key> (seen on a site).',
 		'wpo_wcpdf_*'                  => 'PDF Invoices & Packing Slips for WooCommerce: invoices (includes/Main.php).',
 		'everest_forms_uploads'        => 'Everest Forms: files sent with a form (includes/evf-core-functions.php).',
 		'everes-froms-entries-csv-file' => 'Everest Forms: exports of the entries; the plugin spells it so.',
@@ -530,6 +530,9 @@ final class AB_MCP_Sync_Env {
 
 	/** The one folder below one of UPLOAD_PRIVATE that is not private: the styles of Formidable Forms. */
 	const UPLOAD_PRIVATE_BUT = 'formidable/css';
+
+	/** The meta key by which Essential Addons for Elementor marks an attachment someone sent with a registration (includes/Classes/Registration_Uploads.php): it stays on its site, wherever its file lies (AB_MCP_Sync_Media::left_to_its_site()). */
+	const PRIVATE_META = '_eael_lr_private_upload';
 
 	/** The folder of WooCommerce with the files its products sell: neither UPLOAD_GUARDS nor UPLOAD_LOOK is asked of it. */
 	const UPLOAD_SHOP = 'woocommerce_uploads';
@@ -1673,7 +1676,7 @@ final class AB_MCP_Sync_Env {
 				return self::units_stop( $lines, $at );
 			}
 			$until = $alone ? max( (float) $deadline, self::now() + $least ) : $deadline;
-			$read  = 'protected' === $flag ? self::protected_read( $dir, $name, $ctx['attached'], $until, $alone ) : self::read_unit( $kind, $dir, $name, $flag, $side, $until, $alone );
+			$read  = 'protected' === $flag ? self::protected_read( $dir, $name, $until, $alone ) : self::read_unit( $kind, $dir, $name, $flag, $side, $until, $alone );
 			if ( $read['stopped'] ) {
 				return self::units_stop( $lines, $at );
 			}
@@ -2003,17 +2006,6 @@ final class AB_MCP_Sync_Env {
 				$walk['last'] = $path;
 				continue;
 			}
-			if ( 'protected' === $what && ! self::in_folder( $path . '/' ) ) {
-				// Below a year folder the files of an attachment go live with it: the
-				// files of the server there stay units, so that guarded() knows them.
-				if ( null === $into ) {
-					yield array( $path, $what );
-				}
-				$guards = static fn( $rel, $name, $full ): string => is_dir( $full ) && ! is_link( $full ) ? 'into' : ( in_array( strtolower( $name ), self::GUARDS, true ) ? 'unit' : 'skip' );
-				yield from self::nested( $base, $path, $into, $guards, $walk );
-				$walk['last'] = $path;
-				continue;
-			}
 			yield array( $path, $what );
 			$walk['last'] = $path;
 		}
@@ -2104,28 +2096,26 @@ final class AB_MCP_Sync_Env {
 	 * What of a protected folder of the uploads belongs to the look of a site
 	 * (look()): the size of each such file by its path, for the count and the
 	 * sum of its line. No file is opened. The files of the attachments count
-	 * where they stay with the folder: everywhere but below a year folder.
+	 * as well: they stay with the folder (kept_entry()).
 	 *
-	 * @param string             $dir      The folder of the uploads.
-	 * @param string             $name     The protected folder, below it.
-	 * @param array<string,true> $attached The paths of the file lists of the attachments.
-	 * @param float              $deadline Until when.
-	 * @param bool               $first    See unit_step(): not read whole by then, it is not read again.
+	 * @param string $dir      The folder of the uploads.
+	 * @param string $name     The protected folder, below it.
+	 * @param float  $deadline Until when.
+	 * @param bool   $first    See unit_step(): not read whole by then, it is not read again.
 	 * @return array{stopped:bool,sizes:array<string,int>|null} sizes null: not read whole.
 	 */
-	private static function protected_read( $dir, $name, array $attached, $deadline, $first ) {
+	private static function protected_read( $dir, $name, $deadline, $first ) {
 		$sizes = array();
-		$year  = ! self::in_folder( $name . '/' );
 		$acc   = array_fill_keys( array( 'attached', 'bytes', 'files', 'skipped' ), 0 ) + array( 'after' => null );
 		$end   = self::walk(
 			$dir . '/' . $name,
 			null,
 			$acc,
 			$deadline,
-			static function ( $in, $file, $rel = '' ) use ( &$sizes, $name, $year, $attached ) {
+			static function ( $in, $file, $rel = '' ) use ( &$sizes, $name ) {
 				$path = $name . '/' . ( '' === $rel ? '' : $rel . '/' ) . $file;
 				$full = $in . '/' . $file;
-				if ( self::look( $path ) && ! self::cache_way( $path, false ) && ! ( $year && isset( $attached[ $path ] ) ) && ! is_link( $full ) && is_file( $full ) ) {
+				if ( self::look( $path ) && ! self::cache_way( $path, false ) && ! is_link( $full ) && is_file( $full ) ) {
 					$sizes[ $path ] = (int) @filesize( $full ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a file gone in between has no size.
 				}
 				return false;
@@ -2755,22 +2745,47 @@ final class AB_MCP_Sync_Env {
 	 * and protects it with all below: not at the top, in a year folder or in
 	 * a month folder of one, where a host or a plugin for security lays such
 	 * a file for the whole media library, nor in the folder of the files a
-	 * product sells (UPLOAD_SHOP).
+	 * product sells (UPLOAD_SHOP). A folder is listed once in a request for
+	 * all that lies in it, and again once it changed: its time says so, but
+	 * for one of this very second.
 	 *
 	 * @param string $path The folder, below the uploads.
 	 * @param string $full Its path on this server.
 	 * @return bool
 	 */
 	private static function protected_folder( $path, $full ) {
-		if ( '' === (string) $path || 1 === preg_match( '#^[0-9]{4}(?:/[0-9]{2})?\z#', (string) $path ) || self::in_shop( $path ) ) {
+		static $known = array();
+		if ( ! self::may_protect( $path ) ) {
 			return false;
 		}
+		clearstatcache( true, $full );
+		$at = @filemtime( $full ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a folder that is not there protects nothing.
+		if ( isset( $known[ $full ] ) && $known[ $full ][0] === $at ) {
+			return $known[ $full ][1];
+		}
+		$is = false;
 		foreach ( (array) self::names( $full ) as $name ) {
 			if ( in_array( strtolower( (string) $name ), self::UPLOAD_GUARDS, true ) && ( is_link( $full . '/' . $name ) || ! is_dir( $full . '/' . $name ) ) ) {
-				return true;
+				$is = true;
+				break;
 			}
 		}
-		return false;
+		if ( false !== $at && $at < time() - 1 ) {
+			$known[ $full ] = array( $at, $is );
+		}
+		return $is;
+	}
+
+	/**
+	 * Whether a file of UPLOAD_GUARDS in a folder of the uploads protects it
+	 * (protected_folder()): not at the top, in a year folder, in a month
+	 * folder of one or in UPLOAD_SHOP.
+	 *
+	 * @param string $path The folder, below the uploads.
+	 * @return bool
+	 */
+	private static function may_protect( $path ) {
+		return '' !== (string) $path && 1 !== preg_match( '#^[0-9]{4}(?:/[0-9]{2})?\z#', (string) $path ) && ! self::in_shop( $path );
 	}
 
 	/**
@@ -2782,15 +2797,85 @@ final class AB_MCP_Sync_Env {
 	 * @return string|null
 	 */
 	private static function protected_above( $path, $dir = null ) {
-		$dir   = null === $dir ? self::root_dir( 'uploads' )['dir'] : $dir;
 		$above = '';
-		foreach ( '' === $dir ? array() : array_slice( explode( '/', (string) $path ), 0, -1 ) as $name ) {
+		foreach ( array_slice( explode( '/', (string) $path ), 0, -1 ) as $name ) {
 			$above = '' === $above ? $name : $above . '/' . $name;
-			if ( self::protected_folder( $above, rtrim( $dir, '/' ) . '/' . $above ) ) {
+			if ( ! self::may_protect( $above ) ) {
+				continue;
+			}
+			// Asked only here: an ordinary image lies in no such folder.
+			$dir = null === $dir ? self::root_dir( 'uploads' )['dir'] : $dir;
+			if ( '' !== $dir && self::protected_folder( $above, rtrim( $dir, '/' ) . '/' . $above ) ) {
 				return $above;
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Whether the takeover leaves an attachment to its site for the folder
+	 * its file lies in: a cache of a builder or a folder of WooCommerce
+	 * (cache_way()), a private folder (private_upload()), or one this site
+	 * or the other one protects (protected_folder(), protected_in()). Its
+	 * type is not asked: what a person laid in the media library goes live.
+	 *
+	 * @param string             $path  The file, below the uploads.
+	 * @param array<string,true> $there protected_in() of the other site.
+	 * @return bool
+	 */
+	public static function kept_entry( $path, array $there = array() ) {
+		if ( self::cache_way( $path, false ) || self::private_upload( $path ) || null !== self::protected_above( $path ) ) {
+			return true;
+		}
+		for ( $up = dirname( (string) $path ); array() !== $there && '.' !== $up && '/' !== $up; $up = dirname( $up ) ) {
+			if ( isset( $there[ self::hashed( $up ) ] ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The folders of the uploads a site has protected (protected_folder()),
+	 * as its lines of the environment and the field guards of its inventory
+	 * (AB_MCP_Sync_Media::guards_field()) say it: each by its SHA-256. A
+	 * version before has no line of such a folder, but one of each file in it.
+	 *
+	 * @param array[]      $lines Its lines of the environment (none without one).
+	 * @param array[]|null $field The field guards, null without it.
+	 * @return array<string,true>
+	 */
+	public static function protected_in( array $lines, $field = null ) {
+		$out = array();
+		foreach ( $lines as $line ) {
+			if ( 'upload' !== ( $line['env'] ?? null ) || ! isset( $line['ref'] ) ) {
+				continue;
+			}
+			$ref = (string) $line['ref'];
+			if ( self::names_folder( $line ) ) {
+				$out[ $ref ] = true;
+			} elseif ( in_array( strtolower( basename( $ref ) ), self::UPLOAD_GUARDS, true ) && false !== strpos( $ref, '/' ) && self::may_protect( dirname( $ref ) ) ) {
+				$out[ self::hashed( dirname( $ref ) ) ] = true;
+			}
+		}
+		foreach ( (array) $field as $entry ) {
+			$folder = rtrim( (string) $entry[0], '/' );
+			if ( self::may_protect( $folder ) ) {
+				$out[ self::hashed( $folder ) ] = true;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Whether a line of the uploads is that of a protected folder
+	 * (protected_line()).
+	 *
+	 * @param array $line The line.
+	 * @return bool
+	 */
+	private static function names_folder( array $line ) {
+		return 'folder' === ( $line['form'] ?? null ) && is_array( $line['mains'] ?? null );
 	}
 
 	/**
@@ -2826,7 +2911,7 @@ final class AB_MCP_Sync_Env {
 	 * @return bool
 	 */
 	public static function loose_upload( $path ) {
-		return self::look( $path ) && ! self::private_upload( $path ) && ! self::cache_way( $path, false ) && null === self::protected_above( $path );
+		return self::look( $path ) && ! self::kept_entry( $path );
 	}
 
 	/**
@@ -3737,7 +3822,7 @@ final class AB_MCP_Sync_Env {
 		foreach ( $lines as $side => $of ) {
 			foreach ( $of as $ref => $line ) {
 				$dir = dirname( (string) $ref );
-				if ( 'folder' === ( $line['form'] ?? null ) && is_array( $line['mains'] ?? null ) ) {
+				if ( self::names_folder( $line ) ) {
 					$folders[ (string) $ref ][ $side ] = $line;
 					unset( $lines[ $side ][ $ref ] );
 				} elseif ( $older && 's' === $side && in_array( strtolower( basename( (string) $ref ) ), self::UPLOAD_GUARDS, true ) && 1 === preg_match( '#^[0-9]{4}/(?![0-9]{2}\z)#', $dir ) ) {

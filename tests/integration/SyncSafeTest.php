@@ -327,30 +327,43 @@ final class SyncSafeTest extends TestCase {
 	 * An entry of the media library whose file lies in a folder the takeover
 	 * leaves to its site is not there for it: neither for the inventory nor
 	 * for the canonical form nor for a package, by a relative path, one with
-	 * a leading ./ and an absolute one; any other entry is.
+	 * a leading ./ and an absolute one, in a folder a file of it protects and
+	 * where a row says that someone sent it; any other entry is, also where
+	 * such a file lies at the top, in the year or in the month folder.
 	 */
 	public function testAnEntryOfTheMediaLibraryInAFolderLeftToItsSiteIsNotThereForTheTakeover(): void {
 		$ids = array();
-		foreach ( array( 'wc-imports/orders.csv', './wc-imports/orders.csv', WP_CONTENT_DIR . '/uploads/wc-imports/more.csv', '2026/12/wc-imports/orders.csv', './2026/12/bild.jpg' ) as $path ) {
+		foreach ( array( 'wc-imports/orders.csv', './wc-imports/orders.csv', WP_CONTENT_DIR . '/uploads/wc-imports/more.csv', 'Forminator/1/cv.jpg', 'ab-it-shut/sub/bild.jpg', '2026/12/ab-it-shut/bild.jpg', '2026/12/marked.jpg', '2026/12/wc-imports/orders.csv', './2026/12/bild.jpg', 'oben.jpg', 'ab-it-open/bild.jpg' ) as $path ) {
 			$ids[ $path ] = wp_insert_post( array( 'post_type' => 'attachment', 'post_status' => 'private', 'post_title' => basename( $path ), 'post_mime_type' => 'text/csv' ) );
 			add_post_meta( $ids[ $path ], '_wp_attached_file', $path );
 		}
+		add_post_meta( $ids['2026/12/marked.jpg'], '_eael_lr_private_upload', '1' );
+		$root = rtrim( AB_MCP_Sync_Media::uploads()['dir'], '/' ) . '/';
+		$made = array_values( array_filter( array( 'index.php', '2026/index.html', '2026/12/index.php', 'ab-it-shut/index.php', '2026/12/ab-it-shut/index.html', 'ab-it-open/readme.txt' ), static fn( string $file ): bool => ! file_exists( $root . $file ) ) );
+		foreach ( $made as $file ) {
+			wp_mkdir_p( dirname( $root . $file ) );
+			self::assertNotFalse( file_put_contents( $root . $file, '' ) );
+		}
 		$ids    = array_map( 'strval', $ids );
-		$there  = array_values( array_slice( $ids, 3 ) );
+		$there  = array_values( array_slice( $ids, 7 ) );
 		$source = AB_MCP_Sync_Inventory::source( AB_MCP_IT_Sync_Steps::addresses() );
 		$kind   = AB_MCP_Sync_Db_Kinds::for_pair( 'attachment' );
 		$ask    = static fn( string $id ): array => array( 'kind' => 'attachment', 'ref' => $id, 'source' => $source );
-		self::assertSame( $there, array_values( array_intersect( array_column( $kind->inventory( $source, null )['objects'], 'ref' ), $ids ) ), 'The inventory.' );
-		self::assertSame( $there, array_values( array_filter( $ids, static fn( $id ) => is_array( $kind->canonical( $ask( $id ) ) ) ) ), 'The canonical form.' );
-		self::assertSame( $there, array_column( $kind->export( array_map( $ask, array_values( $ids ) ) ), 'ref' ), 'A package.' );
+		try {
+			self::assertSame( $there, array_values( array_intersect( array_column( $kind->inventory( $source, null )['objects'], 'ref' ), $ids ) ), 'The inventory.' );
+			self::assertSame( $there, array_values( array_filter( $ids, static fn( $id ) => is_array( $kind->canonical( $ask( $id ) ) ) ) ), 'The canonical form.' );
+			self::assertSame( $there, array_column( $kind->export( array_map( $ask, array_values( $ids ) ) ), 'ref' ), 'A package.' );
+		} finally {
+			array_map( static fn( string $file ): bool => unlink( $root . $file ), $made );
+		}
 	}
 
 	/**
 	 * The step that writes an attachment, a new one or one that is here,
 	 * refuses a file the takeover leaves to its site, whatever the staging
 	 * site sends: by the list as the core works it out, so in any spelling
-	 * and also where only a size or a backup lies there. Any other
-	 * attachment is written.
+	 * and also where only a size or a backup lies there, and never with its
+	 * name. Any other attachment is written.
 	 */
 	public function testAFileLeftToItsSiteIsWrittenByNoStepWhateverTheStagingSiteSends(): void {
 		require_once AB_MCP_DIR . 'includes/sync/class-sync-attachment-writer.php';
@@ -373,37 +386,39 @@ final class SyncSafeTest extends TestCase {
 			self::assertSame( $out[0], $out[1], 'A new one as one that is here.' );
 			return $out[0];
 		};
-		$left = static fn( string $path ): array => array( 'attachment:uploads_by_code', $path );
-		self::assertSame( $left( $csv ), $say( $csv ) );
-		self::assertSame( $left( $csv ), $say( './' . $csv, array(), array(), $csv ) );
-		self::assertSame( $left( 'WC-Imports/orders.csv' ), $say( 'WC-Imports/orders.csv' ) );
-		self::assertSame( $left( 'wc-product-export-1.csv' ), $say( 'wc-product-export-1.csv' ) );
-		self::assertSame( $left( $csv ), $say( 'bild.jpg', array( 'medium' => array( 'file' => $csv ) ) ), 'A size.' );
-		self::assertSame( $left( $csv ), $say( 'bild.jpg', array(), array( 'full-orig' => array( 'file' => $csv ) ) ), 'A backup.' );
+		$left = array( 'attachment:uploads_by_code', 'uploads' );
+		self::assertSame( $left, $say( $csv ) );
+		self::assertSame( $left, $say( './' . $csv, array(), array(), $csv ) );
+		self::assertSame( $left, $say( 'WC-Imports/orders.csv' ) );
+		self::assertSame( $left, $say( 'wc-product-export-1.csv' ) );
+		self::assertSame( $left, $say( 'forminator/1/cv.jpg' ) );
+		self::assertSame( $left, $say( 'bild.jpg', array( 'medium' => array( 'file' => $csv ) ) ), 'A size.' );
+		self::assertSame( $left, $say( 'bild.jpg', array(), array( 'full-orig' => array( 'file' => $csv ) ) ), 'A backup.' );
 		self::assertSame( array( 'bild-1.jpg', 'bild.jpg' ), $say( 'bild.jpg', array( 'medium' => array( 'file' => 'bild-1.jpg' ) ) ) );
 		self::assertSame( array( '2026/12/wc-imports/orders.csv' ), $say( '2026/12/wc-imports/orders.csv' ), 'Of the same name elsewhere.' );
 	}
 
 	/**
 	 * What the takeover leaves to its site is in no package, also where it is
-	 * asked for by name: a file or a folder of the uploads is refused as the
-	 * folders of AlphaBridge there are, a folder also on the way to one; an
-	 * entry of the media library asked for as a post is not there, a page is.
+	 * asked for by name: a file of the uploads that is not of the look of a
+	 * site and every folder there is refused as the folders of AlphaBridge
+	 * are; an entry of the media library asked for as a post is not there, a
+	 * page is.
 	 */
 	public function testWhatIsLeftToItsSiteIsInNoPackageAlsoWhereItIsAskedForByName(): void {
 		require_once AB_MCP_DIR . 'includes/sync/class-sync-export.php';
 		$root  = rtrim( AB_MCP_Sync_Media::uploads()['dir'], '/' );
-		$files = array( 'wc-imports/orders.csv', 'woocommerce_uploads/reports/customers.csv', 'wc-product-export-1.csv', 'woocommerce_uploads/book.pdf', '2026/12/wc-imports/list.pdf' );
+		$files = array( 'wc-imports/orders.csv', 'woocommerce_uploads/reports/customers.csv', 'wc-product-export-1.csv', 'woocommerce_uploads/book.pdf', '2026/12/wc-imports/image.jpg', '2026/12/wc-imports/list.pdf' );
 		$unit  = static fn( string $ref ) => ( new \ReflectionMethod( \AB_MCP_Sync_Export::class, 'code_unit' ) )->invoke( null, array( 'kind' => 'upload', 'ref' => $ref, 'paths' => null ) );
 		foreach ( $files as $file ) {
 			wp_mkdir_p( dirname( $root . '/' . $file ) );
 			self::assertNotFalse( file_put_contents( $root . '/' . $file, 'xyz' ) );
 		}
 		try {
-			foreach ( array( $files[0], $files[1], $files[2], 'WC-Imports/orders.csv', 'wc-imports', 'woocommerce_uploads/reports', 'woocommerce_uploads' ) as $ref ) {
+			foreach ( array( $files[0], $files[1], $files[2], 'WC-Imports/orders.csv', 'wc-imports', 'woocommerce_uploads/reports', 'woocommerce_uploads', $files[5], '2026/12' ) as $ref ) {
 				self::assertSame( 'own', $unit( $ref ), $ref );
 			}
-			foreach ( array( $files[3], $files[4], '2026/12' ) as $ref ) {
+			foreach ( array( $files[3], $files[4] ) as $ref ) {
 				self::assertIsArray( $unit( $ref ), $ref );
 			}
 		} finally {

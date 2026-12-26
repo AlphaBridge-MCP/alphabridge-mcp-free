@@ -2308,12 +2308,14 @@ class AB_MCP_Sync_Kind_Attachment extends AB_MCP_Sync_Kind_Post {
 	 * The rows of an attachment, read once, as for a post; null, as for one
 	 * that is not there, where its file is one the takeover leaves to its
 	 * site (AB_MCP_Sync_Media::left_to_its_site()): what a person gave
-	 * WooCommerce to import holds orders and customers, and no click touches
-	 * them. The one place that decides it: the inventory, the canonical form
-	 * and every package read an attachment through here, on both sites, so
-	 * neither the report nor the question nor a writer ever has one. Where a
-	 * staging site with an earlier version sends one, the writer refuses it
-	 * (AB_MCP_Sync_Attachment_Writer::target_of()).
+	 * WooCommerce to import holds orders and customers, what someone sent
+	 * with a form is theirs, and no click touches them. The one place that
+	 * decides it: the inventory, the canonical form and every package read
+	 * an attachment through here, on both sites, so neither the report nor
+	 * the question nor a writer ever has one. Where a staging site with an
+	 * earlier version sends one, or only one of the two sites protects its
+	 * folder, the report leaves it out (AB_MCP_Sync_Media::leave()), and the
+	 * writer refuses it (AB_MCP_Sync_Attachment_Writer::target_of()).
 	 *
 	 * @param int $id Attachment id.
 	 * @return array{row:array|null,meta:array|null,tax:array|null}|null
