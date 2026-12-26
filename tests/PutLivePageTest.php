@@ -1352,6 +1352,8 @@ final class PutLivePageTest extends TestCase {
 				'rest'     => 0,
 				'unread'   => 0,
 				'findings' => 0,
+				'used'     => 0,
+				'copy'     => 0,
 				'moved'    => 0,
 			),
 			$over
@@ -1462,6 +1464,41 @@ final class PutLivePageTest extends TestCase {
 		self::assertStringContainsString( '3 changes could not be fully undone.', $end( array_intersect_key( $held, array_flip( array( 'held', 'code', 'pending' ) ) ) + array( 'undone' => 0, 'done' => 0, 'of' => 0 ) ) );
 		foreach ( array( 'Fetch the state from staging', 'Put all live', 'Undo all' ) as $name ) {
 			self::assertStringNotContainsString( $name, $end( array( 'changed' => 1, 'gone' => 1, 'rest' => 1, 'unread' => 1 ) ), 'H3' );
+		}
+	}
+
+	/**
+	 * Prüft: where all an Undo left is still there because the live site uses
+	 * it now, the card says so, that More settings → Takeover shows where, and
+	 * that Undo takes it back once nothing uses it, one and many; beside a
+	 * change left for any other reason it is one of those that could not be
+	 * undone in full, as that sentence promises more than one more click
+	 * keeps.
+	 */
+	public function testWhatTheLiveSiteUsesNowIsSaidOnlyWhereNothingElseIsLeft(): void {
+		$end  = static fn( array $undo ): string => self::text( self::undo_card( $undo + array( 'of' => 3, 'done' => 3 ), 'undone' ) );
+		$one  = '1 change is still there because your live site uses it now. More settings → Takeover shows where. Once nothing uses it, click Undo again.';
+		$many = '2 changes are still there because your live site uses them now. More settings → Takeover shows where. Once nothing uses them, click Undo again.';
+		$text = $end( array( 'used' => 1 ) );
+		self::assertStringContainsString( '· Undo ' . $one, $text, 'Beside its button.' );
+		self::assertStringNotContainsString( 'could not be fully undone', $text );
+		self::assertStringNotContainsString( 'Undone.', $text );
+		$text = $end( array( 'used' => 2 ) );
+		self::assertStringContainsString( '· Undo ' . $many, $text );
+		self::assertStringNotContainsString( 'could not be fully undone', $text );
+		foreach ( array(
+			'changed'  => array( array( 'changed' => 1 ), '1 change could not be fully undone.' ),
+			'later'    => array( array( 'later' => 1 ), '1 change could not be fully undone.' ),
+			'gone'     => array( array( 'gone' => 1 ), '1 change could not be fully undone.' ),
+			'rest'     => array( array( 'rest' => 1 ), '1 change could not be fully undone.' ),
+			'copy'     => array( array( 'copy' => 1 ), '1 change could not be fully undone.' ),
+			'unread'   => array( array( 'unread' => 1 ), '2 changes could not be fully undone.' ),
+			'findings' => array( array( 'findings' => 1 ), '2 changes could not be fully undone.' ),
+			'held'     => array( array( 'held' => true, 'code' => 'ab_mcp_sync_run_open', 'pending' => 1 ), '1 change could not be fully undone.' ),
+		) as $case => $with ) {
+			$text = $end( array( 'used' => 1 ) + $with[0] );
+			self::assertStringContainsString( $with[1], $text, $case );
+			self::assertStringNotContainsString( 'still there because', $text, $case );
 		}
 	}
 

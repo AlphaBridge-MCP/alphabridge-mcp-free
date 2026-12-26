@@ -1789,10 +1789,13 @@ final class AB_MCP_Transfer_View {
 	 * not held and it came to its end (undone: one whose first request ended
 	 * before it kept its plan has every number 0 as well, and nothing went
 	 * back; «Undo» goes on); else a sentence for each: 15 (changed and later), 23
-	 * (gone), 25 (rest), 26 (unread, findings, and the runs a held Undo did
-	 * not take back), and sentence 22 where another run of the site held it,
-	 * or that AlphaBridge was still busy on the site: then nothing failed, and
-	 * the runs left are not said as such.
+	 * (gone), 25 (rest), that of new images whose staging copy is not there
+	 * (copy), 26 (unread, findings, used, and the runs a held Undo did not
+	 * take back), and sentence 22 where another run of the site held it, or
+	 * that AlphaBridge was still busy on the site: then nothing failed, and
+	 * the runs left are not said as such. Where used is all that is left, not
+	 * 26 but that it is still there for its use, and that Undo takes it back
+	 * once nothing uses it.
 	 *
 	 * @param array $undo AB_MCP_Put_Live::shown() undo.
 	 * @return string HTML, escaped.
@@ -1806,7 +1809,12 @@ final class AB_MCP_Transfer_View {
 			return '';
 		}
 		$changed = (int) $undo['changed'] + (int) $undo['later'];
-		$partly  = (int) $undo['unread'] + (int) $undo['findings'] + (int) ( $undo['used'] ?? 0 ) + ( $held && ! $open && ! $busy ? (int) $undo['pending'] : 0 );
+		$used    = (int) ( $undo['used'] ?? 0 );
+		$copy    = (int) ( $undo['copy'] ?? 0 );
+		$partly  = (int) $undo['unread'] + (int) $undo['findings'];
+		// Only its use here holds every one that is left: one more Undo is enough.
+		$again   = $used > 0 && ! $held && 0 === $changed + (int) $undo['gone'] + (int) $undo['rest'] + $copy + $partly;
+		$partly += ( $again ? 0 : $used ) + ( $held && ! $open && ! $busy ? (int) $undo['pending'] : 0 );
 		$said    = array();
 		if ( $held && $open ) {
 			$said[] = __( 'Undo is on hold: another takeover is still open on this site. Go on with it or abort it under More settings → Takeover. Then click Undo again.', 'alphabridge-mcp' );
@@ -1832,8 +1840,12 @@ final class AB_MCP_Transfer_View {
 				(int) $undo['rest']
 			);
 		}
-		if ( (int) ( $undo['copy'] ?? 0 ) > 0 ) {
+		if ( $copy > 0 ) {
 			$said[] = AB_MCP_Sync_Out::stays_copy();
+		}
+		if ( $again ) {
+			/* translators: %d: changes that stay because the live site uses them now. Undo is a button. */
+			$said[] = sprintf( _n( '%d change is still there because your live site uses it now. More settings → Takeover shows where. Once nothing uses it, click Undo again.', '%d changes are still there because your live site uses them now. More settings → Takeover shows where. Once nothing uses them, click Undo again.', $used, 'alphabridge-mcp' ), $used );
 		}
 		if ( $partly > 0 ) {
 			/* translators: %d: changes not undone in full. */

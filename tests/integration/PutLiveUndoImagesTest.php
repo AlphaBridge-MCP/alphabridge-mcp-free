@@ -33,6 +33,10 @@ final class PutLiveUndoImagesTest extends TestCase {
 
 	private const WHOLE = 'Undone. Your live site is as it was before.';
 
+	private const USED = '1 change is still there because your live site uses it now. More settings → Takeover shows where. Once nothing uses it, click Undo again.';
+
+	private const PARTLY = '1 change could not be fully undone. More settings → Takeover shows which one and what to do.';
+
 	protected function setUp(): void {
 		self::copy( 'leave_copy' );
 		$this->media_set_up();
@@ -224,8 +228,8 @@ final class PutLiveUndoImagesTest extends TestCase {
 	/**
 	 * Prüft: an image of the click that something on the live site uses since
 	 * then stays with «Undo», whatever uses it, and the step says what; its
-	 * way back stays open, so that «Undo» takes it out once nothing uses it.
-	 * What only looks alike holds nothing.
+	 * way back stays open, so that «Undo» takes it out once nothing uses it,
+	 * as the card says. What only looks alike holds nothing.
 	 */
 	public function testAnImageInUseStaysUntilNothingUsesIt(): void {
 		$files              = self::files_a();
@@ -243,12 +247,15 @@ final class PutLiveUndoImagesTest extends TestCase {
 			self::assertSame( array( 'used', true ), array( $said[0][0], $said[0][2] ), $what );
 			self::assertStringContainsString( "Something that stays on this site still needs it ($name)", $said[0][1], $what );
 			self::assertSame( 0, (int) self::copy( 'click' )['undone'], $what );
+			self::assertStringContainsString( self::USED, self::card(), $what );
+			self::assertStringNotContainsString( 'could not be fully undone', self::card(), $what );
 			$out();
 		}
 		$comment = wp_insert_comment( array( 'comment_post_ID' => $id, 'comment_content' => 'Schön.' ) );
 		self::copy( 'undone' );
 		self::assertSame( array( $id ), array_values( self::library_a() ), 'Nor with a comment on it.' );
 		self::assertStringContainsString( "(comment $comment)", self::said_of_images()[0][1] );
+		self::assertStringContainsString( self::PARTLY, self::card(), 'A comment is no use of it.' );
 		wp_delete_comment( $comment, true );
 
 		$page = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Daneben', 'post_content' => '<img src="' . str_replace( 'neues-bild', 'ganz-neues-bild', $url ) . '">' ) );
@@ -262,7 +269,25 @@ final class PutLiveUndoImagesTest extends TestCase {
 		self::assertSame( array(), self::library_a() );
 		self::assertSame( $files, self::files_a() );
 		self::assertGreaterThan( 0, (int) self::copy( 'click' )['undone'] );
+		self::assertStringContainsString( self::WHOLE, self::card() );
 		self::assertSame( 'publish', get_post_status( $page ) );
+	}
+
+	/**
+	 * Prüft: a new page a person edited on the live site since the click stays
+	 * with «Undo», and its image with it, as the page shows it: the card says
+	 * of both that they could not be undone, and not that the live site only
+	 * uses them, as the page stays for the edit.
+	 */
+	public function testAnEditedPageKeepsItsImageAndTheCardCountsBoth(): void {
+		list( $id, $page ) = self::put_live();
+		wp_update_post( array( 'ID' => $page, 'post_title' => 'Neu und besser' ) );
+		self::copy( 'undone' );
+		self::assertSame( 'publish', get_post_status( $page ) );
+		self::assertSame( array( $id ), array_values( self::library_a() ) );
+		self::assertSame( array( array( 'used', true ) ), array_map( static fn( array $said ): array => array( $said[0], $said[2] ), self::said_of_images() ) );
+		self::assertStringContainsString( '2 changes could not be fully undone. More settings → Takeover shows which ones and what to do.', self::card() );
+		self::assertStringNotContainsString( 'still there because', self::card() );
 	}
 
 	/**
