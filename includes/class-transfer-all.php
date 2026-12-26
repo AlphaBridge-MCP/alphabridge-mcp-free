@@ -2499,8 +2499,9 @@ final class AB_MCP_Transfer_All {
 	 * that stay (changed on the live site since), never said as images
 	 * (Beh-A A3); alone, new images that stay as their staging copy did
 	 * not say it has them, by their number here, and beside, whether another
-	 * new one stays for another reason: a run with nothing else left counts as neither whole
-	 * nor part, nor does one with only something new left for what uses it.
+	 * new one stays for another reason: a run with nothing else left counts as
+	 * neither whole nor part, nor does one with only something new left for what
+	 * uses it.
 	 *
 	 * @param array $back The way back of a chain.
 	 * @return array{whole:int,part:int,rest:int,not:int,done:int,of:int,stays:int,alone:int[],beside:bool}
