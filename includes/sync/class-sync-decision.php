@@ -230,6 +230,9 @@ final class AB_MCP_Sync_Decision {
 	 */
 	const TO_OUT = 'Deleted on staging, unchanged on this site: it is taken out of this site only where select names its entry by its number, never with all=true. The way back brings it back.';
 
+	/** What the report says of an object of row 9 a takeover may bring back (comes_back()): by the click of a person, or by its number. */
+	const TO_BACK = 'Deleted on this site, changed on staging: deleted here by default. Put this state live brings it back and names it in its question; wp_site_push brings it back only with its number in select.';
+
 	/**
 	 * Said after the words of a widget area a widget was removed from on
 	 * staging, where a takeover takes it out here (operation_locks()).
@@ -1559,6 +1562,9 @@ final class AB_MCP_Sync_Decision {
 			$item['action'] = self::TABLE[9][3];
 			$locks          = self::locks_of( $item );
 			unset( $item['back'], $item['single'] );
+		}
+		if ( isset( $item['back'] ) ) {
+			$item['words'] = self::TO_BACK;
 		}
 		$action = $item['action'];
 		if ( 'theme_mod' === $item['kind'] && array() !== $locks && in_array( $item['result'], array( 'only_staging', 'only_live' ), true ) ) {
