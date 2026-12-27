@@ -40,7 +40,8 @@
  * pair comes of it after that. It stays as long as that copy stands, for what
  * gets no pair: only its time says whether a person changed on the copy what a
  * click may not read (locked()), and only its hash which site changed a setting
- * no click takes along (as_began()).
+ * no click takes along (as_began()); and once more for what gets its pair
+ * after all, as what gives it one came later (late()).
  *
  * Nothing here is refused to the person: where this site has no protected
  * store, or its reading stops at the same place TRIES times, the copy is
@@ -65,7 +66,7 @@ final class AB_MCP_Sync_Start {
 	/** Where the noting of a person stands: gid (the group it reads into), user_id, origin (hex), at, objects, parts (kept so far), base ('' until it is whole), from (the parts the last call began with), tries (the calls that began there), code ('' or that of the last refusal), and once the inventory is whole units (units_read()). */
 	const OPTION_TAKING = 'ab_mcp_sync_start_taking';
 
-	/** The state the staging copy of the pair began from: gid, source_id; once it is used up (used()), its group as dates instead of gid, and what was removed on the copy before its first fetching (removed). With either told: what the click may not read and was named, with the time this site had last saved it then (locked_now()). */
+	/** The state the staging copy of the pair began from: gid, source_id; once it is used up (used()), its group as dates instead of gid, and what was removed on the copy before its first fetching (removed), and the kinds late() is done with (late). With either told: what the click may not read and was named, with the time this site had last saved it then (locked_now()). */
 	const OPTION = 'ab_mcp_sync_start';
 
 	/** One request at a time reads. */
@@ -685,14 +686,16 @@ final class AB_MCP_Sync_Start {
 	 * has another slug, so there its name does not count. A post or page in
 	 * the trash of the copy counts only where the entrance into the trash of
 	 * this site takes its type (AB_MCP_Sync_Out): its pair says then that it
-	 * was deleted there; without the entrance it has none, as before.
+	 * was deleted there; without the entrance it has none, as before, until
+	 * there is one (late()).
 	 *
-	 * @param array      $was  A line of of().
-	 * @param array|null $copy The line of the copy with its kind and ref.
-	 * @param array|null $live That of this site.
+	 * @param array      $was   A line of of().
+	 * @param array|null $copy  The line of the copy with its kind and ref.
+	 * @param array|null $live  That of this site.
+	 * @param bool|null  $trash Whether one in the trash of the copy counts; null as the entrance takes its type.
 	 * @return bool
 	 */
-	public static function counts( array $was, $copy, $live ) {
+	public static function counts( array $was, $copy, $live, $trash = null ) {
 		if ( null === $was['hash'] || ! AB_MCP_Sync_Pickup::takes( $was['kind'], $was['subtype'], $was['ref'] ) ) {
 			return false;
 		}
@@ -705,7 +708,7 @@ final class AB_MCP_Sync_Start {
 			// The engine first, at which another plugin admits the entrance.
 			require_once __DIR__ . '/class-sync-engine.php';
 		}
-		if ( 'auto-draft' === $status || ( 'trash' === $status && ! AB_MCP_Sync_Out::takes( $was['kind'], $was['subtype'] ) ) ) {
+		if ( 'auto-draft' === $status || ( 'trash' === $status && ! ( $trash ?? AB_MCP_Sync_Out::takes( $was['kind'], $was['subtype'] ) ) ) ) {
 			return false;
 		}
 		$then = array_intersect_key( $was, array_flip( array( 'kind', 'subtype', 'language', 'name' ) ) );
@@ -1186,6 +1189,63 @@ final class AB_MCP_Sync_Start {
 	}
 
 	/**
+	 * Of a state used up (used()) the lines of one kind that get their pair
+	 * after all, as what gives them one came after the first fetching: the one
+	 * way back to that state for the stage pairs, for each kind once
+	 * (late_done()). Of pages and posts only those removed on the copy before
+	 * the first fetching, as the newest report still proves (removed_on()):
+	 * without the entrance into the trash of this site they got none
+	 * (counts()). Empty while the state is whole, and where it, or its row,
+	 * does not read: then the next fetching asks again.
+	 *
+	 * @param string $source_id The source of the confirmed key.
+	 * @param string $kind      Pair kind.
+	 * @return array<string,array> As of().
+	 */
+	public static function late( $source_id, $kind ) {
+		$bound = self::row( self::OPTION );
+		$only  = 'post' === $kind ? self::removed_on( $source_id ) : null;
+		if ( '' === (string) $source_id || $source_id !== ( $bound['source_id'] ?? null ) || ! isset( $bound['dates'] ) || array() === $only || in_array( $kind, (array) ( $bound['late'] ?? array() ), true ) ) {
+			return array();
+		}
+		return array_filter(
+			(array) self::state( $bound ),
+			static fn( array $was ): bool => $kind === $was['kind'] && ( null === $only || isset( $only[ $kind . '|' . $was['ref'] ] ) )
+		);
+	}
+
+	/**
+	 * Whether a line of late() is still the base of its page or post: the copy
+	 * just fetched has it in its trash, it counts (counts()), and on this site
+	 * it is as it was then, by its hash and by the time of its last save. One
+	 * taken out of the trash here since, or saved, has another time, though it
+	 * may read as before: it stays. The one rule for the stage pairs, which asks
+	 * it once the entrance is there, and for what the page says of it before
+	 * (AB_MCP_Transfer::with_pro()).
+	 *
+	 * @param array      $was  A line of late().
+	 * @param array|null $copy The line of the copy with its kind and ref.
+	 * @param array|null $live That of this site.
+	 * @return bool
+	 */
+	public static function counts_late( array $was, $copy, $live ) {
+		return 'trash' === ( $copy['post_status'] ?? null ) && self::counts( $was, $copy, $live, true )
+			&& $was['hash'] === ( $live['hash'] ?? null )
+			&& null !== $was['modified'] && $was['modified'] === ( $live['modified'] ?? null );
+	}
+
+	/**
+	 * The stage pairs is through with late() of a kind: never again for this copy.
+	 *
+	 * @param string $source_id The source of the confirmed key.
+	 * @param string $kind      Pair kind.
+	 */
+	public static function late_done( $source_id, $kind ) {
+		$done = (array) ( self::row( self::OPTION )['late'] ?? array() );
+		self::note_of( $source_id, array( 'late' => array_values( array_unique( array_merge( $done, array( $kind ) ) ) ) ) );
+	}
+
+	/**
 	 * What a click named at its end (AB_MCP_Put_Live::said()), so that its
 	 * person has read of it: from the next report on, one this site saved
 	 * after the copy did is named no more, also where that was before it was
@@ -1240,13 +1300,14 @@ final class AB_MCP_Sync_Start {
 	 *
 	 * @param string               $source_id The source of the confirmed key.
 	 * @param array<string,string> $removed   removed().
+	 * @param string[]             $late      The pair kinds nothing is left of for a later fetching (late()).
 	 */
-	public static function used( $source_id, array $removed = array() ) {
+	public static function used( $source_id, array $removed = array(), array $late = array() ) {
 		$gid = self::group( $source_id );
 		if ( ! is_string( $gid ) || '' === $gid ) {
 			return;
 		}
-		self::note_of( $source_id, array( 'gid' => null, 'dates' => $gid, 'removed' => $removed ) );
+		self::note_of( $source_id, array( 'gid' => null, 'dates' => $gid, 'removed' => $removed, 'late' => $late ) );
 		self::clean();
 	}
 
@@ -1256,7 +1317,7 @@ final class AB_MCP_Sync_Start {
 	 * another copy by now, or does not read.
 	 *
 	 * @param string $source_id The source.
-	 * @param array  $fields    gid, dates, removed, told.
+	 * @param array  $fields    gid, dates, removed, late, told.
 	 */
 	private static function note_of( $source_id, array $fields ) {
 		$bound = self::row( self::OPTION );

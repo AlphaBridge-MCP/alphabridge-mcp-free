@@ -365,7 +365,10 @@ final class AB_MCP_Sync_Order {
 	}
 
 	/**
-	 * A confirmed order: the package, or a code.
+	 * A confirmed order: the package, or a code. With the memory WordPress
+	 * asks for on every page of wp-admin, as nothing asked for it over REST:
+	 * a package of a large plugin holds the list of its files
+	 * (GRENZEN-CODE.md, G-5-52).
 	 *
 	 * @param array $order    The order sheet.
 	 * @param bool  $modified Whether the order announced modified (accepts()).
@@ -373,6 +376,7 @@ final class AB_MCP_Sync_Order {
 	 * @return WP_REST_Response
 	 */
 	private static function fulfil( array $order, $modified = false, $widgets = false ) {
+		@wp_raise_memory_limit( 'admin' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a host with an upper limit (max_memory_limit of PHP) answers with a warning, and this answer is JSON.
 		if ( 'copy' === $order['purpose'] ) {
 			return self::board( $order );
 		}

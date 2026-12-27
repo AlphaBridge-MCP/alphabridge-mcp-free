@@ -127,11 +127,15 @@ final class AB_MCP_Sync_Resources {
 	/**
 	 * Try to raise the time limit of this request to WANTED_TIME where it
 	 * has one below (set_time_limit() restarts the clock of the request as
-	 * well); the limit before and after.
+	 * well); the limit before and after. And ask for the memory WordPress asks
+	 * for on every page of wp-admin: a tool of the assistant comes over REST,
+	 * where nothing asked yet (the forms of the click: AB_MCP_Admin). It never
+	 * lowers the limit (GRENZEN-CODE.md, G-5-52).
 	 *
 	 * @return array{before:int,after:int}
 	 */
 	public static function raise() {
+		@wp_raise_memory_limit( 'admin' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a host with an upper limit answers with a warning; the limit is read afterwards.
 		$before = (int) ini_get( 'max_execution_time' );
 		if ( $before > 0 && $before < self::WANTED_TIME && function_exists( 'set_time_limit' ) ) {
 			@set_time_limit( self::WANTED_TIME ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a host that forbids it answers false; the limit is read afterwards.
@@ -298,7 +302,7 @@ final class AB_MCP_Sync_Resources {
 			'free'                => null,
 			'time_limit'          => (int) ini_get( 'max_execution_time' ),
 			'time_limit_settable' => false,
-			'memory_limit'        => self::bytes_of( (string) ini_get( 'memory_limit' ) ),
+			'memory_limit'        => -1,
 			'write_seconds'       => 0.0,
 			'read_seconds'        => 0.0,
 			'rows_seconds'        => 0.0,
@@ -324,12 +328,13 @@ final class AB_MCP_Sync_Resources {
 				AB_MCP_Protected_Store::delete_path( $root, $path );
 			}
 		}
-		// The limit raised where set_time_limit() takes (raise(), as every
-		// executing call does; GitHub Codex round 3 on free#137): what is
-		// measured is the limit the calls of the run will have.
+		// The limits raised where set_time_limit() and the host let them
+		// (raise(), as every executing call does; GitHub Codex round 3 on
+		// free#137): what is measured are the limits the calls of the run will have.
 		$pair                       = self::raise();
 		$out['time_limit']          = (int) $pair['after'];
 		$out['time_limit_settable'] = (int) $pair['after'] !== (int) $pair['before'];
+		$out['memory_limit']        = self::bytes_of( (string) ini_get( 'memory_limit' ) );
 		$start = microtime( true );
 		AB_MCP_Sync_Rows::post_ids( null, 0, AB_MCP_Sync_Rows::MAX_PAGE );
 		$out['rows_seconds'] = microtime( true ) - $start;

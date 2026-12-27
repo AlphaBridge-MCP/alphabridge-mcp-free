@@ -666,6 +666,8 @@ final class AB_MCP_Sync_Pickup {
 			'packages'  => array(),
 			'report_id' => null,
 			'code'      => '',
+			// The status of the server of the staging site beside the code copy_failed.
+			'http'      => 0,
 			'hash'      => null,
 			'objects'   => array(),
 			'media'     => array(),
@@ -784,6 +786,7 @@ final class AB_MCP_Sync_Pickup {
 				}
 				$step          = is_wp_error( $step ) ? self::plain( $step, $stage ) : $step;
 				$state['code'] = is_wp_error( $step ) ? (string) $step->get_error_code() : '';
+				$state['http'] = is_wp_error( $step ) ? (int) ( ( (array) $step->get_error_data() )['http'] ?? 0 ) : 0;
 				self::keep( $state );
 				if ( is_wp_error( $step ) ) {
 					return $step;
@@ -998,7 +1001,8 @@ final class AB_MCP_Sync_Pickup {
 		$state['hash'] = (string) $answer['report_hash'];
 		// The first report of a fetching with entries to pair, or units
 		// (units_wait()), or of a copy with a state it began from
-		// (AB_MCP_Sync_Start): the stage pairs, once (a state of before it
+		// (AB_MCP_Sync_Start), also one used up already of which something is
+		// still to pair (late()): the stage pairs, once (a state of before it
 		// has none: '').
 		$first = '' === ( $state['paired'] ?? '' );
 		$began = $first ? AB_MCP_Sync_Start::group( self::source() ) : '';
@@ -1006,16 +1010,18 @@ final class AB_MCP_Sync_Pickup {
 			return $began;
 		}
 		$began = '' !== $began;
+		$late  = $first && ! $began && array() !== self::late();
 		$found = $first ? AB_MCP_Sync_Report::find( $state['report_id'], self::source() ) : null;
 		$units = is_array( $found ) ? self::units_wait( $found, self::source() ) : $found;
 		if ( is_wp_error( $units ) ) {
 			return $units;
 		}
 		$units = array() !== (array) $units;
-		if ( $began || ( $first && ( $units || (int) ( $answer['counts']['actions']['pair'] ?? 0 ) > 0 ) ) ) {
+		if ( $began || $late || ( $first && ( $units || (int) ( $answer['counts']['actions']['pair'] ?? 0 ) > 0 ) ) ) {
 			$state['paired'] = array(
 				'report' => $state['report_id'],
-				'start'  => $began ? 0 : null,
+				'start'  => $began || $late ? 0 : null,
+				'late'   => $late,
 				'units'  => $units,
 				'after'  => 0,
 				'begun'  => false,
@@ -1136,7 +1142,9 @@ final class AB_MCP_Sync_Pickup {
 	 * state it began from (AB_MCP_Sync_Start), the lines of that state, by
 	 * kind and ref whatever the report says of them (pairs_began()): each
 	 * that counts gets its pair with that state as its base, so the report
-	 * tells which site changed the object since. Then, at every fetching, the
+	 * tells which site changed the object since. Where that state was used up
+	 * before the entrance into the trash of this site was there, the lines
+	 * of late() instead, once. Then, at every fetching, the
 	 * units both sites have (units_made()). Then the next part of the
 	 * entries of the first report (at most $pairs_step that pairable() lets
 	 * through, after the last one), their lines of both sites as the report
@@ -1180,6 +1188,7 @@ final class AB_MCP_Sync_Pickup {
 			return $found;
 		}
 		$from  = isset( $paired['start'] );
+		$late  = $from && ! empty( $paired['late'] );
 		$units = ! $from && ! empty( $paired['units'] );
 		$lines = $units ? AB_MCP_Sync_Unit_Proof::of_report( (string) $paired['report'], $source ) : self::pairs_lines( $found, $source );
 		if ( is_wp_error( $lines ) ) {
@@ -1189,7 +1198,7 @@ final class AB_MCP_Sync_Pickup {
 			$part = self::units_wait( $found, $source );
 			$part = is_wp_error( $part ) ? $part : array( 'entries' => $part, 'next' => null );
 		} else {
-			$part = $from ? self::pairs_began( $lines, (int) $paired['start'] ) : self::pairs_part( $found, (int) $paired['after'] );
+			$part = $from ? self::pairs_began( $lines, (int) $paired['start'], $late ) : self::pairs_part( $found, (int) $paired['after'] );
 		}
 		if ( is_wp_error( $part ) ) {
 			return $part;
@@ -1253,11 +1262,15 @@ final class AB_MCP_Sync_Pickup {
 		foreach ( $made as $what => $count ) {
 			$state[ $what ] = (int) ( $state[ $what ] ?? 0 ) + $count;
 		}
+		if ( $late && null === $part['next'] ) {
+			AB_MCP_Sync_Start::late_done( $source, 'post' );
+		}
 		if ( $from || $units || null !== $part['next'] ) {
 			// After the last line of the state (start null) the units, then the entries of the report begin.
 			$state['paired'] = array(
 				'report' => $paired['report'],
 				'start'  => $from ? $part['next'] : null,
+				'late'   => $late && null !== $part['next'],
 				'units'  => $from && ! empty( $paired['units'] ),
 				'after'  => $from || $units ? 0 : $part['next'],
 				'begun'  => false,
@@ -1267,7 +1280,7 @@ final class AB_MCP_Sync_Pickup {
 		}
 		// What was removed on the copy before now gets no pair: kept here, or no later report could say it.
 		AB_MCP_Sync_Start::still( $source, (array) ( $found['index']['removed'] ?? array() ) );
-		AB_MCP_Sync_Start::used( $source, (array) ( $found['index']['removed'] ?? array() ) );
+		AB_MCP_Sync_Start::used( $source, (array) ( $found['index']['removed'] ?? array() ), AB_MCP_Put_Live::trashes() ? array( 'post' ) : array() );
 		return self::pairs_end( $state );
 	}
 
@@ -1390,6 +1403,19 @@ final class AB_MCP_Sync_Pickup {
 	}
 
 	/**
+	 * The pages and posts of the state the copy began from that are still to
+	 * pair, though it is used up (AB_MCP_Sync_Start::late()): with a click that
+	 * lays them into the trash of this site (AB_MCP_Put_Live::trashes()), those
+	 * removed on the copy before its first fetching, where no such click was
+	 * there yet. None without it: what is there to do stays for later.
+	 *
+	 * @return array<string,array>
+	 */
+	private static function late() {
+		return AB_MCP_Put_Live::trashes() ? AB_MCP_Sync_Start::late( self::source(), 'post' ) : array();
+	}
+
+	/**
 	 * The next part of the state the copy began from: of its lines from $at
 	 * on those that count (AB_MCP_Sync_Start::counts()), at most $pairs_step,
 	 * each as an entry with the same kind and ref on both sites (was: the
@@ -1398,21 +1424,23 @@ final class AB_MCP_Sync_Pickup {
 	 *
 	 * @param array $lines pairs_lines().
 	 * @param int   $at    The line to begin with, from 0.
+	 * @param bool  $late  Whether the lines are those of late(), which count by a rule of their own (AB_MCP_Sync_Start::counts_late()).
 	 * @return array{entries:array[],next:int|null}
 	 */
-	private static function pairs_began( array $lines, $at ) {
+	private static function pairs_began( array $lines, $at, $late ) {
 		$out  = array(
 			'entries' => array(),
 			'next'    => null,
 		);
 		$step = max( 1, (int) self::$pairs_step );
-		foreach ( array_slice( $lines['start'], $at, null, true ) as $key => $was ) {
+		foreach ( array_slice( $late ? self::late() : $lines['start'], $at, null, true ) as $key => $was ) {
 			if ( count( $out['entries'] ) >= $step ) {
 				$out['next'] = $at;
 				return $out;
 			}
 			++$at;
-			if ( AB_MCP_Sync_Start::counts( $was, $lines['s'][ $key ] ?? null, $lines['l'][ $key ] ?? null ) ) {
+			$both = array( $lines['s'][ $key ] ?? null, $lines['l'][ $key ] ?? null );
+			if ( $late ? AB_MCP_Sync_Start::counts_late( $was, ...$both ) : AB_MCP_Sync_Start::counts( $was, ...$both ) ) {
 				$out['entries'][] = array(
 					'kind'    => $was['kind'],
 					'subtype' => $was['subtype'],
@@ -1967,8 +1995,10 @@ final class AB_MCP_Sync_Pickup {
 	 * An order of several units without a package is asked again in parts:
 	 * one by one where the staging site does not know such an order; with
 	 * half of them, for the rest of this fetching too, where it did not
-	 * answer in time; with half of them where it could not pack them, then
-	 * with more again, so that a file it cannot pack stays out alone. While
+	 * answer in time, or its server answered with an error; with half of them
+	 * where it could not pack them, then with more again, so that a file it
+	 * cannot pack stays out alone. A single unit it fails at either way stays
+	 * out, and the stage goes on with the next ones. While
 	 * it still works on an order it did not answer in time it is busy: the
 	 * step waits and asks again.
 	 *
@@ -1998,7 +2028,7 @@ final class AB_MCP_Sync_Pickup {
 			}
 			// An order after a split names more units again.
 			$state['next'] = min( max( self::FILE_UNITS ), 2 * (int) ( $state['next'] ?? 0 ) );
-			if ( null === $package || isset( $why['code_none'] ) || 'time' === ( $why['late'] ?? null ) || ( $failed && isset( self::FILE_UNITS[ $refs[0]['kind'] ] ) ) ) {
+			if ( null === $package || isset( $why['code_none'] ) || $late || ( $failed && isset( self::FILE_UNITS[ $refs[0]['kind'] ] ) ) ) {
 				$state['units'] = array_slice( $state['units'], count( $refs ) );
 				$state['stage'] = array() === $state['units'] ? 'done' : 'units';
 				return null;
@@ -2203,10 +2233,11 @@ final class AB_MCP_Sync_Pickup {
 	 * environment) not in time, after it took the order sheet: a staging
 	 * site of an older version does so for a purpose it does not know, and
 	 * one whose reading takes longer than the wait (F1 of «Pro-Klick»);
-	 * fetching goes on without it. An order of code not answered in time is
-	 * not_taken with late as data for the stage of code (units_step()): time
-	 * where no answer came, server where the server of the staging site
-	 * answered in its place (5xx).
+	 * fetching goes on without it. Where the server of the staging site
+	 * answered with an error in its place (5xx), that is said, whether it
+	 * took the sheet or not (copy_failed). An order of code not answered in
+	 * time is not_taken, and one answered with an error copy_failed, with
+	 * late as data for the stage of code (units_step()).
 	 *
 	 * @param mixed     $answer  The answer of the fetcher.
 	 * @param string    $purpose The purpose ordered.
@@ -2241,8 +2272,8 @@ final class AB_MCP_Sync_Pickup {
 			self::keep_lost( '' );
 			return $data;
 		}
-		if ( $status >= 500 && $given && 'code' === $purpose ) {
-			return self::marked( 'not_taken', array( 'late' => 'server' ) );
+		if ( $status >= 500 ) {
+			return self::marked( 'copy_failed', array( 'http' => $status ) + ( $given && 'code' === $purpose ? array( 'late' => 'server' ) : array() ) );
 		}
 		return self::said( $given ? 'not_taken' : 'not_confirmed' );
 	}
@@ -2314,7 +2345,7 @@ final class AB_MCP_Sync_Pickup {
 	 * @return WP_Error
 	 */
 	private static function marked( $code, array $data ) {
-		$said = self::said( $code );
+		$said = self::said( $code, (int) ( $data['http'] ?? 0 ) );
 		return new WP_Error( $said->get_error_code(), $said->get_error_message(), $data );
 	}
 
@@ -2964,7 +2995,7 @@ final class AB_MCP_Sync_Pickup {
 			'stage'    => $state['stage'],
 			'packages' => $state['packages'],
 			'code'     => $state['code'],
-			'way'      => '' !== $state['code'] ? self::way_of( $state['code'] ) : ( 'done' === $state['stage'] ? null : self::goes_on( $state['packages'] ) ),
+			'way'      => '' !== $state['code'] ? self::way_of( $state['code'], (int) ( self::mine()['http'] ?? 0 ) ) : ( 'done' === $state['stage'] ? null : self::goes_on( $state['packages'] ) ),
 			'notes'    => array_map( static fn( $code ) => self::said( $code )->get_error_message(), $state['notes'] ),
 			'same'     => $state['same'],
 			'open'     => $state['open'],
@@ -3002,15 +3033,17 @@ final class AB_MCP_Sync_Pickup {
 
 	/**
 	 * The sentence of the code a step of the pickup ended with: its own,
-	 * the own one of the fetcher for a fetcher code (H1), else failed.
+	 * the own one of the fetcher for a fetcher code (H1), else failed. It
+	 * stands in the form of the fetching, whose button goes on with it.
 	 *
 	 * @param string $code The code.
+	 * @param int    $http The status beside it (said()).
 	 * @return string
 	 */
-	private static function way_of( $code ) {
+	private static function way_of( $code, $http ) {
 		$prefix = 'ab_mcp_sync_pickup_';
 		if ( 0 === strpos( $code, $prefix ) ) {
-			return self::said( substr( $code, strlen( $prefix ) ) )->get_error_message();
+			return self::said( substr( $code, strlen( $prefix ) ), $http, __( 'Continue fetching', 'alphabridge-mcp' ) )->get_error_message();
 		}
 		return in_array( $code, self::FETCHER_SAID, true ) ? AB_MCP_Sync_Fetcher::refusal( $code, '' )->get_error_message() : self::said( 'failed' )->get_error_message();
 	}
@@ -3021,10 +3054,12 @@ final class AB_MCP_Sync_Pickup {
 	 * The refusal of a case of the pickup, in this site's words, each with
 	 * its way (plan-t5 §3 and the decisions after it).
 	 *
-	 * @param string $code The case.
+	 * @param string      $code   The case.
+	 * @param int         $http   The status the server of the staging site answered with (copy_failed).
+	 * @param string|null $button The button beside the sentence (copy_failed): null for the one of the card, «Put this state live».
 	 * @return WP_Error
 	 */
-	public static function said( $code ) {
+	public static function said( $code, $http = 500, $button = null ) {
 		switch ( $code ) {
 			case 'no_connection':
 				$text = __( 'The staging site did not answer in time, or it sent this site elsewhere: check its address and https on the page AlphaBridge → Staging, then try again.', 'alphabridge-mcp' );
@@ -3034,6 +3069,10 @@ final class AB_MCP_Sync_Pickup {
 				break;
 			case 'not_taken':
 				$text = __( 'The staging site did not take the confirmed order (the secret did not arrive, the address does not match, or the clocks of both sites differ): try again; if it stays so, check the time of both sites and that the server of the staging site passes on its own request headers.', 'alphabridge-mcp' );
+				break;
+			case 'copy_failed':
+				/* translators: 1: the number of the error of the server, e.g. 500; 2: the button that stands there, «Put this state live» or «Continue fetching», in the language of the site. */
+				$text = sprintf( __( 'Your copy answered with an error (HTTP %1$d), so this site could not get your changes. Open the copy. If it shows an error, take back what you changed there last, for example deactivate the plugin you added last, then click %2$s again. If the copy works and this happens again, wait a few minutes and try again.', 'alphabridge-mcp' ), $http, $button ?? __( 'Put this state live', 'alphabridge-mcp' ) );
 				break;
 			case 'no_permit':
 				/* translators: %s: the page AlphaBridge → Staging of the staging site. */

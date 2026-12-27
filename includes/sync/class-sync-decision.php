@@ -575,6 +575,8 @@ final class AB_MCP_Sync_Decision {
 			return $out;
 		}
 		$laid = 3 === $row && '3' === $rule ? self::laid_there( $item ) : null;
+		// A page or post carries it without the entrance as well, locked as ever: what a click with AlphaBridge Pro would take is worked out by it (AB_MCP_Transfer::with_pro()).
+		$out += null !== $laid && AB_MCP_Sync_Out::covers( $item['kind'], $item['subtype'] ) ? array( 'trashed' => $laid ) : array();
 		if ( null !== $laid && AB_MCP_Sync_Out::takes( $item['kind'], $item['subtype'] ) ) {
 			$out['action']  = 'remove';
 			$out['words']   = AB_MCP_Sync_Out::structure( $item['kind'], $item['subtype'] ) ? self::TO_OUT : self::TO_TRASH;
@@ -596,7 +598,8 @@ final class AB_MCP_Sync_Decision {
 	 * there and says trash, of the same type, and the base of its pair was set
 	 * by a run or by the copy. An object without a line there never goes,
 	 * whatever the inventory holds. Its entry carries what this gives
-	 * (trashed), where the entrance takes its kind.
+	 * (trashed), where the entrance takes its kind, and of a page or post
+	 * always; that it goes says its action alone.
 	 *
 	 * @param array $item The item of the pair.
 	 * @return int|null When the staging site laid it there: its last save (0 where the line has no time); null where it may not.
@@ -606,7 +609,17 @@ final class AB_MCP_Sync_Decision {
 			|| ! in_array( $item['pair']['base_origin'] ?? null, AB_MCP_Sync_Out::ORIGINS, true ) ) {
 			return null;
 		}
-		$at = $item['s']['modified'] ?? null;
+		return self::laid_at( $item['s'] );
+	}
+
+	/**
+	 * When the staging site laid an object into its trash: its last save.
+	 *
+	 * @param array $line Its line there.
+	 * @return int 0 where the line has no time.
+	 */
+	private static function laid_at( array $line ) {
+		$at = $line['modified'] ?? null;
 		return is_int( $at ) && $at > 0 ? $at : 0;
 	}
 
@@ -772,6 +785,7 @@ final class AB_MCP_Sync_Decision {
 				'live'    => 'l' === $side ? ( $trash ? 'deleted' : 'not_compared' ) : 'absent',
 			),
 		);
+		$item += $trash && 's' === $side && AB_MCP_Sync_Out::covers( $item['kind'], $item['subtype'] ) ? array( 'trashed' => self::laid_at( $line ) ) : array();
 		return $trash
 			? self::result( $item, 'in_trash', '4', null, 'none' )
 			: self::result( $item, 'not_compared', '4', null, 'none', 'An auto-draft WordPress made for the editor (an object nobody saved yet, removed by WordPress after seven days): no content, never taken over.' );

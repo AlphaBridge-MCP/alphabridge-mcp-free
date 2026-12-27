@@ -65,6 +65,7 @@ final class AB_MCP_Transfer_View {
 		'no_connection'   => array( 'self', 5, 1 ),
 		'not_confirmed'   => array( 'self', 5, 1 ),
 		'not_taken'       => array( 'self', 5, 1 ),
+		'copy_failed'     => array( 'self', 5, 1 ),
 		// The import orders a part anew inside already.
 		'import'          => array( 'self', 2, 1 ),
 		'chunks'          => array( 'self', 2, 1 ),
@@ -2035,7 +2036,7 @@ final class AB_MCP_Transfer_View {
 					$text = '<p><strong>' . esc_html( self::words_list( self::words_of( $all, $n ), $n ) ) . '</strong></p>' . $text . self::stays_parts( (array) ( $all[0]['parts'] ?? array() ) );
 				} elseif ( ! in_array( $why, array( 'theme', 'protected' ), true ) ) {
 					// What the person opens or removes themselves: each with the way to this very one.
-					$words = 'out' === $why ? array_slice( $all, 0, $room - count( $rows ) ) : self::stays_items( $all, $room - count( $rows ), in_array( $why, array( 'draft', 'removed', 'locked', 'password' ), true ) );
+					$words = 'out' === $why ? array_slice( $all, 0, $room - count( $rows ) ) : self::stays_items( $all, $room - count( $rows ), in_array( $why, array( 'draft', 'removed', 'locked', 'password', 'pro' ), true ) );
 					/* translators: %d: how many. */
 					$text .= '<ul>' . ( array() === $words ? '<li>' . esc_html( sprintf( _n( '%d other item', '%d other items', $n, 'alphabridge-mcp' ), $n ) ) . '</li>' : self::stays_rows( $words, array(), $n ) ) . '</ul>';
 				}

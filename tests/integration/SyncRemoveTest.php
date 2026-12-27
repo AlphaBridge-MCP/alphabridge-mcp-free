@@ -1942,7 +1942,8 @@ final class SyncRemoveTest extends TestCase {
 	 * a page under it that stays, though it is on the copy's list itself;
 	 * changed on the live site; and rest for one deleted there for good or
 	 * with a base a person confirmed. Those that go stand in no list of what
-	 * stays yet; without the entrance of the click nothing of it is said.
+	 * stays yet; without the entrance of the click nothing of it is said but
+	 * that one that would go goes with AlphaBridge Pro.
 	 * Sonst: the question, the list and the click each say another thing.
 	 */
 	public function testOnePlaceSaysOfEachPageWhetherItGoesOrWhyItStays(): void {
@@ -1969,7 +1970,7 @@ final class SyncRemoveTest extends TestCase {
 		$wpdb->update( \AB_MCP_Sync_Schema::table( 'pairs' ), array( 'base_origin' => 'proposal' ), array( 'kind' => 'post', 'live_ref' => (string) $ids['bestaetigt'] ) );
 		self::copy_of( 'fetched' );
 		self::assertArrayNotHasKey( 'trash', self::put_now(), 'Without the entrance of the click.' );
-		self::assertSame( 'removed', self::put_now()['names'][ 'post|' . $ids['geht'] ]['why'] );
+		self::assertSame( array( 'pro', 'removed' ), array( self::put_now()['names'][ 'post|' . $ids['geht'] ]['why'], self::put_now()['names'][ 'post|' . $ids['besprochen'] ]['why'] ) );
 
 		self::with_the_click();
 		$says = array(
@@ -2055,6 +2056,232 @@ final class SyncRemoveTest extends TestCase {
 		$wpdb->update( AB_MCP_IT_Sites::prefix( 'b' ) . 'posts', array( 'post_modified_gmt' => '0000-00-00 00:00:00' ), array( 'ID' => $ids['ohne-zeit'] ) );
 		self::copy_of( 'fetched' );
 		self::assertSame( 'rest', self::trash_of( $ids )['ohne-zeit'], 'The copy has none.' );
+	}
+
+	/** What $run gave, and how many reports the fetchings in it made. */
+	private static function reports_in( callable $run ): array {
+		$ids  = array();
+		$note = static function ( $old, $new ) use ( &$ids ): void {
+			$ids[ (string) ( $new['report_id'] ?? '' ) ] = true;
+		};
+		add_action( 'update_option_' . AB_MCP_Sync_Pickup::OPTION, $note, 10, 2 );
+		try {
+			$out = $run();
+		} finally {
+			remove_action( 'update_option_' . AB_MCP_Sync_Pickup::OPTION, $note, 10 );
+		}
+		return array( $out, count( array_diff_key( $ids, array( '' => true ) ) ) );
+	}
+
+	/** «Make a staging copy» of these objects of A, all saved long before; then $gone laid into the trash of the copy, and fetched twice without the entrances: none has a pair. */
+	private static function deleted_before_the_entrance( array $ids, array $gone ): void {
+		AB_MCP_Sync_Out::admit( null );
+		foreach ( $ids as $id ) {
+			self::saved_at( 'a', $id, time() - 1000 );
+		}
+		self::a_fresh_copy();
+		self::trashed_on_copy( ...array_values( $gone ) );
+		foreach ( array( 'the first', 'the second' ) as $when ) {
+			self::copy_of( 'fetched' );
+			foreach ( $gone as $name => $id ) {
+				self::assertNull( self::state( $id )['pair'], $name . ', ' . $when );
+			}
+		}
+	}
+
+	/** Both entrances from now on, as with Pro bought and turned on. */
+	private static function with_pro_now(): void {
+		self::assertTrue( AB_MCP_Sync_Out::admit( SyncRemoveTestEntrance::class ) );
+		self::with_the_click();
+	}
+
+	/**
+	 * Prüft, the whole way of a person who gets Pro after the first fetching:
+	 * a page and a post she deleted on the copy before it are named by the
+	 * next click, go into the trash of the live site with «Yes» and come back
+	 * with «Undo». Only that one fetching makes its report twice; the next one
+	 * makes one again.
+	 * What is not proven the same stays live and has no pair: taken out of the
+	 * trash of the live site unchanged since, changed there, brought back on
+	 * the copy under another address, or deleted there past its trash.
+	 * Sonst: what she deleted first of all never goes, though she has Pro; or
+	 * a page goes a person took back.
+	 */
+	public function testWhatWasDeletedBeforeTheFirstFetchingGoesOnceTheEntranceIsThere(): void {
+		$ids = array( 'aktion' => self::on_a( 'post', 'aktion', array( 'post_title' => 'Aktion' ) ) );
+		foreach ( array( 'angebot', 'zurueck', 'geaendert', 'wieder', 'vorbei' ) as $name ) {
+			$ids[ $name ] = self::on_a( 'page', $name, array( 'post_title' => ucfirst( $name ) ) );
+		}
+		self::deleted_before_the_entrance( $ids, $ids );
+		self::assertInstanceOf( \WP_Post::class, wp_trash_post( $ids['zurueck'] ) );
+		self::untrashed( $ids['zurueck'] );
+		self::assertSame( 'publish', self::status_of( $ids['zurueck'] ) );
+		wp_update_post( array( 'ID' => $ids['geaendert'], 'post_content' => 'Auf der Live-Site geändert.' ) );
+		// WordPress gives it its address back as it leaves the trash; another one after that, so that nothing pairs it by its name.
+		foreach ( array( array( 'post_status' => 'draft' ), array( 'post_name' => 'wieder-da', 'post_title' => 'Wieder da' ) ) as $args ) {
+			self::b( array( array( 'op' => 'update_post', 'args' => array( 'ID' => $ids['wieder'] ) + $args ) ) );
+		}
+		global $wpdb;
+		$wpdb->delete( AB_MCP_IT_Sites::prefix( 'b' ) . 'posts', array( 'ID' => $ids['vorbei'] ) );
+
+		$goes = array_intersect_key( $ids, array( 'aktion' => 0, 'angebot' => 0 ) );
+		self::with_pro_now();
+		list( $click, $reports ) = self::reports_in( static fn(): array => self::copy_of( 'asked' ) );
+		self::assertSame( array( 'confirm', 2 ), array( $click['phase'] ?? null, $reports ) );
+		$pairs = array_map( static fn( int $id ): bool => null !== self::state( $id )['pair'], $ids );
+		self::assertSame( array( 'aktion', 'angebot' ), array_keys( array_filter( $pairs ) ), 'Only these two.' );
+		$keys = preg_filter( '/^/', 'post|', array_map( 'strval', array_values( $goes ) ) );
+		sort( $keys );
+		self::assertSame( $keys, self::trash_keys() );
+		list( $text, $names ) = self::question();
+		self::assertStringContainsString( '2 things you deleted on the copy will also be deleted on the live site. Pages and posts go to the trash there.', $text );
+		self::assertArrayHasKey( 'page “Angebot”', $names );
+		self::assertArrayHasKey( 'post “Aktion”', $names );
+
+		$was = array_map( array( self::class, 'state' ), $goes );
+		self::copy_of( 'yes' );
+		self::assertSame( array( 'trash', 'publish', 'publish', 'publish', 'publish' ), array_values( array_map( array( self::class, 'status_of' ), array_diff_key( $ids, array( 'aktion' => 0 ) ) ) ) );
+		self::assertSame( 'trash', self::status_of( $ids['aktion'] ) );
+		self::copy_of( 'undone' );
+		self::assertSame( $was, array_map( array( self::class, 'state' ), $goes ) );
+
+		self::assertSame( 1, self::reports_in( static fn() => self::copy_of( 'fetched' ) )[1], 'It is done once.' );
+		self::assertNull( self::state( $ids['zurueck'] )['pair'] );
+	}
+
+	/**
+	 * Prüft, the same made up for in parts, one page each: a fetching left
+	 * after the first part has its page paired and is not through; the next
+	 * fetching pairs the others, and the one after that asks the state no more.
+	 * Sonst: a fetching that was cut off keeps the other pages live for good.
+	 */
+	public function testAFetchingLeftBetweenThePartsPairsTheOtherPagesWithTheNextOne(): void {
+		$ids = array();
+		foreach ( array( 'eins', 'zwei', 'drei' ) as $name ) {
+			$ids[ $name ] = self::on_a( 'page', $name );
+		}
+		self::deleted_before_the_entrance( $ids, $ids );
+		self::with_pro_now();
+		$source  = (string) AB_MCP_Sync_Anchor::active()['source_id'];
+		$paired  = static fn(): int => count( array_filter( $ids, static fn( int $id ): bool => null !== self::state( $id )['pair'] ) );
+		$fetcher = new PutLiveCopyFetcher();
+		$step    = AB_MCP_Sync_Pickup::$pairs_step;
+		AB_MCP_Sync_Pickup::$pairs_step = 1;
+		try {
+			( new \ReflectionMethod( SyncPickupPairsTest::class, 'step_by_step' ) )->invoke( null );
+			( new \ReflectionMethod( SyncPickupPairsTest::class, 'until_stage' ) )->invoke( null, $fetcher, 'pairs' );
+			self::assertIsString( AB_MCP_Sync_Pickup::go_on( $fetcher ) );
+			self::assertSame( array( 1, 3 ), array( $paired(), count( \AB_MCP_Sync_Start::late( $source, 'post' ) ) ), 'Left after the first part.' );
+			AB_MCP_Sync_Pickup::$clock = null;
+			self::copy_of( 'fetched' );
+		} finally {
+			AB_MCP_Sync_Pickup::$pairs_step = $step;
+			AB_MCP_Sync_Pickup::$clock      = null;
+		}
+		self::assertSame( array( 3, 0 ), array( $paired(), count( \AB_MCP_Sync_Start::late( $source, 'post' ) ) ) );
+		self::assertSame( 1, self::reports_in( static fn() => self::copy_of( 'fetched' ) )[1] );
+		self::assertSame( array( '', '', '' ), self::trash_of( array_values( $ids ) ) );
+	}
+
+	/**
+	 * Prüft: where both entrances were there at the first fetching, that one
+	 * paired what lay in the trash of the copy, and no later one goes back to
+	 * the state: the second fetching makes its report once.
+	 * Sonst: whoever has Pro all along waits twice as long the second time.
+	 */
+	public function testWhatTheFirstFetchingPairedIsNotMadeUpForLater(): void {
+		$page = self::on_a( 'page', 'weg' );
+		self::with_pro_now();
+		self::a_fresh_copy();
+		self::trashed_on_copy( $page );
+		self::copy_of( 'fetched' );
+		self::assertNotNull( self::state( $page )['pair'] );
+		self::assertSame( 1, self::reports_in( static fn() => self::copy_of( 'fetched' ) )[1] );
+		self::assertSame( array( '' ), self::trash_of( array( $page ) ) );
+	}
+
+	/**
+	 * Prüft: without AlphaBridge Pro «With Pro, …» counts of the pages and
+	 * posts deleted on the copy exactly those the click names once Pro is
+	 * there, whether they were deleted before the first fetching or after it:
+	 * none with a comment, changed or saved on the live site since, as the home
+	 * page, or above a page that stays. With an older Pro, whose click lays
+	 * nothing into the trash, nothing is said of it.
+	 * Sonst: she buys Pro for a number the click does not keep.
+	 */
+	public function testWithoutTheEntranceTheNumberWithProIsThatOfTheClick(): void {
+		$ids = array();
+		foreach ( array( 'vorher', 'vorher-zurueck', 'nachher', 'besprochen', 'team', 'gespeichert', 'start', 'oben' ) as $name ) {
+			$ids[ $name ] = self::on_a( 'page', $name );
+		}
+		$ids['aktion'] = self::on_a( 'post', 'aktion' );
+		$bleibt        = self::on_a( 'page', 'bleibt', array( 'post_parent' => $ids['oben'] ) );
+		update_option( 'show_on_front', 'page' );
+		update_option( 'page_on_front', $ids['start'] );
+		$first = array_intersect_key( $ids, array( 'vorher' => 0, 'vorher-zurueck' => 0 ) );
+		self::deleted_before_the_entrance( $ids + array( 'bleibt' => $bleibt ), $first );
+		self::trashed_on_copy( ...array_values( array_diff_key( $ids, $first ) ) );
+		self::assertInstanceOf( \WP_Post::class, wp_trash_post( $ids['vorher-zurueck'] ) );
+		self::untrashed( $ids['vorher-zurueck'] );
+		self::assertIsInt( wp_insert_comment( array( 'comment_post_ID' => $ids['besprochen'], 'comment_content' => 'Schön.', 'comment_approved' => 1 ) ) );
+		wp_update_post( array( 'ID' => $ids['team'], 'post_content' => 'Auf der Live-Site geändert.' ) );
+		self::saved_at( 'a', $ids['gespeichert'], time() + 60 );
+		// A new page, so that there is a question without Pro as well.
+		self::b( array( array( 'op' => 'insert_post', 'args' => self::args( 'page', 'neu', 'Neu.' ) ) ) );
+
+		$without = self::copy_of( 'asked' );
+		self::assertSame( 'confirm', $without['phase'] ?? null );
+		list( $text ) = self::question();
+		$pros = static function (): array {
+			$of  = array_filter( self::put_now()['names'], static fn( array $one ): bool => 'post' === $one['kind'] && 'pro' === $one['why'] );
+			$ids = array_map( 'intval', array_values( array_column( $of, 'live' ) ) );
+			sort( $ids );
+			return $ids;
+		};
+		$said = $pros();
+		self::with_the_click();
+		self::assertSame( array(), $pros(), 'An older Pro: its click, without the trash.' );
+		\AB_MCP_Put_Live::admit( null );
+		self::assertIsString( \AB_MCP_Put_Live::step( 'cancel', (string) $without['print'], true, new PutLiveCopyFetcher() ) );
+
+		self::with_pro_now();
+		self::assertSame( 'confirm', self::copy_of( 'asked' )['phase'] ?? null );
+		$goes = array_map( static fn( string $key ): int => (int) explode( '|', $key )[1], self::trash_keys() );
+		sort( $goes );
+		$want = array( $ids['vorher'], $ids['nachher'], $ids['aktion'] );
+		sort( $want );
+		self::assertSame( $want, $goes, 'What the click takes.' );
+		self::assertSame( $goes, $said, 'What was counted without Pro.' );
+		self::assertStringContainsString( 'With Pro, 5 of them go live with this button.', $text, 'With the two settings WordPress set back on the copy as its home page went.' );
+	}
+
+	/**
+	 * Prüft: a copy with more objects than one package of its inventory
+	 * holds, so that the report calls a page without a pair not compared. A
+	 * page deleted there before the first fetching stands in the list without
+	 * Pro, with the way to it, and with Pro the click takes it.
+	 * Sonst: red at 9ff0b119, the list says nothing of it, and the person
+	 * takes both sites for the same.
+	 */
+	public function testOnALargeSiteWhatWasDeletedBeforeTheFirstFetchingIsNamedWithoutProAndGoesWithIt(): void {
+		global $wpdb;
+		require_once AB_MCP_DIR . 'includes/sync/class-sync-order.php';
+		$rows = array();
+		for ( $i = 0; $i < \AB_MCP_Sync_Order::OBJECTS; $i++ ) {
+			$rows[] = "( 'seite-$i', 'Seite $i', 'Wie am Anfang.', 'page', 'publish', '', '', '', '', '2026-01-01 10:00:00', '2026-01-01 10:00:00', '2026-01-01 10:00:00', '2026-01-01 10:00:00' )";
+		}
+		// phpcs:ignore WordPress.DB.PreparedSQL -- numbers alone.
+		self::assertSame( \AB_MCP_Sync_Order::OBJECTS, $wpdb->query( "INSERT INTO {$wpdb->posts} ( post_name, post_title, post_content, post_type, post_status, post_excerpt, to_ping, pinged, post_content_filtered, post_date, post_date_gmt, post_modified, post_modified_gmt ) VALUES " . implode( ', ', $rows ) ) );
+		$gone = self::on_a( 'page', 'altes-angebot', array( 'post_title' => 'Altes Angebot' ) );
+		self::deleted_before_the_entrance( array( 'altes-angebot' => $gone ), array( 'altes-angebot' => $gone ) );
+		$found = \AB_MCP_Staging_Gate::as_person( static fn() => \AB_MCP_Sync_Report::find( (string) get_option( \AB_MCP_Sync_Pickup::OPTION )['report_id'], (string) AB_MCP_Sync_Anchor::active()['source_id'] ) );
+		self::assertGreaterThan( 1, $found['index']['staging']['packages'] ?? 0 );
+		$names = array_filter( self::put_now()['names'], static fn( array $one ): bool => 'post' === $one['kind'] );
+		self::assertSame( array( array( (string) $gone, 'pro' ) ), array_map( static fn( array $one ): array => array( (string) $one['live'], $one['why'] ), array_values( $names ) ) );
+		self::assertStringContainsString( '<a href="' . esc_url( get_edit_post_link( $gone, 'raw' ) ) . '">page “Altes Angebot”</a>', \AB_MCP_Transfer_View::stays_html( $names, array() ) );
+		self::with_pro_now();
+		self::assertSame( 'confirm', self::copy_of( 'asked' )['phase'] ?? null );
+		self::assertSame( array( 'post|' . $gone ), self::trash_keys() );
 	}
 
 	/** The question of the card: its text, and by each name in a list of it the address the name leads to. */

@@ -1390,8 +1390,10 @@ final class SyncRunTest extends TestCase {
 		$saved = (string) ini_get( 'max_execution_time' );
 		try {
 			ini_set( 'max_execution_time', '30' );
+			$GLOBALS['ab_test_memory_asked'] = array();
 			$pair = AB_MCP_Sync_Resources::raise();
 			self::assertSame( array( 'before' => 30, 'after' => 120 ), $pair );
+			self::assertSame( array( 'admin' ), $GLOBALS['ab_test_memory_asked'], 'A tool of the assistant has the memory of a page of wp-admin as well.' );
 			self::assertSame( 120, (int) ini_get( 'max_execution_time' ), 'The request has the raised limit.' );
 			AB_MCP_Sync_Resources::$time = null;
 			self::assertSame( array( 'limit' => 120, 'before' => 120, 'raised' => false, 'budget' => 50, 'writes' => true ), AB_MCP_Sync_Resources::time_for_call(), 'Raised already: nothing to raise.' );
