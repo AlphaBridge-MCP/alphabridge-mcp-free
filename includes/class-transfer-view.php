@@ -698,8 +698,10 @@ final class AB_MCP_Transfer_View {
 		$alone = '' !== (string) ( $view['alone'] ?? '' );
 		if ( null === $active && $runs ) {
 			// The runs stay without the key (Codex round 1 of branch 12, B);
-			// only what needs it is left out, and why. On the confirmed live site what went live goes back without it.
-			$html .= '<p class="ab-note ab-staging-transfer__no-key">' . ( $alone ? esc_html__( 'This site is not connected to a staging copy at the moment, so you see only what went live before.', 'alphabridge-mcp' ) : esc_html__( 'The connection to the copy is not confirmed at the moment, so you see only what went live before. To undo something, confirm the connection first.', 'alphabridge-mcp' ) ) . '</p>';
+			// only what needs it is left out, and why. On the confirmed live site what went live goes back without it;
+			// there the side is production where the address of a copy is stored and only its key is not confirmed.
+			$bare  = 'production' === $view['side'] ? esc_html__( 'The connection to the copy is not confirmed at the moment, so you see only what went live before.', 'alphabridge-mcp' ) : esc_html__( 'This site is not connected to a staging copy at the moment, so you see only what went live before.', 'alphabridge-mcp' );
+			$html .= '<p class="ab-note ab-staging-transfer__no-key">' . ( $alone ? $bare : esc_html__( 'The connection to the copy is not confirmed at the moment, so you see only what went live before. To undo something, confirm the connection first.', 'alphabridge-mcp' ) ) . '</p>';
 		}
 		$html .= null === $in ? self::outcome_html( $view ) : self::said_html( $view, $in );
 		if ( null !== $view['interrupted'] ) {

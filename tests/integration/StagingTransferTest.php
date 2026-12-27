@@ -825,7 +825,7 @@ final class StagingTransferTest extends TestCase {
 		self::assertSame( $run_id, (int) $view['runs'][0]['run_id'], 'The runs.' );
 		self::assertNull( $view['report'] );
 		self::assertNull( $view['pairs'] );
-		self::assertStringContainsString( 'This site is not connected to a staging copy at the moment, so you see only what went live before.', AB_MCP_Transfer_View::html( $view ) );
+		self::assertStringContainsString( 'The connection to the copy is not confirmed at the moment, so you see only what went live before.</p>', AB_MCP_Transfer_View::html( $view ) );
 		self::assertStringContainsString( 'value="ab_mcp_transfer_checked"', AB_MCP_Transfer_View::html( $view ) );
 		$status = AB_MCP_Staging::report( false )['transfer'];
 		self::assertSame( $run_id, $status['run']['run_id'], 'wp_staging_status names it too.' );
@@ -1168,7 +1168,7 @@ final class StagingTransferTest extends TestCase {
 		self::assertFalse( $view['runs'][0]['go_on'], 'Without the key: not offered.' );
 		$html = AB_MCP_Transfer_View::html( $view );
 		self::assertStringNotContainsString( 'value="ab_mcp_transfer_go_on"', $html );
-		self::assertStringContainsString( 'This site is not connected to a staging copy at the moment, so you see only what went live before.', $html );
+		self::assertStringContainsString( 'The connection to the copy is not confirmed at the moment, so you see only what went live before.</p>', $html );
 		$status = AB_MCP_Staging::report( false )['transfer'];
 		self::assertSame( (int) $left['run_id'], $status['run']['run_id'] );
 		self::assertStringContainsString( 'waits', $status['run']['next'] );

@@ -620,6 +620,13 @@ final class StagingTransferTest extends TestCase {
 		$alone = AB_MCP_Transfer_View::html( self::view( 'none', array( 'alone' => str_repeat( 'a', 64 ), 'runs' => array( self::row( 3, 'closed_done' ) ) ) ) );
 		self::assertStringContainsString( 'This site is not connected to a staging copy at the moment, so you see only what went live before.', self::text( $alone ) );
 		self::assertStringNotContainsString( 'confirm the connection first', self::text( $alone ) );
+		// Its copy is stored, and only the key is not confirmed: that, and no more.
+		$view                               = self::view( 'production', array( 'alone' => str_repeat( 'a', 64 ), 'runs' => array( self::row( 3, 'closed_done' ) ) ) );
+		$view['status']['anchor']['active'] = null;
+		$keyless                            = self::text( AB_MCP_Transfer_View::html( $view ) );
+		self::assertStringContainsString( 'The connection to the copy is not confirmed at the moment, so you see only what went live before.', $keyless );
+		self::assertStringNotContainsString( 'confirm the connection first', $keyless );
+		self::assertStringNotContainsString( 'not connected to a staging copy', $keyless );
 	}
 
 	public function testTheRunsToActOnStandAboveThePageOfTheListWithTheWayToOlderRuns(): void {
