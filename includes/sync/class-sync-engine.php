@@ -1793,7 +1793,7 @@ final class AB_MCP_Sync_Engine {
 		$result                   = self::with_files( $result, $journal, $w );
 		$ended = self::end_step( $run_id, $seq, array( 'state' => 'done', 'parts' => $journal, 'result' => $result, 'pair_id' => $pair_id ) );
 		if ( 'create' !== $item['op'] ) {
-			self::pages_end( self::shared_parts( $journal ) );
+			self::pages_end( $w, self::shared_parts( $journal ) );
 		}
 		return is_wp_error( $ended ) ? $ended : array( 'next' => $result['message'] . ' Call action=next for the next step.' );
 	}
@@ -1802,12 +1802,16 @@ final class AB_MCP_Sync_Engine {
 	 * Waits until the pages visitors asked for before a step moved a position
 	 * of a menu are out (PAGE_SECONDS), forward and on the way back: such a
 	 * page read the position before, and shows the menu that stood there only
-	 * once it comes to it. What goes next is that menu, or items of it.
+	 * once it comes to it. What goes next is that menu, or items of it. Not
+	 * with a writer without the rule places(), an older AlphaBridge Pro: there
+	 * the menu that held the position gives it up first, and none may stand
+	 * there until the next step.
 	 *
-	 * @param array[] $moved The positions the step moved (shared_parts()); none, and it does not wait.
+	 * @param string|null $w     The writer of the menus.
+	 * @param array[]     $moved The positions the step moved (shared_parts()); none, and it does not wait.
 	 */
-	private static function pages_end( array $moved ) {
-		if ( array() !== $moved ) {
+	private static function pages_end( $w, array $moved ) {
+		if ( array() !== $moved && self::has_rule( $w, 'places' ) ) {
 			sleep( self::PAGE_SECONDS );
 		}
 	}
@@ -4422,7 +4426,7 @@ final class AB_MCP_Sync_Engine {
 		$result = self::with_files( $result, $journal, $w );
 		$ended  = self::end_step( $run_id, $seq, array( 'state' => $all_back ? 'done' : 'unclear', 'result' => $result, 'pair_id' => $pair_id ) );
 		$back   = array_column( array_filter( $outcomes, static fn( array $part ): bool => 'restored' === $part['state'] ), 'part' );
-		self::pages_end( array_filter( self::shared_parts( $journal ), static fn( array $part ): bool => in_array( $part['part'], $back, true ) ) );
+		self::pages_end( $w, array_filter( self::shared_parts( $journal ), static fn( array $part ): bool => in_array( $part['part'], $back, true ) ) );
 		return is_wp_error( $ended ) ? $ended : array( 'next' => $result['message'] );
 	}
 

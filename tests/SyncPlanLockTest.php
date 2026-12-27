@@ -344,6 +344,25 @@ final class SyncPlanLockTest extends TestCase {
 		self::assertSame( $items, ( new ReflectionMethod( AB_MCP_Sync_Push::class, 'places_last' ) )->invoke( null, $items, 'quelle' ) );
 	}
 
+	/**
+	 * Prüft: pages_end() waits after a position moved only with a writer that
+	 * hands it over in one write (places()). With one that has the menu of
+	 * before give it up first, as an older AlphaBridge Pro does, the next step
+	 * follows at once. Sonst: a visitor sees no menu there for two seconds more.
+	 */
+	public function testAPositionGivenUpFirstIsNotWaitedFor(): void {
+		$ends  = new ReflectionMethod( AB_MCP_Sync_Engine::class, 'pages_end' );
+		$takes = static function ( string $w, array $moved ) use ( $ends ): float {
+			$from = microtime( true );
+			$ends->invoke( null, $w, $moved );
+			return microtime( true ) - $from;
+		};
+		$moved = array( array( 'part' => 'location:top' ) );
+		self::assertLessThan( 1.0, $takes( MenuWriterWithoutExchangeLock::class, $moved ) );
+		self::assertLessThan( 1.0, $takes( MenuWriterThatMovesPlaces::class, array() ) );
+		self::assertGreaterThan( 1.5, $takes( MenuWriterThatMovesPlaces::class, $moved ) );
+	}
+
 	/** The items of a plan, ordered: a new menu, its item, a menu of this site, an item of that one that goes out. */
 	private static function items_of_a_move(): array {
 		$one = static fn( int $n, string $kind, string $op, array $depends = array() ): array => array( 'n' => $n, 'kind' => $kind, 'subtype' => 'menu' === $kind ? 'nav_menu' : '', 'op' => $op, 'staging_ref' => (string) ( 4 + $n ), 'live_ref' => 'create' === $op ? null : (string) ( 40 + $n ), 'action' => 'take_over', 'staging_hash' => 'h', 'depends_on' => $depends );
