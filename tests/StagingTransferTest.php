@@ -616,6 +616,10 @@ final class StagingTransferTest extends TestCase {
 		}
 		$none = AB_MCP_Transfer_View::html( self::view( 'none' ) );
 		self::assertStringNotContainsString( 'The connection to the copy is not confirmed', self::text( $none ), 'Without a run: one line, as before.' );
+		// The confirmed live site without a connection: what went live goes back, so the sentence asks for none.
+		$alone = AB_MCP_Transfer_View::html( self::view( 'none', array( 'alone' => str_repeat( 'a', 64 ), 'runs' => array( self::row( 3, 'closed_done' ) ) ) ) );
+		self::assertStringContainsString( 'This site is not connected to a staging copy at the moment, so you see only what went live before.', self::text( $alone ) );
+		self::assertStringNotContainsString( 'confirm the connection first', self::text( $alone ) );
 	}
 
 	public function testTheRunsToActOnStandAboveThePageOfTheListWithTheWayToOlderRuns(): void {

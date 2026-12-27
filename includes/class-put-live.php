@@ -425,21 +425,24 @@ final class AB_MCP_Put_Live {
 	 * that put something live; else nothing
 	 * happens. No question first (as in the picture): the first step sets
 	 * the click undone (after it no round begins), then AB_MCP_Transfer_All::
-	 * put_back(), one run a step.
+	 * put_back(), one run a step. Also while this live site is connected to no
+	 * staging copy (alone()), then with the print of that state the form
+	 * carries; where the connection came or went since, nothing begins.
 	 *
 	 * @param string $print     The print of the click the line showed.
 	 * @param bool   $confirmed True only after the nonce of the form was checked.
 	 * @param string $ended     The print of the interruption the card named beside it, '' for none.
+	 * @param string $alone     The print of the site without a connection the card was shown with (alone()), '' for one with it.
 	 * @return string|WP_Error What the card says once ('' where its line says it).
 	 */
-	public static function undo( $print, $confirmed, $ended = '' ) {
-		return self::gated( $confirmed, static fn() => self::undo_locked( (string) $print, (string) $ended ) );
+	public static function undo( $print, $confirmed, $ended = '', $alone = '' ) {
+		return self::gated( $confirmed, static fn() => hash_equals( self::alone(), (string) $alone ) ? self::undo_locked( (string) $print, (string) $ended ) : self::stale(), true );
 	}
 
 	/**
 	 * The gates of step() and undo() (Regel 4, H4): the nonce checked, the
-	 * live site with the confirmed key, a person, the lock of the chains;
-	 * then $fn. A request the server ends in $fn (its time or its memory is
+	 * live site with the confirmed key, or for an Undo without one (alone()), a
+	 * person, the lock of the chains; then $fn. A request the server ends in $fn (its time or its memory is
 	 * used up) runs no finally: the lock goes at the end of PHP then, after
 	 * every other function there, so that no transaction it rolls back takes
 	 * the removal back, and only the row that still holds the value of this
@@ -447,15 +450,16 @@ final class AB_MCP_Put_Live {
 	 *
 	 * @param bool     $confirmed True only after the nonce of the form was checked.
 	 * @param callable $fn        The step, the lock held.
+	 * @param bool     $undo      Whether it is one of an Undo.
 	 * @return string|WP_Error
 	 */
-	private static function gated( $confirmed, callable $fn ) {
+	private static function gated( $confirmed, callable $fn, $undo = false ) {
 		if ( true !== $confirmed ) {
 			return new WP_Error( 'ab_mcp_put_live_unconfirmed', __( 'Nothing was changed: the forms of the takeover work only from their buttons on the page AlphaBridge → Staging. Open that page and click it there.', 'alphabridge-mcp' ) );
 		}
 		AB_MCP_Transfer::load();
 		require_once __DIR__ . '/sync/class-sync-pickup.php';
-		if ( ! self::here() ) {
+		if ( ! self::here() && ( ! $undo || '' === self::alone() ) ) {
 			return AB_MCP_Sync_Pickup::said( 'anchor' );
 		}
 		return AB_MCP_Staging_Gate::as_person(
@@ -504,6 +508,18 @@ final class AB_MCP_Put_Live {
 		}
 		$active = AB_MCP_Sync_Anchor::active();
 		return is_array( $active ) && '' !== (string) ( $active['source_id'] ?? '' ) && AB_MCP_Sync_Schema::available();
+	}
+
+	/**
+	 * The print of this confirmed live site while it is connected to no staging
+	 * copy (AB_MCP_Sync_Anchor::alone_print()), with the tables of the takeover:
+	 * then nothing goes live, but what went live goes back. '' otherwise. Reads
+	 * only.
+	 *
+	 * @return string
+	 */
+	public static function alone() {
+		return class_exists( 'AB_MCP_Staging' ) && AB_MCP_Sync_Schema::available() ? (string) AB_MCP_Sync_Anchor::alone_print() : '';
 	}
 
 	/**
@@ -4595,6 +4611,7 @@ final class AB_MCP_Put_Live {
 			'held'   => '' === AB_MCP_Sync_Pickup::lost() && AB_MCP_Sync_Pickup::said( 'key' )->get_error_message() === $e['held'] ? '' : (string) $e['held'],
 			// What the «Undo» beside it is bound to (undo_locked()).
 			'ends'   => null === $broke ? '' : $broke['print'],
+			'alone'  => self::alone(),
 			'broke'  => null === $broke || 'take' !== $e['phase'] ? null : array(
 				'print' => $broke['print'],
 				'half'  => $broke['half'],
