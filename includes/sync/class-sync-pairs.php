@@ -455,6 +455,8 @@ final class AB_MCP_Sync_Pairs {
 		'theme'        => array( 'files' ),
 		'language'     => array( 'files' ),
 		'theme_choice' => array( 'activation' ),
+		'font'         => array( 'files' ),
+		'upload'       => array( 'files' ),
 	);
 
 	/**
@@ -614,9 +616,30 @@ final class AB_MCP_Sync_Pairs {
 			$pairs[]  = self::decode( $raw ) + array( 'snapshot_hash' => is_wp_error( $snapshot ) ? null : self::snapshot_hash( $snapshot ) );
 		}
 		return array(
-			'pairs' => $pairs,
+			'pairs' => self::listed( $source_id, $pairs ),
 			'next'  => $page['next'],
 		);
+	}
+
+	/**
+	 * Of pairs those a list names: none of a file of the uploads in a folder
+	 * that is private or that either site protects, also since the pair was
+	 * made (AB_MCP_Sync_Env::listed_upload()). What the staging site protects
+	 * says its youngest report.
+	 *
+	 * @param string  $source_id Source.
+	 * @param array[] $pairs     Pairs, decoded.
+	 * @return array[]
+	 */
+	public static function listed( $source_id, array $pairs ) {
+		if ( ! in_array( 'upload', array_column( $pairs, 'kind' ), true ) ) {
+			return $pairs;
+		}
+		require_once __DIR__ . '/class-sync-report.php';
+		require_once __DIR__ . '/class-sync-env.php';
+		$last  = AB_MCP_Sync_Report::latest( $source_id );
+		$there = is_array( $last ) && is_array( $last['index']['protected'] ?? null ) ? array_fill_keys( $last['index']['protected'], true ) : null;
+		return array_values( array_filter( $pairs, static fn( array $pair ): bool => 'upload' !== $pair['kind'] || AB_MCP_Sync_Env::listed_upload( (string) $pair['live_ref'], $there ) ) );
 	}
 
 	/**

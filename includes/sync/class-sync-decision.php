@@ -567,6 +567,11 @@ final class AB_MCP_Sync_Decision {
 		}
 		$out = self::result( $item, $result, $rule, $row, self::TABLE[ $row ][3], $note );
 		if ( 3 === $row && 'post' === $item['kind'] && in_array( $item['subtype'], self::FONT_POSTS, true ) ) {
+			if ( 'clone' === ( $item['pair']['base_origin'] ?? null ) ) {
+				// No person confirmed the pair: kept, as its file is (unit_item()).
+				$out['action'] = 'keep';
+				return $out;
+			}
 			// Z8b limit 10 (Option A): a font family or face removed on
 			// staging and unchanged here is removed on the choice of a person
 			// by its number (remove), never deleted by itself.

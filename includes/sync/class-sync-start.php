@@ -249,8 +249,8 @@ final class AB_MCP_Sync_Start {
 	 * over, short (short_unit()), in the row: at (where the reading stands,
 	 * AB_MCP_Sync_Env::began()), lines, calls, open (a call reads them now)
 	 * and done. Where the call before did not come to its end, or UNIT_CALLS
-	 * did not reach, they are done without a line: never half of them, and
-	 * the copy is prepared all the same.
+	 * did not reach, they are done with what whole() leaves: never half of a
+	 * kind, and the copy is prepared all the same.
 	 *
 	 * @param array $row   The row of OPTION_TAKING, with units (changed).
 	 * @param float $until Until when.
@@ -262,7 +262,7 @@ final class AB_MCP_Sync_Start {
 			return true;
 		}
 		if ( $is['open'] || $is['calls'] >= self::UNIT_CALLS ) {
-			$row['units'] = array( 'lines' => array(), 'open' => false, 'done' => true ) + $is;
+			$row['units'] = array( 'lines' => self::whole( $is['lines'], (int) ( $is['at']['step'] ?? 0 ) ), 'open' => false, 'done' => true ) + $is;
 			self::note( $row );
 			return true;
 		}
@@ -272,8 +272,13 @@ final class AB_MCP_Sync_Start {
 		// Only the first unit of a call has all of its time; one that did not end after others begins the next call.
 		$own = $until - self::now();
 		do {
-			$from = $is['at'];
-			$read = AB_MCP_Sync_Env::began( $from, min( self::STEP, max( 0, $until - self::now() ) ), $own );
+			$from  = $is['at'];
+			$loose = 'upload' === ( AB_MCP_Sync_Env::BEGAN[ $from['step'] ?? 0 ] ?? '' );
+			if ( $loose && null === $own && $until - self::now() < self::BUDGET / 2 && $is['calls'] < self::UNIT_CALLS ) {
+				// The list of the files of the media library, read before them, may need the half of a call: with the next one.
+				break;
+			}
+			$read = AB_MCP_Sync_Env::began( $from, min( $loose ? self::BUDGET : self::STEP, max( 0, $until - self::now() ) ), $own );
 			$own  = null;
 			foreach ( $read['lines'] as $line ) {
 				$is['lines'][] = self::short_unit( $line );
@@ -284,6 +289,7 @@ final class AB_MCP_Sync_Start {
 			self::note( $row );
 		} while ( ! $is['done'] && $from !== $is['at'] && self::now() < $until );
 		$is['lines']  = array_values( array_filter( $is['lines'] ) );
+		$is['lines']  = $is['done'] ? self::whole( $is['lines'], count( AB_MCP_Sync_Env::BEGAN ) ) : $is['lines'];
 		$is['open']   = false;
 		$row['units'] = $is;
 		self::note( $row );
@@ -291,11 +297,32 @@ final class AB_MCP_Sync_Start {
 	}
 
 	/**
+	 * The units the state keeps: those of the kinds read to their end, and a
+	 * line that names these kinds (units, the kinds). None where the plugins,
+	 * the themes, the translations and the theme that runs are not among
+	 * them; where only the fonts or the uploads did not come to their end,
+	 * these alone go without a line.
+	 *
+	 * @param string[] $lines short_unit() of each unit read.
+	 * @param int      $step  The first kind of AB_MCP_Sync_Env::BEGAN not read to its end.
+	 * @return string[]
+	 */
+	private static function whole( array $lines, $step ) {
+		$kinds = array_slice( AB_MCP_Sync_Env::BEGAN, 0, $step );
+		if ( ! in_array( 'theme_choice', $kinds, true ) ) {
+			return array();
+		}
+		$lines   = array_values( array_filter( $lines, static fn( $line ): bool => in_array( json_decode( (string) $line, true )[1] ?? null, $kinds, true ) ) );
+		$lines[] = AB_MCP_Sync_Canon::encode( array( 'units', $kinds ) );
+		return $lines;
+	}
+
+	/**
 	 * A unit as the state keeps it: unit, kind, name, the hash of each part
 	 * read whole (part => SHA-256), the form of these hashes (unit_form()).
 	 *
 	 * @param array $line A line of AB_MCP_Sync_Env::began().
-	 * @return string '' for AlphaBridge itself and for a folder that could not be listed.
+	 * @return string '' for AlphaBridge itself, for a folder that could not be listed and for a file of the uploads not read whole.
 	 */
 	private static function short_unit( array $line ) {
 		if ( ! empty( $line['own'] ) || 'root' === ( $line['form'] ?? null ) ) {
@@ -307,6 +334,9 @@ final class AB_MCP_Sync_Start {
 			if ( null !== $hash ) {
 				$parts[ $part ] = $hash;
 			}
+		}
+		if ( 'upload' === $line['env'] && array() === $parts ) {
+			return '';
 		}
 		return AB_MCP_Sync_Canon::encode( array( 'unit', (string) $line['env'], (string) $line['ref'], $parts, self::unit_form() ) );
 	}
@@ -566,7 +596,9 @@ final class AB_MCP_Sync_Start {
 	 * where its form was not read whole or is of another version of the
 	 * canonical form, modified null in a state of before the times). Empty where there is none for it, also where the store
 	 * keeps its group no longer; one that does not read whole is an error, as
-	 * in group().
+	 * in group(). Without the fonts of the font library where the state does
+	 * not hold their files (whole()): the entry of a font and its file have
+	 * one way, and nothing tells of the file.
 	 *
 	 * @param string $source_id The source of the confirmed key.
 	 * @return array<string,array{kind:string,subtype:string,language:string,name:string|null,ref:string,hash:string|null,instances:array|null,modified:int|null}>|WP_Error
@@ -576,12 +608,12 @@ final class AB_MCP_Sync_Start {
 		if ( is_wp_error( $gid ) || '' === $gid ) {
 			return is_wp_error( $gid ) ? $gid : array();
 		}
-		return self::lines_of( $gid );
+		return self::lines_of( $gid, true );
 	}
 
 	/**
-	 * The plugins and themes of the state the copy with this source began
-	 * from, and the theme that ran, by kind NUL name: the hash of each part
+	 * The units of the state the copy with this source began from
+	 * (AB_MCP_Sync_Env::began()), by kind NUL name: the hash of each part
 	 * read whole then. Empty where there is none for it, as in of(), and where
 	 * they were not noted.
 	 *
@@ -604,19 +636,46 @@ final class AB_MCP_Sync_Start {
 	}
 
 	/**
+	 * Whether a file of a font may have a base of its own though the state
+	 * does not hold it: where no font face of this site names it, or a pair
+	 * holds one that does. So a font deleted here since is not brought back
+	 * by half, its entry without its file.
+	 *
+	 * @param string $source_id The source of the confirmed key.
+	 * @param string $file      The file, below the folder of the fonts.
+	 * @return bool
+	 */
+	public static function font_told( $source_id, $file ) {
+		global $wpdb;
+		$faces = $wpdb->get_col( $wpdb->prepare( "SELECT p.ID FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} m ON m.post_id = p.ID WHERE p.post_type = 'wp_font_face' AND m.meta_key = '_wp_font_face_file' AND m.meta_value = %s", (string) $file ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- read past every cache and filter.
+		foreach ( $faces as $face ) {
+			if ( is_array( AB_MCP_Sync_Pairs::find_live( $source_id, 'post', (string) $face ) ) ) {
+				return true;
+			}
+		}
+		return array() === $faces;
+	}
+
+	/**
 	 * The objects of a state, as of().
 	 *
-	 * @param string $gid Its group.
+	 * @param string $gid   Its group.
+	 * @param bool   $fonts Whether a font goes out where the state does not hold the files of the fonts.
 	 * @return array<string,array>|WP_Error
 	 */
-	private static function lines_of( $gid ) {
+	private static function lines_of( $gid, $fonts = false ) {
 		$lines = self::decoded( $gid );
 		if ( is_wp_error( $lines ) ) {
 			return $lines;
 		}
+		if ( $fonts ) {
+			foreach ( $lines as $line ) {
+				$fonts = $fonts && ( 'units' !== $line[0] || ! in_array( 'font', (array) $line[1], true ) );
+			}
+		}
 		$out = array();
 		foreach ( $lines as $line ) {
-			if ( ! in_array( count( $line ), array( 8, 9 ), true ) ) {
+			if ( ! in_array( count( $line ), array( 8, 9 ), true ) || ( $fonts && in_array( $line[1], AB_MCP_Sync_Decision::FONT_POSTS, true ) ) ) {
 				continue;
 			}
 			$out[ $line[0] . "\0" . $line[2] ] = array(
@@ -679,7 +738,7 @@ final class AB_MCP_Sync_Start {
 	/**
 	 * Whether a line of the state is the common base of the object with its
 	 * ref on both sites: the one place that decides it. Its kind gets
-	 * pairs (AB_MCP_Sync_Pickup::takes()) and its form was read whole; the copy has the object, not in
+	 * pairs (AB_MCP_Sync_Pickup::takes(), or a font of the font library, whose file has a base of its own) and its form was read whole; the copy has the object, not in
 	 * the trash, and it is still the same one (is()); on this site it is the
 	 * same too, or gone or in the trash since: then its pair says that it
 	 * was deleted here, and nothing brings it back. A template in the trash
@@ -696,7 +755,7 @@ final class AB_MCP_Sync_Start {
 	 * @return bool
 	 */
 	public static function counts( array $was, $copy, $live, $trash = null ) {
-		if ( null === $was['hash'] || ! AB_MCP_Sync_Pickup::takes( $was['kind'], $was['subtype'], $was['ref'] ) ) {
+		if ( null === $was['hash'] || ! ( AB_MCP_Sync_Pickup::takes( $was['kind'], $was['subtype'], $was['ref'] ) || in_array( $was['subtype'], AB_MCP_Sync_Decision::FONT_POSTS, true ) ) ) {
 			return false;
 		}
 		if ( 'widget_area' === $was['kind'] && null === $copy ) {

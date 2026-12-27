@@ -95,6 +95,13 @@ die dauerhafte Angabe), Quelle, «trifft Normalfall» und Begründung.
 
 - Eine CSS-Datei ist schon am Namen gesperrt, weil WordPress ihren Inhalt als reinen Text liest und darum jede ablehnt (`PLAIN`, 152 von 152 des Kerns 7.1.3); JavaScript bleibt offen, denn seinen Inhalt erkennt es meistens (210 von 233). Ein Skript, das die Prüfung doch ablehnt, kündigt die Rückfrage an, und es bleibt auf der Kopie.
 
+### Ausgangsstand für lose Dateien in uploads und für Schriften (Zweig «Uploads», Teil B)
+
+- Der Knopf merkt sich die Prüfsumme jeder losen Datei in uploads, die mitgehen darf, und jeder Datei der Schriftbibliothek (`AB_MCP_Sync_Env::BEGAN`, `noted_upload()`). Aus geschützten und privaten Ordnern, von Dokumenten und aus `woocommerce_uploads` wird nichts gemerkt, und kein Paar nennt einen Pfad davon. Wird ein Ordner erst später geschützt, lassen die Listen der Paare seine Pfade weg (`AB_MCP_Sync_Pairs::listed()`); weiss kein Bericht, was die Kopie schützt, nennen sie nur Dateien in Jahresordnern und direkt in uploads.
+- Eine auf der Kopie gelöschte lose Datei oder Schrift (Familie, Schnitt und Datei) bleibt auf Live, ohne ein Wort, wie eine Sprachdatei.
+- Kein Ausgangsstand, also wie zuvor: eine Kopie von davor (auch die Einträge ihrer Schriften bekommen dann keinen, damit Eintrag und Datei denselben Weg gehen); ein Pfad über 191 Zeichen; eine Website, deren Mediathek sich nicht in 5 bis 10 Sekunden auflisten lässt (die Hälfte dessen, was ein Aufruf noch hat, `AB_MCP_Sync_Start::BUDGET`), oder deren lose Dateien in drei Aufrufen nicht fertig gelesen sind. Was von Plugins, Themes, Übersetzungen und Schriften gemerkt ist, bleibt in diesem Fall (`whole()`).
+- Ein Holen gibt losen Dateien höchstens 5 Sekunden lang Paare (`UPLOAD_PAIRS`), zuerst denen, die sich unterscheiden; die gleichen holt das nächste nach. Dazwischen auf Live gelöscht, kommt eine solche Datei noch zurück.
+
 ### Sprachdateien mit demselben Klick (Zweig «Ablage», N1)
 
 - Eine auf der Kopie geänderte Sprachdatei geht mit, wo der Anfangsstand der Kopie oder ein Holen mit gleichem Stand sie kennt und Live sie seither nicht änderte (`AB_MCP_Sync_Env::began()`, `COPY_PARTS`). Eine auf der Kopie gelöschte bleibt auf Live, ohne ein Wort; hat Live sie seither auch geändert, zählt sie zur einen Zeile der Übersetzungen (`AB_MCP_Put_Live::folded()`). Eine Kopie, deren Anfangsstand vor dieser Fassung entstand, kennt keine Sprachdatei: Dort bleibt, was schon vor dem ersten Holen verschieden war.
