@@ -56,7 +56,7 @@ final class SyncCopyBoardTest extends TestCase {
 				unlink( self::names_file( $site ) );
 			}
 		}
-		foreach ( self::folder_files() as $file ) {
+		foreach ( array_merge( self::folder_files(), self::memory_files() ) as $file ) {
 			if ( is_file( $file ) || is_link( $file ) ) {
 				unlink( $file );
 			}
@@ -743,5 +743,100 @@ final class SyncCopyBoardTest extends TestCase {
 			self::assertSame( array( 200, 200, 200 ), self::sees( 'b', $cookie ), $made . ': in with what was copied.' );
 			self::assertSame( array( 401, 401, 401 ), self::sees( 'b' ), 'Nobody else.' );
 		}
+	}
+
+	/** The must-use plugin of A that gives PHP the memory of a host, and what it notes of each form sent. */
+	private static function memory_files(): array {
+		$content = AB_MCP_IT_Sites::docroot( 'a' ) . '/wp-content';
+		return array( $content . '/mu-plugins/ab-it-memory.php', $content . '/ab-it-memory.log' );
+	}
+
+	/**
+	 * The host gives A this much memory from now on: of each form sent to
+	 * admin-post.php, its action and whether the request ended with at least
+	 * what WordPress gives a page of wp-admin (WP_MAX_MEMORY_LIMIT) and with
+	 * at least what the host gave.
+	 */
+	private static function memory_given( string $limit ): void {
+		list( $plugin, $log ) = self::memory_files();
+		self::assertTrue( wp_mkdir_p( dirname( $plugin ) ) );
+		file_put_contents(
+			$plugin,
+			'<?php ini_set( "memory_limit", "' . $limit . '" );
+			register_shutdown_function( static function () {
+				if ( ! isset( $_POST["action"] ) ) { return; }
+				$of  = static fn( $size ) => "-1" === (string) $size ? PHP_INT_MAX : wp_convert_hr_to_bytes( $size );
+				$has = $of( ini_get( "memory_limit" ) );
+				file_put_contents( ' . var_export( $log, true ) . ', $_POST["action"] . ( $has >= $of( WP_MAX_MEMORY_LIMIT ) && $has >= $of( "' . $limit . '" ) ? " enough" : " " . ini_get( "memory_limit" ) ) . "\n", FILE_APPEND );
+			} );'
+		);
+		file_put_contents( $log, '' );
+	}
+
+	/** What the requests of A noted since memory_given(), each once. */
+	private static function memory_noted(): array {
+		return array_values( array_unique( file( self::memory_files()[1], FILE_IGNORE_NEW_LINES ) ) );
+	}
+
+	/** The form of the page «Staging» of A this query finds, sent as the browser sends it, and then what the page sends by itself while it goes on; the page after it. */
+	private static function goes( string $form, string $on ): DOMXPath {
+		$at = '/wp-admin/admin.php?page=alphabridge-staging';
+		for ( $sent = 0; $sent < 90; $sent++ ) {
+			list( $status, , $html ) = self::admin_asks( $at );
+			self::assertSame( 200, $status );
+			$page = new DOMDocument();
+			$page->loadHTML( '<!doctype html><meta charset="utf-8">' . preg_replace( '/^<!doctype html>/i', '', $html ), LIBXML_NOERROR | LIBXML_NOWARNING );
+			$page = new DOMXPath( $page );
+			$next = $page->query( 0 === $sent ? $form : $on );
+			if ( 0 === $next->length ) {
+				self::assertGreaterThan( 0, $sent, $form );
+				return $page;
+			}
+			$fields = array();
+			foreach ( $page->query( './/input[@name]|.//button[@name][1]', $next->item( 0 ) ) as $in ) {
+				$fields[ $in->getAttribute( 'name' ) ] = $in->getAttribute( 'value' );
+			}
+			list( $status, $to, $html ) = self::admin_asks( '/wp-admin/admin-post.php', $fields );
+			self::assertSame( 302, $status, substr( wp_strip_all_tags( $html ), 0, 400 ) );
+			$at = strtok( substr( $to, strlen( self::NAMES['a'] ) ), '#' );
+		}
+		self::fail( 'The page goes on and on: ' . $on );
+	}
+
+	/**
+	 * Prüft: where the host gives PHP 128 MB, each request of the button «Put
+	 * this state live», of its «Undo» and of the fetching, over HTTP and with
+	 * what the page sends by itself, has the memory WordPress gives a page of
+	 * wp-admin; a host that gives more keeps it.
+	 * Sonst: the click with a large plugin ends in the middle, with an error
+	 * 500, and so does every further one.
+	 */
+	public function testARequestOfTheClickOfItsUndoAndOfTheFetchingHasTheMemoryOfAPageOfWpAdmin(): void {
+		self::pair();
+		self::on_b( self::args( 'post', 'herbst', '<p>Neu.</p>' ) );
+		self::public_names();
+		$live = static function (): int {
+			wp_cache_flush();
+			return count( get_posts( array( 'name' => 'herbst', 'post_status' => 'publish' ) ) );
+		};
+
+		$fetches = static function (): void {
+			self::goes( '//form[contains(@class, "ab-staging-pickup")]', '//form[contains(@class, "ab-staging-pickup") and @data-ab-auto]' );
+		};
+
+		self::memory_given( '128M' );
+		$fetches();
+		self::assertSame( array( 'ab_mcp_transfer_pickup enough' ), self::memory_noted() );
+		$on = '//form[contains(@class, "ab-ready__put") and @data-ab-auto]';
+		self::goes( '//form[contains(@class, "ab-ready__put")]', $on );
+		self::goes( '//div[contains(@class, "ab-ready__ask")]//form[.//button[@value="go"]]', $on );
+		self::assertSame( 1, $live() );
+		self::goes( '//form[contains(@class, "ab-ready__undo")]', '//form[contains(@class, "ab-ready__undo") and @data-ab-auto]' );
+		self::assertSame( 0, $live() );
+		self::assertSame( array( 'ab_mcp_transfer_pickup enough', 'ab_mcp_put_live enough', 'ab_mcp_put_live_undo enough' ), self::memory_noted() );
+
+		self::memory_given( '512M' );
+		$fetches();
+		self::assertSame( array( 'ab_mcp_transfer_pickup enough' ), self::memory_noted() );
 	}
 }

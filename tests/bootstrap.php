@@ -2299,6 +2299,11 @@ function check_admin_referer( $action = -1, $query_arg = '_wpnonce' ) {
 	return $result;
 }
 
+/** Like WordPress where the limit stays as it is: false. That the forms raise it: tests/integration/SyncCopyBoardTest.php. */
+function wp_raise_memory_limit( $context = 'admin' ) {
+	return false;
+}
+
 /** @var array<int,array{namespace:string,route:string,args:array}> $ab_test_routes Every register_rest_route() call. */
 $GLOBALS['ab_test_routes'] = array();
 
