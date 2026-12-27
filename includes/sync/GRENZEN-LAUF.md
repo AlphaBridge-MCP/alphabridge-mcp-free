@@ -1217,10 +1217,20 @@ Ablehnung entsteht, nennt sie den Weg.
   Namen und seine Adresse trägt und kein Feld hat. Eine Bilddatei ohne Eintrag
   geht nur weg, wenn das Journal sie als eigene und gelegte nennt, sie noch
   dieselben Bytes hat und kein Eintrag der Mediathek sie nennt; kam seither ein
-  Bild dazu, das das des Schritts sein könnte, bleiben alle. Was bleibt, zählt
-  «Undo». Folge: Endet die Anfrage, während sie eine Bilddatei schreibt, bleibt
-  diese eine halb liegen. Ein Bild, dessen Eintrag schon dasteht, bleibt immer
-  samt seinen Dateien und wird gezählt und genannt.
+  Bild dazu, das das des Schritts sein könnte, bleiben alle. Die Datei, bei
+  deren Schreiben die Anfrage endete (`creating`), geht nur weg, wenn sie nicht
+  grösser ist als vorgesehen, kein Eintrag sie nennt und ihre Zeit nicht vor
+  dem Beginn dieses Schreibens liegt und höchstens 60 Sekunden danach
+  (`GRACE`). Dieser Beginn (`since` bei der Datei im Journal) ist das letzte
+  Lebenszeichen des Laufs: Bis die Datei ganz ist, schreibt er nichts mehr.
+  Zwei Folgen: Dauert das Schreiben einer grossen Datei länger als die Minute,
+  bleibt ihr halber Rest liegen, und die Liste nennt den Weg mit einem anderen
+  Dateinamen. Und legt jemand in dieser Minute von Hand (SFTP) eine höchstens so
+  grosse Datei genau dorthin, bevor der Lauf seine anlegte, geht sie weg. Was
+  bleibt, zählt «Undo», und «Takeover» nennt es (`left_over()`): eine Datei ohne
+  Eintrag mit ihrem Pfad, eine Zeile ohne Taxonomie mit ihrem Namen. Ein Bild,
+  dessen Eintrag schon dasteht, bleibt immer samt seinen Dateien und wird
+  gezählt und genannt.
 - «Undo» und «Undo all» ohne Verbindung zur Staging-Kopie
   (`AB_MCP_Sync_Anchor::alone_print()`): nur für die Person auf der Seite, nur
   mit der hier bestätigten Rolle «production». Gelesen wird mit der eigenen

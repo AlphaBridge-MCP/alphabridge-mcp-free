@@ -91,7 +91,7 @@ final class AB_MCP_Sync_Out {
 	/** The notes WordPress keeps on a post in the trash: the status it had, since when, and its address. */
 	const NOTES = array( '_wp_trash_meta_status', '_wp_trash_meta_time', '_wp_desired_post_slug' );
 
-	/** Seconds after the last sign of life of a run the server ended within which its page may have come into the trash by it (left()). */
+	/** Seconds after the last sign of life of a run the server ended within which its page may have come into the trash by it (left()), or its file been written by it (AB_MCP_Sync_Attachment_Writer::scraps()). */
 	const GRACE = 60;
 
 	/** @var string|null The class of the entrance (admit()), null for none. */

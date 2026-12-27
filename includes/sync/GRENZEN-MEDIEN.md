@@ -139,7 +139,8 @@ entsteht, nennt ihre Meldung den Weg.
   danach belegt haben. Eine solche Datei ist nie eigen, sondern unklar: sie
   steht mit Pfad in `files_unclear` im Ergebnis des Schritts und seines
   Rückwegs (Codex-Runde 1, A2). Eine teilweise geschriebene eigene Datei
-  bleibt so liegen.
+  bleibt so liegen. Einzige Ausnahme: ein Lauf, den der Klick einer Person
+  schloss, räumt sie unter engen Belegen weg (`scraps()`, `GRENZEN-LAUF.md`).
 - Ordner und Datei werden gegen ausgetauschte Ordner gehärtet (Codex-Runde
   1, A1): der Uploads-Ordner und jeder Ordner auf dem Weg entsteht einzeln
   mit `wp_mkdir_p()` für diese eine Ebene unter einem geprüften Ordner
