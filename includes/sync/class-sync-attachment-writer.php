@@ -112,6 +112,18 @@ final class AB_MCP_Sync_Attachment_Writer {
 	/** Called right before a file is opened to be laid (open) and right after its bytes are written (written): callable( string $full, string $when ): void. Set by tests only (another hand between the check and the open, or as the file is written). */
 	public static $probe = null;
 
+	/** Seconds what the copy said of its files stands within one «Undo» (asked_once()); then it is asked again. */
+	const SAID_FOR = 300;
+
+	/** What asks the copy for its files (copy_has()); null for AB_MCP_Sync_Fetcher. Set by tests only. */
+	public static $fetcher = null;
+
+	/** @var array|null While asked_once() runs: what the copy said (said; null before it was asked), the images nothing here used (unused), and what names those to ask for together (made: made_in()). */
+	private static $once = null;
+
+	/** @var array What take_out() said last of a file it left, what that waits for (stays_for()), and what uses it (stays_at()). */
+	private static $stays = array( '', '' );
+
 	/* ------------------------------------------------------------ prepare */
 
 	/**
@@ -2681,6 +2693,333 @@ final class AB_MCP_Sync_Attachment_Writer {
 			},
 			static fn() => AB_MCP_Sync_Post_Writer::write_meta( $live_id, $key, $values, $from )
 		);
+	}
+
+	/* ------------------------------------------------------ out of here again */
+
+	/**
+	 * A new file of the library a run made, taken out of this site again with
+	 * its files (the contract of AB_MCP_Sync_Engine::take_out()). WordPress
+	 * deletes it, never into its trash, also where this site keeps one for
+	 * media: its rows first, then its files, so a request that ends between
+	 * the two leaves a file nobody names, never an entry without its file.
+	 * No backup holds the files: they lie on the staging copy, and the next
+	 * click brings them again. So it goes only where that copy says that it
+	 * still has them, each the same (copy_has()), as its step wrote it
+	 * (as_written()), without comments, and where nothing here uses it
+	 * (use_of()), as nothing brings it back here.
+	 *
+	 * What it says where the copy does not have it leads to deleting it by
+	 * hand, so it says that only of one nothing here uses or may use (needed()).
+	 *
+	 * A page in the trash is no use of it. The files that lay here before the
+	 * run, and those another attachment names, stay where they are.
+	 *
+	 * @param int|string $live_id The attachment here.
+	 * @param array      $journal The journal of the step that made it.
+	 * @param array      $backup  Its backup.
+	 * @param callable   $keep    Writes what it is given into the backup of the step of the way back.
+	 * @return true|string|WP_Error True where it is gone; why it stays; a WP_Error where it did not end.
+	 */
+	public static function take_out( $live_id, array $journal, array $backup, callable $keep ) {
+		unset( $backup );
+		$id = (int) $live_id;
+		if ( ! self::copy_has( $journal ) ) {
+			$why = self::needed( $id, false );
+			if ( '' === $why ) {
+				$why         = AB_MCP_Sync_Out::stays_alone();
+				self::$stays = array( $why, 'copy' );
+			}
+			return $why;
+		}
+		if ( ! current_user_can( 'delete_post', $id ) ) {
+			/* translators: %s: a capability, as WordPress names it (delete_post, delete_term). */
+			return sprintf( __( 'This account may not delete it (%s), so it is not taken out. Plan it again with an account that may delete it.', 'alphabridge-mcp' ), 'delete_post' );
+		}
+		/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on this site. */
+		$changed = sprintf( __( 'The %1$s %2$s of this site changed since the plan (or cannot be read whole), so it is not taken out.', 'alphabridge-mcp' ), self::TYPE, $id );
+		$now     = self::current( $id );
+		$stay    = self::files_that_stay( $id, $journal );
+		if ( ! is_array( $now ) || self::TYPE !== $now['row']['post_type'] || ! self::as_written( $now, $journal ) ) {
+			return $changed;
+		}
+		if ( null === $stay ) {
+			return self::unread_here();
+		}
+		$kept = $keep( $now );
+		if ( is_wp_error( $kept ) ) {
+			return $kept->get_error_message();
+		}
+		$why = self::needed( $id, true );
+		if ( '' !== $why ) {
+			return $why;
+		}
+		if ( self::current( $id ) !== $now ) {
+			return $changed; // While it was looked for.
+		}
+		$spare = static fn( $file ) => is_string( $file ) && isset( $stay[ self::place( $file ) ] ) ? '' : $file;
+		add_filter( 'wp_delete_file', $spare, PHP_INT_MAX );
+		try {
+			wp_delete_attachment( $id, true );
+		} finally {
+			remove_filter( 'wp_delete_file', $spare, PHP_INT_MAX );
+		}
+		$left = self::current( $id );
+		if ( null === $left ) {
+			return true;
+		}
+		if ( $left !== $now ) {
+			return new WP_Error( 'ab_mcp_sync_out_unclear', $changed );
+		}
+		self::$stays = array( __( 'Another plugin of this site kept WordPress from deleting it, so it stays in your media library. If you do not want it there, delete it yourself under Media.', 'alphabridge-mcp' ), 'plugin' );
+		return self::$stays[0];
+	}
+
+	/**
+	 * Why a file has to stay for what is on this site: what uses it or may use
+	 * it (use_of()), its comments, or that this could not be read; '' where
+	 * nothing does.
+	 *
+	 * @param int  $id   The attachment here.
+	 * @param bool $copy Whether its staging copy says that it has it: where it
+	 *                   does not, a use that is only possible is not said as one
+	 *                   to look for, as the way with that is to delete the file.
+	 * @return string
+	 */
+	private static function needed( $id, $copy ) {
+		require_once __DIR__ . '/class-sync-media-use.php';
+		$use      = self::use_of( $id );
+		$comments = AB_MCP_Sync_Rows::comments( $id );
+		if ( null === $comments || ( 'none' !== $use['state'] && array() === $use['places'] ) ) {
+			return self::unread_here();
+		}
+		$needs = array_merge( array_unique( array_map( static fn( array $at ): string => trim( $at['in'] . ' ' . $at['id'] ), $use['places'] ) ), (array) preg_filter( '/^/', 'comment ', array_map( 'strval', $comments ) ) );
+		if ( array() === $needs ) {
+			return '';
+		}
+		/* translators: %s: what stays and needs it, as the tools name it, separated by commas (post 12, menu_item 5, term 3); at most ten. */
+		$why         = sprintf( __( 'Something that stays on this site still needs it (%s), so it is not taken out.', 'alphabridge-mcp' ), implode( ', ', array_slice( $needs, 0, 10 ) ) );
+		self::$stays = array( $why, array() === $comments && ( $copy || 'used' === $use['state'] ) ? 'used' : '', $use );
+		return $why;
+	}
+
+	/**
+	 * That a file, or what is on this site for it, was not read whole.
+	 *
+	 * @return string
+	 */
+	private static function unread_here() {
+		return __( 'It, or what hangs on it here (posts, menu items, terms under it), could not be read whole, so it is not taken out.', 'alphabridge-mcp' );
+	}
+
+	/**
+	 * What a file take_out() left waits for, by what it said: copy, its staging
+	 * copy did not say that it has it; used, only what this site does with it
+	 * holds it; plugin, another plugin does not let it go; '' for anything
+	 * else, also where something other than take_out() said it.
+	 *
+	 * @param string $said Why it stays.
+	 * @return string
+	 */
+	public static function stays_for( $said ) {
+		return $said === self::$stays[0] ? self::$stays[1] : '';
+	}
+
+	/**
+	 * What uses a file take_out() left, by what it said: state, used where it
+	 * is sure and unsure where it only may, and its places, both as
+	 * AB_MCP_Sync_Media_Use::uses() gives them; none where nothing does.
+	 *
+	 * @param string $said Why it stays.
+	 * @return array
+	 */
+	public static function stays_at( $said ) {
+		return $said === self::$stays[0] && 'used' === self::$stays[1] ? self::$stays[2] : array();
+	}
+
+	/**
+	 * While $fn runs, one question is for every image an «Undo» may take out:
+	 * that to the copy for its files (copy_has()), as a copy that does not
+	 * answer costs seconds each time, and that whether anything here uses
+	 * them (use_of()), as each reads the whole site. What the copy said stands
+	 * for SAID_FOR seconds, also over the requests of that «Undo»; what this
+	 * site uses never longer than $fn. Within another call that one stands.
+	 *
+	 * @param array|null $said What the copy said in an earlier request of the same «Undo», null for nothing.
+	 * @param int[]      $runs The runs it takes back.
+	 * @param callable   $fn   What takes them out.
+	 * @return array{0:mixed,1:array|null} What $fn gave, and what the copy said: at, and by the ref of an attachment there the print of its files ('' for one it did not say it has); null where nothing asked.
+	 */
+	public static function asked_once( $said, array $runs, callable $fn ) {
+		$within     = self::$once;
+		self::$once = $within ?? array(
+			'said'   => $said,
+			'unused' => array(),
+			'made'   => static fn(): array => self::made_in( $runs ),
+		);
+		try {
+			$gave = $fn();
+			return array( $gave, self::$once['said'] );
+		} finally {
+			self::$once = null === $within ? null : self::$once;
+		}
+	}
+
+	/**
+	 * The attachments these runs made new here: ref on the copy => id here.
+	 *
+	 * @param int[] $runs Runs.
+	 * @return array<int|string,int>
+	 */
+	private static function made_in( array $runs ) {
+		$made = array();
+		foreach ( $runs as $run ) {
+			$steps = AB_MCP_Sync_Run::steps( (int) $run );
+			foreach ( is_array( $steps ) ? $steps : array() as $step ) {
+				$object = $step['parts']['object'] ?? array();
+				if ( 'attachment' === ( $object['kind'] ?? null ) && 'create' === ( $object['op'] ?? null ) && (int) ( $object['live_ref'] ?? 0 ) > 0 ) {
+					$made[ (string) $object['staging_ref'] ] = (int) $object['live_ref'];
+				}
+			}
+		}
+		return $made;
+	}
+
+	/**
+	 * Whether anything here uses an image (AB_MCP_Sync_Media_Use::uses()).
+	 * One search is for every image of the «Undo» (asked_once()), and only
+	 * that nothing uses one stands, for this call: what used it then may have
+	 * left with this «Undo» since, as a page or an audio file with this
+	 * cover, so that is asked again right before.
+	 *
+	 * @param int $id The attachment here.
+	 * @return array{state:string,places:array[]}
+	 */
+	private static function use_of( $id ) {
+		if ( in_array( $id, self::$once['unused'] ?? array(), true ) ) {
+			return array(
+				'state'  => 'none',
+				'places' => array(),
+			);
+		}
+		$uses = AB_MCP_Sync_Media_Use::uses( array_merge( array( $id ), null === self::$once ? array() : array_values( ( self::$once['made'] )() ) ) );
+		if ( null !== self::$once ) {
+			self::$once['unused'] = array_keys( array_filter( $uses, static fn( array $one ): bool => 'none' === $one['state'] ) );
+		}
+		return $uses[ $id ];
+	}
+
+	/**
+	 * Whether the staging copy of this site says that it still has the very
+	 * files a step laid here, each by its path, size and SHA-256
+	 * (AB_MCP_Sync_Pickup::files_there()): with them the next click brings
+	 * the image again. No answer, one of another key, an address without
+	 * https, an attachment deleted there or one with another file: it does
+	 * not say so.
+	 *
+	 * @param array $journal The journal of the step that made the image here.
+	 * @return bool
+	 */
+	private static function copy_has( array $journal ) {
+		$ref  = (string) ( $journal['object']['staging_ref'] ?? '' );
+		$said = self::$once['said'] ?? null;
+		$said = (int) ( $said['at'] ?? 0 ) > time() - self::SAID_FOR ? $said : array(
+			'at'    => time(),
+			'files' => array(),
+		);
+		if ( ! isset( $said['files'][ $ref ] ) ) {
+			require_once __DIR__ . '/class-sync-pickup.php';
+			$more  = null === self::$once ? array() : array_diff( array_map( 'strval', array_keys( ( self::$once['made'] )() ) ), array( $ref ), array_map( 'strval', array_keys( $said['files'] ) ) );
+			$refs  = array_slice( array_merge( array( $ref ), $more ), 0, AB_MCP_Sync_Order::MAX_REFS );
+			$there = AB_MCP_Sync_Pickup::files_there( $refs, self::$fetcher );
+			foreach ( $refs as $one ) {
+				$said['files'][ $one ] = isset( $there[ $one ] ) ? self::files_print( $there[ $one ] ) : '';
+			}
+			if ( null !== self::$once ) {
+				self::$once['said'] = $said;
+			}
+		}
+		$laid = self::files_print( (array) ( $journal['files'] ?? array() ) );
+		return '' !== $laid && hash_equals( $laid, $said['files'][ $ref ] );
+	}
+
+	/**
+	 * A list of files as one value: the path, size and SHA-256 of each, in
+	 * any order. '' for none, and for a list that is not one.
+	 *
+	 * @param array $files Files: path, sha256, size.
+	 * @return string
+	 */
+	private static function files_print( array $files ) {
+		$out = array();
+		foreach ( $files as $file ) {
+			if ( ! is_string( $file['path'] ?? null ) || ! is_string( $file['sha256'] ?? null ) || ! is_int( $file['size'] ?? null ) ) {
+				return '';
+			}
+			$out[] = $file['sha256'] . ':' . $file['size'] . ':' . $file['path'];
+		}
+		sort( $out, SORT_STRING );
+		return array() === $out ? '' : substr( hash( 'sha256', implode( "\n", $out ) ), 0, 32 );
+	}
+
+	/**
+	 * Whether an attachment is still as its step wrote it: each part of the
+	 * journal, and each file by its size and SHA-256.
+	 *
+	 * @param array $now     current().
+	 * @param array $journal The journal of the step that made it.
+	 * @return bool
+	 */
+	private static function as_written( array $now, array $journal ) {
+		$parts = (array) ( $journal['parts'] ?? array() );
+		$files = (array) ( $journal['files'] ?? array() );
+		$state = self::files_state( $journal );
+		foreach ( $parts as $part ) {
+			if ( ! is_string( $part['post'] ?? null ) || ! hash_equals( $part['post'], (string) self::part_hash( $now, (string) $part['part'] ) ) ) {
+				return false;
+			}
+		}
+		foreach ( $files as $file ) {
+			if ( ( $state[ (string) $file['path'] ] ?? '' ) !== $file['sha256'] . ':' . (int) $file['size'] ) {
+				return false;
+			}
+		}
+		return array() !== $parts && array() !== $files;
+	}
+
+	/**
+	 * The files of an attachment that stay here as it goes: those the run did
+	 * not lay itself (own_files()), and those another attachment names.
+	 *
+	 * @param int   $id      The attachment.
+	 * @param array $journal The journal of the step that made it.
+	 * @return array<string,true>|null By their place (place()); null where that does not read.
+	 */
+	private static function files_that_stay( $id, array $journal ) {
+		$uploads = AB_MCP_Sync_Media::uploads();
+		$root    = '' === $uploads['problem'] ? realpath( $uploads['dir'] ) : false;
+		$paths   = array_map( 'strval', array_column( (array) ( $journal['files'] ?? array() ), 'path' ) );
+		$shared  = AB_MCP_Sync_Media::named_by( $paths, $id, self::SHARED_MAX );
+		if ( false === $root || null === $shared ) {
+			return null;
+		}
+		$out = array();
+		foreach ( array_merge( array_diff( $paths, array_column( self::own_files( $journal ), 'path' ) ), array_map( 'strval', array_keys( $shared ) ) ) as $path ) {
+			$out[ self::place( $root . '/' . $path ) ] = true;
+		}
+		return $out;
+	}
+
+	/**
+	 * Where a file lies, links and dots in the way resolved, the letters A to
+	 * Z in either case the same (AB_MCP_Sync_Media::fold()).
+	 *
+	 * @param string $file Its path.
+	 * @return string
+	 */
+	private static function place( $file ) {
+		$real = realpath( $file );
+		return AB_MCP_Sync_Media::fold( false === $real ? $file : $real );
 	}
 
 	/* ------------------------------------------------------- as the post */

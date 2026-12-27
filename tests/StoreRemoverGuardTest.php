@@ -342,7 +342,9 @@ final class StoreRemoverGuardTest extends TestCase {
 	 * rename(), mkdir() or of wp_delete_file() as a string, in any case,
 	 * with or without a leading \ (V1): so none of them is called with its
 	 * name as a value (call_user_func( 'unlink', … ), 'rename'( … ),
-	 * array_map( 'rmdir', … )), which the walk does not see.
+	 * array_map( 'rmdir', … )), which the walk does not see; the filter
+	 * wp_delete_file of the core, given to add_filter() and remove_filter(), is
+	 * no such name.
 	 * Sonst: such a call would remove, move or make a folder in the store
 	 * or of a swap past every guard of the one places, and they would stay
 	 * green.
@@ -353,8 +355,10 @@ final class StoreRemoverGuardTest extends TestCase {
 		foreach ( self::shipped() as $file ) {
 			$strings = self::walk( $file )['strings'];
 			$read   += count( $strings, COUNT_RECURSIVE ) - count( $strings );
+			// A filter of the core has the name of wp_delete_file(): there it names the hook, never the function.
+			$hooks = array_column( array_filter( self::calls( $file ), static fn( array $call ): bool => in_array( $call['name'], array( 'add_filter', 'remove_filter' ), true ) && "'wp_delete_file'" === trim( $call['args'] ) ), 'line' );
 			foreach ( array( 'unlink', 'rmdir', 'rename', 'mkdir', 'wp_delete_file' ) as $name ) {
-				foreach ( $strings[ $name ] ?? array() as $line ) {
+				foreach ( array_diff( $strings[ $name ] ?? array(), 'wp_delete_file' === $name ? $hooks : array() ) as $line ) {
 					$found[] = $file . ':' . $line . ' ' . $name;
 				}
 			}

@@ -26,8 +26,8 @@
  *   the piece of T2-1 and a paired page with a new image over in one
  *   request, the run of the person closed through go_on(), its sentence
  *   naming what the piece left out and what this site keeps there; «Back»
- *   without the switch lays the new post into the trash (its image a rest
- *   with the way, its pair residual) and sets the page as it was.
+ *   without the switch lays the new post into the trash (its image stays
+ *   with why, its pair active) and sets the page as it was.
  * - T1-4 (P2, several requests): a request whose time carries one call says
  *   the takeover goes on; the list of the runs shows it with its steps and
  *   the form «Go on with the takeover», whose POST closes it; another piece
@@ -560,8 +560,9 @@ final class SyncPieceEntranceTest extends TestCase {
 	 * default category, and the sentence names the category as left out
 	 * with its case and the default category this site keeps there. «Back»
 	 * (the way back of the run as the page plans it, the switch closed): the
-	 * post lies in the trash of this site, the image stays as a rest with
-	 * the way, its pair residual, the pair of the post gone.
+	 * post lies in the trash of this site, the image stays with why (the
+	 * staging site of these cases has no https address), its pair active, the
+	 * pair of the post gone.
 	 * Sonst: the click does nothing, a run stays open and blocks every other,
 	 * or «Back» leaves the new post public.
 	 */
@@ -602,8 +603,8 @@ final class SyncPieceEntranceTest extends TestCase {
 		self::assertArrayHasKey( '2026/10/herbst.jpg', self::uploads_of( 'a' ) );
 		$source = (string) AB_MCP_Sync_Anchor::active()['source_id'];
 		self::assertNull( AB_MCP_Sync_Pairs::find_staging( $source, 'post', (string) $b['post'] ), 'The pair of the post is gone.' );
-		self::assertSame( 'residual', AB_MCP_Sync_Pairs::find_staging( $source, 'attachment', (string) $b['image'] )['state'] ?? null );
-		self::assertStringContainsString( 'remove it by hand in wp-admin', $back, 'The image is a rest, with the way.' );
+		self::assertSame( 'active', AB_MCP_Sync_Pairs::find_staging( $source, 'attachment', (string) $b['image'] )['state'] ?? null );
+		self::assertStringContainsString( 'The new images stay on the live site, because its staging copy no longer has them or could not be reached.', $back );
 	}
 
 	/**
@@ -613,12 +614,11 @@ final class SyncPieceEntranceTest extends TestCase {
 	 * person closed done, its sentence without a part left out. «Back» on
 	 * the step of the page (take_back() with the state its form on the page
 	 * shows, the switch closed) sets the page as it was before the run. The
-	 * new image, which stays either way, has no form: its way back changes
-	 * nothing on this site. The list names the page and its image in the run,
+	 * new image has a form of its own, as it goes once nothing uses it. The list names the page and its image in the run,
 	 * and the page alone in its way back, read in one reading with the rows
 	 * where that run is on another page of the list. Among the runs to act
-	 * on (pinned()) is the run until the page went back, not for the image
-	 * that stays alone (A10).
+	 * on (pinned()) is the run also once the page went back, for the image
+	 * that is left (A10).
 	 * Sonst: the click does nothing or leaves the run open, or «Back»
 	 * promises more than it does; a button does nothing the person sees; the
 	 * list says no name, or that the image went back; the run stands on top
@@ -646,7 +646,7 @@ final class SyncPieceEntranceTest extends TestCase {
 		$forms = array_column( AB_MCP_Transfer::view( array( 'run' => $run_id ) )['run']['pairs'], 'plan_state', 'seq' );
 		self::assertMatchesRegularExpression( '/^[0-9a-f]{64}$/', (string) ( $forms[ $seq ] ?? '' ) );
 		self::assertCount( 2, $forms, 'The page and the image.' );
-		self::assertSame( array( $seq ), array_keys( array_filter( $forms ) ), 'The image that stays has no form.' );
+		self::assertCount( 2, array_filter( $forms ), 'Each with its form.' );
 		$rows = static function ( array $view ): array {
 			preg_match_all( '#ab-staging-transfer__went">(.*?)</p>#', \AB_MCP_Transfer_View::html( $view ), $m );
 			return $m[1];
@@ -659,7 +659,7 @@ final class SyncPieceEntranceTest extends TestCase {
 		self::assertIsString( $done, is_wp_error( $done ) ? $done->get_error_message() : '' );
 		self::assertStringStartsWith( 'Taken back', $done );
 		self::assertTrue( AB_MCP_Sync_Schema::backup_rows()[ $run_id ] ?? null, 'Its backups are kept.' );
-		self::assertSame( array(), $act(), 'Only the image that stays is left of it.' );
+		self::assertSame( array( $run_id ), $act(), 'The image is left of it.' );
 		clean_post_cache( $here );
 		self::assertStringContainsString( 'Eins', get_post( $here )->post_content, $done );
 		self::assertSame( '', (string) get_post_meta( $here, '_thumbnail_id', true ), 'The page as it was before the run.' );

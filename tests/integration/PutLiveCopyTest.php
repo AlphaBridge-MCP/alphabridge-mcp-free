@@ -2323,6 +2323,44 @@ final class PutLiveCopyTest extends TestCase {
 	}
 
 	/**
+	 * Prüft, a page whose text changed on the copy and that still shows an
+	 * image deleted there, and one that shows a file deleted there: each says
+	 * in words that it shows an image or a file the click does not put live,
+	 * and what to do. A page with a pattern deleted there keeps the sentence
+	 * that names the place.
+	 * Another image and another file put in their place on the copy, the next
+	 * click brings both changes.
+	 * Sonst: red at a72b5563, «This needs post_content:core/image.id …», and
+	 * its way, to create it on the live site, does not help.
+	 */
+	public function testAPageThatShowsAnImageOrAFileDeletedOnTheCopySaysWhatToDo(): void {
+		$image = static fn( int $id, string $site ): string => '<!-- wp:image {"id":' . $id . '} --><figure class="wp-block-image"><img src="' . str_replace( AB_MCP_IT_Sites::url( 'a' ), $site, wp_get_attachment_url( $id ) ) . '" alt="" class="wp-image-' . $id . '"/></figure><!-- /wp:image -->';
+		$file  = static function ( int $id, string $site ): string {
+			$url = str_replace( AB_MCP_IT_Sites::url( 'a' ), $site, wp_get_attachment_url( $id ) );
+			return '<!-- wp:file {"id":' . $id . ',"href":"' . $url . '"} --><div class="wp-block-file"><a href="' . $url . '">Preise</a></div><!-- /wp:file -->';
+		};
+		$pdf   = "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n";
+		$gone  = array( self::upload_a( 'haus.jpg', 'image/jpeg', self::jpeg( 60, 40, array( 20, 90, 200 ) ), array(), 'Haus' ), self::upload_a( 'preise.pdf', 'application/pdf', $pdf, array(), 'Preise' ) );
+		$stay  = array( self::upload_a( 'bleibt.jpg', 'image/jpeg', self::jpeg( 60, 40, array( 200, 90, 20 ) ), array(), 'Bleibt' ), self::upload_a( 'neue-preise.pdf', 'application/pdf', $pdf . '%neu', array(), 'Neue Preise' ) );
+		$here  = AB_MCP_IT_Sites::url( 'a' );
+		$block = (int) wp_insert_post( self::args( 'wp_block', 'muster', 'Muster.' ) );
+		$use   = '<!-- wp:block {"ref":' . $block . '} /-->';
+		$pages = array( self::page_a( 'angebot', $image( $gone[0], $here ) ), self::page_a( 'preisliste', $file( $gone[1], $here ) ), self::page_a( 'mit-muster', $use ) );
+		self::a_copy();
+		self::b( array_map( static fn( int $id ): array => array( 'op' => 'delete_post', 'post' => $id ), array_merge( $gone, array( $block ) ) ) );
+		self::edited( array( $pages[0] => $image( $gone[0], self::COPY ) . '<p>Neu.</p>', $pages[1] => $file( $gone[1], self::COPY ) . '<p>Neu.</p>', $pages[2] => $use . '<p>Neu.</p>' ) );
+		self::first_click();
+		$said = self::stayed();
+		self::assertEqualsCanonicalizing( array( 'page “Angebot”', 'page “Preisliste”' ), $said['This shows an image or a file that the click does not put live. On the copy, take it out or put another one in its place, then click Put this state live again.'] ?? null, (string) wp_json_encode( $said ) );
+		self::assertSame( 1, count( $said['This needs post_content:core/block.ref, which the click does not put live. If it is not on the live site yet, create it there yourself. Then click Put this state live again.'] ?? array() ), (string) wp_json_encode( $said ) );
+		self::assertSame( $image( $gone[0], $here ), self::text_a( $pages[0] ) );
+
+		self::edited( array( $pages[0] => $image( $stay[0], self::COPY ) . '<p>Neu.</p>', $pages[1] => $file( $stay[1], self::COPY ) . '<p>Neu.</p>' ) );
+		self::first_click();
+		self::assertSame( array( $image( $stay[0], $here ) . '<p>Neu.</p>', $file( $stay[1], $here ) . '<p>Neu.</p>' ), array( self::text_a( $pages[0] ), self::text_a( $pages[1] ) ) );
+	}
+
+	/**
 	 * Prüft, two new pages that link to each other: after a click that put
 	 * another page live, the list says at one of them the way out, by the
 	 * name of the other, and at the other that it waits for that one. The

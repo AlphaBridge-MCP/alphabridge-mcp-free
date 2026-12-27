@@ -63,12 +63,13 @@
  * - T2-10 (P4a, the normal case of decision 3C): a person takes a run of
  *   one piece back (plan_for_person(), begin_for_person(), go_on()): (a)
  *   the post of T2-1 with its new image: the preview names the post
- *   «trash where unchanged» and the image a rest; then the post is in the
+ *   «trash where unchanged» and the image «out where unchanged»; then the post is in the
  *   trash of this site with its contents, meta and terms as its step left
  *   them, restorable, what it held in the backup of the way back, its
  *   pair gone, its step done without a rest; the image with its files
- *   stays as a rest with its way, its pair residual, the way back closed
- *   with findings. (b) a new page without an image: in the trash, the way
+ *   stays, as its staging site has no https address and cannot be asked for
+ *   it, its step open and its pair active, the way back closed with
+ *   findings. (b) a new page without an image: in the trash, the way
  *   back closed reverted, its sentence names the trash, and a new report
  *   gives the page as create without a wait.
  * - T2-11 (P4a, the core promise «never deletes on this site for good»):
@@ -378,16 +379,17 @@ final class SyncSinglePieceTest extends TestCase {
 	/**
 	 * T2-10 (a). Prüft: the post of T2-1 (a new image in its contents and as
 	 * featured image), its run of one piece taken back by a person: the
-	 * preview names the post «trash where unchanged» and the image a rest;
-	 * then the post is in the trash (_wp_trash_meta_status publish), its
+	 * preview names the post «trash where unchanged» and the image «out where
+	 * unchanged»; then the post is in the trash (_wp_trash_meta_status publish), its
 	 * contents, meta and terms as its step left them, wp_untrash_post()
 	 * brings it back; what it held is in the backup of the way back and
 	 * reads; its pair is gone, its step done with trash and without a rest;
-	 * the image with its files stays, its pair residual, named as a rest
-	 * with its way; the way back closed with findings.
+	 * the image with its files stays, its step open and its pair active, as
+	 * the staging site of these cases has no https address and cannot be asked
+	 * whether it still has it; the answer says so.
 	 * Sonst: «Zurück» leaves the new post public.
 	 */
-	public function testTakingBackARunOfOnePieceLaysItsNewPostIntoTheTrashAndLeavesItsImageAsARest(): void {
+	public function testTakingBackARunOfOnePieceLaysItsNewPostIntoTheTrashAndLeavesItsImageWithoutItsCopy(): void {
 		self::pair();
 		self::paired( self::staged() );
 		$b    = self::herbstfest();
@@ -395,7 +397,7 @@ final class SyncSinglePieceTest extends TestCase {
 		$post = (int) get_page_by_path( 'herbstfest', OBJECT, 'post' )->ID;
 		$was  = self::held( $post );
 		list( $wills, $back ) = self::person_back( $push );
-		self::assertSame( array( 'trash where unchanged', 'rest' ), array( $wills['post create'] ?? null, $wills['attachment create'] ?? null ), (string) json_encode( $wills ) );
+		self::assertSame( array( 'trash where unchanged', 'out where unchanged' ), array( $wills['post create'] ?? null, $wills['attachment create'] ?? null ), (string) json_encode( $wills ) );
 		$said = \AB_MCP_Transfer::go_on( $back );
 		self::assertIsString( $said, is_wp_error( $said ) ? $said->get_error_message() : '' );
 		self::assertSame( 'closed_findings', AB_MCP_Sync_Run::get( $back )['state'], $said );
@@ -415,9 +417,9 @@ final class SyncSinglePieceTest extends TestCase {
 		$image = self::attachment_a( '2026/10/herbst.jpg' );
 		self::assertSame( 'inherit', get_post( $image )->post_status ?? null, 'The image stays on this site.' );
 		self::assertArrayHasKey( '2026/10/herbst.jpg', self::uploads_of( 'a' ) );
-		self::assertSame( 'residual', AB_MCP_Sync_Pairs::find_staging( $source, 'attachment', (string) $b['image'] )['state'] ?? null );
-		self::assertCount( 1, array_filter( AB_MCP_Sync_Run::steps( $back ), static fn( $s ) => 'revert' === $s['op'] && (string) $image === (string) ( $s['result']['live_ref'] ?? '' ) && isset( $s['result']['rest'] ) ), 'The image is named as a rest.' );
-		self::assertStringContainsString( 'remove it by hand in wp-admin', $said );
+		self::assertSame( 'active', AB_MCP_Sync_Pairs::find_staging( $source, 'attachment', (string) $b['image'] )['state'] ?? null );
+		self::assertCount( 1, array_filter( AB_MCP_Sync_Run::steps( $back ), static fn( $s ) => 'revert' === $s['op'] && 'copy' === ( $s['result']['for'] ?? '' ) && true === ( $s['result']['again'] ?? null ) ), 'The step of the image stays open.' );
+		self::assertStringContainsString( 'The new images stay on the live site, because its staging copy no longer has them or could not be reached.', $said );
 		self::assertNotFalse( wp_untrash_post( $post ) );
 		self::assertNotSame( 'trash', get_post_status( $post ), 'Restorable from the trash.' );
 	}

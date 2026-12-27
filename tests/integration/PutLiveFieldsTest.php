@@ -34,6 +34,9 @@ final class PutLiveFieldsTest extends TestCase {
 
 	private const LIVE = 'Live. Your visitors see it now.';
 
+	/** Of new images whose staging copy does not say that it has them, as one without https. */
+	private const COPY_GONE = 'The new images stay on the live site, because its staging copy no longer has them or could not be reached. They may be the only copies left. If you no longer need them, delete them under Media.';
+
 	/** @var array[] The filters of a case, taken away after it: name, callback, priority. */
 	private $hooks = array();
 
@@ -733,10 +736,12 @@ final class PutLiveFieldsTest extends TestCase {
 	 * Prüft, a new post with a new image which a plugin changed as it was
 	 * published: it is public and whole but for that field, so «Undo» leaves
 	 * it, and the image with it; the card does not say that nothing uses the
-	 * image, but that two changes could not be fully undone.
+	 * image, nor how to delete it, but that two changes could not be fully
+	 * undone, and «Takeover» says where the image is used.
 	 * Sonst: red at f0ca99db, «1 new image stays on the live site, but
 	 * nothing uses it any more. Delete it under Media …»: whoever does takes
-	 * the image from a public post.
+	 * the image from a public post; at 0f6933fe, «The new images stay …», with
+	 * the same way.
 	 */
 	public function testAnImageAPublicPostStillUsesIsNotSaidToBeUnused(): void {
 		self::posts( array() );
@@ -755,13 +760,17 @@ final class PutLiveFieldsTest extends TestCase {
 		self::assertSame( array( 'publish', 'live' ), self::here( 'neu1', 'stand' ) );
 		$card = self::put( 'card' );
 		self::assertStringNotContainsString( 'Before you delete', $card );
+		self::assertStringNotContainsString( self::COPY_GONE, $card );
 		self::assertStringContainsString( '2 changes could not be fully undone.', $card );
+		$page = self::put( 'text', \AB_MCP_Transfer_View::html( \AB_MCP_Transfer::view() ) );
+		self::assertStringContainsString( 'Still on the live site: image “neu1-bild”. It is still used here: post “Neu1”.', $page );
+		self::assertStringNotContainsString( self::COPY_GONE, $page );
 	}
 
 	/**
 	 * Prüft, the same post without the plugin: «Undo» takes it back whole,
-	 * and the image that stays is one nothing uses. The card says so only as
-	 * long as every step of the click and of its way back is there, reads and
+	 * and only the image stays, for its copy without https. The card says that
+	 * alone only as long as every step of the click and of its way back is there, reads and
 	 * is done: not where the result of either step of the post does not read,
 	 * nor where a person closed the step that wrote it as checked, nor where
 	 * a step is missing; what stayed is not known then. A way back before it
@@ -776,8 +785,12 @@ final class PutLiveFieldsTest extends TestCase {
 		list( $said, $click, $print ) = self::click();
 		self::assertSame( self::LIVE, $said, (string) wp_json_encode( $click ) );
 		self::put( 'undo_all', $print );
-		$whole = '1 new image stays on the live site. Before you delete it under Media, check whether you still need it.';
-		self::assertStringContainsString( $whole, self::put( 'card' ) );
+		$whole = static function ( string $why = '' ): void {
+			$card = self::put( 'card' );
+			self::assertStringContainsString( self::COPY_GONE, $card, $why );
+			self::assertStringNotContainsString( 'could not be fully undone', $card, $why );
+		};
+		$whole();
 		$runs = self::put( 'click_runs', (string) $click['id'] );
 		self::assertCount( 1, $runs );
 		$there = max( array_column( array_filter( \AB_MCP_Sync_Run::steps( $runs[0] ), static fn( array $step ): bool => 'write' === $step['op'] ), 'seq' ) );
@@ -798,10 +811,10 @@ final class PutLiveFieldsTest extends TestCase {
 			$was = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `$table` WHERE run_id = %d AND seq = %d", $where['run_id'], $where['seq'] ), ARRAY_A );
 			self::assertSame( 1, $wpdb->update( $table, $set, $where ), $why );
 			$card = self::put( 'card' );
-			self::assertStringNotContainsString( 'Before you delete', $card, $why );
+			self::assertStringNotContainsString( self::COPY_GONE, $card, $why );
 			self::assertStringContainsString( 'could not be fully undone.', $card, $why );
 			self::assertSame( 1, $wpdb->update( $table, array_intersect_key( $was, $set ), array_intersect_key( $set, $where ) + $where ), $why );
-			self::assertStringContainsString( $whole, self::put( 'card' ), $why );
+			$whole( $why );
 		}
 
 		// A way back before that one that took nothing back: no writer here laid the pieces back then.
@@ -819,7 +832,7 @@ final class PutLiveFieldsTest extends TestCase {
 			}
 		}
 		self::assertCount( 2, \AB_MCP_Sync_Run::reverts_of( $forth['run_id'] ) );
-		self::assertStringContainsString( $whole, self::put( 'card' ), 'What the later one took back is back.' );
+		$whole( 'What the later one took back is back.' );
 	}
 
 	/**
