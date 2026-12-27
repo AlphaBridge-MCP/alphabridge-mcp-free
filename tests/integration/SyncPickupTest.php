@@ -1081,7 +1081,7 @@ final class SyncPickupTest extends TestCase {
 		self::assertInstanceOf( \WP_Error::class, $after );
 		self::assertSame( str_replace( 'HTTP 500', 'HTTP 503', $said['copy_failed'] ), $after->get_error_message() );
 		self::assertStringContainsString( 'answered with an error (HTTP 503)', $after->get_error_message() );
-		self::assertSame( $after->get_error_message(), self::entrance()['pickup']['way'] ?? null, 'The page says it again with its number.' );
+		self::assertSame( str_replace( 'click Put this state live again', 'click Continue fetching again', $after->get_error_message() ), self::entrance()['pickup']['way'] ?? null, 'The form of the fetching says it again with its number, and names the button it has.' );
 		self::assertSame( $said['no_connection'], $said['redirect'], 'A redirect is no connection.' );
 		self::assertCount( 4, array_unique( $said ), 'Each case its own sentence.' );
 		self::fetches_again();

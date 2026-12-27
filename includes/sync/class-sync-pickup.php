@@ -3033,7 +3033,8 @@ final class AB_MCP_Sync_Pickup {
 
 	/**
 	 * The sentence of the code a step of the pickup ended with: its own,
-	 * the own one of the fetcher for a fetcher code (H1), else failed.
+	 * the own one of the fetcher for a fetcher code (H1), else failed. It
+	 * stands in the form of the fetching, whose button goes on with it.
 	 *
 	 * @param string $code The code.
 	 * @param int    $http The status beside it (said()).
@@ -3042,7 +3043,7 @@ final class AB_MCP_Sync_Pickup {
 	private static function way_of( $code, $http ) {
 		$prefix = 'ab_mcp_sync_pickup_';
 		if ( 0 === strpos( $code, $prefix ) ) {
-			return self::said( substr( $code, strlen( $prefix ) ), $http )->get_error_message();
+			return self::said( substr( $code, strlen( $prefix ) ), $http, __( 'Continue fetching', 'alphabridge-mcp' ) )->get_error_message();
 		}
 		return in_array( $code, self::FETCHER_SAID, true ) ? AB_MCP_Sync_Fetcher::refusal( $code, '' )->get_error_message() : self::said( 'failed' )->get_error_message();
 	}
@@ -3053,11 +3054,12 @@ final class AB_MCP_Sync_Pickup {
 	 * The refusal of a case of the pickup, in this site's words, each with
 	 * its way (plan-t5 §3 and the decisions after it).
 	 *
-	 * @param string $code The case.
-	 * @param int    $http The status the server of the staging site answered with (copy_failed).
+	 * @param string      $code   The case.
+	 * @param int         $http   The status the server of the staging site answered with (copy_failed).
+	 * @param string|null $button The button beside the sentence (copy_failed): null for the one of the card, «Put this state live».
 	 * @return WP_Error
 	 */
-	public static function said( $code, $http = 500 ) {
+	public static function said( $code, $http = 500, $button = null ) {
 		switch ( $code ) {
 			case 'no_connection':
 				$text = __( 'The staging site did not answer in time, or it sent this site elsewhere: check its address and https on the page AlphaBridge → Staging, then try again.', 'alphabridge-mcp' );
@@ -3069,8 +3071,8 @@ final class AB_MCP_Sync_Pickup {
 				$text = __( 'The staging site did not take the confirmed order (the secret did not arrive, the address does not match, or the clocks of both sites differ): try again; if it stays so, check the time of both sites and that the server of the staging site passes on its own request headers.', 'alphabridge-mcp' );
 				break;
 			case 'copy_failed':
-				/* translators: %d: the number of the error of the server, e.g. 500. */
-				$text = sprintf( __( 'Your copy answered with an error (HTTP %d), so this site could not get your changes. Open the copy. If it shows an error, take back what you changed there last, for example deactivate the plugin you added last, then click Put this state live again. If the copy works and this happens again, wait a few minutes and try again.', 'alphabridge-mcp' ), $http );
+				/* translators: 1: the number of the error of the server, e.g. 500; 2: the button that stands there, «Put this state live» or «Continue fetching», in the language of the site. */
+				$text = sprintf( __( 'Your copy answered with an error (HTTP %1$d), so this site could not get your changes. Open the copy. If it shows an error, take back what you changed there last, for example deactivate the plugin you added last, then click %2$s again. If the copy works and this happens again, wait a few minutes and try again.', 'alphabridge-mcp' ), $http, $button ?? __( 'Put this state live', 'alphabridge-mcp' ) );
 				break;
 			case 'no_permit':
 				/* translators: %s: the page AlphaBridge → Staging of the staging site. */

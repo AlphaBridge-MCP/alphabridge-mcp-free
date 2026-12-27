@@ -11471,8 +11471,8 @@ msgid "The staging site did not take the confirmed order (the secret did not arr
 msgstr "Die Staging-Website hat die bestätigte Bestellung nicht angenommen (das Geheimnis kam nicht an, die Adresse stimmt nicht oder die Uhren beider Websites gehen auseinander): erneut versuchen; bleibt es so, die Uhrzeit beider Websites prüfen und ob der Server der Staging-Website eigene Kopfzeilen der Anfrage weitergibt."
 
 #, php-format
-msgid "Your copy answered with an error (HTTP %d), so this site could not get your changes. Open the copy. If it shows an error, take back what you changed there last, for example deactivate the plugin you added last, then click Put this state live again. If the copy works and this happens again, wait a few minutes and try again."
-msgstr "Ihre Kopie hat mit einem Fehler geantwortet (HTTP %d), darum konnte diese Website Ihre Änderungen nicht holen. Öffnen Sie die Kopie. Zeigt sie einen Fehler, nehmen Sie dort zurück, was Sie zuletzt geändert haben, deaktivieren Sie zum Beispiel das Plugin, das Sie zuletzt hinzugefügt haben, und klicken Sie dann nochmals auf „Diesen Stand live stellen“. Funktioniert die Kopie und kommt das wieder, warten Sie ein paar Minuten und versuchen Sie es nochmals."
+msgid "Your copy answered with an error (HTTP %1$d), so this site could not get your changes. Open the copy. If it shows an error, take back what you changed there last, for example deactivate the plugin you added last, then click %2$s again. If the copy works and this happens again, wait a few minutes and try again."
+msgstr "Ihre Kopie hat mit einem Fehler geantwortet (HTTP %1$d), darum konnte diese Website Ihre Änderungen nicht holen. Öffnen Sie die Kopie. Zeigt sie einen Fehler, nehmen Sie dort zurück, was Sie zuletzt geändert haben, deaktivieren Sie zum Beispiel das Plugin, das Sie zuletzt hinzugefügt haben, und klicken Sie dann nochmals auf „%2$s“. Funktioniert die Kopie und kommt das wieder, warten Sie ein paar Minuten und versuchen Sie es nochmals."
 
 #, php-format
 msgid "Fetching is switched off on the staging site: switch it on again on its page AlphaBridge → Staging (%s), then try again."
