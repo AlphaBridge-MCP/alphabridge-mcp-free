@@ -2973,7 +2973,8 @@ final class AB_MCP_Put_Live {
 			$e,
 			array(
 				'refused' => $left,
-				'retried' => is_array( $e['pro'] ) ? (int) $e['pro']['round'] : count( $e['rounds'] ),
+				// Never 0, which says that it did not try again yet: a pause may have taken every round off the count.
+				'retried' => max( 1, is_array( $e['pro'] ) ? (int) $e['pro']['round'] : count( $e['rounds'] ) ),
 				'fetch'   => false,
 				'moved'   => time(),
 			)

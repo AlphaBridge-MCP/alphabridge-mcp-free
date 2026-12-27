@@ -2936,6 +2936,31 @@ final class PutLiveTest extends TestCase {
 		self::assertStringNotContainsString( 'Stopped after', self::card() );
 	}
 
+	/**
+	 * A long pause after one page is live, while the address of the other is
+	 * not free here. Prüft: the click tries that one once more and ends; the
+	 * page fetches no further state by itself.
+	 * Sonst: one fetching after the other for as long as the page is open,
+	 * though nothing can go live.
+	 */
+	public function testAPauseBesideAnAddressThatIsTakenEndsTheClick(): void {
+		self::new_pages( 2 );
+		$print = (string) self::asked()['print'];
+		self::assertGreaterThan( 0, wp_insert_post( array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'post_title' => 'Belegt', 'post_name' => 'neu1' ) ) );
+		self::put( 'go', $print );
+		$click = self::click_now();
+		for ( $paused = false, $i = 0; $i < 60 && 'take' === $click['phase'] && empty( $click['stop'] ); $i++ ) {
+			if ( ! $paused && 1 === count( $click['took'] ) && ! is_array( AB_MCP_Sync_Run::open_run() ) ) {
+				self::keep_click( array( 'moved' => time() - AB_MCP_Transfer_All::FRESH - 60 ) );
+				$paused = true;
+			}
+			self::put();
+			$click = self::click_now();
+		}
+		self::assertTrue( $paused, 'The case.' );
+		self::assertSame( array( 'done', array( 'neu2' ) ), array( $click['phase'], self::published() ), "$i: " . self::card() );
+	}
+
 	/** A file of the uploads of B past what a package carries. */
 	private static function grow_on_b( string $name ): void {
 		$file = fopen( self::uploads_root( 'b' ) . '/2026/10/' . $name, 'r+' );
