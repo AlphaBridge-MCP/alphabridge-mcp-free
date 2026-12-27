@@ -700,7 +700,7 @@ final class AB_MCP_Transfer_View {
 			$html .= self::interrupted_html( $view['interrupted'], (int) ( $view['run']['run']['run_id'] ?? 0 ) );
 		}
 		$html .= null === $in ? '' : self::pieces_html( $view, $in, $chain[0], $chain[1] );
-		$html .= self::uses_html( (array) ( $view['uses'] ?? array() ) );
+		$html .= self::not_back_html( (array) ( $view['not_back'] ?? array() ) ) . self::uses_html( (array) ( $view['uses'] ?? array() ) );
 		$store = null !== $active || 'production' === $view['side'] ? self::store_html( $view['store'] ) : '';
 		if ( null !== $active && ! $view['status']['tables'] ) {
 			return $html . '<p class="ab-direct__status">' . esc_html( $view['status']['next'] ) . '</p>' . self::technical_html( $view, $store ) . '</section>';
@@ -2710,6 +2710,41 @@ final class AB_MCP_Transfer_View {
 					implode( ', ', $places )
 				)
 			) . '</p>';
+		}
+		return $html;
+	}
+
+	/**
+	 * What Undo did not bring back after the server ended a request that was
+	 * taking it out (AB_MCP_Sync_Out::not_back()): by its name, where it is now
+	 * and what the person can do.
+	 *
+	 * @param array $left By kind and number here: at, kind, live.
+	 * @return string HTML, escaped.
+	 */
+	private static function not_back_html( array $left ) {
+		$html = '';
+		foreach ( $left as $one ) {
+			$word = self::object_word(
+				array(
+					'kind'     => $one['kind'],
+					'live_ref' => (string) $one['live'],
+				)
+			);
+			switch ( $one['at'] ) {
+				case 'moved':
+					/* translators: 1: a page or post, by kind and name, e.g. page “Team”, 2: its address now. Undo is a button. */
+					$text = sprintf( __( 'Undo did not bring this back whole: %1$s. It is still on the live site, but its address is now %2$s. If you want the old address, change it there yourself.', 'alphabridge-mcp' ), $word, urldecode( (string) get_permalink( (int) $one['live'] ) ) );
+					break;
+				case 'loose':
+					/* translators: %s: a menu item, by kind and name, e.g. menu item “Contact”. Undo is a button. */
+					$text = sprintf( __( 'Undo did not bring this back: %s. It is in no menu of the live site now. If you still need it, add it to the menu there again.', 'alphabridge-mcp' ), $word );
+					break;
+				default:
+					/* translators: %s: a page or post, by kind and name, e.g. page “Team”. Undo is a button. */
+					$text = sprintf( __( 'Undo did not bring this back: %s. It is in the trash of the live site now. If you want it there again, restore it from the trash.', 'alphabridge-mcp' ), $word );
+			}
+			$html .= '<p class="ab-note">' . esc_html( $text ) . '</p>';
 		}
 		return $html;
 	}

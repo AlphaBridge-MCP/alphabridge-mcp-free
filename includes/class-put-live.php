@@ -2179,11 +2179,33 @@ final class AB_MCP_Put_Live {
 	 * @return array<string,array{state:string,places:array[],kind:string,live:int}>
 	 */
 	public static function uses() {
+		return self::after_undo( static fn( array $runs ): array => AB_MCP_Transfer_All::uses_of( $runs ) );
+	}
+
+	/**
+	 * What an Undo of the person did not bring back of what a request the server
+	 * ended was taking out, and where it is now (AB_MCP_Sync_Out::not_back()),
+	 * for the page «Takeover». Reads only.
+	 *
+	 * @return array<string,array{at:string,kind:string,live:int}>
+	 */
+	public static function not_back() {
+		return self::after_undo( static fn( array $runs ): array => array_merge( array(), ...array_map( array( 'AB_MCP_Sync_Out', 'not_back' ), $runs ) ) );
+	}
+
+	/**
+	 * What $of says of the runs of the entrance of each click of the person
+	 * whose Undo began and does not go on.
+	 *
+	 * @param callable $of Of runs, by key.
+	 * @return array
+	 */
+	private static function after_undo( callable $of ) {
 		$me  = (int) get_current_user_id();
 		$out = array();
 		foreach ( self::entries() as $one ) {
 			if ( $me === (int) $one['user'] && is_array( $one['undo'] ) && ! self::runs( $one ) ) {
-				$out += AB_MCP_Transfer_All::uses_of( self::pro_runs( $one ) );
+				$out += $of( self::pro_runs( $one ) );
 			}
 		}
 		return $out;

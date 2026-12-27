@@ -722,6 +722,56 @@ final class AB_MCP_Sync_Out {
 	}
 
 	/**
+	 * What a run a click closed after the server ended its request was taking
+	 * out of this site, and no way back of it since brought back, with where it
+	 * is now, for the page «Takeover»: a page or post in the trash (trash), or
+	 * public at the address WordPress gives it there (moved); a menu item in no
+	 * menu (loose). Nothing for one that is elsewhere by now, or that no way
+	 * back met. Reads only.
+	 *
+	 * @param int $run_id The run.
+	 * @return array<string,array{at:string,kind:string,live:int}> By kind and number here.
+	 */
+	public static function not_back( $run_id ) {
+		$steps = AB_MCP_Sync_Run::steps( (int) $run_id );
+		$ways  = AB_MCP_Sync_Run::reverts_of( (int) $run_id );
+		$met   = array();
+		foreach ( is_array( $ways ) ? $ways : array() as $way ) {
+			$back = AB_MCP_Sync_Run::steps( (int) $way['run_id'] );
+			foreach ( is_array( $back ) ? $back : array() as $step ) {
+				if ( 'revert' === $step['op'] && 'planned' !== $step['state'] && (int) ( $step['parts']['forward_run'] ?? $run_id ) === (int) $run_id ) {
+					$met[ (int) ( $step['parts']['forward_seq'] ?? 0 ) ] = $step['state'];
+				}
+			}
+		}
+		$out = array();
+		foreach ( is_array( $steps ) ? $steps : array() as $step ) {
+			$object = (array) ( $step['parts']['object'] ?? array() );
+			$item   = 'remove' === ( $object['op'] ?? null ) && 'menu_item' === $object['kind'];
+			if ( 'write' !== $step['op'] || 'unclear' !== $step['state'] || empty( $step['result']['click'] ) || ( ! $item && empty( $object['trash'] ) ) || 'done' === ( $met[ (int) $step['seq'] ] ?? 'done' ) ) {
+				continue;
+			}
+			$id  = (int) $object['live_ref'];
+			$row = AB_MCP_Sync_Rows::post( $id );
+			$at  = '';
+			if ( is_array( $row ) && $item ) {
+				$terms = AB_MCP_Sync_Rows::object_terms( $id );
+				$at    = 'nav_menu_item' === $row['post_type'] && is_array( $terms ) && ! in_array( 'nav_menu', array_column( $terms, 'taxonomy' ), true ) ? 'loose' : '';
+			} elseif ( is_array( $row ) ) {
+				$at = 'trash' === $row['post_status'] ? 'trash' : ( 'publish' === $row['post_status'] && 1 === preg_match( '/__trashed\z/', $row['post_name'] ) ? 'moved' : '' );
+			}
+			if ( '' !== $at ) {
+				$out[ $object['kind'] . ':' . $id ] = array(
+					'at'   => $at,
+					'kind' => (string) $object['kind'],
+					'live' => $id,
+				);
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * A part of a journal the step changed and owns as it is now (left()).
 	 *
 	 * @param string $name Its name.

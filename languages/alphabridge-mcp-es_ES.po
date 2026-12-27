@@ -13119,6 +13119,18 @@ msgid "Still on the live site: %1$s. It is still used here: %2$s."
 msgstr "Todavía en el sitio de producción: %1$s. Se sigue usando aquí: %2$s."
 
 #, php-format
+msgid "Undo did not bring this back: %s. It is in the trash of the live site now. If you want it there again, restore it from the trash."
+msgstr "Deshacer no ha recuperado esto: %s. Ahora está en la papelera del sitio de producción. Si lo quieres de nuevo allí, restáuralo desde la papelera."
+
+#, php-format
+msgid "Undo did not bring this back whole: %1$s. It is still on the live site, but its address is now %2$s. If you want the old address, change it there yourself."
+msgstr "Deshacer no ha recuperado esto por completo: %1$s. Sigue en el sitio de producción, pero su dirección es ahora %2$s. Si quieres la dirección anterior, cámbiala allí tú mismo."
+
+#, php-format
+msgid "Undo did not bring this back: %s. It is in no menu of the live site now. If you still need it, add it to the menu there again."
+msgstr "Deshacer no ha recuperado esto: %s. Ahora no está en ningún menú del sitio de producción. Si aún lo necesitas, añádelo allí de nuevo al menú."
+
+#, php-format
 msgid "Still on the live site: %1$s. It may still be used here: %2$s. If you no longer need it, delete it under Media."
 msgstr "Todavía en el sitio de producción: %1$s. Quizá se siga usando aquí: %2$s. Si ya no la necesitas, bórrala en Medios."
 
