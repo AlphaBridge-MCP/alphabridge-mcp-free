@@ -1184,9 +1184,11 @@ Grenzen:
 
 ## Papierkorb der Kopie, Papierkorb dieser Site (L1-1)
 
-- Kommt der Eingang (Pro) erst nach dem ersten Holen dazu, bleibt live, was auf der Kopie vorher im Papierkorb lag: Es hat
-  kein Paar (`AB_MCP_Sync_Start::counts()`). Ebenso, was schon beim Kopieren im Papierkorb lag; der Anfangsstand kennt es
-  nicht.
+- Kommt der Eingang (Pro) erst nach dem ersten Holen dazu, holt das nächste Holen einmal nach, was auf der Kopie vorher im
+  Papierkorb lag (`AB_MCP_Sync_Start::late()`): Ein Paar bekommt nur, was dort jetzt im Papierkorb liegt und auf Live noch
+  den Vergleichswert und die Zeit des letzten Speicherns vom Anfangsstand hat. Alles andere bleibt live, ohne eigenen Grund
+  in der Liste. Beides zusammen ist keine lückenlose Geschichte. Nachgeholt wird, solange der Anfangsstand liegt (180 Tage).
+- Es bleibt live, was schon beim Kopieren im Papierkorb lag; der Anfangsstand kennt es nicht.
 - Eine neue Seite der Kopie mit der Adresse der gelöschten geht erst im Lauf danach live, denn der Papierkorb kommt nach
   allem, was der Lauf schreibt (Phase 6).
 - Zählt ein Plugin auf Live in einem verglichenen Feld mit, gilt die Seite als geändert und bleibt.

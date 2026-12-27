@@ -2057,6 +2057,148 @@ final class SyncRemoveTest extends TestCase {
 		self::assertSame( 'rest', self::trash_of( $ids )['ohne-zeit'], 'The copy has none.' );
 	}
 
+	/** What $run gave, and how many reports the fetchings in it made. */
+	private static function reports_in( callable $run ): array {
+		$ids  = array();
+		$note = static function ( $old, $new ) use ( &$ids ): void {
+			$ids[ (string) ( $new['report_id'] ?? '' ) ] = true;
+		};
+		add_action( 'update_option_' . AB_MCP_Sync_Pickup::OPTION, $note, 10, 2 );
+		try {
+			$out = $run();
+		} finally {
+			remove_action( 'update_option_' . AB_MCP_Sync_Pickup::OPTION, $note, 10 );
+		}
+		return array( $out, count( array_diff_key( $ids, array( '' => true ) ) ) );
+	}
+
+	/** «Make a staging copy» of these objects of A, all saved long before; then $gone laid into the trash of the copy, and fetched twice without the entrances: none has a pair. */
+	private static function deleted_before_the_entrance( array $ids, array $gone ): void {
+		AB_MCP_Sync_Out::admit( null );
+		foreach ( $ids as $id ) {
+			self::saved_at( 'a', $id, time() - 1000 );
+		}
+		self::a_fresh_copy();
+		self::trashed_on_copy( ...array_values( $gone ) );
+		foreach ( array( 'the first', 'the second' ) as $when ) {
+			self::copy_of( 'fetched' );
+			foreach ( $gone as $name => $id ) {
+				self::assertNull( self::state( $id )['pair'], $name . ', ' . $when );
+			}
+		}
+	}
+
+	/** Both entrances from now on, as with Pro bought and turned on. */
+	private static function with_pro_now(): void {
+		self::assertTrue( AB_MCP_Sync_Out::admit( SyncRemoveTestEntrance::class ) );
+		self::with_the_click();
+	}
+
+	/**
+	 * Prüft, the whole way of a person who gets Pro after the first fetching:
+	 * a page and a post she deleted on the copy before it are named by the
+	 * next click, go into the trash of the live site with «Yes» and come back
+	 * with «Undo». Only that one fetching makes its report twice; the next one
+	 * makes one again.
+	 * What is not proven the same stays live and has no pair: taken out of the
+	 * trash of the live site unchanged since, changed there, brought back on
+	 * the copy under another address, or deleted there past its trash.
+	 * Sonst: what she deleted first of all never goes, though she has Pro; or
+	 * a page goes a person took back.
+	 */
+	public function testWhatWasDeletedBeforeTheFirstFetchingGoesOnceTheEntranceIsThere(): void {
+		$ids = array( 'aktion' => self::on_a( 'post', 'aktion', array( 'post_title' => 'Aktion' ) ) );
+		foreach ( array( 'angebot', 'zurueck', 'geaendert', 'wieder', 'vorbei' ) as $name ) {
+			$ids[ $name ] = self::on_a( 'page', $name, array( 'post_title' => ucfirst( $name ) ) );
+		}
+		self::deleted_before_the_entrance( $ids, $ids );
+		self::assertInstanceOf( \WP_Post::class, wp_trash_post( $ids['zurueck'] ) );
+		self::untrashed( $ids['zurueck'] );
+		self::assertSame( 'publish', self::status_of( $ids['zurueck'] ) );
+		wp_update_post( array( 'ID' => $ids['geaendert'], 'post_content' => 'Auf der Live-Site geändert.' ) );
+		// WordPress gives it its address back as it leaves the trash; another one after that, so that nothing pairs it by its name.
+		foreach ( array( array( 'post_status' => 'draft' ), array( 'post_name' => 'wieder-da', 'post_title' => 'Wieder da' ) ) as $args ) {
+			self::b( array( array( 'op' => 'update_post', 'args' => array( 'ID' => $ids['wieder'] ) + $args ) ) );
+		}
+		global $wpdb;
+		$wpdb->delete( AB_MCP_IT_Sites::prefix( 'b' ) . 'posts', array( 'ID' => $ids['vorbei'] ) );
+
+		$goes = array_intersect_key( $ids, array( 'aktion' => 0, 'angebot' => 0 ) );
+		self::with_pro_now();
+		list( $click, $reports ) = self::reports_in( static fn(): array => self::copy_of( 'asked' ) );
+		self::assertSame( array( 'confirm', 2 ), array( $click['phase'] ?? null, $reports ) );
+		$pairs = array_map( static fn( int $id ): bool => null !== self::state( $id )['pair'], $ids );
+		self::assertSame( array( 'aktion', 'angebot' ), array_keys( array_filter( $pairs ) ), 'Only these two.' );
+		$keys = preg_filter( '/^/', 'post|', array_map( 'strval', array_values( $goes ) ) );
+		sort( $keys );
+		self::assertSame( $keys, self::trash_keys() );
+		list( $text, $names ) = self::question();
+		self::assertStringContainsString( '2 things you deleted on the copy will also be deleted on the live site. Pages and posts go to the trash there.', $text );
+		self::assertArrayHasKey( 'page “Angebot”', $names );
+		self::assertArrayHasKey( 'post “Aktion”', $names );
+
+		$was = array_map( array( self::class, 'state' ), $goes );
+		self::copy_of( 'yes' );
+		self::assertSame( array( 'trash', 'publish', 'publish', 'publish', 'publish' ), array_values( array_map( array( self::class, 'status_of' ), array_diff_key( $ids, array( 'aktion' => 0 ) ) ) ) );
+		self::assertSame( 'trash', self::status_of( $ids['aktion'] ) );
+		self::copy_of( 'undone' );
+		self::assertSame( $was, array_map( array( self::class, 'state' ), $goes ) );
+
+		self::assertSame( 1, self::reports_in( static fn() => self::copy_of( 'fetched' ) )[1], 'It is done once.' );
+		self::assertNull( self::state( $ids['zurueck'] )['pair'] );
+	}
+
+	/**
+	 * Prüft, the same made up for in parts, one page each: a fetching left
+	 * after the first part has its page paired and is not through; the next
+	 * fetching pairs the others, and the one after that asks the state no more.
+	 * Sonst: a fetching that was cut off keeps the other pages live for good.
+	 */
+	public function testAFetchingLeftBetweenThePartsPairsTheOtherPagesWithTheNextOne(): void {
+		$ids = array();
+		foreach ( array( 'eins', 'zwei', 'drei' ) as $name ) {
+			$ids[ $name ] = self::on_a( 'page', $name );
+		}
+		self::deleted_before_the_entrance( $ids, $ids );
+		self::with_pro_now();
+		$source  = (string) AB_MCP_Sync_Anchor::active()['source_id'];
+		$paired  = static fn(): int => count( array_filter( $ids, static fn( int $id ): bool => null !== self::state( $id )['pair'] ) );
+		$fetcher = new PutLiveCopyFetcher();
+		$step    = AB_MCP_Sync_Pickup::$pairs_step;
+		AB_MCP_Sync_Pickup::$pairs_step = 1;
+		try {
+			( new \ReflectionMethod( SyncPickupPairsTest::class, 'step_by_step' ) )->invoke( null );
+			( new \ReflectionMethod( SyncPickupPairsTest::class, 'until_stage' ) )->invoke( null, $fetcher, 'pairs' );
+			self::assertIsString( AB_MCP_Sync_Pickup::go_on( $fetcher ) );
+			self::assertSame( array( 1, 3 ), array( $paired(), count( \AB_MCP_Sync_Start::late( $source, 'post' ) ) ), 'Left after the first part.' );
+			AB_MCP_Sync_Pickup::$clock = null;
+			self::copy_of( 'fetched' );
+		} finally {
+			AB_MCP_Sync_Pickup::$pairs_step = $step;
+			AB_MCP_Sync_Pickup::$clock      = null;
+		}
+		self::assertSame( array( 3, 0 ), array( $paired(), count( \AB_MCP_Sync_Start::late( $source, 'post' ) ) ) );
+		self::assertSame( 1, self::reports_in( static fn() => self::copy_of( 'fetched' ) )[1] );
+		self::assertSame( array( '', '', '' ), self::trash_of( array_values( $ids ) ) );
+	}
+
+	/**
+	 * Prüft: where both entrances were there at the first fetching, that one
+	 * paired what lay in the trash of the copy, and no later one goes back to
+	 * the state: the second fetching makes its report once.
+	 * Sonst: whoever has Pro all along waits twice as long the second time.
+	 */
+	public function testWhatTheFirstFetchingPairedIsNotMadeUpForLater(): void {
+		$page = self::on_a( 'page', 'weg' );
+		self::with_pro_now();
+		self::a_fresh_copy();
+		self::trashed_on_copy( $page );
+		self::copy_of( 'fetched' );
+		self::assertNotNull( self::state( $page )['pair'] );
+		self::assertSame( 1, self::reports_in( static fn() => self::copy_of( 'fetched' ) )[1] );
+		self::assertSame( array( '' ), self::trash_of( array( $page ) ) );
+	}
+
 	/** The question of the card: its text, and by each name in a list of it the address the name leads to. */
 	private static function question(): array {
 		$html = \AB_MCP_Transfer_View::put_html( AB_MCP_Transfer::view() );

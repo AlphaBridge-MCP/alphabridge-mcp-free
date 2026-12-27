@@ -1069,4 +1069,13 @@ return array(
 		'run'     => $it( 'SyncRemoveTest', 'testNoOlderUndoBeforeTheNewerOneIsWhole' ),
 		'expect'  => '/testNoOlderUndoBeforeTheNewerOneIsWhole/',
 	),
+	array(
+		'id'      => 'inhalte/late-saved-since',
+		'clause'  => 'counts_late(): a page saved on this site since, though it reads as before, is not made up for',
+		'file'    => $st,
+		'search'  => "\n\t\t\t&& null !== \$was['modified'] && \$was['modified'] === ( \$live['modified'] ?? null );",
+		'replace' => ';',
+		'run'     => $it( 'SyncRemoveTest', 'testWhatWasDeletedBeforeTheFirstFetchingGoesOnceTheEntranceIsThere' ),
+		'expect'  => '/Only these two/',
+	),
 );
