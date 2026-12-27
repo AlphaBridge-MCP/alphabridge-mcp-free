@@ -4397,7 +4397,7 @@ final class AB_MCP_Sync_Engine {
 				$pair_note .= ' ' . self::unit_rest_failed( $set );
 			}
 		} elseif ( null !== $pair_id ) {
-			list( $all_back, $pair_note, $said, $extra ) = self::pair_back( $pair_id, $forward, $all_back, (string) $object['kind'], $live_id );
+			list( $all_back, $pair_note, $said, $extra ) = self::pair_back( $pair_id, $forward + array( 'run_id' => (int) $took['run'] ), $all_back, (string) $object['kind'], $live_id );
 		}
 		$result = array(
 			'message'  => ( $said ?? ( $all_back
@@ -5158,7 +5158,7 @@ final class AB_MCP_Sync_Engine {
 		if ( array() !== $missing ) {
 			$result['files_missing'] = $missing;
 		}
-		$again = $in ? self::pair_again( (int) $object['pair_id'], (string) $took['record']['pair_before'], array() !== $was ) : null;
+		$again = $in ? self::pair_again( (int) $object['pair_id'], (string) $took['record']['pair_before'], array() !== $was, array( 'run_id' => (int) $took['run'], 'seq' => $from ) ) : null;
 		if ( is_wp_error( $again ) ) {
 			$in = false;
 			/* translators: %s: the error of the object pairs (one or more whole sentences). */
@@ -5184,7 +5184,7 @@ final class AB_MCP_Sync_Engine {
 	 *   and the step is not done, whatever went back (pair unknown).
 	 *
 	 * @param int             $pair_id  The pair.
-	 * @param array           $forward  The step taken back.
+	 * @param array           $forward  The step taken back, with its run_id.
 	 * @param bool            $all_back Whether every part went back.
 	 * @param string          $kind     The kind of the object, as the tools name it.
 	 * @param int|string|null $live_id  The object here.
@@ -5221,7 +5221,7 @@ final class AB_MCP_Sync_Engine {
 			AB_MCP_Sync_Pairs::set_state( $pair_id, 'unclear', $now_hash );
 			return array( $all_back, '', null, array() );
 		}
-		$restored = self::pair_again( $pair_id, (string) $forward['pair_before'], 'revert' === $pair['base_origin'] );
+		$restored = self::pair_again( $pair_id, (string) $forward['pair_before'], 'revert' === $pair['base_origin'], array( 'run_id' => (int) $forward['run_id'], 'seq' => (int) $forward['seq'] ) );
 		if ( is_wp_error( $restored ) ) {
 			/* translators: %s: the error of the object pairs (one or more whole sentences). */
 			return array( false, ' ' . sprintf( __( 'The pair did not go back to its state before. %s', 'alphabridge-mcp' ), $restored->get_error_message() ), null, array() );
@@ -5237,11 +5237,12 @@ final class AB_MCP_Sync_Engine {
 	 * @param int    $pair_id The pair.
 	 * @param string $before  The snapshot.
 	 * @param bool   $brought Whether its object was brought back.
+	 * @param array  $step    The step that wrote: run_id, seq.
 	 * @return array|WP_Error|null The pair as stored; null where it is gone.
 	 */
-	private static function pair_again( $pair_id, $before, $brought ) {
+	private static function pair_again( $pair_id, $before, $brought, array $step ) {
 		$now  = AB_MCP_Sync_Pairs::get( $pair_id );
-		$pair = is_array( $now ) ? AB_MCP_Sync_Pairs::restore( $pair_id, $before, AB_MCP_Sync_Pairs::snapshot_hash( AB_MCP_Sync_Pairs::snapshot( $pair_id ) ) ) : $now;
+		$pair = is_array( $now ) ? AB_MCP_Sync_Pairs::restore( $pair_id, $before, AB_MCP_Sync_Pairs::snapshot_hash( AB_MCP_Sync_Pairs::snapshot( $pair_id ) ), $step ) : $now;
 		return ! is_array( $pair ) || ! $brought ? $pair : AB_MCP_Sync_Pairs::rebase(
 			$pair_id,
 			array(
