@@ -326,7 +326,7 @@ final class StagingPieceRowsTest extends TestCase {
 				'AlphaBridge Pro takes these live with the same click. Without Pro, make these changes directly on the live site. | tagline | and 1 more',
 				'This is different on the copy and on the live site, and nothing shows where it was changed. If the version on the copy is the right one, make the change directly on the live site. | ' . implode( ' | ', array_map( static fn( int $i ): string => 'page “seite-' . $i . '”', range( 1, 10 ) ) ) . ' | and 2 more | page “seite-11” | page “seite-12”',
 				'This waits for page “parent-page”, which has to go live first. Once that is done, click Put this state live again. | page “about”',
-				'Please make this change directly on the live site. | 1 other item',
+				'The click does not take this along, so the live site stays as it is. If you changed it on the copy, do the same on the live site. | 1 other item',
 				'The click does not take over the settings of your theme. If you changed one on the copy, set it on the live site yourself, under Appearance → Customize.',
 			),
 			$said
