@@ -2076,7 +2076,7 @@ final class AB_MCP_Sync_Push {
 	 */
 	private static function moves_places( array $items ) {
 		foreach ( $items as $item ) {
-			$w = 'menu' === $item['kind'] ? AB_MCP_Sync_Engine::writer( 'menu', (string) $item['subtype'] ) : null;
+			$w = AB_MCP_Sync_Engine::writer( (string) $item['kind'], (string) $item['subtype'] );
 			if ( null !== $w && self::has_rule( $w, 'places' ) ) {
 				return true;
 			}

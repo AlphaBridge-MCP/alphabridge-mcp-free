@@ -49,6 +49,20 @@ require_once __DIR__ . '/support/class-sync-run-post-wpdb.php';
 final class MenuWriterWithoutExchangeLock {
 }
 
+/** A writer of menus with the rule places() (places_last()): its answer is set by the case, after_holders() is never asked. */
+final class MenuWriterThatMovesPlaces {
+	/** @var array */
+	public static $answer = array();
+
+	public static function places( array $items ): array {
+		return array() === $items ? array() : self::$answer;
+	}
+
+	public static function after_holders( array $items ): array {
+		throw new \LogicException( 'A writer with places() is not asked for ' . count( $items ) . ' items.' );
+	}
+}
+
 /** A class of this test in the place of the term writer, which is in Pro: no rule of the plan. */
 final class TermWriterOfTheRules {
 }
@@ -293,6 +307,47 @@ final class SyncPlanLockTest extends TestCase {
 			$want[] = array( $n, 'menu', 'nav_menu', 'take_over', '', AB_MCP_Sync_Said::text( (string) $core['reason'] ) . ' (menu:position_exchange)', $core['stage'] );
 		}
 		self::assertSame( $want, array_map( static fn( array $one ): array => array( $one['n'], $one['kind'], $one['subtype'], $one['action'], $one['result'], $one['reason'], $one['stage'] ), $got['locked'] ), 'Both locked with the lock of the core.' );
+	}
+
+	/**
+	 * Prüft: places_last() with a writer of menus that has the rule places().
+	 * A new menu (1) is made without its positions, a step of its own (p1)
+	 * sets them after its item (2), then the menu of this site that gives the
+	 * position up (3), then what goes out of that one (4), which waits for p1.
+	 * Sonst: a visitor sees the position without a menu or with an empty one.
+	 */
+	public function testTheStepsThatMoveAPositionComeAfterTheItemsAndBeforeWhatGoesOut(): void {
+		self::assertTrue( AB_MCP_Sync_Writers::register( 'menu', AB_MCP_Sync_Writers::WHOLE, MenuWriterThatMovesPlaces::class ) );
+		$moves                             = array( 'gives' => array( 'top' => '5' ), 'hands' => array(), 'gets' => array() );
+		MenuWriterThatMovesPlaces::$answer = array(
+			'last' => array( 1 => array( 'after' => array( 2 ), 'moves' => array() ), 3 => array( 'after' => array( 1 ), 'moves' => $moves ) ),
+			'out'  => array( 4 => array( 1 ) ),
+		);
+		$items = self::items_of_a_move();
+		self::assertTrue( ( new ReflectionMethod( AB_MCP_Sync_Push::class, 'moves_places' ) )->invoke( null, $items ) );
+		$got = ( new ReflectionMethod( AB_MCP_Sync_Push::class, 'places_last' ) )->invoke( null, $items, 'quelle' );
+		self::assertSame( array( 1, 2, 'p1', 3, 4 ), array_keys( $got ) );
+		self::assertSame( array( array(), array( 1 ), array( 1, 2 ), array( 'p1' ), array( 'p1' ) ), array_column( $got, 'depends_on' ) );
+		self::assertSame( array( true, 'attach', 'menu', 1, $moves ), array( $got[1]['places_later'], $got['p1']['op'], $got['p1']['kind'], $got['p1']['attach_of'], $got[3]['places'] ) );
+	}
+
+	/**
+	 * Prüft: with a writer of menus without the rule places(), as an older
+	 * AlphaBridge Pro registers it, the plan is the one of before: the items
+	 * stay in their order, no step is added, and after_holders() orders them.
+	 * Sonst: a new menu of that writer never gets its position.
+	 */
+	public function testWithAWriterThatDoesNotMovePlacesThePlanIsTheOneOfBefore(): void {
+		self::assertTrue( AB_MCP_Sync_Writers::register( 'menu', AB_MCP_Sync_Writers::WHOLE, MenuWriterWithoutExchangeLock::class ) );
+		$items = self::items_of_a_move();
+		self::assertFalse( ( new ReflectionMethod( AB_MCP_Sync_Push::class, 'moves_places' ) )->invoke( null, $items ) );
+		self::assertSame( $items, ( new ReflectionMethod( AB_MCP_Sync_Push::class, 'places_last' ) )->invoke( null, $items, 'quelle' ) );
+	}
+
+	/** The items of a plan, ordered: a new menu, its item, a menu of this site, an item of that one that goes out. */
+	private static function items_of_a_move(): array {
+		$one = static fn( int $n, string $kind, string $op, array $depends = array() ): array => array( 'n' => $n, 'kind' => $kind, 'subtype' => 'menu' === $kind ? 'nav_menu' : '', 'op' => $op, 'staging_ref' => (string) ( 4 + $n ), 'live_ref' => 'create' === $op ? null : (string) ( 40 + $n ), 'action' => 'take_over', 'staging_hash' => 'h', 'depends_on' => $depends );
+		return array( 1 => $one( 1, 'menu', 'create' ), 2 => $one( 2, 'menu_item', 'create', array( 1 ) ), 3 => $one( 3, 'menu', 'update' ), 4 => $one( 4, 'menu_item', 'remove' ) );
 	}
 
 	/** The two answers of the class of this plugin to a type it does not write (T7-3): the rule of the plan and the target of a step. */
