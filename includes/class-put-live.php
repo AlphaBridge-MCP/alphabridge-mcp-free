@@ -814,8 +814,9 @@ final class AB_MCP_Put_Live {
 				AB_MCP_Sync_Engine::out_anew( $run, $step );
 				continue;
 			}
-			$pair = isset( $step['pair_id'] ) ? AB_MCP_Sync_Pairs::get( (int) $step['pair_id'] ) : null;
-			$made = null === $pair && 'create' === ( $step['parts']['object']['op'] ?? null ) ? (string) ( $step['parts']['object']['live_ref'] ?? '' ) : '';
+			$object = (array) ( $step['parts']['object'] ?? array() );
+			$pair   = isset( $step['pair_id'] ) ? AB_MCP_Sync_Pairs::get( (int) $step['pair_id'] ) : null;
+			$made   = null === $pair && 'create' === ( $object['op'] ?? null ) ? (string) ( $object['live_ref'] ?? '' ) : '';
 			$live = is_array( $pair ) && 'unclear' === $pair['state'] ? (string) $pair['live_ref'] : $made;
 			$kind = (string) ( $one['kind'] ?? '' );
 			$now  = '' === $live || AB_MCP_Sync_Pairs::is_unit( $kind ) ? null : AB_MCP_Sync_Proposal::live_lines_now( array( array( 'kind' => $kind, 'ref' => $live ) ) );
@@ -829,7 +830,14 @@ final class AB_MCP_Put_Live {
 				'base_staging' => AB_MCP_Sync_Push::STAGING_COUNTS,
 			);
 			if ( null === $pair ) {
-				$pair = AB_MCP_Sync_Pairs::create( array( 'source_id' => (string) $run['source_id'], 'kind' => $kind, 'live_ref' => $live, 'staging_ref' => (string) $one['staging_ref'], 'base_origin' => 'push', 'state' => 'active' ) + $bases );
+				$new = array( 'source_id' => (string) $run['source_id'], 'kind' => $kind, 'live_ref' => $live, 'staging_ref' => (string) $one['staging_ref'], 'base_origin' => 'push', 'state' => 'active' ) + $bases;
+				if ( AB_MCP_Sync_Out::DELETED === ( $object['back'] ?? null ) ) {
+					// Made in the place of one that was deleted here: its pair waits for it (AB_MCP_Sync_Engine::pair_waits()).
+					$print = AB_MCP_Sync_Pairs::snapshot( (int) $object['pair_id'] );
+					$pair  = is_string( $print ) ? AB_MCP_Sync_Pairs::made_again( (int) $object['pair_id'], $new, AB_MCP_Sync_Pairs::snapshot_hash( $print ) ) : $print;
+				} else {
+					$pair = AB_MCP_Sync_Pairs::create( $new );
+				}
 				if ( is_array( $pair ) ) {
 					// With it the way back of that step takes the pair out as well.
 					AB_MCP_Sync_Run::update_step( (int) $run_id, (int) $step['seq'], array( 'pair_id' => (int) $pair['id'] ), 'unclear' );
