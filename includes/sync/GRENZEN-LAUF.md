@@ -1163,6 +1163,13 @@ Ablehnung entsteht, nennt sie den Weg.
   nicht fest, und der Menü-Schreiber liest ihn erst, wenn er beginnt. Das gilt
   auch ohne Theme-Wechsel. Der Rückweg des Laufs gibt die Position dem
   verdrängten Menü zurück.
+- «Put this state live» nach einem Abbruch mitten in einer Änderung (der
+  Server beendet die Anfrage): Zwischen dem Abbruch und dem ersten Bericht
+  nach dem Klick der Person zählt für das abgebrochene Stück die Kopie
+  (`AB_MCP_Put_Live::past()`, `aligned()`, `redone()`). Ändert jemand in
+  dieser Zeit genau dieses Stück auf der Live-Site, geht diese Änderung
+  verloren; bei Seiten und Beiträgen liegt sie noch in den Revisionen. Nach
+  diesem Bericht zählt eine Änderung wieder als die einer Person.
 - «Put this state live» mit Theme-Wechsel: Ändert jemand auf der Live-Site
   zwischen der Rückfrage und dem Wechsel die Reihenfolge der Widgets eines
   Bereichs zurück auf die, die das Paar als Grundlage hält, gilt der Bereich
