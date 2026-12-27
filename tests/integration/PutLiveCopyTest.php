@@ -1387,7 +1387,7 @@ final class PutLiveCopyTest extends TestCase {
 		self::fetched();
 		$said = self::stayed();
 		self::assertStringNotContainsString( 'Remove the same', implode( ' ', array_keys( $said ) ) );
-		self::assertContains( 'menu item “Anfahrt”', $said['AlphaBridge Pro takes these live with the same click. Without Pro, make these changes directly on the live site.'] ?? array() );
+		self::assertContains( 'menu “Haupt”, menu item “Anfahrt”', $said['AlphaBridge Pro takes these live with the same click. Without Pro, make these changes directly on the live site.'] ?? array() );
 	}
 
 	/** The sentences of what no click may read. */
