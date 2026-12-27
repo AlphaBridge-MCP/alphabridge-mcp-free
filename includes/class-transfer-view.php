@@ -1147,8 +1147,9 @@ final class AB_MCP_Transfer_View {
 	 * the question stands sentences 5 to 7 with «Yes, put live» and
 	 * «Cancel»; while a click of another person goes on sentence 19 and no
 	 * button; else the button (sentence 1), while the click of the person
-	 * goes on with sentence 4 or 9 and the mark (only after a step that went
-	 * through), else with sentence 2 or 3 of the last report; then the line
+	 * goes on with sentence 4 or 9, the mark (only after a step that went
+	 * through) and that the page is to stay open, else with sentence 2 or 3 of
+	 * the last report; then the line
 	 * of the newest click of the site (sentence 10, sentence 16 where it
 	 * stopped, sentence 21 for what waits), and once that is taken back whole
 	 * the lines of the one taken back last and of the one before it, with its
@@ -1178,7 +1179,8 @@ final class AB_MCP_Transfer_View {
 		} else {
 			if ( $goes ) {
 				/* translators: 1: changes put live so far, 2: changes of the question. */
-				$html .= '<p class="ab-direct__status" data-ab-auto-far>' . esc_html( 'check' === $click['phase'] ? __( 'Checking the copy…', 'alphabridge-mcp' ) : sprintf( __( 'Putting live… %1$d of %2$d', 'alphabridge-mcp' ), $click['taken'], (int) $click['n'] + (int) ( $click['p'] ?? 0 ) ) ) . '</p>';
+				$html .= '<div data-ab-auto-far><p class="ab-direct__status">' . esc_html( 'check' === $click['phase'] ? __( 'Checking the copy…', 'alphabridge-mcp' ) : sprintf( __( 'Putting live… %1$d of %2$d', 'alphabridge-mcp' ), $click['taken'], (int) $click['n'] + (int) ( $click['p'] ?? 0 ) ) ) . '</p>';
+				$html .= '<p class="ab-note">' . esc_html__( 'Keep this page open until it is done. If you close it, open it again. If it does not go on by itself then, click Put this state live again.', 'alphabridge-mcp' ) . '</p></div>';
 			}
 			$html .= self::put_form( $goes ? $click : null, $goes && $put['marks'] && $ok, (string) ( $click['broke']['print'] ?? '' ) );
 			if ( ! $goes && ! $told && null !== $put['n'] ) {

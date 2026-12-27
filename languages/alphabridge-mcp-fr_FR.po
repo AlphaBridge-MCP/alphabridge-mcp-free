@@ -11816,6 +11816,9 @@ msgstr "En pause : la récupération attend que vous cliquiez sur Continuer la r
 msgid "This page goes on by itself."
 msgstr "Cette page continue d’elle-même."
 
+msgid "Keep this page open until it is done. If you close it, open it again. If it does not go on by itself then, click Put this state live again."
+msgstr "Laissez cette page ouverte jusqu’à la fin. Si vous la fermez, rouvrez-la. Si elle ne continue pas d’elle-même, cliquez de nouveau sur « Mettre cet état en ligne »."
+
 msgid "This takes longer than usual. Go on when you are ready."
 msgstr "Cela prend plus de temps que d’habitude. Continuez quand vous le souhaitez."
 

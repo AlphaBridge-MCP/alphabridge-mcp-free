@@ -405,9 +405,12 @@ final class PutLivePageTest extends TestCase {
 		self::assertStringContainsString( 'Checking the copy…', self::text( $html ) );
 		self::assertSame( array( array( 'ab_mcp_put_live', 'putc0ffee00:check' ) ), self::marks( $html ) );
 		self::assertSame( 'Paused. To go on, click Put this state live.', trim( self::xpath( $html )->query( '//form[@data-ab-auto]//*[@data-ab-auto-say="rest"]' )->item( 0 )->textContent ), '«Pause here» while the copy is checked says so, with the way on.' );
-		self::assertSame( 'Checking the copy…', trim( self::xpath( $html )->query( '//form[@data-ab-auto]/../*[@data-ab-auto-far]' )->item( 0 )->textContent ), 'The script hides it while the click rests.' );
+		// The script hides both lines while the click rests («Pause here»): the way on stands beside the button then.
+		$far = static fn( string $html ): array => array_map( static fn( $line ): string => trim( $line->textContent ), iterator_to_array( self::xpath( $html )->query( '//form[@data-ab-auto]/../*[@data-ab-auto-far]/p' ) ) );
+		$keep = 'Keep this page open until it is done. If you close it, open it again. If it does not go on by itself then, click Put this state live again.';
+		self::assertSame( array( 'Checking the copy…', $keep ), $far( $html ) );
 		$html = AB_MCP_Transfer_View::put_html( self::view( array( 'marks' => true, 'click' => self::click() ) ) );
-		self::assertStringContainsString( 'Putting live… 3 of 12', self::text( $html ) );
+		self::assertSame( array( 'Putting live… 3 of 12', $keep ), $far( $html ) );
 		self::assertSame( 'ab_mcp_put_live', self::marks( $html )[0][0] ?? null );
 		self::assertSame( 'go_on', self::xpath( $html )->query( '//form[@data-ab-auto]' )->item( 0 )->getAttribute( 'data-ab-auto-press' ) );
 		self::assertSame( array(), self::marks( AB_MCP_Transfer_View::put_html( self::view( array( 'marks' => true, 'click' => self::click() ) ), 'Refused.', false ) ), 'Not after a step that was refused.' );
