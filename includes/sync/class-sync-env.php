@@ -215,6 +215,13 @@ final class AB_MCP_Sync_Env {
 	/** The kinds of units (E1), each a kind of line and the kind of its pair. */
 	const UNITS = array( 'plugin', 'theme', 'mu_plugin', 'language', 'font', 'upload' );
 
+	/**
+	 * What the state a staging copy begins from holds (began()), in order. The
+	 * loose files of the uploads come last: a site may have many of them, and
+	 * what was read before stays where they do not come to their end.
+	 */
+	const BEGAN = array( 'plugin', 'theme', 'language', 'theme_choice', 'font', 'upload' );
+
 	/** The fields of the line of a unit. */
 	const UNIT = array(
 		'active'   => 'list?',
@@ -825,33 +832,52 @@ final class AB_MCP_Sync_Env {
 	}
 
 	/**
-	 * The plugins, the themes, the files of translations and the theme that runs of this site, for the
+	 * The plugins, the themes, the files of translations, the theme that runs,
+	 * the fonts and the loose files of the uploads of this site, for the
 	 * state a staging copy begins from (AB_MCP_Sync_Start): their lines as
 	 * read() reads them, without those of their files, as far as $budget
 	 * seconds reach. A folder of a kind that could not be listed gives its
-	 * line (form root), as there.
+	 * line (form root), as there. Of the uploads only a file a click may put
+	 * live (noted_upload()): no other is opened, and none is named. The call
+	 * that reads them reads nothing else, so that its caller keeps the others
+	 * first.
 	 *
 	 * @param array{step:int,after:array|null}|null $at     Where the call before ended; null: begin.
 	 * @param float                                 $budget Seconds.
 	 * @param float|null                            $own    Seconds the first unit has at least; one that does not end in them is not read whole. Null: none of its own, one that does not end is left to the next call.
-	 * @return array{lines:array[],at:array{step:int,after:array|null}|null} at null: done.
+	 * @return array{lines:array[],at:array{step:int,after:array|null}|null} step: of BEGAN; at null: done.
 	 */
 	public static function began( $at, $budget, $own ) {
-		$kinds    = array( 'plugin', 'theme', 'language' );
 		$at       = $at ?? array( 'step' => 0, 'after' => null );
 		$deadline = self::now() + (float) $budget;
 		$first    = null !== $own;
 		$lines    = array();
-		while ( isset( $kinds[ $at['step'] ] ) ) {
-			$read  = self::unit_step( $kinds[ $at['step'] ], $at['after'], $deadline, PHP_INT_MAX, 'live', $first, array() === $lines, (float) $own );
+		while ( isset( self::BEGAN[ $at['step'] ] ) ) {
+			$kind = self::BEGAN[ $at['step'] ];
+			if ( 'upload' === $kind && array() !== $lines ) {
+				return array( 'lines' => $lines, 'at' => $at );
+			}
+			$read  = 'theme_choice' === $kind ? self::units_done( array( self::theme_choice() ) ) : self::unit_step( $kind, $at['after'], $deadline, PHP_INT_MAX, 'live', $first, array() === $lines, (float) $own );
 			$lines = array_merge( $lines, $read['lines'] );
 			if ( ! $read['done'] ) {
 				return array( 'lines' => $lines, 'at' => array( 'step' => $at['step'], 'after' => $read['after'] ) );
 			}
 			$at = array( 'step' => $at['step'] + 1, 'after' => null );
 		}
-		$lines[] = self::theme_choice();
 		return array( 'lines' => $lines, 'at' => null );
+	}
+
+	/**
+	 * Whether the state a staging copy begins from holds a file of the
+	 * uploads, and the fetching gives it a pair: one a click may put live
+	 * (loose_upload()), but none of the files a product sells, whose folder
+	 * WooCommerce protects.
+	 *
+	 * @param string $path A path below the uploads.
+	 * @return bool
+	 */
+	public static function noted_upload( $path ) {
+		return ! self::in_shop( $path ) && self::loose_upload( $path );
 	}
 
 	/**
@@ -1648,6 +1674,7 @@ final class AB_MCP_Sync_Env {
 		if ( is_string( $ctx ) ) {
 			return self::units_done( array( self::root_unit( $kind, $ctx ) ) );
 		}
+		$ctx['began'] = null !== $own;
 		$lines = array();
 		$last  = $after;
 		// The walk of a root of files: with UNIT_BUDGET of its own as the
@@ -1896,7 +1923,8 @@ final class AB_MCP_Sync_Env {
 		}
 		$pick = static function ( $rel, $name, $full ) use ( $kind, $ctx ) {
 			if ( 'upload' === $kind ) {
-				return self::upload_pick( $rel, $name, $full, $ctx['attached'] );
+				$what = self::upload_pick( $rel, $name, $full, $ctx['attached'] );
+				return empty( $ctx['began'] ) || 'into' === $what || ( 'unit' === $what && self::noted_upload( '' === $rel ? $name : $rel . '/' . $name ) ) ? $what : 'skip';
 			}
 			if ( is_dir( $full ) && ! is_link( $full ) ) {
 				// A folder of version control is a unit, which unit() locks.

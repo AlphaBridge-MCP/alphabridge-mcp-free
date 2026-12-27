@@ -147,7 +147,7 @@ final class SyncPickupUnitsTest extends TestCase {
 		$out = array();
 		foreach ( AB_MCP_Protected_Store::files( 'base', $gid ) as $name => $size ) {
 			$text = AB_MCP_Protected_Store::get( 'base', $gid, $name, AB_MCP_Sync_Proposal::parse_name( $name )['sha'] );
-			self::assertDoesNotMatchRegularExpression( '~/|1\\.0\\.0~', (string) preg_replace( '~"ab-sync-start/1"|"[^"]*/\d+ [^"]*/\d+"~', '', implode( "\n", preg_grep( '/"unit"/', explode( "\n", $text ) ) ) ), 'No path and no version.' );
+			self::assertDoesNotMatchRegularExpression( '~/|1\\.0\\.0~', (string) preg_replace( '~"ab-sync-start/1"|"[^"]*/\d+ [^"]*/\d+"~', '', implode( "\n", preg_grep( '/"unit","(?!upload")/', explode( "\n", $text ) ) ) ), 'No path and no version, but of a file of the uploads its place there.' );
 			foreach ( preg_grep( '/^\["unit"/', explode( "\n", $text ) ) as $line ) {
 				$line                              = json_decode( $line, true );
 				$out[ $line[1] . ' ' . $line[2] ] = $line[3];
@@ -217,6 +217,100 @@ final class SyncPickupUnitsTest extends TestCase {
 		self::assertLessThanOrEqual( AB_MCP_Sync_Start::UNIT_CALLS, $i );
 		self::assertSame( 'waiting', AB_MCP_Sync_Copy::state()['state'] );
 		self::assertSame( array(), self::noted(), 'A state, and no unit in it.' );
+	}
+
+	/** Files of the uploads of a site: path below them => bytes, null takes one away. */
+	private static function uploads( string $site, array $files ): void {
+		$dir = self::uploads_root( $site );
+		foreach ( $files as $file => $bytes ) {
+			if ( null === $bytes ) {
+				unlink( "$dir/$file" );
+				continue;
+			}
+			wp_mkdir_p( dirname( "$dir/$file" ) );
+			file_put_contents( "$dir/$file", $bytes );
+		}
+		clearstatcache();
+	}
+
+	/** What plugins keep in the uploads: of a slider, of people in a protected and in a private folder, of a shop, and a document. */
+	private static function kept_files(): array {
+		return array(
+			'2097/01/list-beat.pdf'                => '%PDF-1.4',
+			'2097/01/loose.gif'                    => 'GIF89a 1',
+			'ab-it-protected/index.html'           => '',
+			'ab-it-protected/photo-beat.gif'       => 'GIF89a 2',
+			'ab-it-slider/both.gif'                => 'GIF89a 3',
+			'ab-it-slider/copy.gif'                => 'GIF89a 4',
+			'ab-it-slider/gone.gif'                => 'GIF89a 5',
+			'ab-it-slider/live.gif'                => 'GIF89a 6',
+			'ab-it-slider/same.gif'                => 'GIF89a 7',
+			'ab-it-slider/style.css'               => 'a{}',
+			'ab-it-slider/there.gif'               => 'GIF89a 8',
+			'cfdb7_uploads/photo-beat.gif'         => 'GIF89a 9',
+			'fonts/ab-it-font.woff2'               => 'wOF2 1',
+			'woocommerce_uploads/2097/sold.gif'    => 'GIF89a 10',
+			'woocommerce_uploads/2097/sold.pdf'    => '%PDF-1.4',
+		);
+	}
+
+	/** Of the files of the state those of the uploads and the fonts, by their names. */
+	private static function noted_files(): array {
+		$out = array_values( preg_grep( '/^(font|upload) /', array_keys( (array) self::noted() ) ) );
+		sort( $out );
+		return $out;
+	}
+
+	/**
+	 * Prüft: the button notes the files of the fonts and of the uploads only
+	 * those that belong to the look of the site: no document, no file of a
+	 * protected folder and none of one a plugin keeps of people in, nor of
+	 * what a shop sells.
+	 * Sonst: the name of a file of a person is kept with the state of a copy.
+	 */
+	public function testTheButtonNotesTheFilesOfTheLookAndNothingOfAProtectedOrPrivateFolder(): void {
+		self::uploads( 'a', self::kept_files() );
+		self::of( 'button' );
+		self::assertSame(
+			array( 'font ab-it-font.woff2', 'upload 2097/01/loose.gif', 'upload ab-it-slider/both.gif', 'upload ab-it-slider/copy.gif', 'upload ab-it-slider/gone.gif', 'upload ab-it-slider/live.gif', 'upload ab-it-slider/same.gif', 'upload ab-it-slider/style.css', 'upload ab-it-slider/there.gif' ),
+			self::noted_files()
+		);
+	}
+
+	/**
+	 * Prüft, where the request that reads the files of the uploads ends in the
+	 * middle: the copy is prepared all the same, and its state holds the
+	 * plugins, the themes and the fonts, but no file of the uploads.
+	 * Sonst: a site with many files in the uploads loses what the state says
+	 * of its plugins.
+	 */
+	public function testUploadsThatCannotBeReadTakeNothingFromThePlugins(): void {
+		$ends = static function ( $value ) {
+			if ( 5 === ( $value['units']['at']['step'] ?? null ) ) {
+				// Kept, as a request that dies right after: then its reading ends.
+				AB_MCP_Sync_Env::$clock = static fn() => throw new \RuntimeException( 'The request ends here.' );
+			}
+			return $value;
+		};
+		try {
+			self::uploads( 'a', self::kept_files() );
+			add_filter( 'pre_update_option_' . AB_MCP_Sync_Start::OPTION_TAKING, $ends );
+			$end = self::of( 'at_https', static fn() => ( new \ReflectionMethod( SyncCopyTest::class, 'clicked' ) )->invoke( null, array( '_wpnonce' => wp_create_nonce( 'ab_mcp_staging_copy' ) ) ) );
+			remove_filter( 'pre_update_option_' . AB_MCP_Sync_Start::OPTION_TAKING, $ends );
+			AB_MCP_Sync_Env::$clock = null;
+			self::assertNotSame( 'redirect', $end[0] );
+			self::assertSame( 'taking', AB_MCP_Sync_Copy::state()['state'] );
+			for ( $i = 0; $i < 10 && 'taking' === AB_MCP_Sync_Copy::state()['state']; $i++ ) {
+				self::of( 'step', array( 'step' => 'go_on' ) );
+			}
+			self::assertSame( 'waiting', AB_MCP_Sync_Copy::state()['state'] );
+			$units = self::noted();
+			self::assertSame( array( 'activation', 'files' ), array_keys( $units['plugin ab-it-aktiv'] ?? array() ) );
+			self::assertSame( array( 'activation' ), array_keys( $units['theme_choice theme_choice'] ?? array() ) );
+			self::assertSame( array( 'font ab-it-font.woff2' ), self::noted_files() );
+		} finally {
+			remove_filter( 'pre_update_option_' . AB_MCP_Sync_Start::OPTION_TAKING, $ends );
+		}
 	}
 
 	/**

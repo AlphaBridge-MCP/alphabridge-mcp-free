@@ -455,6 +455,8 @@ final class AB_MCP_Sync_Pairs {
 		'theme'        => array( 'files' ),
 		'language'     => array( 'files' ),
 		'theme_choice' => array( 'activation' ),
+		'font'         => array( 'files' ),
+		'upload'       => array( 'files' ),
 	);
 
 	/**
