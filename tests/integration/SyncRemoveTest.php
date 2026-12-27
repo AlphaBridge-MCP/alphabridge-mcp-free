@@ -1942,7 +1942,8 @@ final class SyncRemoveTest extends TestCase {
 	 * a page under it that stays, though it is on the copy's list itself;
 	 * changed on the live site; and rest for one deleted there for good or
 	 * with a base a person confirmed. Those that go stand in no list of what
-	 * stays yet; without the entrance of the click nothing of it is said.
+	 * stays yet; without the entrance of the click nothing of it is said but
+	 * that one that would go goes with AlphaBridge Pro.
 	 * Sonst: the question, the list and the click each say another thing.
 	 */
 	public function testOnePlaceSaysOfEachPageWhetherItGoesOrWhyItStays(): void {
@@ -1969,7 +1970,7 @@ final class SyncRemoveTest extends TestCase {
 		$wpdb->update( \AB_MCP_Sync_Schema::table( 'pairs' ), array( 'base_origin' => 'proposal' ), array( 'kind' => 'post', 'live_ref' => (string) $ids['bestaetigt'] ) );
 		self::copy_of( 'fetched' );
 		self::assertArrayNotHasKey( 'trash', self::put_now(), 'Without the entrance of the click.' );
-		self::assertSame( 'removed', self::put_now()['names'][ 'post|' . $ids['geht'] ]['why'] );
+		self::assertSame( array( 'pro', 'removed' ), array( self::put_now()['names'][ 'post|' . $ids['geht'] ]['why'], self::put_now()['names'][ 'post|' . $ids['besprochen'] ]['why'] ) );
 
 		self::with_the_click();
 		$says = array(
