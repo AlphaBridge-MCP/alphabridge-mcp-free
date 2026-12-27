@@ -2218,19 +2218,26 @@ final class AB_MCP_Put_Live {
 	/**
 	 * What an Undo of the person did not bring back of what a request the server
 	 * ended was taking out, and where it is now (AB_MCP_Sync_Out::not_back()),
-	 * for the page «Takeover». Reads only.
+	 * and what it left of something new such a request was making (orphans(),
+	 * AB_MCP_Sync_Out::left_over()), for the page «Takeover». Reads only.
 	 *
-	 * @return array<string,array{at:string,kind:string,live:int}>
+	 * @return array<string,array{at:string,kind:string,live:int|string}>
 	 */
 	public static function not_back() {
-		return self::after_undo( static fn( array $runs ): array => array_merge( array(), ...array_map( array( 'AB_MCP_Sync_Out', 'not_back' ), $runs ) ) );
+		return self::after_undo(
+			static fn( array $runs, array $e ): array => array_merge(
+				array(),
+				...array_map( array( 'AB_MCP_Sync_Out', 'not_back' ), $runs ),
+				...array_map( array( 'AB_MCP_Sync_Out', 'left_over' ), array_keys( $e['orphans'] ) )
+			)
+		);
 	}
 
 	/**
 	 * What $of says of the runs of the entrance of each click of the person
 	 * whose Undo began and does not go on.
 	 *
-	 * @param callable $of Of runs, by key.
+	 * @param callable $of Of runs and the entry of their click, by key.
 	 * @return array
 	 */
 	private static function after_undo( callable $of ) {
@@ -2238,7 +2245,7 @@ final class AB_MCP_Put_Live {
 		$out = array();
 		foreach ( self::entries() as $one ) {
 			if ( $me === (int) $one['user'] && is_array( $one['undo'] ) && ! self::runs( $one ) ) {
-				$out += $of( self::pro_runs( $one ) );
+				$out += $of( self::pro_runs( $one ), $one );
 			}
 		}
 		return $out;

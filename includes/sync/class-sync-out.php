@@ -735,7 +735,7 @@ final class AB_MCP_Sync_Out {
 	public static function scraps( array $step ) {
 		$object = (array) ( $step['parts']['object'] ?? array() );
 		$kind   = (string) ( $object['kind'] ?? '' );
-		if ( 'write' !== $step['op'] || 'unclear' !== $step['state'] || empty( $step['result']['click'] ) || 'create' !== ( $object['op'] ?? null ) || isset( $object['live_ref'] ) ) {
+		if ( ! self::made_half( $step ) ) {
 			return null;
 		}
 		if ( in_array( $kind, array( 'term', 'menu' ), true ) ) {
@@ -743,6 +743,61 @@ final class AB_MCP_Sync_Out {
 		}
 		// Where an image came since that may be that of the step, its files may be those of that one.
 		return 'attachment' === $kind && empty( $step['result']['unsure'] ) ? AB_MCP_Sync_Attachment_Writer::scraps( $step['parts'] ) : null;
+	}
+
+	/**
+	 * Whether a step was making something new as the server ended its request,
+	 * without its object noted, and the click of a person closed its run.
+	 *
+	 * @param array $step The step.
+	 * @return bool
+	 */
+	private static function made_half( array $step ) {
+		$object = (array) ( $step['parts']['object'] ?? array() );
+		return 'write' === $step['op'] && 'unclear' === $step['state'] && ! empty( $step['result']['click'] ) && 'create' === ( $object['op'] ?? null ) && ! isset( $object['live_ref'] );
+	}
+
+	/**
+	 * What scraps() left of such a step, as nothing proved it of the click, for
+	 * the page «Takeover» (not_back()): each file no entry of the library names,
+	 * by its path, or the row in no taxonomy, that of the step first, by its
+	 * name. Visitors see none of them; anything they may see is not among them,
+	 * nor what does not read. Reads only.
+	 *
+	 * @param int $run_id The run.
+	 * @return array<string,array{at:string,kind:string,live:string,ref:string,identity:array}> By kind and path or number.
+	 */
+	public static function left_over( $run_id ) {
+		$steps = AB_MCP_Sync_Run::steps( (int) $run_id );
+		$out   = array();
+		foreach ( array_filter( is_array( $steps ) ? $steps : array(), array( self::class, 'made_half' ) ) as $step ) {
+			$object = $step['parts']['object'];
+			$after  = (array) ( $object['after'] ?? array() );
+			$one    = array(
+				'at'       => 'left',
+				'kind'     => (string) $object['kind'],
+				'live'     => '',
+				'ref'      => '',
+				'identity' => array(),
+			);
+			foreach ( 'attachment' === $object['kind'] ? array_diff( AB_MCP_Sync_Attachment_Writer::unnamed( $step['parts'] ), array( 'other', 'unsafe' ) ) : array() as $path => $state ) {
+				$out[ 'upload:' . $path ] = array(
+					'kind' => 'upload',
+					'ref'  => (string) $path,
+				) + $one;
+			}
+			$rows = in_array( $object['kind'], array( 'term', 'menu' ), true ) ? (array) self::bare_rows( $after ) : array();
+			$own  = array_filter( $rows, static fn( array $row ): bool => (string) $after['name'] === $row['name'] && (string) $after['slug'] === $row['slug'] );
+			foreach ( array_slice( array_merge( $own, $rows ), 0, 1 ) as $row ) {
+				$out[ 'row:' . $row['term_id'] ] = array(
+					'identity' => array(
+						'taxonomy' => (string) ( $object['identity']['taxonomy'] ?? '' ),
+						'slug'     => (string) $row['name'],
+					),
+				) + $one;
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -757,12 +812,8 @@ final class AB_MCP_Sync_Out {
 	 */
 	private static function bare_term( array $after ) {
 		global $wpdb;
-		if ( ! isset( $after['terms'], $after['name'], $after['slug'] ) ) {
-			return null;
-		}
-		$bare = "FROM {$wpdb->terms} WHERE term_id > %d AND NOT EXISTS ( SELECT 1 FROM {$wpdb->term_taxonomy} WHERE {$wpdb->term_taxonomy}.term_id = {$wpdb->terms}.term_id )";
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT term_id, name, slug {$bare} ORDER BY term_id LIMIT 2", (int) $after['terms'] ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables from $wpdb; a row no function of WordPress reads.
-		if ( '' !== (string) $wpdb->last_error || ! is_array( $rows ) ) {
+		$rows = self::bare_rows( $after );
+		if ( null === $rows ) {
 			return false;
 		}
 		if ( array() === $rows ) {
@@ -772,7 +823,32 @@ final class AB_MCP_Sync_Out {
 		if ( 1 !== count( $rows ) || (string) $after['name'] !== $rows[0]['name'] || (string) $after['slug'] !== $rows[0]['slug'] || array() !== AB_MCP_Sync_Rows::meta( 'term', $id ) ) {
 			return false;
 		}
-		return 1 === $wpdb->query( $wpdb->prepare( "DELETE {$bare} AND term_id = %d", (int) $after['terms'], $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- as above; wp_delete_term() takes only a term of a taxonomy.
+		return 1 === $wpdb->query( $wpdb->prepare( 'DELETE ' . self::bare_sql() . ' AND term_id = %d', (int) $after['terms'], $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- as bare_rows(); wp_delete_term() takes only a term of a taxonomy.
+	}
+
+	/**
+	 * The first two rows in no taxonomy made since a step began.
+	 *
+	 * @param array $after As bare_term().
+	 * @return array[]|null term_id, name and slug of each; none where the step has no such row to look for, null where they do not read.
+	 */
+	private static function bare_rows( array $after ) {
+		global $wpdb;
+		if ( ! isset( $after['terms'], $after['name'], $after['slug'] ) ) {
+			return array();
+		}
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT term_id, name, slug ' . self::bare_sql() . ' ORDER BY term_id LIMIT 2', (int) $after['terms'] ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- tables from $wpdb; a row no function of WordPress reads.
+		return '' !== (string) $wpdb->last_error || ! is_array( $rows ) ? null : $rows;
+	}
+
+	/**
+	 * The rows in no taxonomy past a number (%d), from FROM on.
+	 *
+	 * @return string
+	 */
+	private static function bare_sql() {
+		global $wpdb;
+		return "FROM {$wpdb->terms} WHERE term_id > %d AND NOT EXISTS ( SELECT 1 FROM {$wpdb->term_taxonomy} WHERE {$wpdb->term_taxonomy}.term_id = {$wpdb->terms}.term_id )";
 	}
 
 	/**

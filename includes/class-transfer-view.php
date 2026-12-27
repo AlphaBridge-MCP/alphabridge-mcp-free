@@ -2747,9 +2747,10 @@ final class AB_MCP_Transfer_View {
 	/**
 	 * What Undo did not bring back after the server ended a request that was
 	 * taking it out (AB_MCP_Sync_Out::not_back()): by its name, where it is now
-	 * and what the person can do.
+	 * and what the person can do; and what it left of something new
+	 * (AB_MCP_Sync_Out::left_over()), a file by its path, a row by its name.
 	 *
-	 * @param array $left By kind and number here: at, kind, live, and is and menu of a menu item (AB_MCP_Sync_Out::shown()).
+	 * @param array $left By kind and number here: at, kind, live, and is and menu of a menu item (AB_MCP_Sync_Out::shown()), ref and identity of what is left of something new.
 	 * @return string HTML, escaped.
 	 */
 	private static function not_back_html( array $left ) {
@@ -2757,9 +2758,11 @@ final class AB_MCP_Transfer_View {
 		foreach ( $left as $one ) {
 			$word = self::object_word(
 				array(
-					'kind'     => $one['kind'],
-					'live_ref' => (string) $one['live'],
-					'is'       => $one['is'] ?? array(),
+					'kind'        => $one['kind'],
+					'live_ref'    => (string) $one['live'],
+					'staging_ref' => $one['ref'] ?? '',
+					'identity'    => $one['identity'] ?? array(),
+					'is'          => $one['is'] ?? array(),
 				)
 			);
 			$menu = self::kind( 'menu_item' ) === $word && ! empty( $one['menu'] ) ? get_term( (int) $one['menu'], 'nav_menu' ) : null;
@@ -2768,6 +2771,10 @@ final class AB_MCP_Transfer_View {
 				$word = sprintf( _x( 'menu item from the menu “%s”', 'a change on the copy', 'alphabridge-mcp' ), $menu->name );
 			}
 			switch ( $one['at'] ) {
+				case 'left':
+					/* translators: %s: a file with its path, or a category, tag or menu by its name, e.g. file “2026/12/team.jpg” in the uploads folder, category “News”. Undo is a button, the click is on Put this state live. */
+					$text = sprintf( __( 'Undo left this on the live site, because AlphaBridge could not be sure that it came from the click: %s. Visitors do not see it, so you can leave it as it is.', 'alphabridge-mcp' ), $word );
+					break;
 				case 'moved':
 					/* translators: 1: a page or post, by kind and name, e.g. page “Team”, 2: its address now. Undo is a button. */
 					$text = sprintf( __( 'Undo did not bring this back whole: %1$s. It is still on the live site, but its address is now %2$s. If you want the old address, change it there yourself.', 'alphabridge-mcp' ), $word, urldecode( (string) get_permalink( (int) $one['live'] ) ) );
