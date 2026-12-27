@@ -1695,7 +1695,7 @@ final class AB_MCP_Transfer_View {
 			case 'site_saved':
 				return __( 'Stays on the live site, because it was saved there after you deleted it on the copy. If you no longer need it, open Appearance → Editor on the live site and reset or delete it there.', 'alphabridge-mcp' );
 			case 'site_used':
-				$by = array_values( array_unique( array_filter( array_map( static fn( array $one ): string => self::change_word( $one + array( 'ref' => (string) $one['live'] ) ), (array) ( AB_MCP_Sync_Out::used( (int) $live )['by'] ?? array() ) ) ) ) );
+				$by = array_values( array_unique( array_filter( array_map( static fn( array $one ): string => self::change_word( $one + array( 'ref' => (string) $one['live'] ) ), AB_MCP_Sync_Out::shown_here( (int) $live ) ) ) ) );
 				/* translators: %s: what shows it on the live site, by kind and name, separated by commas (page “About us”, widget “Text” in “Footer”). */
 				return array() === $by ? self::out_text( AB_MCP_Sync_Out::site_left() ) : sprintf( __( 'Stays on the live site, because it is still used there: %s. Take it out of there, then click Put this state live again.', 'alphabridge-mcp' ), self::words_list( array_slice( $by, 0, self::USED ), count( $by ) ) );
 			case 'site_fallback':
