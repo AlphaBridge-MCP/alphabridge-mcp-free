@@ -795,7 +795,11 @@ final class AB_MCP_Sync_Out {
 				continue;
 			}
 			$backup = AB_MCP_Sync_Backup::get( (int) $took['run'], $step['parts']['backup'] );
-			foreach ( is_array( $backup ) ? (array) self::moved( $step['parts'], $ref, $backup ) : array() as $place ) {
+			$moved  = is_array( $backup ) ? self::moved( $step['parts'], $ref, $backup ) : null;
+			if ( null === $moved ) {
+				return self::row_unread( (int) $live_id );
+			}
+			foreach ( $moved as $place ) {
 				if ( (int) $live_id === $place['to'] ) {
 					$menus[] = $place['back'];
 				}

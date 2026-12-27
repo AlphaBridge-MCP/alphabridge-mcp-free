@@ -1454,7 +1454,7 @@ final class AB_MCP_Sync_Pickup {
 		}
 		$named = $lines['named'][ $kind ] ?? array();
 		$same  = array_keys( $named, $name, true );
-		$new   = 1 === count( $same ) && ! in_array( null, $named, true ) && ! isset( $lines['start'][ $kind . "\0" . $same[0] ] ) ? $lines['s'][ $kind . "\0" . $same[0] ] : array();
+		$new   = 1 === count( $same ) && ! in_array( null, $named, true ) && ! isset( $lines['start'][ $kind . "\0" . $same[0] ] ) ? $lines['s'][ $kind . "\0" . $same[0] ] ?? array() : array();
 		return self::read_whole( $new ) ? (string) $same[0] : '';
 	}
 
