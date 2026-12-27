@@ -379,10 +379,12 @@ final class AB_MCP_Sync_Pickup {
 	 * The packages of code the pickup of this person took over for its
 	 * report (N1 of «Pro-Klick»: the files of the units of code its caller
 	 * named), for the run of the code its caller begins with them: the
-	 * report_id and the package ids; null where the pickup of this person
-	 * for the pair as it is is not done. Reads only.
+	 * report_id, the package ids and the units left out as the memory of PHP
+	 * does not reach for their files (short: kind, ref and its limit in MB,
+	 * units_step()); null where the pickup of this person for the pair as it
+	 * is is not done. Reads only.
 	 *
-	 * @return array{report_id:string,packages:string[]}|null
+	 * @return array{report_id:string,packages:string[],short:array[]}|null
 	 */
 	public static function code_of() {
 		$state = self::mine();
@@ -392,6 +394,7 @@ final class AB_MCP_Sync_Pickup {
 		return array(
 			'report_id' => (string) $state['report_id'],
 			'packages'  => array_values( array_map( 'strval', (array) ( $state['code_ids'] ?? array() ) ) ),
+			'short'     => array_values( (array) ( $state['short'] ?? array() ) ),
 		);
 	}
 
@@ -677,6 +680,8 @@ final class AB_MCP_Sync_Pickup {
 			'env'       => array(),
 			'units'     => array(),
 			'code_ids'  => array(),
+			// The units left out for the memory of PHP: kind, ref, limit (units_step()).
+			'short'     => array(),
 			// How many units of one file an order may name (asked()): most, once
 			// the staging site did not answer in time; next, while an order it
 			// could not pack is split; 0 for FILE_UNITS. When it last did not
@@ -768,6 +773,7 @@ final class AB_MCP_Sync_Pickup {
 		$held        = (string) ( $state['names'] ?? '' );
 		$held        = in_array( $held, self::NAMERS, true ) && is_callable( $held ) ? $held : null;
 		self::$names = is_callable( $names ) ? $names : $held;
+		$first       = true;
 		try {
 			do {
 				$stage = $state['stage'];
@@ -778,7 +784,7 @@ final class AB_MCP_Sync_Pickup {
 				} elseif ( 'objects' === $stage || 'media' === $stage ) {
 					$step = self::contents_step( $state, $fetcher );
 				} elseif ( 'units' === $stage ) {
-					$step = self::units_step( $state, $fetcher );
+					$step = self::units_step( $state, $fetcher, $first );
 				} elseif ( 'env' === $stage ) {
 					$step = self::env_step( $state, $fetcher );
 				} else {
@@ -791,7 +797,8 @@ final class AB_MCP_Sync_Pickup {
 				if ( is_wp_error( $step ) ) {
 					return $step;
 				}
-			} while ( 'done' !== $state['stage'] && self::now() < $until );
+				$first = false;
+			} while ( 'done' !== $state['stage'] && false !== $step && self::now() < $until );
 		} finally {
 			self::$names = null;
 		}
@@ -2186,11 +2193,19 @@ final class AB_MCP_Sync_Pickup {
 	 * it still works on an order it did not answer in time it is busy: the
 	 * step waits and asks again.
 	 *
+	 * Before a package of a unit of many files is taken over, its packer says
+	 * whether the memory left reaches for it (AB_MCP_Sync_Packers::short_of()):
+	 * PHP would end the request in the middle, and at every next try again.
+	 * Where it does not, the next request takes the package, which holds
+	 * nothing yet of what this one read; where it does not reach even there,
+	 * this unit alone stays out, noted in short (code_of()).
+	 *
 	 * @param array  $state   State (changed).
 	 * @param object $fetcher Fetcher.
-	 * @return null|WP_Error
+	 * @param bool   $first   Whether nothing was done before in this call (run()).
+	 * @return null|false|WP_Error False where the next request goes on.
 	 */
-	private static function units_step( array &$state, $fetcher ) {
+	private static function units_step( array &$state, $fetcher, $first = true ) {
 		if ( null === $state['current'] ) {
 			$refs    = self::asked( $state );
 			$package = self::order( 'code', null, $fetcher, $state['hash'], $refs );
@@ -2230,10 +2245,18 @@ final class AB_MCP_Sync_Pickup {
 					);
 				}
 			}
+			$says             = json_decode( (string) ( $package['manifest']['manifest'] ?? '' ), true, 8 );
 			$state['current'] = array(
 				'package_id' => $package['package_id'],
 				'fetch'      => $package['fetch'],
 				'rest'       => array_merge( $left, array_slice( $state['units'], count( $refs ) ) ),
+				// Of a unit of many files what its packer asks the memory for, as the manifest says it (the import checks it): a line is a piece of a file, its bytes a third longer.
+				'unit'       => isset( self::FILE_UNITS[ $refs[0]['kind'] ] ) ? null : array(
+					'kind'  => (string) $refs[0]['kind'],
+					'ref'   => (string) $refs[0]['ref'],
+					'files' => (int) ( $says['objects'] ?? 0 ),
+					'bytes' => intdiv( 3 * (int) ( $says['unpacked'] ?? 0 ), 4 ),
+				),
 			);
 			$args             = array(
 				'package_id'  => $package['package_id'],
@@ -2243,10 +2266,28 @@ final class AB_MCP_Sync_Pickup {
 				'fetch'       => $package['fetch'],
 			);
 		} else {
-			$args = array(
+			$args = $state['current']['begin'] ?? array(
 				'package_id' => $state['current']['package_id'],
 				'fetch'      => $state['current']['fetch'],
 			);
+			unset( $state['current']['begin'] );
+		}
+		$unit  = $state['current']['unit'] ?? null;
+		$limit = is_array( $unit ) ? AB_MCP_Sync_Packers::short_of( 'code', $unit['files'], $unit['bytes'] ) : null;
+		if ( null !== $limit && ! $first ) {
+			$state['current']['begin'] = $args;
+			return false;
+		}
+		if ( null !== $limit ) {
+			$state['short'][] = array(
+				'kind'  => $unit['kind'],
+				'ref'   => $unit['ref'],
+				'limit' => $limit,
+			);
+			$state['units']   = array_values( array_filter( $state['current']['rest'], static fn( array $one ): bool => $unit['kind'] !== $one['kind'] || $unit['ref'] !== (string) $one['ref'] ) );
+			$state['current'] = null;
+			$state['stage']   = array() === $state['units'] ? 'done' : 'units';
+			return null;
 		}
 		$taken = self::imported( $state, $args, $fetcher );
 		if ( true !== $taken ) {

@@ -58,6 +58,11 @@ class CodePackerSpy {
 		return self::told( 'unpacked', func_get_args(), array() );
 	}
 
+	/** Beside the contract: the memory reaches for every package. */
+	public static function short_of( $files, $bytes ) {
+		return self::told( 'short_of', func_get_args(), null );
+	}
+
 	public static function taken( $gid, array $manifest, array $have ) {
 		return self::told(
 			'taken',
