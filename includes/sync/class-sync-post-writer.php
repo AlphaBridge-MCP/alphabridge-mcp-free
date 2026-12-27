@@ -3500,14 +3500,14 @@ class AB_MCP_Sync_Post_Writer {
 			static fn() => self::current( (int) $live_id ),
 			static fn( $again ) => is_array( $again ) && hash_equals( $written, self::row_hash( $again['row'] ) ),
 			static function () use ( $live_id, $postarr ) {
-				$save = static fn() => self::keeping_revisions(
+				return self::keeping_revisions(
 					(int) $live_id,
-					static function () use ( $postarr ) {
-						return wp_update_post( wp_slash( $postarr ), true );
+					static function () use ( $live_id, $postarr ) {
+						$save = static fn() => wp_update_post( wp_slash( $postarr ), true );
+						// Into the trash again, from where a step brought it back.
+						return 'trash' === $postarr['post_status'] ? self::with_slug( $live_id, $postarr['post_name'], $save ) : $save();
 					}
 				);
-				// Into the trash again, from where a step brought it back.
-				return 'trash' === $postarr['post_status'] ? self::with_slug( $live_id, $postarr['post_name'], $save ) : $save();
 			},
 			__( 'The row changed as it was put back (a hook of this site), so it is left as it is.', 'alphabridge-mcp' )
 		);

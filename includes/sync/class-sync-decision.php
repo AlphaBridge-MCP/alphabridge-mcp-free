@@ -308,7 +308,7 @@ final class AB_MCP_Sync_Decision {
 	 * @return array entries (numbered), counts, blocked, pairs.
 	 */
 	public static function report( array $staging, array $live, array $pairs, callable $complete, array $b9 = array(), $guarded = array(), $apart = null, $here = null ) {
-		$ctx   = self::context( $complete, $b9, $pairs ) + array( 'here' => $here );
+		$ctx   = self::context( $complete, $b9, $pairs );
 		$by    = array(
 			's' => self::index( $staging ),
 			'l' => self::index( $live ),
@@ -318,6 +318,7 @@ final class AB_MCP_Sync_Decision {
 			's' => array(),
 			'l' => array(),
 		);
+		$ctx['here']   = $here;
 		$ctx['unread'] = self::unread_rows( $staging, $live );
 		if ( array() !== array_filter( AB_MCP_Sync_Out::SITE, static fn( string $type ): bool => AB_MCP_Sync_Out::takes( 'post', $type ) ) ) {
 			require_once __DIR__ . '/class-sync-start.php';
@@ -1552,9 +1553,9 @@ final class AB_MCP_Sync_Decision {
 		$locks = self::locks_of( $item );
 		if ( isset( $item['back'] ) && array() !== $locks ) {
 			// Held for another reason: it stays deleted here, as without an entrance that brings it back.
-			$item['locks'][] = self::lock( '*:restore_deleted' );
-			$item['action']  = self::TABLE[9][3];
-			$locks           = self::locks_of( $item );
+			$item['locks']  = array_merge( $item['locks'] ?? array(), array( self::lock( '*:restore_deleted' ) ) );
+			$item['action'] = self::TABLE[9][3];
+			$locks          = self::locks_of( $item );
 			unset( $item['back'], $item['single'] );
 		}
 		$action = $item['action'];

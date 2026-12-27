@@ -4568,9 +4568,9 @@ final class AB_MCP_Sync_Engine {
 			// Codex round 1 of branch 11, as C1): a pair that did not become a
 			// rest stays active, and a later run could make the object again.
 			$kept = true;
-			if ( null !== $pair_id ) {
+			if ( null !== $pair_id && ( ! isset( $object['back'] ) || self::pair_names( AB_MCP_Sync_Pairs::get( $pair_id ), $live_id ) ) ) {
 				$pair = AB_MCP_Sync_Pairs::get( $pair_id );
-				$kept = is_array( $pair ) && 'residual' !== $pair['state'] && ( ! isset( $object['back'] ) || (string) $live_id === $pair['live_ref'] ) ? AB_MCP_Sync_Pairs::set_state( $pair_id, 'residual', AB_MCP_Sync_Pairs::snapshot_hash( AB_MCP_Sync_Pairs::snapshot( $pair_id ) ) ) : $pair;
+				$kept = is_array( $pair ) && 'residual' !== $pair['state'] ? AB_MCP_Sync_Pairs::set_state( $pair_id, 'residual', AB_MCP_Sync_Pairs::snapshot_hash( AB_MCP_Sync_Pairs::snapshot( $pair_id ) ) ) : $pair;
 			}
 			if ( is_wp_error( $kept ) ) {
 				$state  = 'unclear';
@@ -5191,6 +5191,19 @@ final class AB_MCP_Sync_Engine {
 	}
 
 	/**
+	 * Whether a pair names an object of this site: of a deleted one made anew only
+	 * once the step moved it on (pair_for_new()). Yes also where it does not read,
+	 * so that whoever writes it next says so.
+	 *
+	 * @param array|WP_Error|null $pair    AB_MCP_Sync_Pairs::get().
+	 * @param int|string          $live_id The object.
+	 * @return bool
+	 */
+	private static function pair_names( $pair, $live_id ) {
+		return is_array( $pair ) ? (string) $live_id === (string) $pair['live_ref'] : null !== $pair;
+	}
+
+	/**
 	 * The pair of a new object the way back took out (revert_new()): discarded;
 	 * of one the step made in the place of a deleted one, that of before the run
 	 * again. Where the step ended before it moved it on, it is still that.
@@ -5206,7 +5219,7 @@ final class AB_MCP_Sync_Engine {
 		}
 		$pair = AB_MCP_Sync_Pairs::get( (int) $pair_id );
 		$now  = is_array( $pair ) ? AB_MCP_Sync_Pairs::snapshot( (int) $pair_id ) : $pair;
-		if ( null === $now || ( is_string( $now ) && (string) $live_id !== (string) $pair['live_ref'] ) ) {
+		if ( null === $now || ! self::pair_names( $pair, $live_id ) ) {
 			return true;
 		}
 		$back = is_string( $now ) ? AB_MCP_Sync_Pairs::gone_again( (int) $pair_id, (string) $took['record']['pair_before'], AB_MCP_Sync_Pairs::snapshot_hash( $now ), array( 'run_id' => (int) $took['run'], 'seq' => (int) $took['record']['seq'] ) ) : $now;

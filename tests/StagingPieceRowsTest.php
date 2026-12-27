@@ -596,6 +596,19 @@ final class StagingPieceRowsTest extends TestCase {
 	/* ---------------------------------------------------------------- B-8 */
 
 	/**
+	 * L1-5c, C5. Prüft: the row of a page that was deleted on this site and comes
+	 * back says so above its button, by its name, and does not call it new.
+	 * Sonst: one click on a row brings back what someone deleted, without a word.
+	 */
+	public function testTheRowOfWhatWasDeletedHereSaysThatItComesBack(): void {
+		$back = array( 'kind' => 'post', 'subtype' => 'page', 'live' => '0', 'ref' => '34', 'name' => 'preise' );
+		$row  = static fn( array $over ): string => self::row( AB_MCP_Transfer_View::html( self::view( self::entrance( array( self::piece( 4, $over + array( 'action' => 'create', 'form' => str_repeat( 'f', 64 ) ) ) ) ) ) ), 4 );
+		self::assertStringContainsString( '1 thing that was deleted on the live site comes back, because you changed it on the copy: page “preise”.', $row( array( 'back' => $back ) ) );
+		self::assertStringNotContainsString( '· new', $row( array( 'back' => $back ) ) );
+		self::assertStringContainsString( '· new', $row( array() ) );
+	}
+
+	/**
 	 * B-8. Prüft: the plan of a page whose featured image came without its
 	 * file writes the page without the image and leaves the place out (case
 	 * file): the row of the page is there with its form, the image is not
