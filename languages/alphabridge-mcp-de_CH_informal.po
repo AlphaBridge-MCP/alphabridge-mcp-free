@@ -12988,6 +12988,18 @@ msgstr "Angehalten nach %1$d von %2$d Änderungen. %3$s Zum Weitermachen klicke 
 msgid "Stopped after %1$d of %2$d changes. %3$s To go on, click Put this state live."
 msgstr "Angehalten nach %1$d von %2$d Änderungen. %3$s Zum Weitermachen klicke auf «Diesen Stand live stellen»."
 
+#, php-format
+msgid "Stopped after %1$d of %2$d changes, in the middle of this one: %3$s. Open your live site and look at it. If it works, click Put this state live to go on. If it does not, click Undo."
+msgstr "Angehalten nach %1$d von %2$d Änderungen, mitten in dieser: %3$s. Öffne deine Live-Website und sieh sie dir an. Funktioniert sie, klick auf «Diesen Stand live stellen», um weiterzumachen. Funktioniert sie nicht, klick auf «Rückgängig»."
+
+#, php-format
+msgid "Stopped after %1$d of %2$d changes. Open your live site and look at it. If it works, click Put this state live to go on. If it does not, click Undo."
+msgstr "Angehalten nach %1$d von %2$d Änderungen. Öffne deine Live-Website und sieh sie dir an. Funktioniert sie, klick auf «Diesen Stand live stellen», um weiterzumachen. Funktioniert sie nicht, klick auf «Rückgängig»."
+
+#, php-format
+msgid "This is only half on your live site: %s. Click Undo; that brings back what was there before. Then click Put this state live again. If it stops here a second time, install or update it on the live site yourself."
+msgstr "Das ist erst halb auf deiner Live-Website: %s. Klick auf «Rückgängig»; das bringt zurück, was vorher dort war. Klick danach nochmals auf «Diesen Stand live stellen». Hält es hier ein zweites Mal an, installiere oder aktualisiere es auf der Live-Website selbst."
+
 msgid "Paused. To go on, click Put this state live."
 msgstr "Angehalten. Zum Weitermachen klicke auf «Diesen Stand live stellen»."
 

@@ -12988,6 +12988,18 @@ msgstr "Fermato dopo %1$d di %2$d modifiche. %3$s Per continuare, fai clic su Me
 msgid "Stopped after %1$d of %2$d changes. %3$s To go on, click Put this state live."
 msgstr "Fermato dopo %1$d di %2$d modifiche. %3$s Per continuare, fai clic su Metti online questo stato."
 
+#, php-format
+msgid "Stopped after %1$d of %2$d changes, in the middle of this one: %3$s. Open your live site and look at it. If it works, click Put this state live to go on. If it does not, click Undo."
+msgstr "Fermato dopo %1$d di %2$d modifiche, nel mezzo di questa: %3$s. Apri il tuo sito di produzione e guardalo. Se funziona, fai clic su Metti online questo stato per continuare. Se non funziona, fai clic su Ripristina."
+
+#, php-format
+msgid "Stopped after %1$d of %2$d changes. Open your live site and look at it. If it works, click Put this state live to go on. If it does not, click Undo."
+msgstr "Fermato dopo %1$d di %2$d modifiche. Apri il tuo sito di produzione e guardalo. Se funziona, fai clic su Metti online questo stato per continuare. Se non funziona, fai clic su Ripristina."
+
+#, php-format
+msgid "This is only half on your live site: %s. Click Undo; that brings back what was there before. Then click Put this state live again. If it stops here a second time, install or update it on the live site yourself."
+msgstr "Questo è solo a metà sul tuo sito di produzione: %s. Fai clic su Ripristina: riporta ciò che c’era prima. Poi fai di nuovo clic su Metti online questo stato. Se si ferma qui una seconda volta, installalo o aggiornalo tu stesso sul sito di produzione."
+
 msgid "Paused. To go on, click Put this state live."
 msgstr "In pausa. Per continuare, fai clic su Metti online questo stato."
 

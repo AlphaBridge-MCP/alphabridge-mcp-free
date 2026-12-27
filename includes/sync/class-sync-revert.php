@@ -1066,6 +1066,8 @@ final class AB_MCP_Sync_Revert {
 		if ( null !== $code ) {
 			return $code;
 		}
+		$state   = $step['state'];
+		$step    = AB_MCP_Sync_Engine::as_left( $step );
 		$journal = is_array( $step['parts'] ) && isset( $step['parts']['object'] ) ? $step['parts'] : null;
 		// Only a step with a journal and a backup wrote anything (decision
 		// 17: no mutation without a backup); a step that failed before its
@@ -1098,7 +1100,7 @@ final class AB_MCP_Sync_Revert {
 			'object' => $object,
 			'shown'  => array(
 				'seq'      => (int) $step['seq'],
-				'state'    => $step['state'],
+				'state'    => $state,
 				'kind'     => $object['kind'],
 				'op'       => $object['op'],
 				'live_ref' => AB_MCP_Sync_Engine::is_ref( $live_id ) ? (string) $live_id : null,

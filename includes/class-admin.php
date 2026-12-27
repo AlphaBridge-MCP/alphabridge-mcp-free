@@ -2311,7 +2311,7 @@ class AB_MCP_Admin {
 	 * it goes on, «Yes, put live» and «Cancel» of its question, through
 	 * AB_MCP_Put_Live::step(): only with manage_options, as a POST, with
 	 * the nonce of the form (bound to the print of the question for «Yes»
-	 * and «Cancel»). Back to the card, which shows where the click stands
+	 * and «Cancel», and to that of an interruption the card names). Back to the card, which shows where the click stands
 	 * and the answer of the step; where it stopped and the copy is not
 	 * connected any more, to the top of the page, where the card that leads
 	 * back to the copy stands (copy_lost_html()). An «Undo» needs no copy
@@ -2325,7 +2325,7 @@ class AB_MCP_Admin {
 		check_admin_referer( 'ab_mcp_put_live' . ( '' === $state ? '' : '_' . $state ) );
 		$do = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : '';
 		AB_MCP_Transfer::load();
-		$said = AB_MCP_Put_Live::step( in_array( $do, array( 'go', 'cancel' ), true ) && '' !== $state ? $do : '', $state, true );
+		$said = AB_MCP_Put_Live::step( in_array( $do, array( 'go', 'cancel', 'checked' ), true ) && '' !== $state ? $do : '', $state, true );
 		AB_MCP_Transfer::keep_outcome( $said );
 		$lost = '' !== AB_MCP_Sync_Pickup::lost();
 		if ( $lost && ! is_wp_error( $said ) ) {
@@ -2341,7 +2341,8 @@ class AB_MCP_Admin {
 	 * «Undo» of the newest click of «Put this state live» of the person (P,
 	 * D), and each step the page sends while it goes on, through
 	 * AB_MCP_Put_Live::undo(): only with manage_options, as a POST, with the
-	 * nonce of its form bound to the print of the click; no question first.
+	 * nonce of its form bound to the print of the click, and to that of an
+	 * interruption the card names beside it; no question first.
 	 * Back to the card, whose line shows where the Undo stands.
 	 */
 	public function handle_put_live_undo() {
@@ -2349,9 +2350,11 @@ class AB_MCP_Admin {
 		$this->transfer_post_only();
 		$state = isset( $_POST['state'] ) ? sanitize_key( wp_unslash( $_POST['state'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the nonce is bound to it and checked right below.
 		$state = 1 === preg_match( '/^[0-9a-f]{64}\z/', $state ) ? $state : '';
-		check_admin_referer( 'ab_mcp_put_live_undo_' . $state );
+		$ended = isset( $_POST['ended'] ) ? sanitize_key( wp_unslash( $_POST['ended'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- as state.
+		$ended = 1 === preg_match( '/^[0-9a-f]{64}\z/', $ended ) ? $ended : '';
+		check_admin_referer( 'ab_mcp_put_live_undo_' . $state . ( '' === $ended ? '' : '_' . $ended ) );
 		AB_MCP_Transfer::load();
-		AB_MCP_Transfer::keep_outcome( AB_MCP_Put_Live::undo( $state, true ) );
+		AB_MCP_Transfer::keep_outcome( AB_MCP_Put_Live::undo( $state, true, $ended ) );
 		wp_safe_redirect( add_query_arg( array( 'ab_notice' => 'put_live' ), AB_MCP_Guidance::settings_url( '', 'staging' ) ) . '#ab-ready-title' );
 		exit;
 	}
@@ -2744,7 +2747,7 @@ class AB_MCP_Admin {
 			)
 		);
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
-		echo AB_MCP_Transfer_View::interrupted_line( $transfer['open'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside interrupted_line().
+		echo AB_MCP_Transfer_View::interrupted_line( $transfer['open'], $transfer['put'] ?? null ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside interrupted_line().
 		echo '<div class="ab-main">';
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only notice key; no state is changed.
 		$notice = isset( $_GET['ab_notice'] ) ? sanitize_key( wp_unslash( $_GET['ab_notice'] ) ) : '';

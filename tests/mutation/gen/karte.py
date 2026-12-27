@@ -215,11 +215,11 @@ e('abort-type', 'abort(): a run of the way back is not aborted', TR,
 e('abort-engine', 'abort(): through the abort of the tool', TR,
   "\t\t$closed = AB_MCP_Sync_Engine::abort( $run );", "\t\t$closed = $run;", 'it', IT_ABORT)
 e('checked-confirmed', 'close_checked(): only behind the nonce', TR,
-  "\t\t$closed = AB_MCP_Sync_Run::close_checked( (int) $run_id, get_current_user_id(), $confirmed, (string) $print );",
-  "\t\t$closed = AB_MCP_Sync_Run::close_checked( (int) $run_id, get_current_user_id(), true, (string) $print );", 'it', IT_ABORT)
+  "\t\t$closed = AB_MCP_Sync_Run::close_checked( (int) $run_id, get_current_user_id(), $confirmed, (string) $print, (string) $click );",
+  "\t\t$closed = AB_MCP_Sync_Run::close_checked( (int) $run_id, get_current_user_id(), true, (string) $print, (string) $click );", 'it', IT_ABORT)
 e('checked-print', 'close_checked(): on the interruption the page showed (Codex round 1, A)', TR,
-  "\t\t$closed = AB_MCP_Sync_Run::close_checked( (int) $run_id, get_current_user_id(), $confirmed, (string) $print );",
-  "\t\t$closed = AB_MCP_Sync_Run::close_checked( (int) $run_id, get_current_user_id(), $confirmed );", 'it', IT_PRINT)
+  "\t\t$closed = AB_MCP_Sync_Run::close_checked( (int) $run_id, get_current_user_id(), $confirmed, (string) $print, (string) $click );",
+  "\t\t$closed = AB_MCP_Sync_Run::close_checked( (int) $run_id, get_current_user_id(), $confirmed, null, (string) $click );", 'it', IT_PRINT)
 e('form-checked-print', 'the form «Close as checked» carries the print of the interruption', VW,
   "<input type=\"hidden\" name=\"state\" value=\"' . esc_attr( (string) $print ) . '\">", "", 'u', U_INT)
 e('go-on-closed', 'go_on(): action=next until the run of the way back is closed', TR,
