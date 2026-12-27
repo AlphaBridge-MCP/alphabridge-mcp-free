@@ -206,8 +206,9 @@ final class SyncUnitBaseGuardTest extends TestCase {
 		// Writers: create (an object), set_unit_base (Z44), rebase (Z38),
 		// realign (an object), set_state, change_canon (an object), restore
 		// (a pair to its own snapshot), discard, discard_row, transaction.
+		// renews() only says which kinds renumber() is for: no unit, and it writes nothing.
 		self::assertSame(
-			array( 'by_copy', 'canon_outcome', 'change_canon', 'create', 'decode', 'discard', 'discard_row', 'encode_json', 'find_live', 'find_staging', 'forget', 'get', 'is_unit', 'listed', 'page', 'page_source', 'page_source_shown', 'part_bases', 'realign', 'rebase', 'renumber', 'responsible', 'restore', 'set_state', 'set_unit_base', 'shown_row', 'snapshot', 'snapshot_hash', 'transaction', 'transition_allowed', 'unit_part', 'valid_ref' ),
+			array( 'by_copy', 'canon_outcome', 'change_canon', 'create', 'decode', 'discard', 'discard_row', 'encode_json', 'find_live', 'find_staging', 'forget', 'get', 'is_unit', 'listed', 'page', 'page_source', 'page_source_shown', 'part_bases', 'realign', 'rebase', 'renews', 'renumber', 'responsible', 'restore', 'set_state', 'set_unit_base', 'shown_row', 'snapshot', 'snapshot_hash', 'transaction', 'transition_allowed', 'unit_part', 'valid_ref' ),
 			$public,
 			'A new public function of the pairs is reviewed against Z44 here first.'
 		);
