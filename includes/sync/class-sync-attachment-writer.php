@@ -948,7 +948,8 @@ final class AB_MCP_Sync_Attachment_Writer {
 	 * replaces (else refused, nothing written over: a run confirmed by a
 	 * version that did not replace, without its booking). Any other file
 	 * there (another plain file outside the list, a link, a folder) locks
-	 * (attachment:replace_file).
+	 * (attachment:replace_file); only of a plain file its path is a fact of the
+	 * lock, for the sentence that says so (AB_MCP_Transfer_Held::text()).
 	 *
 	 * @param string   $root     The resolved uploads.
 	 * @param array    $file     The file of the target list: path, sha256, size.
@@ -958,7 +959,8 @@ final class AB_MCP_Sync_Attachment_Writer {
 	 */
 	private static function state_here( $root, array $file, array $own, array $replaces ) {
 		$state = AB_MCP_Sync_Media::target_state( $root, $file['path'] );
-		if ( 'file' === $state ) {
+		$plain = 'file' === $state;
+		if ( $plain ) {
 			$sha = @hash_file( 'sha256', $root . '/' . $file['path'] ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a failed read is answered.
 			if ( ! is_string( $sha ) ) {
 				// Not read: whether it is another file is not known.
@@ -980,7 +982,7 @@ final class AB_MCP_Sync_Attachment_Writer {
 		}
 		if ( 'other' === $state ) {
 			/* translators: %s: the path of a file under the uploads. */
-			return AB_MCP_Sync_Post_Writer::locked( 'attachment:replace_file', sprintf( __( 'This site has another file at %s (or a link, or a folder), which is never written over.', 'alphabridge-mcp' ), $file['path'] ) );
+			return AB_MCP_Sync_Post_Writer::locked( 'attachment:replace_file', sprintf( __( 'This site has another file at %s (or a link, or a folder), which is never written over.', 'alphabridge-mcp' ), $file['path'] ), $plain ? array( 'file' => (string) $file['path'] ) : array() );
 		}
 		return $state;
 	}

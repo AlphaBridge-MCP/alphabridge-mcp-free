@@ -34,6 +34,7 @@ use AB_MCP_Transfer_View;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../includes/class-page-cache.php';
@@ -2040,6 +2041,8 @@ final class StagingPieceRowsTest extends TestCase {
 
 	private const ELSEWHERE = 'This file does not go live with the click, because a plugin on one of the two sites decides where uploads are kept. Upload it on the live site yourself, the same way as on the copy, and change the page it belongs to there as well.';
 
+	private const UPLOAD = 'This file does not go live with the click. Please upload it on the live site yourself and use it there where you need it.';
+
 	/** Why a piece stays (its lock and the facts of it), whether it is new, and the sentence of its row. */
 	public static function reasons(): array {
 		$field = static fn( string $space ): array => array( 'lock' => 'post:field_unmapped', 'facts' => array( 'field' => 'hero', 'space' => $space ) );
@@ -2093,6 +2096,26 @@ final class StagingPieceRowsTest extends TestCase {
 			$row = self::conflict_html( array( 'way' => 'refused', 'form' => null, 'refused' => $held, 'effect' => array( 'objects' => array( array( 'n' => 11, 'name' => 'About us' ) ) ) ) );
 			self::assertSame( 'About us Page' . $says, self::row( $row, 11 ) );
 		}
+	}
+
+	/**
+	 * Prüft: the row of an image a lock of its files holds. Where another file
+	 * lies at its place on the live site, the way with another file name; for
+	 * any other reason, also where that place is no plain file, to upload it on
+	 * the live site. A page that waits for such an image keeps the sentence of a
+	 * page.
+	 * Sonst: an image is called a page, or a file is named where none lies.
+	 */
+	#[TestWith( array( 'attachment', 'attachment:replace_file', array( 'file' => '2026/12/team.jpg' ), 'This file does not go live with the click, because the live site already has another file with the same name. Upload it on the copy again under another file name, use that one instead of this one and delete this one there, then click Put this state live again.' ) )]
+	#[TestWith( array( 'attachment', 'attachment:replace_file', array(), self::UPLOAD ) )]
+	#[TestWith( array( 'attachment', 'attachment:shared_path', array(), self::UPLOAD ) )]
+	#[TestWith( array( 'attachment', 'attachment:file_type', array(), self::UPLOAD ) )]
+	#[TestWith( array( 'attachment', 'attachment:uploads_by_code', array( 'cause' => 'filter:upload_dir' ), self::ELSEWHERE ) )]
+	#[TestWith( array( 'post', 'attachment:replace_file', array(), self::STAYS ) )]
+	public function testAnImageThatStaysIsCalledAFileWithItsWay( string $kind, string $lock, array $facts, string $says ): void {
+		$held  = array( 'code' => 'ab_mcp_sync_locked', 'text' => '', 'why' => array( 'lock' => $lock, 'facts' => $facts ), 'way' => null );
+		$piece = self::piece( 4, array( 'kind' => $kind, 'title' => 'Team', 'action' => 'create', 'refused' => $held ) );
+		self::assertStringEndsWith( 'new' . $says, self::row( AB_MCP_Transfer_View::html( self::view( self::entrance( array( $piece ) ) ) ), 4 ) );
 	}
 }
 
