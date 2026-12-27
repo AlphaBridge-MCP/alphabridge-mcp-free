@@ -5529,8 +5529,8 @@ final class AB_MCP_Sync_Engine {
 		$pair = is_array( $made ) && ! empty( $made['result']['pair_id'] ) ? AB_MCP_Sync_Pairs::get( (int) $made['result']['pair_id'] ) : null;
 		$own  = is_array( $pair ) && 'active' === $pair['state'] && (int) $pair['last_run'] === (int) $run['run_id'] && (string) $pair['live_ref'] === (string) ( $made['result']['live_ref'] ?? '' );
 		if ( 'attachment' !== $item['kind'] && ( ! $own || 'done' !== $made['state'] || ! isset( $made['parts']['object']['target'] ) ) ) {
-			/* translators: %d: number of the pair. */
-			return new WP_Error( 'ab_mcp_sync_run_invalid', sprintf( __( 'The pair %d changed since the plan; nothing was written. Make a new report and plan again.', 'alphabridge-mcp' ), (int) ( $made['result']['pair_id'] ?? 0 ) ) );
+			/* translators: 1: number of the pair, 2: entry number of the report. */
+			return new WP_Error( 'ab_mcp_sync_run_invalid', sprintf( __( 'The pair %1$d of entry %2$d is no longer there. Make a new report (wp_site_diff) and plan again.', 'alphabridge-mcp' ), (int) ( $made['result']['pair_id'] ?? 0 ), (int) $item['n'] ) );
 		}
 		if ( ! is_array( $made ) || 'done' !== $made['state'] || ! is_array( $made['result'] ) || empty( $made['result']['live_ref'] ) || empty( $made['result']['pair_id'] ) || ! is_array( $made['parts'] ) || ! isset( $made['parts']['object']['target'] ) ) {
 			/* translators: 1: reference of the attachment on the staging site, 2: step number. */
