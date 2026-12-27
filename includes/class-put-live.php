@@ -231,7 +231,9 @@ final class AB_MCP_Put_Live {
 	 * out of the live site (TRASH) and the entrance holds back, an item of a
 	 * menu that keeps its position for example: it is in no list of the click,
 	 * stays, and the list says why: held_menu of a menu item, held_link of a
-	 * category or tag, removed of every other.
+	 * category or tag, and of a page or post, which the entrance names only
+	 * where a menu that stays with its position links to it. One above such a
+	 * page it names with under instead (key => under); removed of every other.
 	 */
 	const KEEPS = 'keeps';
 
@@ -3215,10 +3217,11 @@ final class AB_MCP_Put_Live {
 		$put = is_array( $in ) ? (array) ( $in['unpaired']['put'] ?? array() ) : array();
 		// What goes into the trash is listed here alone, by the one place that says it (AB_MCP_Sync_Out::each()).
 		$trash = array_filter( array_intersect_key( (array) ( $put['trash'] ?? array() ), $put['names'] ?? array() ), static fn( $why ): bool => '' === $why );
-		$keeps = array_intersect_key( $trash, array_flip( array_filter( (array) ( $said[ self::KEEPS ] ?? array() ), 'is_string' ) ) );
+		$given = array_filter( (array) ( $said[ self::KEEPS ] ?? array() ), 'is_string' );
+		$keeps = array_intersect_key( $trash, array_flip( $given ) + $given );
 		foreach ( $keeps as $key => $why ) {
-			// To delete it there would take the item out of the menu that stays, also with the term it links to: no word of that.
-			$keeps[ $key ] = array( 'menu_item' => 'held_menu', 'term' => 'held_link' )[ $put['names'][ $key ]['kind'] ] ?? 'removed';
+			// To delete it there would take the item out of the menu that stays, also with the term or page it links to: no word of that.
+			$keeps[ $key ] = 'under' === ( $given[ $key ] ?? null ) ? 'under' : ( array( 'menu_item' => 'held_menu', 'term' => 'held_link', 'post' => 'held_link' )[ $put['names'][ $key ]['kind'] ] ?? 'removed' );
 		}
 		foreach ( array_keys( array_diff_key( $trash, $keeps ) ) as $key ) {
 			$one          = $put['names'][ $key ];
