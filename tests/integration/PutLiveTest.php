@@ -2909,6 +2909,33 @@ final class PutLiveTest extends TestCase {
 		self::assertSame( 3, self::runs(), 'The upper one, and the lower one twice.' );
 	}
 
+	/**
+	 * A long pause is no round either. Prüft, without Pro: of two new pages one
+	 * stays on the copy for its template, and the person leaves the page twice
+	 * for more than ten minutes, each time once the click found that. It then
+	 * goes on to its end: the other page is live, and the card says so.
+	 * Sonst: red at 4304bf43, «Stopped after 0 of 2 changes» after the second
+	 * pause, and neither page is live.
+	 */
+	public function testTwoLongPausesAreNoRoundsOfAClick(): void {
+		$b = self::new_pages( 2 );
+		self::lock_on_b( (int) $b['neu1'] );
+		$said  = array( self::put( 'go', (string) self::asked()['print'] ) );
+		$click = self::click_now();
+		for ( $pauses = 0, $i = 0; $i < 60 && 'take' === $click['phase'] && empty( $click['stop'] ); $i++ ) {
+			if ( $pauses < 2 && array() !== $click['refused'] && ! is_array( AB_MCP_Sync_Run::open_run() ) ) {
+				self::keep_click( array( 'moved' => time() - AB_MCP_Transfer_All::FRESH - 60 ) );
+				++$pauses;
+			}
+			$said[] = self::put();
+			$click  = self::click_now();
+		}
+		self::assertSame( array( 2, 'done', false ), array( $pauses, $click['phase'], (bool) $click['stop'] ), self::card() );
+		self::assertSame( array( 'neu2' ), self::published() );
+		self::assertSame( 'Live. Your visitors see it now.', end( $said ) );
+		self::assertStringNotContainsString( 'Stopped after', self::card() );
+	}
+
 	/** A file of the uploads of B past what a package carries. */
 	private static function grow_on_b( string $name ): void {
 		$file = fopen( self::uploads_root( 'b' ) . '/2026/10/' . $name, 'r+' );

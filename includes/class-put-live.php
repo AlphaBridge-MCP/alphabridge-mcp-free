@@ -1418,9 +1418,8 @@ final class AB_MCP_Put_Live {
 		}
 		if ( is_array( $round ) && null === $chain && empty( $e['fetch'] ) ) {
 			// Its round stood, its chain never began (a request that ended
-			// between, B4 after Codex): the round counts no more, and the
-			// click goes on with a fresh fetching.
-			array_pop( $e['rounds'] );
+			// between, B4 after Codex): the click goes on with a fresh
+			// fetching, and the round counts no more.
 			$fresh = true;
 		}
 		if ( ! $fresh && empty( $e['fetch'] ) && is_array( $chain ) && $chain['open'] ) {
@@ -1442,8 +1441,9 @@ final class AB_MCP_Put_Live {
 			self::save( $entries );
 			return '';
 		}
-		if ( $fresh && true === self::clear( $e ) ) {
-			// Its round took nothing: it counts no more (A4), as one whose chain never began.
+		if ( $fresh ) {
+			// The round a pause or a stop broke off, or whose chain never began, is no round for the guard (A4).
+			self::clear( $e );
 			array_pop( $e['rounds'] );
 		}
 		if ( empty( $e['fetch'] ) ) {
