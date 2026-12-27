@@ -1683,6 +1683,16 @@ final class AB_MCP_Transfer_View {
 	}
 
 	/**
+	 * Of a menu deleted on the copy whose place here another one takes with the
+	 * click: to delete it only once that one is live, as visitors see it until then.
+	 *
+	 * @return string Plain text.
+	 */
+	private static function menu_next_text() {
+		return __( 'Stays on the live site. With this click, a menu from the copy takes its place there. Once that menu is live, delete this one there if you no longer need it.', 'alphabridge-mcp' );
+	}
+
+	/**
 	 * Of a menu whose name another menu of this site has: WordPress takes no
 	 * second one of that name, so the way is another name on the copy, not the
 	 * same change here.
@@ -2269,8 +2279,10 @@ final class AB_MCP_Transfer_View {
 				}
 				return __( 'This was deleted on the live site, so the click does not bring it back. If you want it there again, restore it from the trash on the live site or create it there anew.', 'alphabridge-mcp' );
 			case 'removed':
-				if ( 'menu:place' === ( $one['held']['lock'] ?? null ) ) {
-					return 'menu' === $one['kind'] ? self::menu_place_text() : self::out_text( 'held_menu' );
+				$lock = $one['held']['lock'] ?? null;
+				if ( 'menu:place' === $lock || 'menu:next' === $lock ) {
+					$text = 'menu:next' === $lock ? self::menu_next_text() : self::menu_place_text();
+					return 'menu' === $one['kind'] ? $text : self::out_text( 'held_menu' );
 				}
 				return self::removed_text();
 			case 'out':
