@@ -337,6 +337,7 @@ final class SyncReportTest extends TestCase {
 		};
 		$says   = static function ( ?string $row, array $live = array(), array $over = array( 'base_origin' => 'push' ), array $line = array() ): array {
 			$entry = self::of( AB_MCP_Sync_Decision::report( array( self::page( '34', 'about', 's1', $line ) ), $live, array( self::pair( 7, 'post', '12', '34', 'active', $over ) ), static fn(): bool => true, array(), array(), null, static fn(): ?string => $row ), 'post', '34' );
+			self::assertSame( isset( $entry['back'] ), AB_MCP_Sync_Decision::TO_BACK === $entry['words'], 'It says so only where it is so.' );
 			return array( $entry['action'], $entry['back'] ?? null, self::keys( $entry ) );
 		};
 		$trash  = array( self::page( '12', 'about__trashed', 'l1', array( 'post_status' => 'trash' ) ) );

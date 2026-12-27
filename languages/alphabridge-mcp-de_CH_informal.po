@@ -9598,6 +9598,9 @@ msgstr "Auf dieser Website gelöscht, auf Staging unverändert: nichts zu tun, d
 msgid "Deleted on this site, changed on staging: a conflict, deleted here by default; bringing it back from staging follows with Z8d."
 msgstr "Auf dieser Website gelöscht, auf Staging geändert: ein Konflikt, hier standardmässig gelöscht; das Zurückholen von Staging folgt mit Z8d."
 
+msgid "Deleted on this site, changed on staging: deleted here by default. Put this state live brings it back and names it in its question; wp_site_push brings it back only with its number in select."
+msgstr "Auf dieser Website gelöscht, auf der Kopie geändert: bleibt hier ohne Weiteres gelöscht. «Diesen Stand live stellen» bringt es zurück und nennt es in der Rückfrage; wp_site_push bringt es nur zurück, wenn seine Nummer in select steht."
+
 msgid "Deleted on both sides, removed on both (neither is in the trash): nothing to do; wp_site_pairs action=discard ends the pair."
 msgstr "Auf beiden Seiten gelöscht, auf beiden entfernt (keines liegt im Papierkorb): nichts zu tun; wp_site_pairs action=discard beendet das Paar."
 

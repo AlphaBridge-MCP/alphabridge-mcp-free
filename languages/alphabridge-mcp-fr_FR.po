@@ -9598,6 +9598,9 @@ msgstr "Supprimé sur ce site, inchangé sur le staging : rien à faire, la sup
 msgid "Deleted on this site, changed on staging: a conflict, deleted here by default; bringing it back from staging follows with Z8d."
 msgstr "Supprimé sur ce site, modifié sur le staging : un conflit, supprimé ici par défaut ; le rétablissement depuis le staging suivra avec Z8d."
 
+msgid "Deleted on this site, changed on staging: deleted here by default. Put this state live brings it back and names it in its question; wp_site_push brings it back only with its number in select."
+msgstr "Supprimé sur ce site, modifié sur le staging : supprimé ici par défaut. Mettre cet état en ligne le rétablit et le nomme dans sa question ; wp_site_push ne le rétablit qu’avec son numéro dans select."
+
 msgid "Deleted on both sides, removed on both (neither is in the trash): nothing to do; wp_site_pairs action=discard ends the pair."
 msgstr "Supprimé des deux côtés, retiré des deux (aucun n’est dans la corbeille) : rien à faire ; wp_site_pairs action=discard met fin à la paire."
 

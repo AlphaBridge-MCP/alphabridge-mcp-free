@@ -2480,6 +2480,11 @@ final class AB_MCP_Transfer_View {
 		if ( $count['goes'] > 0 ) {
 			/* translators: %d: how many. */
 			$goes[] = sprintf( _n( '%d change from the copy can go live.', '%d changes from the copy can go live.', $count['goes'], 'alphabridge-mcp' ), $count['goes'] );
+			// What was deleted here comes back only by name, as in the question of «Put this state live».
+			$back = array_filter( (array) ( $in['unpaired']['put']['names'] ?? array() ), static fn( array $one ): bool => ! empty( $one['back'] ) );
+			if ( array() !== $back ) {
+				$goes[] = self::back_text( self::all_words( $back ) );
+			}
 		}
 		if ( $count['public'] > 0 ) {
 			$goes[] = sprintf(

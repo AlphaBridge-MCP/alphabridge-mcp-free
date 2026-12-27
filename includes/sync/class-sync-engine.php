@@ -1107,7 +1107,7 @@ final class AB_MCP_Sync_Engine {
 			$pair = AB_MCP_Sync_Pairs::find_staging( (string) $item['source_id'], (string) $item['kind'], (string) $item['staging_ref'] );
 			if ( is_array( $pair ) ? ! self::pair_waits( $item, $pair ) : isset( $item['back_pair'] ) ) {
 				/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on the staging site, 3: number of the pair. */
-				return self::finding( $item, sprintf( __( 'The %1$s %2$s of the staging site has a pair here since the plan (pair %3$d), so it is not created anew.', 'alphabridge-mcp' ), $item['kind'], $item['staging_ref'], (int) ( $pair['id'] ?? $item['back_pair'] ) ) );
+				return self::finding( $item, sprintf( __( 'The %1$s %2$s of the staging site has a pair here since the plan (pair %3$d), so it is not created anew.', 'alphabridge-mcp' ), $item['kind'], $item['staging_ref'], (int) ( is_array( $pair ) ? $pair['id'] : $item['back_pair'] ) ) );
 			}
 		}
 		// The targets a step of one piece names by a pair, as the plan bound
@@ -4544,7 +4544,8 @@ final class AB_MCP_Sync_Engine {
 			// only once it is (Codex on F6/F7, 14).
 			$gone   = self::pair_out( $pair_id, $took, $live_id );
 			$result = array(
-				'message'  => self::new_said( $object, $live_id, $out, ! is_wp_error( $gone ) ),
+				// Of one made in the place of a deleted one its pair is not discarded: it is that of before.
+				'message'  => self::new_said( $object, $live_id, $out, ! is_wp_error( $gone ) && ! isset( $object['back'] ) ),
 				'live_ref' => (string) $live_id,
 				'backup'   => $out['backup'],
 				'parts'    => array(),

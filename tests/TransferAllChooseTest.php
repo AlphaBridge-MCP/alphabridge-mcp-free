@@ -424,6 +424,11 @@ final class TransferAllChooseTest extends TestCase {
 		) as $said ) {
 			self::assertStringContainsString( $said, $block );
 		}
+		// What was deleted here comes back only by name, above this button as well.
+		$back = '1 thing that was deleted on the live site comes back, because you changed it on the copy: page “preise”.';
+		self::assertStringNotContainsString( 'comes back', $block );
+		$in['unpaired']['put']['names']['post|34'] = array( 'kind' => 'post', 'subtype' => 'page', 'live' => '0', 'ref' => '34', 'name' => 'preise', 'back' => true );
+		self::assertStringContainsString( $back, self::text( self::block( AB_MCP_Transfer_View::html( self::view( $in ) ) ) ) );
 		self::assertStringNotContainsString( 'both dates', $block );
 		// Those changed on both sites are not in that number: with them it can be more.
 		$in['all']['counts']['both'] = 1;

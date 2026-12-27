@@ -901,6 +901,8 @@ final class AB_MCP_Sync_Pairs {
 		if ( ! self::step_before( (int) $id, (string) $raw['source_id'], (string) $before, $step ) ) {
 			return self::transition_refused( $raw['state'], 'restore' );
 		}
+		// Where the copy made its side anew since (renumber()), it keeps that number.
+		$set['staging_ref'] = $raw['staging_ref'];
 		return self::swap( $raw, $set );
 	}
 
