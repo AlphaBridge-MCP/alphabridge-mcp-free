@@ -468,9 +468,6 @@ final class AB_MCP_Sync_Pairs {
 	 */
 	const OPEN = '8b62ecefee28a9d447f0a36d3877eaa5e45119bc7101910bbadc89172f9818ca';
 
-	/** The kinds whose pair may name an object made anew on the staging site under the name of the one deleted there (renumber()). */
-	const RENEWS = array( 'menu' );
-
 	/** The columns a snapshot holds: all but id and updated. */
 	const SNAPSHOT_COLUMNS = array( 'base_extra', 'base_live', 'base_origin', 'base_staging', 'base_time', 'canon', 'kind', 'last_run', 'live_ref', 'override', 'source_id', 'staging_ref', 'state' );
 
@@ -494,6 +491,9 @@ final class AB_MCP_Sync_Pairs {
 		'upload'       => array( 'files' ),
 		'theme_choice' => array( 'activation' ),
 	);
+
+	/** The kinds whose pair may name an object made anew on the staging site under the name of the one deleted there (renumber()). */
+	const RENEWS = array( 'menu' );
 
 	/* ------------------------------------------------------------ read */
 

@@ -207,7 +207,7 @@ final class SyncUnitBaseGuardTest extends TestCase {
 		// realign (an object), set_state, change_canon (an object), restore
 		// (a pair to its own snapshot), discard, discard_row, transaction.
 		self::assertSame(
-			array( 'by_copy', 'canon_outcome', 'change_canon', 'create', 'decode', 'discard', 'discard_row', 'encode_json', 'find_live', 'find_staging', 'forget', 'get', 'is_unit', 'listed', 'page', 'page_source', 'page_source_shown', 'part_bases', 'realign', 'rebase', 'responsible', 'restore', 'set_state', 'set_unit_base', 'shown_row', 'snapshot', 'snapshot_hash', 'transaction', 'transition_allowed', 'unit_part', 'valid_ref' ),
+			array( 'by_copy', 'canon_outcome', 'change_canon', 'create', 'decode', 'discard', 'discard_row', 'encode_json', 'find_live', 'find_staging', 'forget', 'get', 'is_unit', 'listed', 'page', 'page_source', 'page_source_shown', 'part_bases', 'realign', 'rebase', 'renumber', 'responsible', 'restore', 'set_state', 'set_unit_base', 'shown_row', 'snapshot', 'snapshot_hash', 'transaction', 'transition_allowed', 'unit_part', 'valid_ref' ),
 			$public,
 			'A new public function of the pairs is reviewed against Z44 here first.'
 		);

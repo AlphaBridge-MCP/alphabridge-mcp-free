@@ -3003,14 +3003,14 @@ final class SyncRunTest extends TestCase {
 			2 => array( 'kind' => 'post', 'subtype' => 'page', 'op' => 'create', 'staging_ref' => '20', 'action' => 'create', 'refs' => array() ),
 			1 => array( 'kind' => 'post', 'subtype' => 'page', 'op' => 'update', 'staging_ref' => '10', 'action' => 'take_over', 'refs' => array( array( 'post', '20' ), array( 'term', '5' ) ) ),
 		);
-		$out   = $m->invoke( null, $items );
+		$out   = $m->invoke( null, $items, '' );
 		self::assertSame( array( 2, 1, 3 ), array_keys( $out['items'] ), 'The target created first, then the smallest entry that is ready; a reference to a term or a pair is no edge.' );
 		self::assertSame( array( 2 ), $out['items'][3]['depends_on'] );
 		self::assertSame( array( 2 ), $out['items'][1]['depends_on'] );
 		self::assertSame( array(), $out['locked'] );
 		// A cycle: locked as mutual references, and what depends on a member with it.
 		$items[2]['refs'] = array( array( 'post', '30' ) );
-		$out              = $m->invoke( null, $items );
+		$out              = $m->invoke( null, $items, '' );
 		self::assertSame( array(), $out['items'], 'The update refers to a locked member, so it is held back as well (decision 16).' );
 		self::assertCount( 3, $out['locked'] );
 		self::assertSame( array( 2, 3 ), array_slice( array_column( $out['locked'], 'n' ), 0, 2 ) );
@@ -3018,7 +3018,7 @@ final class SyncRunTest extends TestCase {
 		self::assertStringContainsString( 'refers to entry', $out['locked'][2]['reason'] );
 		// An object referring to itself is a cycle too.
 		$self = array( 4 => array( 'kind' => 'post', 'subtype' => 'page', 'op' => 'create', 'staging_ref' => '40', 'action' => 'create', 'refs' => array( array( 'post', '40' ) ) ) );
-		$out  = $m->invoke( null, $self );
+		$out  = $m->invoke( null, $self, '' );
 		self::assertSame( array(), $out['items'] );
 		self::assertSame( 4, $out['locked'][0]['n'] );
 	}
@@ -3057,7 +3057,7 @@ final class SyncRunTest extends TestCase {
 			self::assertTrue( AB_MCP_Sync_Writers::register( 'post', array( 'wp_template_part', 'wp_template', 'wp_navigation' ), SyncRunPlanRankOfTodayWriter::class ), 'The writer of this test with the ranks of today registered for the three types.' );
 			self::assertSame( SyncRunPlanRankOfTodayWriter::class, AB_MCP_Sync_Engine::writer( 'post', 'wp_navigation' ) );
 			self::assertSame( array( -2, -1, 1, 0 ), array_map( static fn( string $type ) => SyncRunPlanRankOfTodayWriter::plan_rank( array( 'subtype' => $type ) ), array( 'wp_template_part', 'wp_template', 'wp_navigation', 'page' ) ), 'The ranks of today, each a number: the part, the template, the navigation, the rest.' );
-			$out = $m->invoke( null, $items );
+			$out = $m->invoke( null, $items, '' );
 		} finally {
 			$table->setValue( null, $kept );
 		}
@@ -3108,7 +3108,7 @@ final class SyncRunTest extends TestCase {
 		try {
 			self::assertTrue( AB_MCP_Sync_Writers::register( 'post', array_keys( SyncRunPlanRankWriter::RANKS ), SyncRunPlanRankWriter::class ), 'The writer of this test registered for its four types.' );
 			self::assertSame( SyncRunPlanRankWriter::class, AB_MCP_Sync_Engine::writer( 'post', 'wp_navigation' ) );
-			$out = $m->invoke( null, $items );
+			$out = $m->invoke( null, $items, '' );
 		} finally {
 			$table->setValue( null, $kept );
 		}
@@ -3387,7 +3387,7 @@ final class SyncRunTest extends TestCase {
 			1 => array( 'kind' => 'post', 'subtype' => 'post', 'op' => 'create', 'staging_ref' => '5', 'action' => 'create', 'refs' => array( array( 'term', '5' ) ) ),
 			2 => array( 'kind' => 'term', 'subtype' => 'category', 'op' => 'create', 'staging_ref' => '5', 'action' => 'create', 'refs' => array() ),
 		);
-		$got   = $m->invoke( null, $items );
+		$got   = $m->invoke( null, $items, '' );
 		self::assertSame( array( 2, 1 ), array_keys( $got['items'] ), 'The term 5 first: a post 5 and a term 5 are two objects (two spaces of ids).' );
 		self::assertSame( array( 2 ), $got['items'][1]['depends_on'] );
 		self::assertSame( array(), $got['locked'] );
@@ -3401,12 +3401,12 @@ final class SyncRunTest extends TestCase {
 		// positions are locked, each of them (menu:position_exchange).
 		$m    = new ReflectionMethod( AB_MCP_Sync_Push::class, 'order' );
 		$menu = static fn( string $ref, array $after = array() ): array => array( 'kind' => 'menu', 'subtype' => 'nav_menu', 'op' => 'update', 'staging_ref' => $ref, 'action' => 'take_over', 'refs' => array(), 'menu_after' => $after );
-		$got  = $m->invoke( null, array( 1 => $menu( '5', array( 2 ) ), 2 => $menu( '6' ) ) );
+		$got  = $m->invoke( null, array( 1 => $menu( '5', array( 2 ) ), 2 => $menu( '6' ) ), '' );
 		self::assertSame( array( 2, 1 ), array_keys( $got['items'] ), 'The menu that gives the position up first.' );
 		self::assertSame( array( 2 ), $got['items'][1]['after'] );
 		self::assertSame( array(), $got['items'][1]['depends_on'], 'An order, no dependency.' );
 		self::assertSame( array(), $got['locked'] );
-		$got = $m->invoke( null, array( 1 => $menu( '5', array( 2 ) ), 2 => $menu( '6', array( 1 ) ), 3 => $menu( '7' ) ) );
+		$got = $m->invoke( null, array( 1 => $menu( '5', array( 2 ) ), 2 => $menu( '6', array( 1 ) ), 3 => $menu( '7' ) ), '' );
 		self::assertSame( array( 3 ), array_keys( $got['items'] ), 'The other menu goes on.' );
 		self::assertSame( array( 1, 2 ), array_column( $got['locked'], 'n' ) );
 		foreach ( $got['locked'] as $one ) {
