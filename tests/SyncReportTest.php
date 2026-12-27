@@ -1171,6 +1171,51 @@ final class SyncReportTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: a menu a person deleted on the staging site goes as a whole: its
+	 * entry says remove and names each item it has here, and none of these goes
+	 * by itself. Where one of them does not go with it, it stays with all of
+	 * them: one this site changed or added since, which the entry says (mixed);
+	 * one that hangs in another menu here too, or without a note of its
+	 * deletion, or whose base a person confirmed, which it does not say. So does
+	 * a menu this site changed, or one without a note itself. Without the
+	 * kind the report is as before.
+	 * Sonst: a menu goes with an item somebody on this site still needs, or an
+	 * empty one stays.
+	 */
+	public function testAMenuDeletedOnStagingGoesWithAllItsItemsOrStays(): void {
+		$gone    = static fn( array $line ): array => array( 'post_status' => 'trash', 'modified' => 1700 ) + $line;
+		$clone   = array( 'base_origin' => 'clone' );
+		$staging = array( $gone( self::menu( '5', 'main', 't' ) ), $gone( self::item( '51', 5, 'about', 't' ) ), $gone( self::item( '52', 5, 'kontakt', 't' ) ), self::menu( '6', 'footer', 's0' ) );
+		$live    = array( self::menu( '15', 'main', 'l0' ), self::item( '151', 15, 'about', 'l0' ), self::item( '152', 15, 'kontakt', 'l0' ), self::menu( '16', 'footer', 'l0' ) );
+		$pairs   = array( self::pair( 1, 'menu', '15', '5', 'active', $clone ), self::pair( 2, 'menu_item', '151', '51', 'active', $clone ), self::pair( 3, 'menu_item', '152', '52', 'active', $clone ), self::pair( 4, 'menu', '16', '6', 'active', $clone ) );
+		$with    = array( array( 'live' => '151', 'pair' => 2 ), array( 'live' => '152', 'pair' => 3 ) );
+		$at      = static fn( array $of, int $i, array $one ): array => array_replace( $of, array( $i => $one ) );
+		$cases   = array(
+			'whole'                 => array( 'remove', null, $staging, $live, $pairs ),
+			'an item changed here'  => array( 'locked', true, $staging, $at( $live, 1, self::item( '151', 15, 'about', 'l1' ) ), $pairs ),
+			'an item added here'    => array( 'locked', true, $staging, array_merge( $live, array( self::item( '159', 15, 'neu', 'n' ) ) ), $pairs ),
+			'an item of two menus'  => array( 'locked', null, $staging, $at( $live, 1, array_replace_recursive( self::item( '151', 15, 'about', 'l0' ), array( 'identity' => array( 'menus' => array( 15, 16 ) ) ) ) ), $pairs ),
+			'an item without note'  => array( 'locked', null, array( $staging[0], $staging[2], $staging[3] ), $live, $pairs ),
+			'an item confirmed'     => array( 'locked', null, $staging, $live, $at( $pairs, 1, self::pair( 2, 'menu_item', '151', '51', 'active', array( 'base_origin' => 'proposal' ) ) ) ),
+			'the menu changed here' => array( 'keep', null, $staging, $at( $live, 0, self::menu( '15', 'main', 'l1' ) ), $pairs ),
+			'the menu without note' => array( 'locked', null, array_slice( $staging, 1 ), $live, $pairs ),
+		);
+		foreach ( $cases as $case => list( $action, $mixed, $s, $l, $p ) ) {
+			$report = static fn(): array => self::report( $s, $l, $p );
+			$menu   = static function ( array $r ): array {
+				return array_values( array_filter( $r['entries'], static fn( array $e ): bool => 'menu' === $e['kind'] && 15 === (int) $e['live']['ref'] ) )[0];
+			};
+			$r      = self::with_entrance( array( 'menu_item', 'menu' ), $report );
+			$entry  = $menu( $r );
+			self::assertSame( array( $action, $mixed, 'remove' === $action ? $with : null ), array( $entry['action'], $entry['mixed'] ?? null, $entry['with'] ?? null ), $case );
+			self::assertNotContains( 'remove', array_column( array_filter( $r['entries'], static fn( array $e ): bool => 'menu_item' === $e['kind'] ), 'action' ), $case );
+			$before = self::with_entrance( array( 'menu_item' ), $report );
+			self::assertSame( 'the menu changed here' === $case ? 'keep' : 'locked', $menu( $before )['action'], $case );
+			self::assertSame( $before['counts']['results'], $r['counts']['results'], $case );
+		}
+	}
+
+	/**
 	 * L1-3, Regel 9. Prüft: where the entrance takes widgets out of an area, an
 	 * area without one of its widgets goes, also where that widget lies with
 	 * the inactive ones of the staging site or in an area that is gone there;

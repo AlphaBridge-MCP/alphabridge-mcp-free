@@ -225,7 +225,7 @@ final class AB_MCP_Sync_Decision {
 	const TO_TRASH = 'Deleted on staging, unchanged on this site: it goes into the trash of this site only where select names its entry by its number, never with all=true. The way back brings it back.';
 
 	/**
-	 * Said after the words of a menu item, category or tag deleted on staging
+	 * Said after the words of a menu, menu item, category or tag deleted on staging
 	 * and unchanged here (AB_MCP_Sync_Out::structure()), as TO_TRASH.
 	 */
 	const TO_OUT = 'Deleted on staging, unchanged on this site: it is taken out of this site only where select names its entry by its number, never with all=true. The way back brings it back.';
@@ -969,27 +969,65 @@ final class AB_MCP_Sync_Decision {
 	}
 
 	/**
-	 * A menu item goes only where the menus it hangs in here are still on the
-	 * staging site: of a menu deleted there as a whole nothing goes, else an
-	 * empty one would stay here.
+	 * A menu item goes by itself only where the menus it hangs in here are still
+	 * on the staging site. A menu deleted there as a whole goes with every item
+	 * that hangs in it here, or stays with all of them, else an empty one or
+	 * loose items would stay here: it goes only where each of them would go too
+	 * and hangs in no other menu. Its entry then names them (with: live, the
+	 * number here, and pair), and none of them goes by itself. Where this site
+	 * changed or added one since, the entry says so (mixed).
 	 *
 	 * @param array[] $items Items (changed in place).
 	 */
 	private static function whole_menus( array &$items ) {
 		$there = array();
-		foreach ( $items as $item ) {
+		$in    = array();
+		foreach ( $items as $i => $item ) {
 			if ( 'menu' === $item['kind'] && null !== $item['pair'] && in_array( $item['sides']['staging'] ?? null, array( 'unchanged', 'changed' ), true ) ) {
 				$there[] = (string) $item['pair']['live_ref'];
 			}
-		}
-		foreach ( $items as $i => $item ) {
-			$in = 'menu_item' === $item['kind'] && 'remove' === $item['action'] ? self::menus_of( $item['l'] ) : null;
-			if ( null !== $in && ( array() === $in || array() !== array_diff( $in, $there ) ) ) {
-				$items[ $i ]            = self::result( $item, $item['result'], $item['rule'], $item['row'], self::TABLE[ $item['row'] ][3] );
-				$items[ $i ]['locks'][] = self::lock( '*:delete' );
-				unset( $items[ $i ]['words'], $items[ $i ]['trashed'] );
+			foreach ( 'menu_item' === $item['kind'] && ! self::trashed( $item['l'] ) ? self::menus_of( $item['l'] ) : array() as $menu ) {
+				$in[ $menu ][] = $i;
+			}
+			// Of several that look the same no entry has a line of its own.
+			foreach ( 'menu_item' === $item['kind'] ? (array) ( $item['shown']['candidates']['live'] ?? array() ) : array() as $one ) {
+				foreach ( self::menus_of( $one ) as $menu ) {
+					$in[ $menu ][] = $i;
+				}
 			}
 		}
+		foreach ( $items as $i => $item ) {
+			if ( 'menu' !== $item['kind'] || 'remove' !== $item['action'] ) {
+				continue;
+			}
+			$its   = array_map( static fn( $at ): array => $items[ $at ], $in[ (string) $item['pair']['live_ref'] ] ?? array() );
+			$stays = array_filter( $its, static fn( array $one ): bool => 'remove' !== $one['action'] || 1 !== count( self::menus_of( $one['l'] ) ) );
+			if ( array() === $stays ) {
+				$items[ $i ]['with'] = array_map( static fn( array $one ): array => array( 'live' => (string) $one['pair']['live_ref'], 'pair' => (int) $one['pair']['id'] ), $its );
+				continue;
+			}
+			$mixed       = array_filter( $stays, static fn( array $one ): bool => null === $one['pair'] || 'deleted_against_changed_live' === $one['result'] );
+			$items[ $i ] = self::not_out( $item ) + ( array() === $mixed ? array() : array( 'mixed' => true ) );
+		}
+		foreach ( $items as $i => $item ) {
+			$of = 'menu_item' === $item['kind'] && 'remove' === $item['action'] ? self::menus_of( $item['l'] ) : null;
+			if ( null !== $of && ( array() === $of || array() !== array_diff( $of, $there ) ) ) {
+				$items[ $i ] = self::not_out( $item );
+			}
+		}
+	}
+
+	/**
+	 * An item table_result() lets go out of this site, as one that stays.
+	 *
+	 * @param array $item The item, its action remove.
+	 * @return array
+	 */
+	private static function not_out( array $item ) {
+		$item            = self::result( $item, $item['result'], $item['rule'], $item['row'], self::TABLE[ $item['row'] ][3] );
+		$item['locks'][] = self::lock( '*:delete' );
+		unset( $item['words'], $item['trashed'] );
+		return $item;
 	}
 
 	/**
@@ -1626,7 +1664,7 @@ final class AB_MCP_Sync_Decision {
 		if ( isset( $item['single'] ) ) {
 			$out['single'] = $item['single'];
 		}
-		foreach ( array( 'trashed', 'gone', 'anew', 'back' ) as $field ) {
+		foreach ( array( 'trashed', 'gone', 'anew', 'back', 'with', 'mixed' ) as $field ) {
 			if ( isset( $item[ $field ] ) ) {
 				$out[ $field ] = $item[ $field ];
 			}

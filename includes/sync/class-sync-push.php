@@ -633,6 +633,12 @@ final class AB_MCP_Sync_Push {
 					'ref'  => $item['live_ref'],
 				);
 			}
+			foreach ( $item['with'] ?? array() as $hung ) {
+				$asked[] = array(
+					'kind' => 'menu_item',
+					'ref'  => $hung['live'],
+				);
+			}
 		}
 		$live = array() === $asked ? array() : AB_MCP_Sync_Proposal::live_now( $asked );
 		if ( is_wp_error( $live ) ) {
@@ -721,6 +727,10 @@ final class AB_MCP_Sync_Push {
 			}
 			$absent = self::absent_identity( $item );
 			$bytes += AB_MCP_Sync_Backup::size_of( is_array( $current ) ? $current : array( 'absent' => true, 'identity' => $absent ) );
+			foreach ( $item['with'] ?? array() as $hung ) {
+				$rows   = AB_MCP_Sync_Post_Writer::current( (int) $hung['live'] );
+				$bytes += is_array( $rows ) ? AB_MCP_Sync_Backup::size_of( $rows ) : 0;
+			}
 		}
 		$depends_of = array();
 		foreach ( $items as $n => $item ) {
@@ -944,6 +954,30 @@ final class AB_MCP_Sync_Push {
 			}
 			$items[ $n ]                     = $bound;
 			$pairs[ (int) $item['pair_id'] ] = $bound['pair_hash'];
+			// The items a menu takes with it, each bound as one that goes by itself.
+			foreach ( $item['with'] ?? array() as $i => $one ) {
+				$key   = "menu_item\0" . $one['live'];
+				$bound = self::bound(
+					array(
+						'kind'     => 'menu_item',
+						'subtype'  => 'nav_menu_item',
+						'op'       => 'remove',
+						'live_ref' => $one['live'],
+						'pair_id'  => $one['pair'],
+					),
+					$n,
+					$live[ $key ],
+					null === $existing ? (string) ( $compared[ $key ] ?? '' ) : null
+				);
+				if ( is_wp_error( $bound ) ) {
+					return $bound;
+				}
+				$items[ $n ]['with'][ $i ] = $one + array(
+					'hash'      => $bound['live_hash'],
+					'pair_hash' => $bound['pair_hash'],
+				);
+				$pairs[ (int) $one['pair'] ] = $bound['pair_hash'];
+			}
 		}
 		return $pairs;
 	}
@@ -1697,12 +1731,13 @@ final class AB_MCP_Sync_Push {
 	}
 
 	/**
-	 * A menu item, category or tag deleted on the staging site and unchanged
+	 * A menu, menu item, category or tag deleted on the staging site and unchanged
 	 * here (the report says remove, AB_MCP_Sync_Decision::TO_OUT): a step only
 	 * where select names its number in a call without all=true, and only where
 	 * the entrance takes its kind and its writer takes it out and lays it in
 	 * again. What holds it here is asked once the whole plan is known
-	 * (structure_first()). The step needs no staging line.
+	 * (structure_first()). The step needs no staging line. That of a menu names
+	 * the items it takes with it (with of the entry).
 	 *
 	 * @param array    $entry Entry.
 	 * @param bool     $named Whether select names its number, without all=true.
@@ -1736,7 +1771,7 @@ final class AB_MCP_Sync_Push {
 				'choice'      => null,
 				'action'      => 'remove',
 				'identity'    => is_array( $entry['live']['identity'] ?? null ) ? $entry['live']['identity'] : array(),
-			),
+			) + ( 'menu' === $entry['kind'] ? array( 'with' => array_values( (array) ( $entry['with'] ?? array() ) ) ) : array() ),
 		);
 	}
 
@@ -2114,6 +2149,9 @@ final class AB_MCP_Sync_Push {
 	 * out: the entries that take something out of a menu that gives its
 	 * position up, each with the menus whose step it waits for: where that one
 	 * does not end done, the menu of before stays with its items.
+	 * gone: the menus that go out as a whole and give a position up, each with
+	 * what its writer has to know of it (moves): its step compares the menu as it
+	 * was before that.
 	 *
 	 * @param array  $items  Items by entry number, ordered.
 	 * @param string $source The source of the run.
@@ -2135,6 +2173,9 @@ final class AB_MCP_Sync_Push {
 			}
 			$item['depends_on']  = array_values( array_unique( array_merge( $item['depends_on'], array_map( $step, $one['after'] ) ) ) );
 			$steps[ $step( $n ) ] = $item;
+		}
+		foreach ( $places['gone'] ?? array() as $n => $moves ) {
+			$items[ $n ]['places'] = $moves;
 		}
 		foreach ( $places['out'] ?? array() as $n => $after ) {
 			$items[ $n ]['depends_on'] = array_values( array_unique( array_merge( $items[ $n ]['depends_on'], array_map( $step, $after ) ) ) );
@@ -2246,7 +2287,7 @@ final class AB_MCP_Sync_Push {
 		if ( is_wp_error( $new ) ) {
 			return $new;
 		}
-		list( $items, $more )   = self::structure_first( $items, $new );
+		list( $items, $more )   = self::structure_first( $items, $new, $lines );
 		$locked                 = array_merge( $locked, $more );
 		// Menus that take each other's position (an exchange: a loop of these
 		// orders) are locked, each of them: no order lets every step find the
@@ -2332,9 +2373,9 @@ final class AB_MCP_Sync_Push {
 			static function ( $a, $b ) use ( $items ) {
 				$rank = static function ( $n ) use ( $items ) {
 					if ( AB_MCP_Sync_Out::step( $items[ $n ] ) || AB_MCP_Sync_Out::removes( $items[ $n ] ) ) {
-						// Out after everything the run writes (phase 6): the menu items, the posts into
+						// Out after everything the run writes (phase 6): the menus and menu items, the posts into
 						// the trash, then the terms. The way back brings the terms first.
-						return array( 2, array( 'menu_item' => 0, 'term' => 2 )[ $items[ $n ]['kind'] ] ?? 1, (int) $n );
+						return array( 2, array( 'menu' => 0, 'menu_item' => 0, 'term' => 2 )[ $items[ $n ]['kind'] ] ?? 1, (int) $n );
 					}
 					if ( null !== ( $first = self::writer_rule( $items[ $n ], 'first_by_depth', array( $items[ $n ], $n ) ) ) ) {
 						return $first;
@@ -2449,21 +2490,11 @@ final class AB_MCP_Sync_Push {
 	 * @return array{0:array,1:array} The items that go on, and the entries locked, each with its key (AB_MCP_Sync_Out::used()).
 	 */
 	private static function shown_first( array $items, array $lines ) {
-		$locked  = array();
-		$of      = array();
-		$at      = array();
-		$written = array();
+		$locked = array();
+		$of     = array();
+		$at     = array();
 		foreach ( $items as $n => $item ) {
 			if ( ! AB_MCP_Sync_Out::step( $item ) ) {
-				if ( 'remove' === $item['op'] ) {
-					continue;
-				}
-				$written[] = array(
-					'kind'    => (string) $item['kind'],
-					'subtype' => (string) $item['subtype'],
-					'ref'     => (string) $item['staging_ref'],
-					'live'    => 'create' === $item['op'] ? 0 : (int) ( $item['live_ref'] ?? 0 ),
-				);
 				continue;
 			}
 			$id        = (int) $item['live_ref'];
@@ -2475,7 +2506,7 @@ final class AB_MCP_Sync_Push {
 		if ( array() === $of ) {
 			return array( $items, $locked );
 		}
-		$said = AB_MCP_Sync_Out::once_gone( $of, array_fill_keys( array_keys( array_diff( $at, array_keys( $of ) ) ), true ), AB_MCP_Sync_Out::versions( $written, $lines ) );
+		$said = AB_MCP_Sync_Out::once_gone( $of, array_fill_keys( array_keys( array_diff( $at, array_keys( $of ) ) ), true ), self::versions_of( $items, $lines ) );
 		foreach ( $said['goes'] as $n => $first ) {
 			$items[ $n ]['depends_on'] = array_values( array_unique( array_merge( $items[ $n ]['depends_on'], array_values( array_intersect_key( $at, array_flip( $first ) ) ) ) ) );
 		}
@@ -2496,31 +2527,64 @@ final class AB_MCP_Sync_Push {
 	}
 
 	/**
-	 * The menu items and terms the run takes out (structure_out()) in the order
+	 * What the run writes by its new versions (AB_MCP_Sync_Out::versions()), for
+	 * what still shows a thing it takes out.
+	 *
+	 * @param array $items Items by entry number.
+	 * @param array $lines The objects of the staging site.
+	 * @return array[]
+	 */
+	private static function versions_of( array $items, array $lines ) {
+		$written = array();
+		foreach ( $items as $item ) {
+			if ( 'remove' !== $item['op'] ) {
+				$written[] = array(
+					'kind'    => (string) $item['kind'],
+					'subtype' => (string) $item['subtype'],
+					'ref'     => (string) $item['staging_ref'],
+					'live'    => 'create' === $item['op'] ? 0 : (int) ( $item['live_ref'] ?? 0 ),
+				);
+			}
+		}
+		return AB_MCP_Sync_Out::versions( $written, $lines );
+	}
+
+	/**
+	 * The menus, menu items and terms the run takes out (structure_out()) in the order
 	 * of what is under them (order()), as children_first(): one above waits for
 	 * the step of each under it. One that something needs which neither goes
 	 * nor is written by the run is locked (AB_MCP_Sync_Out::holds()), and
 	 * with it whatever only went because it went. An item that goes out of a
 	 * menu waits for the step of each one the run makes in that menu: where one
-	 * is not written, the menu keeps the items it has.
+	 * is not written, the menu keeps the items it has. The items a menu takes
+	 * with it hold nothing they name.
 	 *
 	 * @param array              $items Items by entry number, each with depends_on.
 	 * @param array<string,int[]> $new   items_made().
+	 * @param array              $lines The objects of the staging site.
 	 * @return array{0:array,1:array} The items that go on, and the entries locked, each with its key.
 	 */
-	private static function structure_first( array $items, array $new ) {
+	private static function structure_first( array $items, array $new, array $lines ) {
 		$locked = array();
 		$goes   = array();
 		foreach ( $items as $n => $item ) {
 			if ( isset( $item['live_ref'] ) ) {
 				$goes[ $item['kind'] ][ (int) $item['live_ref'] ] = $n;
 			}
+			foreach ( $item['with'] ?? array() as $one ) {
+				$goes['menu_item'][ (int) $one['live'] ] = $n;
+			}
 		}
-		$out = array_filter( $items, array( 'AB_MCP_Sync_Out', 'removes' ) );
+		$out   = array_filter( $items, array( 'AB_MCP_Sync_Out', 'removes' ) );
+		$after = in_array( 'menu', array_column( $out, 'kind' ), true ) ? array(
+			'writes' => self::versions_of( $items, $lines ),
+			'goes'   => array_fill_keys( array_map( 'intval', array_column( array_filter( $items, array( 'AB_MCP_Sync_Out', 'step' ) ), 'live_ref' ) ), true ),
+		) : array();
 		do {
 			$was = count( $out );
 			foreach ( $out as $n => $item ) {
-				$why = AB_MCP_Sync_Out::holds( $item['kind'], $item['subtype'], (int) $item['live_ref'], $goes );
+				$own = AB_MCP_Sync_Out::with_menu( $item );
+				$why = AB_MCP_Sync_Out::holds( $item['kind'], $item['subtype'], (int) $item['live_ref'], array() === $own ? $goes : $own, (string) $item['staging_ref'], $after );
 				if ( null !== $why ) {
 					$locked[] = array(
 						'n'       => (int) $n,
@@ -2533,6 +2597,7 @@ final class AB_MCP_Sync_Push {
 						'key'     => $why['key'],
 					);
 					unset( $out[ $n ], $items[ $n ], $goes[ $item['kind'] ][ (int) $item['live_ref'] ] );
+					$goes['menu_item'] = array_diff_key( $goes['menu_item'] ?? array(), $own['menu_item'] ?? array() );
 				}
 			}
 		} while ( count( $out ) < $was );

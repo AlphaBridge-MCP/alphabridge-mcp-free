@@ -353,13 +353,14 @@ final class AB_MCP_Put_Live {
 	/**
 	 * Whether a click also takes menu items, categories, tags and widgets out of
 	 * the live site: the entrance takes every kind this core asks it for
-	 * (AB_MCP_Sync_Out::KINDS). Such a Pro takes out with «Undo» what was new
+	 * (AB_MCP_Sync_Out::KINDS), whole menus aside, which an older one leaves.
+	 * Such a Pro takes out with «Undo» what was new
 	 * as well, and the question says so.
 	 *
 	 * @return bool
 	 */
 	public static function takes_all_out() {
-		return self::trashes() && array() === array_filter( AB_MCP_Sync_Out::KINDS, static fn( string $kind ): bool => ! AB_MCP_Sync_Out::takes( $kind, 'term' === $kind ? 'category' : null ) );
+		return self::trashes() && array() === array_filter( array_diff( AB_MCP_Sync_Out::KINDS, array( 'menu' ) ), static fn( string $kind ): bool => ! AB_MCP_Sync_Out::takes( $kind, 'term' === $kind ? 'category' : null ) );
 	}
 
 	/**
@@ -3391,7 +3392,8 @@ final class AB_MCP_Put_Live {
 			self::QUIET => (array) $quiet,
 			self::KEEPS => $keeps,
 			'stay'   => max( 0, $stay ),
-			'front'  => $front + self::own_menus( (array) ( $said[ self::MENUS ] ?? array() ), (array) ( $put['names'] ?? array() ) ),
+			// A menu that goes itself with the click stays for no reason.
+			'front'  => $front + self::own_menus( array_diff_key( (array) ( $said[ self::MENUS ] ?? array() ), self::laid( $list ) ), (array) ( $put['names'] ?? array() ) ),
 		);
 	}
 

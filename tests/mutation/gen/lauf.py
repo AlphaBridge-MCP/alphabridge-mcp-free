@@ -969,10 +969,10 @@ e('gone-by-the-taxonomy-number', 'within(): a term goes into the package that re
   "$place = is_string( $key ) ? (int) ( $note[3] ?? 0 ) : $key;",
   "$place = (int) ltrim( (string) $key, 't' );", 'gon', 'testATermGoesByItsTaxonomyNumberAndAMenuItemByThePlaceOfTheItems')
 e('out-whole-menu', 'whole_menus(): the items of a menu deleted there as a whole stay here', DE,
-  "\t\t\tif ( null !== $in && ( array() === $in || array() !== array_diff( $in, $there ) ) ) {",
+  "\t\t\tif ( null !== $of && ( array() === $of || array() !== array_diff( $of, $there ) ) ) {",
   "\t\t\tif ( false ) {", 'out', 'testTheItemsOfAMenuDeletedAsAWholeStay')
 e('out-last-run', 'ran(): a step that takes something out writes its run at the pair, by which an earlier way back knows it', EN,
-  "\t\t\t\t'last_run'     => (int) $run_id,",
+  "\t\t\t\t'last_run'     => null === $run_id ? null : (int) $run_id,",
   "\t\t\t\t'last_run'     => (int) $pair['last_run'],", 'out', 'testAMenuItemOfTwoRunsComesBackRunByRun')
 e('out-brought-back-stays', 'pair_again(): what the way back brought back carries that origin, so no later report offers it again', EN,
   "\t\t\t\t'base_origin'  => 'revert',",

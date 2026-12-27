@@ -13912,3 +13912,6 @@ msgstr "Reste sur le site de production, car un bloc Navigation de ce site n’a
 
 msgid "Something that stays on this site still shows it (%s), so it is not laid into the trash."
 msgstr "Quelque chose qui reste sur ce site l’affiche encore (%s), il n’est donc pas mis dans la corbeille."
+
+msgid "Stays on the live site with all its items, because one of them was changed or added there after you made the copy. If you no longer need this menu, delete it on the live site under Appearance → Menus."
+msgstr "Reste sur le site de production avec tous ses éléments, car l’un d’eux y a été modifié ou ajouté après que vous avez créé la copie. Si vous n’avez plus besoin de ce menu, supprimez-le sur le site de production, sous Apparence → Menus."

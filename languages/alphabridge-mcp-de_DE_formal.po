@@ -13912,3 +13912,6 @@ msgstr "Bleibt auf der Live-Website, weil dort ein Navigationsblock kein eigenes
 
 msgid "Something that stays on this site still shows it (%s), so it is not laid into the trash."
 msgstr "Etwas, das auf dieser Website bleibt, zeigt es noch (%s), darum kommt es nicht in den Papierkorb."
+
+msgid "Stays on the live site with all its items, because one of them was changed or added there after you made the copy. If you no longer need this menu, delete it on the live site under Appearance → Menus."
+msgstr "Bleibt mit allen Menüeinträgen auf der Live-Website, weil dort einer davon geändert oder hinzugefügt wurde, nachdem Sie die Kopie gemacht haben. Brauchen Sie dieses Menü nicht mehr, löschen Sie es auf der Live-Website unter „Design“ → „Menüs“."

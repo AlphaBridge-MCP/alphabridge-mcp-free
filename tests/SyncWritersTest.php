@@ -419,15 +419,20 @@ final class SyncWritersTest extends TestCase {
 				array( 'class-sync-copy.php', 'css_entry', "''" ),
 				array( 'class-sync-engine.php', 'writer_of', 'self::subtype_in($journal)' ),
 				array( 'class-sync-engine.php', 'check_item', "\$item['subtype']??null" ),
+				// The items a menu takes with it, before it goes and once the way back laid them in again.
+				array( 'class-sync-engine.php', 'with_changed', "'nav_menu_item'" ),
 				array( 'class-sync-engine.php', 'planned_parents', "\$one['subtype']??null" ),
 				array( 'class-sync-engine.php', 'pending_named', "(string)\$one['subtype']" ),
 				array( 'class-sync-engine.php', 'planned_by_rule', "(string)\$one['subtype']" ),
 				array( 'class-sync-engine.php', 'boundary', "\$item['subtype']" ),
 				array( 'class-sync-engine.php', 'boundary_out', "\$item['subtype']" ),
+				array( 'class-sync-engine.php', 'with_whole', "'nav_menu_item'" ),
 				array( 'class-sync-engine.php', 'run_post', '$subtype' ),
 				array( 'class-sync-engine.php', 'pair_for_new', "\$item['subtype']" ),
 				// What of this site shows one of the site editor, asked of its writer before it goes into the trash.
 				array( 'class-sync-out.php', 'users', '$post->post_type' ),
+				// What of this site shows a menu, asked of its writer before it is taken out.
+				array( 'class-sync-out.php', 'menu_shown', "'nav_menu'" ),
 				// Whether this site writes the type of a post whose pair may name one made anew.
 				array( 'class-sync-pickup.php', 'renews', '$subtype' ),
 				array( 'class-sync-push.php', 'plan', "\$item['subtype']" ),
@@ -441,7 +446,7 @@ final class SyncWritersTest extends TestCase {
 				array( 'class-sync-single.php', 'written', '(string)$subtype' ),
 			),
 			$calls,
-			'the twenty calls, each in its function with the subtype it asks' . $hint
+			'the twenty-three calls, each in its function with the subtype it asks' . $hint
 		);
 		$substitute = array_values( array_filter( $calls, static fn( array $call ): bool => false !== strpos( $call[2], '??' ) || 0 === strpos( $call[2], 'self::subtype_in(' ) ) );
 		self::assertSame( array( 'writer_of', 'check_item', 'planned_parents', 'verdict' ), array_column( $substitute, 1 ), 'four calls give a substitute for a missing subtype' . $hint );

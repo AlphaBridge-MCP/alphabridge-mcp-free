@@ -245,8 +245,57 @@ final class SyncStructureOutTestMenuWriter extends SyncStructureOutTestWriter {
 		return 'nav_menu';
 	}
 
-	/** As Pro: only without an item, its positions back first. */
+	/** @var array[] What shows a menu here, as users() says it. */
+	public static $shown = array();
+
+	/** As Pro: what of this site shows a menu. */
+	public static function users( $live_id, $there, array $after ) {
+		return array( 'by' => self::$shown, 'later' => false );
+	}
+
+	/** As Pro: a menu with its items, its positions first, then the term, then the items. */
+	private static function whole_out( int $id, array $journal, callable $keep ): bool {
+		$kept  = self::rows( array( 'terms' => "term_id = $id", 'term_taxonomy' => "term_id = $id" ) );
+		$kept += self::rows( array( 'term_relationships' => 'term_taxonomy_id = ' . (int) $kept['term_taxonomy'][0]['term_taxonomy_id'] ) );
+		$items = array_map( 'intval', array_column( $journal['object']['with'], 'live' ) );
+		foreach ( $items as $item ) {
+			$own             = self::rows( array( 'posts' => "ID = $item", 'postmeta' => "post_id = $item" ) );
+			$kept['items'][] = array( 'row' => $own['posts'][0], 'meta' => $own['postmeta'] );
+		}
+		$kept['places'] = array_keys( self::shared_state( $id ), 'self', true );
+		$keep( $kept );
+		foreach ( $kept['places'] as $place ) {
+			self::position( substr( $place, 9 ), null );
+		}
+		return true === wp_delete_term( $id, 'nav_menu' ) && ! in_array( false, array_map( static fn( int $item ): bool => wp_delete_post( $item, true ) instanceof \WP_Post, $items ), true );
+	}
+
+	/** The same rows under the same numbers, the positions last. */
+	public static function take_in( $live_id, array $journal, array $kept ) {
+		global $wpdb;
+		foreach ( $kept[0]['items'] as $item ) {
+			$wpdb->insert( $wpdb->posts, $item['row'] );
+			foreach ( $item['meta'] as $one ) {
+				$wpdb->insert( $wpdb->postmeta, $one );
+			}
+		}
+		foreach ( array( 'terms', 'term_taxonomy', 'term_relationships' ) as $table ) {
+			foreach ( $kept[0][ $table ] as $one ) {
+				$wpdb->insert( $wpdb->$table, $one );
+			}
+		}
+		wp_cache_flush();
+		foreach ( $kept[0]['places'] as $place ) {
+			self::position( substr( $place, 9 ), (int) $live_id );
+		}
+		return true;
+	}
+
+	/** As Pro: only without an item, its positions back first; one deleted on the copy with its items. */
 	public static function take_out( $live_id, array $journal, array $backup, callable $keep ) {
+		if ( 'remove' === $journal['object']['op'] ) {
+			return self::whole_out( (int) $live_id, $journal, $keep );
+		}
 		$items = get_objects_in_term( (int) $live_id, 'nav_menu' );
 		if ( array() !== $items ) {
 			return 'Something on this site still uses it (menu_item ' . implode( ', menu_item ', $items ) . '), so it stays.';
@@ -481,6 +530,7 @@ final class SyncStructureOutTest extends TestCase {
 		SyncRemoveTestEntrance::$does  = null;
 		SyncStructureOutTestEntrance::$kinds     = array( 'menu_item', 'term' );
 		SyncStructureOutTestTermWriter::$refuses = null;
+		SyncStructureOutTestMenuWriter::$shown   = array();
 		self::assertTrue( AB_MCP_Sync_Out::admit( SyncStructureOutTestEntrance::class ) );
 		SyncRemoveTestClick::reset();
 		require_once AB_MCP_DIR . 'includes/sync/class-sync-engine.php';
@@ -728,6 +778,65 @@ final class SyncStructureOutTest extends TestCase {
 		self::b( array( array( 'op' => 'delete_nav_menu', 'menu' => $menu ) ) );
 		self::assertSame( array( $item ), array_keys( self::notes() ) );
 		self::assertSame( array( 'deleted_on_staging', 'locked' ), self::said_of( 'menu_item', $item ) );
+	}
+
+	/**
+	 * Prüft: with an entrance that takes whole menus, a menu deleted on the copy
+	 * and the category only one of its items names go in one run: the menu with
+	 * its three items and its position in ONE step, then the category, which
+	 * stays without the menu. The next report has nothing to do for any of them.
+	 * The way back brings every row back as it was, the category first, and
+	 * the position; the report after it leaves the menu, as somebody brought it
+	 * back. As long as something here shows the menu, or this site changed or
+	 * added an item, all of it stays: in the plan, and in the step where that came
+	 * after the plan.
+	 * Sonst: an empty menu or loose items stay, or the site loses an item
+	 * somebody added since.
+	 */
+	public function testAMenuDeletedOnTheCopyGoesWithItsItemsInOneStepAndComesBack(): void {
+		SyncStructureOutTestEntrance::$kinds = array( 'menu_item', 'term', 'menu' );
+		$term = (int) wp_insert_term( 'Aktionen', 'category', array( 'slug' => 'aktionen' ) )['term_id'];
+		list( $menu, $items ) = self::menu_a( 'Haupt', self::to_term( $term, 1 ), self::link( 'Kontakt', 2 ), self::link( 'Partner', 3 ) );
+		set_theme_mod( 'nav_menu_locations', array( 'haupt' => $menu ) );
+		self::live( 'a_copy' );
+		$was = self::rows_a();
+		self::calls_b( array( array( 'call' => 'ab_it_menu_deleted', 'args' => array( $menu ), 'as' => 'gone' ) ) );
+		self::deleted_on_copy( $term );
+
+		$report = self::report( self::staged() );
+		$entry  = self::entry_for( $report, 'menu', $menu );
+		self::assertSame( array( 'remove', array_map( 'strval', $items ) ), array( $entry['action'], array_column( $entry['with'] ?? array(), 'live' ) ) );
+		self::assertSame( array( 'locked' ), array_values( array_unique( array_map( static fn( int $item ): string => self::entry_for( $report, 'menu_item', $item )['action'], $items ) ) ) );
+		self::assertSame( array( 'menu' ), self::locked( $report, array( 'term', $term ) ) );
+		self::assertSame( array( null, null ), self::locked( $report, array( 'term', $term ), array( 'menu', $menu ) ) );
+		SyncStructureOutTestMenuWriter::$shown = array( array( 'kind' => 'widget', 'subtype' => 'sidebar-1', 'live' => 'nav_menu-2', 'name' => '' ) );
+		self::assertSame( array( 'menu', 'shown' ), self::locked( $report, array( 'term', $term ), array( 'menu', $menu ) ) );
+		SyncStructureOutTestMenuWriter::$shown = array();
+
+		$select = array( 'action' => 'plan', 'report_id' => $report['report_id'], 'select' => array( (int) $entry['n'] ) );
+		$run    = (int) self::begun( $select )['run_id'];
+		$added  = wp_update_nav_menu_item( $menu, 0, self::link( 'Neu', 4 ) );
+		self::finish( $run, 60 );
+		$status = self::run_status( $run );
+		self::assertSame( array( array( 'menu', $menu, 'failed' ) ), self::order_of( $status ), (string) wp_json_encode( $status['steps'] ) );
+		self::assertStringContainsString( "menu_item $added", (string) wp_json_encode( $status['steps'] ) );
+		$entry = self::entry_for( self::report( self::staged() ), 'menu', $menu );
+		self::assertSame( array( 'locked', true ), array( $entry['action'], $entry['mixed'] ?? null ) );
+		wp_delete_post( $added, true );
+		self::assertSame( $was, self::rows_a() );
+
+		$status = self::run_of( array( 'term', $term ), array( 'menu', $menu ) );
+		self::assertSame( array( 'closed_done', array( array( 'menu', $menu, 'done' ), array( 'term', $term, 'done' ) ) ), array( $status['state'], self::order_of( $status ) ), (string) wp_json_encode( $status['steps'] ) );
+		wp_cache_flush();
+		self::assertSame( array( false, array(), 0 ), array( wp_get_nav_menu_object( $menu ), array_filter( $items, 'get_post' ), (int) ( get_nav_menu_locations()['haupt'] ?? 0 ) ) );
+		self::assertSame( array( 'deleted_both_trash', 'none' ), self::said_of( 'menu', $menu ) );
+		self::assertSame( array( 'deleted_both_trash', 'none' ), self::said_of( 'menu_item', $items[1] ) );
+
+		$back = self::back( (int) $status['run_id'] );
+		self::assertSame( 'closed_reverted', $back['state'], (string) wp_json_encode( $back['steps'] ) );
+		self::assertSame( array( $was, $menu ), array( self::rows_a(), get_nav_menu_locations()['haupt'] ?? null ) );
+		$entry = self::entry_for( self::report( self::staged() ), 'menu', $menu );
+		self::assertSame( array( 'locked', 'revert', null ), array( $entry['action'], $entry['pair']['origin'] ?? null, $entry['mixed'] ?? null ) );
 	}
 
 	/**

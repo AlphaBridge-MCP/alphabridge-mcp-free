@@ -13912,3 +13912,6 @@ msgstr "Se queda en el sitio de producción, porque allí un bloque de navegaci�
 
 msgid "Something that stays on this site still shows it (%s), so it is not laid into the trash."
 msgstr "Algo que se queda en este sitio todavía lo muestra (%s), así que no se pone en la papelera."
+
+msgid "Stays on the live site with all its items, because one of them was changed or added there after you made the copy. If you no longer need this menu, delete it on the live site under Appearance → Menus."
+msgstr "Se queda en el sitio de producción con todos sus elementos, porque uno de ellos se cambió o se añadió allí después de que hicieras la copia. Si ya no necesitas este menú, elimínalo en el sitio de producción, en Apariencia → Menús."
