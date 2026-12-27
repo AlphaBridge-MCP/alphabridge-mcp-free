@@ -3611,7 +3611,10 @@ final class AB_MCP_Transfer_View {
 	 * @return string HTML, escaped.
 	 */
 	public static function interrupted_line( $open, $put = null ) {
-		if ( ! is_array( $open ) || 'interrupted' !== $open['state'] || isset( $put['click']['broke'] ) ) {
+		if ( ! is_array( $open ) || 'interrupted' !== $open['state'] ) {
+			return '';
+		}
+		if ( isset( $put['click']['broke'] ) ) {
 			return '';
 		}
 		/* translators: %d: run number. */
