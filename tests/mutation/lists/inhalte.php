@@ -658,7 +658,8 @@ return array(
 		'search'  => "array( 'gid' => null, 'dates' => \$gid, 'removed' => \$removed, 'late' => \$late )",
 		'replace' => "array( 'gid' => null, 'removed' => \$removed, 'late' => \$late )",
 		'run'     => $it( 'PutLiveCopyTest', 'testWhatWasRemovedOnTheCopyBeforeTheFirstFetchingIsNamed' ),
-		'expect'  => '/only its times are asked/',
+		// Without the times nothing says that AlphaBridge Pro takes the page in the trash there, before the row is looked at.
+		'expect'  => '/testWhatWasRemovedOnTheCopyBeforeTheFirstFetchingIsNamed/',
 	),
 	array(
 		'id'      => 'inhalte/stays-past-reason',
