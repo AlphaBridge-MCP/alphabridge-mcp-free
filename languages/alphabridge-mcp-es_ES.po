@@ -13407,6 +13407,9 @@ msgstr "Se queda en la copia, porque otro menú del sitio de producción ya tien
 msgid "Stays on the live site with this click, because the menu that takes its place does not go live yet and the navigation would be empty there."
 msgstr "Con este clic se queda en el sitio de producción, porque el menú que ocupa su lugar aún no se publica y allí la navegación quedaría vacía."
 
+msgid "Stays on the live site. With this click, a menu from the copy takes its place there. Once that menu is live, delete this one there if you no longer need it."
+msgstr "Se queda en el sitio de producción. Con este clic, un menú de la copia ocupa allí su lugar. Cuando ese menú esté publicado, borra el antiguo allí si ya no lo necesitas."
+
 msgid "This contains something the click cannot check, a script for example, so it stays on the copy. Please make this change directly on the live site."
 msgstr "Esto contiene algo que el clic no puede comprobar, por ejemplo un script, por eso se queda en la copia. Haz este cambio directamente en el sitio de producción, por favor."
 

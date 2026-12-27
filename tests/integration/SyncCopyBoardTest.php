@@ -865,8 +865,8 @@ final class SyncCopyBoardTest extends TestCase {
 			$state = (array) get_option( \AB_MCP_Sync_Pickup::OPTION );
 			return ( $state['stage'] ?? '' ) . ' ' . ( $state['code'] ?? '' ) . ' ' . ( $state['http'] ?? '' );
 		};
-		// The first query after the lock is taken finds no memory left.
-		file_put_contents( $ends, '<?php add_filter( "query", static function ( $q ) { static $held = false; if ( $held ) { $held = false; file_put_contents( ' . var_export( $note, true ) . ', "x", FILE_APPEND ); str_repeat( "x", 1 << 40 ); } $held = 0 === strpos( $q, "INSERT" ) && false !== strpos( $q, "ab_mcp_sync_order_making" ); return $q; } );' );
+		// The first query after the lock is taken finds no memory left; with a limit of its own, as PHP without one ends the whole server.
+		file_put_contents( $ends, '<?php add_filter( "query", static function ( $q ) { static $held = false; if ( $held ) { $held = false; file_put_contents( ' . var_export( $note, true ) . ', "x", FILE_APPEND ); ini_set( "memory_limit", "512M" ); str_repeat( "x", 1 << 30 ); } $held = 0 === strpos( $q, "INSERT" ) && false !== strpos( $q, "ab_mcp_sync_order_making" ); return $q; } );' );
 		try {
 			self::assertSame( 'inventory ab_mcp_sync_pickup_copy_failed 500', $fetch( false ) );
 			self::assertFileExists( $note, 'It ended there.' );

@@ -246,7 +246,8 @@ final class AB_MCP_Put_Live {
 	 * AB_MCP_Transfer::unpaired(): name, the click would write it, but another
 	 * menu of this site has its name; place, it was deleted on the copy, and the
 	 * menu that takes a position there which it still has here is not there yet;
-	 * so each of its items the list names by itself.
+	 * so each of its items the list names by itself. In the place of place the
+	 * keys of the menus that take its positions, where each goes with the click.
 	 */
 	const MENUS = 'menus';
 
@@ -2599,9 +2600,18 @@ final class AB_MCP_Put_Live {
 		// The settings that stay with their page say so, before a click and after it.
 		$held += array_map( static fn( array $one ): array => $one['held'], (array) ( $listed['front'] ?? array() ) );
 		foreach ( array_intersect_key( $held, $names ) as $key => $why ) {
+			if ( 'menu:place' === ( $why['lock'] ?? null ) ) {
+				// Its place is taken with the click, unless one left the menu that takes it. That visitors still need it comes before any other reason.
+				$by                   = array_flip( $why['facts']['by'] );
+				$why['lock']          = array() !== $by && array() === array_intersect_key( $by, $open ) ? 'menu:next' : 'menu:place';
+				$names[ $key ]['why'] = 'removed';
+			}
 			$names[ $key ]['held'] = $why;
 		}
 		foreach ( (array) ( $listed[ self::KEEPS ] ?? array() ) as $key => $why ) {
+			if ( in_array( $names[ $key ]['held']['lock'] ?? null, array( 'menu:place', 'menu:next' ), true ) ) {
+				continue;
+			}
 			$names[ $key ] = ( 'removed' === $why ? array( 'why' => $why ) : array( 'why' => 'out', 'out' => $why ) ) + $names[ $key ];
 		}
 		$going  = self::going( $in, $list );
@@ -3385,17 +3395,19 @@ final class AB_MCP_Put_Live {
 	 *
 	 * @param array                $said  What the entrance says.
 	 * @param array<string,array> $names names of put.
-	 * @return array<string,array{held:array{lock:string,facts:array}}>
+	 * @return array<string,array{held:array{lock:string,facts:array{by:string[]}}}> by: the menus that take its place with the click, by key; none where one waits.
 	 */
 	private static function own_menus( array $said, array $names ) {
 		$out = array();
 		foreach ( array_intersect_key( $said, $names ) as $key => $why ) {
 			$one = $names[ $key ];
-			if ( 'removed' === ( $one['why'] ?? '' ) ? 'place' === $why && in_array( $one['kind'], array( 'menu', 'menu_item' ), true ) : 'name' === $why && 'menu' === $one['kind'] ) {
+			$by  = is_array( $why ) ? $why : array();
+			$why = is_array( $why ) ? 'place' : $why;
+			if ( in_array( $one['why'] ?? '', array( 'removed', 'out' ), true ) ? 'place' === $why && in_array( $one['kind'], array( 'menu', 'menu_item' ), true ) : 'name' === $why && 'menu' === $one['kind'] ) {
 				$out[ $key ] = array(
 					'held' => array(
 						'lock'  => 'menu:' . $why,
-						'facts' => array(),
+						'facts' => array( 'by' => $by ),
 					),
 				);
 			}

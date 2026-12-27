@@ -4005,7 +4005,7 @@ final class PutLiveTest extends TestCase {
 		$e = self::click_now();
 		self::assertSame( 'done', $e['phase'], (string) wp_json_encode( array( $e['held'], $e['pro'] ) ) );
 		self::assertEmpty( $e['stop'] );
-		self::assertSame( array( 'code 1', 'content 1', 'code 2', 'content 2' ), self::steps() );
+		self::assertSame( array( 'code 1', 'content 1', 'code 1', 'content 1' ), self::steps(), 'The round it stopped in is no round: the new one has its number.' );
 		self::assertSame( 'Live. Your visitors see it now.', end( $said ) );
 		self::assertSame( array( 'neu1' ), self::published() );
 	}
