@@ -760,9 +760,11 @@ final class AB_MCP_Put_Live {
 	 * (AB_MCP_Sync_Push::STAGING_COUNTS, as for the choice of a person): the
 	 * next report takes the version of the copy again, whole. A new object that
 	 * step made here (its number noted at the close) gets its pair so, or the
-	 * click would make it a second time. Not the pair of a unit of code (the
-	 * entrance), nor of an object that goes out of this site or that does not
-	 * read here.
+	 * click would make it a second time. What that step was taking out of this
+	 * site keeps its pair: where it was only half out it is whole again first
+	 * (AB_MCP_Sync_Engine::out_anew()), so that the click takes it out from
+	 * there and its «Undo» finds it as it was. Not the pair of a unit of code
+	 * (the entrance), nor of an object that does not read here.
 	 *
 	 * @param int $run_id The run, closed as checked.
 	 */
@@ -773,7 +775,11 @@ final class AB_MCP_Put_Live {
 		$of    = is_array( $run ) ? array_column( (array) ( $run['plan']['objects'] ?? array() ), null, 'seq' ) : array();
 		foreach ( is_array( $steps ) ? $steps : array() as $step ) {
 			$one = $of[ (int) $step['seq'] ] ?? null;
-			if ( null === $one || 'unclear' !== $step['state'] || ! isset( $step['result']['closed_checked_by'] ) || 'remove' === ( $one['op'] ?? null ) ) {
+			if ( null === $one || 'unclear' !== $step['state'] || ! isset( $step['result']['closed_checked_by'] ) ) {
+				continue;
+			}
+			if ( 'remove' === ( $one['op'] ?? null ) ) {
+				AB_MCP_Sync_Engine::out_anew( $run, $step );
 				continue;
 			}
 			$pair = isset( $step['pair_id'] ) ? AB_MCP_Sync_Pairs::get( (int) $step['pair_id'] ) : null;

@@ -1640,7 +1640,10 @@ final class AB_MCP_Sync_Run {
 			if ( is_wp_error( $code ) || is_wp_error( $pair ) ) {
 				return is_wp_error( $code ) ? $code : $pair;
 			}
-			$pairs[ (int) $step['seq'] ] = $pair;
+			// Of what a step was taking out of this site nothing of the pair was
+			// written: for the click that goes on past it the bases of before
+			// still say what the copy removed (AB_MCP_Sync_Engine::out_anew()).
+			$pairs[ (int) $step['seq'] ] = 'on' === $click && self::goes_out( $run, $step ) ? null : $pair;
 		}
 		if ( null === $admin ) {
 			// The steps and pairs are written without the own row (way 2); the
@@ -1663,6 +1666,28 @@ final class AB_MCP_Sync_Run {
 		}
 		$closed = self::get( $run_id );
 		return is_array( $closed ) ? $closed + ( null === $admin ? array() : array( 'admin' => $admin ) ) : self::unknown( $run_id );
+	}
+
+	/**
+	 * Whether a step was taking something out of this site: an object, a post
+	 * into the trash, or a plugin it turned off to remove its files next.
+	 *
+	 * @param array $run  The run.
+	 * @param array $step The step.
+	 * @return bool
+	 */
+	private static function goes_out( array $run, array $step ) {
+		$object = (array) ( $step['parts']['object'] ?? array() );
+		$unit   = (array) ( $step['parts']['unit'] ?? array() );
+		if ( 'deactivate' !== ( $unit['op'] ?? null ) ) {
+			return ! empty( $object['trash'] ) || 'remove' === ( $object['op'] ?? null );
+		}
+		foreach ( (array) ( $run['plan']['code']['units'] ?? array() ) as $one ) {
+			if ( 'remove' === ( $one['unit_op'] ?? null ) && 'plugin' === ( $one['kind'] ?? null ) && ( $one['ref'] ?? null ) === ( $unit['ref'] ?? '' ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

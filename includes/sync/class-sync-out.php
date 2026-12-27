@@ -91,6 +91,9 @@ final class AB_MCP_Sync_Out {
 	/** The notes WordPress keeps on a post in the trash: the status it had, since when, and its address. */
 	const NOTES = array( '_wp_trash_meta_status', '_wp_trash_meta_time', '_wp_desired_post_slug' );
 
+	/** Seconds after the last sign of life of a run the server ended within which its page may have come into the trash by it (left()). */
+	const GRACE = 60;
+
 	/** @var string|null The class of the entrance (admit()), null for none. */
 	private static $entrance = null;
 
@@ -631,6 +634,117 @@ final class AB_MCP_Sync_Out {
 	}
 
 	/**
+	 * What a step that was taking an object out of this site did of it before
+	 * the server ended its request (AB_MCP_Sync_Engine::as_left()), as the
+	 * journal of a change its way back takes back; null where that is not
+	 * proven, and the object stays as it is.
+	 *
+	 * Nothing where its writer took nothing out, or it reads as its backup. A page or post (left_page()): in
+	 * the trash, or still outside it at the address WordPress gives it there.
+	 * A menu item: only where every row of its own is as in the backup and only
+	 * that it is in its menu is gone, which WordPress deletes first.
+	 *
+	 * @param int    $run_id  The run of the step.
+	 * @param array  $journal Its journal.
+	 * @param string $w       The writer of its kind.
+	 * @param array  $now     The object now (current() of the writer).
+	 * @return array|null
+	 */
+	public static function left( $run_id, array $journal, $w, array $now ) {
+		$object = $journal['object'];
+		$was    = is_array( $journal['backup'] ?? null ) ? AB_MCP_Sync_Backup::get( (int) $run_id, $journal['backup'] ) : null;
+		if ( ! is_array( $was ) ) {
+			return null;
+		}
+		if ( ! empty( $object['trash'] ) ) {
+			return self::left_page( $journal, $now, $was );
+		}
+		// The writer notes what it keeps before it removes anything: without a note it took nothing out.
+		$item  = 'menu_item' === $object['kind'];
+		$whole = empty( $journal['out'] ) || ( $item && self::laid( $now ) === self::laid( $was ) );
+		$hung  = $item && array() !== $was['terms'] && self::laid( $now ) === self::laid( array( 'terms' => array() ) + $was );
+		if ( ! $whole && ! $hung ) {
+			return null;
+		}
+		$journal['object']['op'] = 'update';
+		$journal['parts']        = $whole ? array() : array( self::own_part( 'terms:nav_menu', $w::WAY_TERMS, $w, $was, $now ) );
+		return $journal;
+	}
+
+	/**
+	 * left() of a page or post. It went by this step only where the notes
+	 * WordPress keeps of it say so (NOTES): each status and address the one of
+	 * the backup, and one time, not before the step began and at most GRACE
+	 * after it, for that is the last the run wrote before the call: a later one
+	 * is that of a person. All else of it is as in the backup.
+	 *
+	 * @param array $journal The journal.
+	 * @param array $now     The page now.
+	 * @param array $was     Its backup.
+	 * @return array|null
+	 */
+	private static function left_page( array $journal, array $now, array $was ) {
+		$object                    = $journal['object'];
+		$journal['object']['left'] = true;
+		if ( self::laid( $now ) === self::laid( $was ) ) {
+			return $journal;
+		}
+		$rows  = AB_MCP_Sync_Rows::meta( 'post', (int) $object['live_ref'] );
+		$row   = AB_MCP_Sync_Rows::post( (int) $object['live_ref'] );
+		$notes = array_fill_keys( self::NOTES, array() );
+		foreach ( is_array( $rows ) ? $rows : array() as $note ) {
+			if ( isset( $notes[ $note['key'] ] ) ) {
+				$notes[ $note['key'] ][] = $note['value'];
+			}
+		}
+		$since = (int) ( $object['since'] ?? 0 );
+		$at    = (int) ( $notes['_wp_trash_meta_time'][0] ?? 0 );
+		$name  = _truncate_post_slug( $was['row']['post_name'], 191 ) . '__trashed';
+		$in    = 'trash' === $now['row']['post_status'];
+		$is    = array( 'post_name' => $was['row']['post_name'] ) + ( $in ? array( 'post_status' => $was['row']['post_status'] ) : array() );
+		if (
+			! is_array( $row ) || $since < 1 || $at < $since || $at > $since + self::GRACE || 1 !== count( $notes['_wp_trash_meta_time'] )
+			|| array( $was['row']['post_status'] ) !== $notes['_wp_trash_meta_status']
+			|| array( $was['row']['post_name'] ) !== array_values( array_unique( $notes['_wp_desired_post_slug'] ) )
+			|| 1 !== preg_match( '/\A' . preg_quote( $name, '/' ) . ( $in ? '(-[0-9]+)?' : '' ) . '\z/', $now['row']['post_name'] )
+			|| self::laid( array( 'row' => $is + $now['row'] ) + $now ) !== self::laid( $was )
+		) {
+			return null;
+		}
+		$journal['parts'] = array( self::own_part( 'row', AB_MCP_Sync_Post_Writer::WAY_ROW, AB_MCP_Sync_Post_Writer::class, $was, $now ) );
+		if ( $in ) {
+			$journal['object']['laid'] = self::laid( $now );
+		} else {
+			// WordPress had not saved it yet: its last save is that of before.
+			$journal['object']['times'] = array_intersect_key( $row, array_flip( array( 'post_modified', 'post_modified_gmt' ) ) );
+		}
+		return $journal;
+	}
+
+	/**
+	 * A part of a journal the step changed and owns as it is now (left()).
+	 *
+	 * @param string $name Its name.
+	 * @param string $way  Its way.
+	 * @param string $w    The writer of the kind.
+	 * @param array  $was  The backup.
+	 * @param array  $now  The object now.
+	 * @return array
+	 */
+	private static function own_part( $name, $way, $w, array $was, array $now ) {
+		$hash = (string) $w::part_hash( $now, $name );
+		return array(
+			'part'   => $name,
+			'way'    => $way,
+			'before' => (string) $w::part_hash( $was, $name ),
+			'target' => $hash,
+			'state'  => 'read',
+			'pre'    => (string) $w::part_hash( $was, $name ),
+			'own'    => true,
+		) + array_fill_keys( array( 'after', 'post', 'own_after', 'own_target' ), $hash );
+	}
+
+	/**
 	 * What a step of a way back says of an object it leaves whole: a post lies in
 	 * the trash here, or any other is gone, and its pair names a later run than the one that wrote
 	 * the step, as AB_MCP_Transfer_All::later_of() asks for a click. Its way
@@ -873,8 +987,9 @@ final class AB_MCP_Sync_Out {
 			}
 		}
 		$there = array() === $out ? array() : AB_MCP_Sync_Rows::there( 'post', $out );
-		// Another post under its number is not the item.
-		$gone  = null === $there ? $out : array_values( array_diff( $out, array_keys( array_filter( $there, static fn( array $row ): bool => 'nav_menu_item' === $row['post_type'] ) ) ) );
+		// Another post under its number is not the item, and one in no menu of these, half taken out, shows nowhere.
+		$hangs = static fn( int $id ): bool => array() !== array_intersect( array_map( 'intval', array_column( array_filter( (array) AB_MCP_Sync_Rows::object_terms( $id ), static fn( array $term ): bool => 'nav_menu' === $term['taxonomy'] ), 'term_id' ) ), $menus );
+		$gone  = null === $there ? $out : array_values( array_diff( $out, array_keys( array_filter( $there, static fn( array $row ): bool => 'nav_menu_item' === $row['post_type'] && $hangs( (int) $row['id'] ) ) ) ) );
 		return array() === $gone ? null : self::needs( 'menu_item', $gone[0] );
 	}
 
@@ -929,7 +1044,8 @@ final class AB_MCP_Sync_Out {
 			return $now->get_error_message();
 		}
 		if ( ! is_string( $laid ) || ! is_array( $now ) || 'trash' !== $now['row']['post_status'] ) {
-			return null;
+			// Outside the trash still at the address of it (left()): only where the one of before is free.
+			return empty( $journal['object']['left'] ) ? null : self::taken( $journal, $id, $backup );
 		}
 		if ( ! hash_equals( $laid, self::laid( $now ) ) ) {
 			$waits = self::waits( 'post', $backup );
@@ -1033,7 +1149,7 @@ final class AB_MCP_Sync_Out {
 	 * @return string|null
 	 */
 	private static function taken( array $journal, $live_id, array $backup ) {
-		if ( ! isset( $journal['object'][ AB_MCP_Sync_Post_Writer::ADDRESS ] ) || ! self::goes( $journal, $live_id, $backup ) ) {
+		if ( ( ! isset( $journal['object'][ AB_MCP_Sync_Post_Writer::ADDRESS ] ) && empty( $journal['object']['trash'] ) ) || ! self::goes( $journal, $live_id, $backup ) ) {
 			return null;
 		}
 		$row  = $backup['row'];
