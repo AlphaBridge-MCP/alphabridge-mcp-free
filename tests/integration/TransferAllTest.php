@@ -1239,6 +1239,35 @@ final class TransferAllTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: the server ends a request of «Put all live» and one of «Undo all»
+	 * while its step goes, by an exit and by the time limit: the lock of the
+	 * chains goes with the request, and the next click goes on at once.
+	 * Sonst: red at 4304bf43, every click for up to five minutes says that
+	 * another one is already running.
+	 */
+	#[TestWith( array( 'take', 'shutdown' ) )]
+	#[TestWith( array( 'take', 'timeout' ) )]
+	#[TestWith( array( 'back', 'shutdown' ) )]
+	#[TestWith( array( 'back', 'timeout' ) )]
+	public function testARequestTheServerEndsGivesTheLockOfTheChainsBack( string $way, string $mode ): void {
+		AB_MCP_Transfer::load();
+		$ends = \AB_MCP_IT_Process::abort(
+			'a',
+			array(
+				'require' => array( AB_MCP_DIR . 'includes/class-transfer.php' ),
+				// The first thing a step reads once it holds the lock.
+				'hooks'   => array( array( 'hook' => 'pre_option_' . AB_MCP_Transfer_All::OPTION, 'point' => 'in-the-step', 'mode' => $mode ) ),
+				'calls'   => array(
+					array( 'call' => 'AB_MCP_Transfer::load' ),
+					array( 'call' => 'AB_MCP_Transfer_All::' . $way, 'args' => array( 'r', 's', true ) ),
+				),
+			)
+		);
+		self::assertSame( 'in-the-step', $ends['marker']['point'] );
+		self::assertNull( \AB_MCP_IT_Sites::option_row( 'a', AB_MCP_Transfer_All::LOCK ), 'The lock went with the request.' );
+	}
+
+	/**
 	 * «Take all back» of a run whose way back takes more than one request.
 	 * Prüft, with a new post and its new image and a request whose time
 	 * carries one step (25 seconds each): the way back of all stays open
