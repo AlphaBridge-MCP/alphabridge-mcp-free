@@ -104,7 +104,9 @@ Ablehnung entsteht, nennt sie den Weg.
   heutiger Hash `own_after` gleicht; ein Teil ohne Rücklesen (der Request
   endete im Aufruf) bleibt `left` mit altem Wert, auch wenn er den Sollwert
   hält: ein Hash gleich dem Soll beweist kein Eigentum (Entscheid 18 (b);
-  Entscheid A vom 07.11.2026, unten; Prüffälle
+  Entscheid A vom 07.11.2026, unten; einzige Ausnahme: ein Lauf, den die
+  Person auf der Karte von «Put this state live» schloss, `as_left()`,
+  unten; Prüffälle
   `testARequestThatExitsInABoundaryLeavesTheRunInterruptedAndTheWayBackLeadsTheSameRun`,
   `testARequestThatEndsInsideAMetaCallLeavesThePartForTheWayBackOfTheSameRun`).
   Gibt ein solcher Request die Sperre am Ende frei (`AB_MCP_Sync_Run::under_lock()`
@@ -618,7 +620,7 @@ Ablehnung entsteht, nennt sie den Weg.
   zurückgelesen wurde (`post` null, unterbrochener Schritt), geht nie zurück,
   auch nicht mit heutigem Hash gleich dem Soll: ein Hash gleich dem Soll
   beweist kein Eigentum (Entscheid 18 (b); vorher Grenze C über den
-  Soll-Hash).
+  Soll-Hash; Ausnahme nach einem Klick der Person: `as_left()`, unten).
 - Vor jedem eigenen Meta- und Term-Aufruf steht das Journal mit dem Teil
   ohne Rücklesen (`post = null`) in der Datenbank (Codex-Runde 7, F1), nur
   für die Anzeige des Teilstands: Endet der Request im Aufruf, zeigt das
@@ -791,7 +793,8 @@ Ablehnung entsteht, nennt sie den Weg.
   dem Sollwert gleicht: ein fremder Schreiber, der im selben Fenster genau
   den Sollwert schrieb, ist nicht zu unterscheiden, und ein Hash gleich dem
   Soll beweist kein Eigentum (Entscheid 18 (b): nur nachweislich eigene
-  Teile; Entscheid A). Gleicht er dem Hash vorher, geschah nichts
+  Teile; Entscheid A; Ausnahme nach einem Klick der Person: `as_left()`,
+  unten). Gleicht er dem Hash vorher, geschah nichts
   (`unchanged`). Die zurückgelesenen eigenen Teile desselben Schritts (die
   Zeile vor dem Meta-Aufruf) gehen zurück; der Lauf schliesst mit Befund
   (`closed_findings`), die Person prüft den Teil von Hand.
@@ -1176,7 +1179,9 @@ Ablehnung entsteht, nennt sie den Weg.
   Klicks über den gewöhnlichen Rückweg zurück; dieser prüft die Dateien
   selbst. Nur dort und nach dem zweiten Klick der Person gilt ein Teil, den
   der abgebrochene Schritt nie zurücklas, als seiner, wenn er jetzt genau
-  sein Soll hält (`AB_MCP_Sync_Engine::as_left()`); hält er etwas anderes,
+  sein Soll hält (`AB_MCP_Sync_Engine::as_left()`; Ausnahme von Entscheid
+  18 (b), Steuerung 27.12.2026; nie für ein Entfernen, nie für die Werkzeuge
+  der KI); hält er etwas anderes,
   bleibt er und wird genannt. Ein neues Objekt, dessen Nummer der Schritt
   nicht mehr vermerkte, findet `made_of()` nur, wenn es das einzige seiner
   Art und Person ist, das nach dem Beginn des Schritts entstand und dessen
