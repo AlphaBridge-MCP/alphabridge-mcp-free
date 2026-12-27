@@ -361,14 +361,44 @@ final class AB_MCP_Transfer_All {
 		if ( true !== $confirmed ) {
 			return new WP_Error( 'ab_mcp_transfer_all_unconfirmed', __( 'Nothing was changed: the forms of the takeover work only from their buttons on the page AlphaBridge → Staging. Open that page and click it there.', 'alphabridge-mcp' ) );
 		}
+		return self::under_lock(
+			static fn() => self::step( (string) $report_id, (string) $state ),
+			__( 'Nothing was written here: taking over all is already running in another tab, or a request ended early; this frees itself within five minutes. Wait a moment, then load this page again.', 'alphabridge-mcp' )
+		);
+	}
+
+	/**
+	 * A step of a chain or of its way back under the lock of the chains (LOCK).
+	 * A request the server ends in it (its time or its memory is used up) runs
+	 * no finally: the lock goes at the end of PHP then, after every other
+	 * function there, and only the row that still holds the value of this
+	 * request (as that of a click, AB_MCP_Put_Live::gated()).
+	 *
+	 * @param callable $fn   The step.
+	 * @param string   $busy What it says where another request holds the lock.
+	 * @return string|WP_Error
+	 */
+	private static function under_lock( callable $fn, $busy ) {
 		$lock = AB_MCP_Sync_Order::lock( self::LOCK, self::LOCK_TTL );
 		if ( null === $lock ) {
-			return new WP_Error( 'ab_mcp_transfer_all_busy', __( 'Nothing was written here: taking over all is already running in another tab, or a request ended early; this frees itself within five minutes. Wait a moment, then load this page again.', 'alphabridge-mcp' ) );
+			return new WP_Error( 'ab_mcp_transfer_all_busy', (string) $busy );
 		}
+		$held = true;
+		$free = static function () use ( &$held, $lock ): void {
+			if ( $held ) {
+				AB_MCP_Sync_Order::unlock( self::LOCK, $lock );
+			}
+		};
+		register_shutdown_function(
+			static function () use ( $free ): void {
+				register_shutdown_function( $free );
+			}
+		);
 		try {
-			return self::step( (string) $report_id, (string) $state );
+			return $fn();
 		} finally {
 			AB_MCP_Sync_Order::unlock( self::LOCK, $lock );
+			$held = false;
 		}
 	}
 
@@ -1236,15 +1266,10 @@ final class AB_MCP_Transfer_All {
 		if ( true !== $confirmed ) {
 			return new WP_Error( 'ab_mcp_transfer_all_unconfirmed', __( 'Nothing was changed: the forms of the takeover work only from their buttons on the page AlphaBridge → Staging. Open that page and click it there.', 'alphabridge-mcp' ) );
 		}
-		$lock = AB_MCP_Sync_Order::lock( self::LOCK, self::LOCK_TTL );
-		if ( null === $lock ) {
-			return new WP_Error( 'ab_mcp_transfer_all_busy', __( 'Nothing was written here: taking all back is already running in another tab, or a request ended early; this frees itself within five minutes. Wait a moment, then load this page again.', 'alphabridge-mcp' ) );
-		}
-		try {
-			return self::back_step( (string) $print, (string) $back_print );
-		} finally {
-			AB_MCP_Sync_Order::unlock( self::LOCK, $lock );
-		}
+		return self::under_lock(
+			static fn() => self::back_step( (string) $print, (string) $back_print ),
+			__( 'Nothing was written here: taking all back is already running in another tab, or a request ended early; this frees itself within five minutes. Wait a moment, then load this page again.', 'alphabridge-mcp' )
+		);
 	}
 
 	/**

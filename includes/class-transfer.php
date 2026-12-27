@@ -793,7 +793,7 @@ final class AB_MCP_Transfer {
 		if ( $selected > 0 ) {
 			$run = AB_MCP_Sync_Run::get( $selected );
 			if ( is_array( $run ) ) {
-				$view['run'] = self::run_view( $run, true );
+				$view['run'] = self::run_view( $run, true ) + array( 'alone' => '' !== $view['alone'] );
 				if ( null !== $view['run']['m3'] ) {
 					$due[] = 'm3';
 				}
@@ -853,13 +853,41 @@ final class AB_MCP_Transfer {
 		// click of «Put this state live» for the card (P, E).
 		$entrance = self::entrance( $source, $args );
 		$undoes   = $anchored || '' !== $view['alone'];
+		$put      = $undoes ? AB_MCP_Put_Live::shown( $entrance ) : null;
+		if ( is_array( $view['interrupted'] ) ) {
+			$view['interrupted']['card'] = self::card_leads( $put );
+		}
 		return $view + array(
 			'entrance' => $entrance,
 			'chain'    => AB_MCP_Transfer_All::shown(),
-			'put'      => $undoes ? AB_MCP_Put_Live::shown( $entrance ) : null,
+			'put'      => $put,
 			'uses'     => $undoes ? AB_MCP_Put_Live::uses() : array(),
 			'not_back' => $undoes ? AB_MCP_Put_Live::not_back() : array(),
 		);
+	}
+
+	/**
+	 * Whether the card of «Put this state live» gives the person the way past
+	 * the run that is interrupted, so that neither the line above the card
+	 * (AB_MCP_Transfer_View::interrupted_line()) nor «Takeover»
+	 * (interrupted_html()) names a second one: it is a run of her click, and
+	 * the card has the button that goes on, or «Undo» where its files are only
+	 * half here or where no copy is connected. Not so for a run of a tool or of
+	 * another person, nor while another person puts live.
+	 *
+	 * @param array|null $put AB_MCP_Put_Live::shown().
+	 * @return bool
+	 */
+	public static function card_leads( $put ) {
+		$click = is_array( $put['click'] ?? null ) ? $put['click'] : array();
+		if ( '' === (string) ( $click['ends'] ?? '' ) ) {
+			return false;
+		}
+		$undo = ! empty( $click['undo']['can'] );
+		if ( '' !== (string) ( $click['alone'] ?? '' ) ) {
+			return $undo;
+		}
+		return is_array( $click['broke'] ?? null ) && empty( $put['other'] ) && ( $undo || empty( $click['broke']['half'] ) );
 	}
 
 	/* -------------------------------------------- the entrance of a person */

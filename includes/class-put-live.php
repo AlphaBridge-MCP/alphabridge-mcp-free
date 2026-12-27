@@ -1428,9 +1428,8 @@ final class AB_MCP_Put_Live {
 		}
 		if ( is_array( $round ) && null === $chain && empty( $e['fetch'] ) ) {
 			// Its round stood, its chain never began (a request that ended
-			// between, B4 after Codex): the round counts no more, and the
-			// click goes on with a fresh fetching.
-			array_pop( $e['rounds'] );
+			// between, B4 after Codex): the click goes on with a fresh
+			// fetching, and the round counts no more.
 			$fresh = true;
 		}
 		if ( ! $fresh && empty( $e['fetch'] ) && is_array( $chain ) && $chain['open'] ) {
@@ -1452,8 +1451,9 @@ final class AB_MCP_Put_Live {
 			self::save( $entries );
 			return '';
 		}
-		if ( $fresh && true === self::clear( $e ) ) {
-			// Its round took nothing: it counts no more (A4), as one whose chain never began.
+		if ( $fresh ) {
+			// The round a pause or a stop broke off, or whose chain never began, is no round for the guard (A4).
+			self::clear( $e );
 			array_pop( $e['rounds'] );
 		}
 		if ( empty( $e['fetch'] ) ) {
@@ -1522,9 +1522,8 @@ final class AB_MCP_Put_Live {
 			return self::end( $entries, $at, $in );
 		}
 		if ( count( $e['rounds'] ) - (int) $e['retried'] >= max( 1, (int) $e['count']['n'] ) ) {
-			// The guard against a loop (A4): the click ends here (sentence 16).
-			$entries[ $at ] = array_merge( self::stopped( $e, '' ), array( 'phase' => 'done' ) );
-			return self::end( $entries, $at );
+			// The guard against a loop (A4): the click ends here (sentence 16 where something is open).
+			return self::end( $entries, $at, $in, true );
 		}
 		return self::chain_begin( $entries, $at, $all, $goes );
 	}
@@ -1713,7 +1712,8 @@ final class AB_MCP_Put_Live {
 	 * A step of a click with an entrance in phase take (take()). A click
 	 * that stopped or rests goes on (H2, fresh): an open run of it goes to
 	 * its end first, of its entrance (step with finish) or of its chain
-	 * (F3); then a new round over a fresh fetching. A run of the entrance a
+	 * (F3); then a new round over a fresh fetching, whatever the guard against
+	 * a loop says: each needs a click of the person. A run of the entrance a
 	 * request left outside the click is entered first (pro_found()).
 	 *
 	 * @param array[]     $entries The entries.
@@ -1761,10 +1761,8 @@ final class AB_MCP_Put_Live {
 		}
 		$e = $entries[ $at ];
 		self::clear( $e );
-		if ( ! self::pro_turn( $e ) ) {
-			$entries[ $at ] = array_merge( self::stopped( $e, '' ), array( 'phase' => 'done' ) );
-			return self::end( $entries, $at );
-		}
+		// The round it was left in is no round for the guard (pro_turn()): the next one has its number.
+		--$e['pro']['round'];
 		$e['pro']['fresh'] = false;
 		// It goes on: each file it did not write has its turn again.
 		$e['pro']['files'] = array();
@@ -1815,7 +1813,8 @@ final class AB_MCP_Put_Live {
 	/**
 	 * Whether a click with an entrance may begin another round: the guard
 	 * against a loop (A4) with the rounds the entrance needs (PRO_ROUNDS)
-	 * and those its files need beyond the first (deal()).
+	 * and those its files need beyond the first (deal()). A round a pause or a
+	 * stop broke off does not count (pro_take()).
 	 *
 	 * @param array $e The entry.
 	 * @return bool
@@ -2016,7 +2015,8 @@ final class AB_MCP_Put_Live {
 	 * The end of a round of a click with an entrance: a round that took
 	 * nothing the question counted ends the click, unless files wait that no
 	 * round brought yet (deal()); else the next round, as long as the guard
-	 * lets it (pro_turn(); else it stops, sentence 16).
+	 * lets it (pro_turn(); else it ends there, and stops, sentence 16, where
+	 * something is open: end()).
 	 *
 	 * @param array[] $entries The entries.
 	 * @param int     $at      The entry of the click.
@@ -2029,11 +2029,7 @@ final class AB_MCP_Put_Live {
 		if ( self::settled( $e ) <= (int) $e['pro']['from'] && array() === $files ) {
 			return self::end( $entries, $at );
 		}
-		if ( ! self::pro_turn( $e ) ) {
-			$entries[ $at ] = array_merge( self::stopped( $e, '' ), array( 'phase' => 'done' ) );
-			return self::end( $entries, $at );
-		}
-		return self::pro_round( $entries, $at );
+		return self::pro_turn( $e ) ? self::pro_round( $entries, $at ) : self::end( $entries, $at, null, true );
 	}
 
 	/**
@@ -2380,14 +2376,20 @@ final class AB_MCP_Put_Live {
 	 * trash, that nothing changed for them, with what is still there
 	 * (remains()).
 	 *
+	 * Where the guard against a loop lets no further round begin ($last), it
+	 * tries nothing again, and it stops where anything of the question did not
+	 * go live, also what its entrance listed: the comparison says so, never how
+	 * many rounds it had.
+	 *
 	 * @param array[]    $entries The entries.
 	 * @param int        $at      The entry of the click.
 	 * @param array|null $in      The entrance of the last fetching; null to read it.
+	 * @param bool       $last    Whether the guard lets no further round begin.
 	 * @return string|WP_Error What it says, a line each, or '' where it stopped or goes on (retry()).
 	 */
-	private static function end( array $entries, $at, $in = null ) {
+	private static function end( array $entries, $at, $in = null, $last = false ) {
 		$e     = self::took( $entries[ $at ] );
-		$again = empty( $e['stop'] ) ? self::retry( $e ) : null;
+		$again = empty( $e['stop'] ) && ! $last ? self::retry( $e ) : null;
 		if ( null !== $again ) {
 			$entries[ $at ] = $again;
 			return is_array( $again['pro'] ) ? self::pro_round( $entries, $at ) : ( self::save( $entries ) ? '' : self::unkept() );
@@ -2493,6 +2495,9 @@ final class AB_MCP_Put_Live {
 					$open[ $key ] = true;
 				}
 			}
+		}
+		if ( $last && array() !== $open && empty( $e['stop'] ) ) {
+			$e = self::stopped( $e, '' );
 		}
 		$e['open']      = array_fill_keys( array_keys( $open ), true );
 		$entries[ $at ] = $e;
@@ -2978,7 +2983,8 @@ final class AB_MCP_Put_Live {
 			$e,
 			array(
 				'refused' => $left,
-				'retried' => is_array( $e['pro'] ) ? (int) $e['pro']['round'] : count( $e['rounds'] ),
+				// Never 0, which says that it did not try again yet: a pause may have taken every round off the count.
+				'retried' => max( 1, is_array( $e['pro'] ) ? (int) $e['pro']['round'] : count( $e['rounds'] ) ),
 				'fetch'   => false,
 				'moved'   => time(),
 			)
@@ -3075,7 +3081,8 @@ final class AB_MCP_Put_Live {
 	/**
 	 * The units of code a run of the entrance refused, by key: a step of the
 	 * unit failed or was left out with the code of its refusal; not one another
-	 * round can lift (ROUND_AGAIN). Reads only.
+	 * round can lift (ROUND_AGAIN, and a reading the time of a call ran out for:
+	 * its code begins as an option does, so no constant holds it). Reads only.
 	 *
 	 * @param int $run_id The run.
 	 * @return array<string,true>
@@ -3084,11 +3091,12 @@ final class AB_MCP_Put_Live {
 		$run   = AB_MCP_Sync_Run::get( (int) $run_id );
 		$steps = AB_MCP_Sync_Run::steps( (int) $run_id );
 		$units = is_array( $run ) ? array_column( (array) ( $run['plan']['code']['units'] ?? array() ), null, 'seq' ) : array();
+		$again = array_merge( self::ROUND_AGAIN, array( 'ab_mcp_read_late' ) );
 		$out   = array();
 		foreach ( is_array( $steps ) ? $steps : array() as $step ) {
 			$unit = $units[ (int) $step['seq'] ] ?? null;
 			$code = (string) ( $step['result']['code'] ?? '' );
-			if ( isset( $unit['kind'], $unit['ref'] ) && in_array( $step['state'], array( 'failed', 'skipped' ), true ) && '' !== $code && ! in_array( $code, self::ROUND_AGAIN, true ) ) {
+			if ( isset( $unit['kind'], $unit['ref'] ) && in_array( $step['state'], array( 'failed', 'skipped' ), true ) && '' !== $code && ! in_array( $code, $again, true ) ) {
 				// The switch of the theme stands in the list by a key of its own, not by the theme.
 				$out[ 'theme_choice' === ( $unit['unit_op'] ?? null ) ? AB_MCP_Put_Live_Theme::CHOICE : self::key( (string) $unit['kind'], (string) $unit['ref'] ) ] = true;
 			}

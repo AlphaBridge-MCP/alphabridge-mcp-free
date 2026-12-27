@@ -11816,6 +11816,9 @@ msgstr "Angehalten: Das Abholen ruht, bis Weiter abholen geklickt wird."
 msgid "This page goes on by itself."
 msgstr "Diese Seite macht von selbst weiter."
 
+msgid "Keep this page open until it is done. If you close it, open it again. If it does not go on by itself then, click Put this state live again."
+msgstr "Lassen Sie diese Seite offen, bis es fertig ist. Schließen Sie sie, öffnen Sie sie wieder. Geht es dann nicht von selbst weiter, klicken Sie nochmals auf „Diesen Stand live stellen“."
+
 msgid "This takes longer than usual. Go on when you are ready."
 msgstr "Das dauert länger als üblich. Weitermachen, wenn es passt."
 

@@ -11816,6 +11816,9 @@ msgstr "In pausa: il recupero resta fermo finché non fai clic su Continua il re
 msgid "This page goes on by itself."
 msgstr "Questa pagina prosegue da sola."
 
+msgid "Keep this page open until it is done. If you close it, open it again. If it does not go on by itself then, click Put this state live again."
+msgstr "Tieni aperta questa pagina finché non ha finito. Se la chiudi, riaprila. Se poi non prosegue da sola, fai di nuovo clic su “Metti online questo stato”."
+
 msgid "This takes longer than usual. Go on when you are ready."
 msgstr "Ci vuole più del solito. Prosegui quando sei pronto."
 

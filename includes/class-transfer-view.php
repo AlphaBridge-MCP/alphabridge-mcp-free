@@ -1150,8 +1150,9 @@ final class AB_MCP_Transfer_View {
 	 * the question stands sentences 5 to 7 with «Yes, put live» and
 	 * «Cancel»; while a click of another person goes on sentence 19 and no
 	 * button; else the button (sentence 1), while the click of the person
-	 * goes on with sentence 4 or 9 and the mark (only after a step that went
-	 * through), else with sentence 2 or 3 of the last report; then the line
+	 * goes on with sentence 4 or 9, the mark (only after a step that went
+	 * through) and that the page is to stay open, else with sentence 2 or 3 of
+	 * the last report; then the line
 	 * of the newest click of the site (sentence 10, sentence 16 where it
 	 * stopped, sentence 21 for what waits), and once that is taken back whole
 	 * the lines of the one taken back last and of the one before it, with its
@@ -1181,7 +1182,8 @@ final class AB_MCP_Transfer_View {
 		} else {
 			if ( $goes ) {
 				/* translators: 1: changes put live so far, 2: changes of the question. */
-				$html .= '<p class="ab-direct__status" data-ab-auto-far>' . esc_html( 'check' === $click['phase'] ? __( 'Checking the copy…', 'alphabridge-mcp' ) : sprintf( __( 'Putting live… %1$d of %2$d', 'alphabridge-mcp' ), $click['taken'], (int) $click['n'] + (int) ( $click['p'] ?? 0 ) ) ) . '</p>';
+				$html .= '<div data-ab-auto-far><p class="ab-direct__status">' . esc_html( 'check' === $click['phase'] ? __( 'Checking the copy…', 'alphabridge-mcp' ) : sprintf( __( 'Putting live… %1$d of %2$d', 'alphabridge-mcp' ), $click['taken'], (int) $click['n'] + (int) ( $click['p'] ?? 0 ) ) ) . '</p>';
+				$html .= '<p class="ab-note">' . esc_html__( 'Keep this page open until it is done. If you close it, open it again. If it does not go on by itself then, click Put this state live again.', 'alphabridge-mcp' ) . '</p></div>';
 			}
 			$html .= self::put_form( $goes ? $click : null, $goes && $put['marks'] && $ok, (string) ( $click['broke']['print'] ?? '' ) );
 			if ( ! $goes && ! $told && null !== $put['n'] ) {
@@ -3760,9 +3762,8 @@ final class AB_MCP_Transfer_View {
 	/**
 	 * The line above the card while a run is interrupted (decision 18: the
 	 * page shows it first), with the way to its journal; '' otherwise, and
-	 * where the card of the click names the interruption and how to go on
-	 * (broke of AB_MCP_Put_Live::shown(); without a connection it has only its
-	 * line with «Undo»).
+	 * where the card of the click has the way past it
+	 * (AB_MCP_Transfer::card_leads()).
 	 *
 	 * @param array|null $open The run that is not closed, settled.
 	 * @param array|null $put  AB_MCP_Put_Live::shown() of the page.
@@ -3772,7 +3773,7 @@ final class AB_MCP_Transfer_View {
 		if ( ! is_array( $open ) || 'interrupted' !== $open['state'] ) {
 			return '';
 		}
-		if ( isset( $put['click']['broke'] ) && '' === (string) ( $put['click']['alone'] ?? '' ) ) {
+		if ( AB_MCP_Transfer::card_leads( $put ) ) {
 			return '';
 		}
 		/* translators: %d: run number. */
@@ -3878,7 +3879,9 @@ final class AB_MCP_Transfer_View {
 
 	/**
 	 * An interrupted run (decision 18): its journal, parts with their state,
-	 * its rest, and «Close as checked».
+	 * its rest, and «Close as checked»; without that button and what it does
+	 * where the card of the click has the way past it (card of the run,
+	 * AB_MCP_Transfer::card_leads()): then only what happened.
 	 *
 	 * @param array $run   AB_MCP_Transfer::run_view().
 	 * @param int   $shown The run whose details the page shows, 0 for none: where it is this one, «Details» leads here.
@@ -3888,6 +3891,9 @@ final class AB_MCP_Transfer_View {
 		$id   = (int) $run['run']['run_id'];
 		/* translators: %d: run number. */
 		$html = '<div class="ab-staging ab-staging-transfer__interrupted"' . ( $id === (int) $shown ? ' id="' . esc_attr( AB_MCP_Transfer::ANCHOR_RUN ) . '"' : '' ) . '><h3 class="ab-setting__title">' . esc_html( sprintf( __( 'No. %d was interrupted', 'alphabridge-mcp' ), $id ) ) . '</h3>';
+		if ( ! empty( $run['card'] ) ) {
+			return $html . self::journal_html( $run ) . '</div>';
+		}
 		// Why its way back does not go (plan ohne-lizenz-wege, part 8.1a), only where Pro is the reason: what no_way_b() says in Free otherwise is for the assistant.
 		$none  = AB_MCP_Sync_Run::no_way_b( $run['run'] );
 		$none  = null === $none || AB_MCP_Sync_AI_Run::after_close( $run['run'] ) === $none ? '' : ' ' . $none;
@@ -3918,8 +3924,10 @@ final class AB_MCP_Transfer_View {
 	 * closed run of the type push first a form per change to undo it, with
 	 * what that would do; then its steps, folded, and open where the run is
 	 * not done or its steps do not read, for then they say what to look at.
+	 * A new image stays while this site is connected to no copy, as none says
+	 * that it still has it (AB_MCP_Sync_Attachment_Writer::take_out()).
 	 *
-	 * @param array $run AB_MCP_Transfer::run_view().
+	 * @param array $run AB_MCP_Transfer::run_view(), with alone where no copy is connected.
 	 * @return string
 	 */
 	private static function run_html( array $run ) {
@@ -3927,9 +3935,22 @@ final class AB_MCP_Transfer_View {
 		/* translators: 1: run number, 2: its state (not finished, done, …). */
 		$html = '<div class="ab-staging ab-staging-transfer__run" id="' . esc_attr( AB_MCP_Transfer::ANCHOR_RUN ) . '"><h3 class="ab-setting__title">' . esc_html( sprintf( __( 'No. %1$d (%2$s)', 'alphabridge-mcp' ), $id, self::run_state( $run['run']['state'] ) ) ) . '</h3>';
 		if ( array() !== $run['pairs'] ) {
+			$alone = ! empty( $run['alone'] );
+			$image = false;
+			foreach ( $alone ? $run['pairs'] : array() as $at => $pair ) {
+				if ( 'attachment' === $pair['kind'] && 'out where unchanged' === $pair['will'] ) {
+					$image               = true;
+					$run['pairs'][ $at ] = array(
+						'will'       => 'rest',
+						'plan_state' => null,
+					) + $pair;
+				}
+			}
+			$new   = __( 'New pages and posts go to the trash if nothing depends on them; you can restore them from there. New images are removed from the live site, unless something there still uses them or the copy no longer has them.', 'alphabridge-mcp' );
+			$new   = $alone ? ( $image ? AB_MCP_Sync_Out::stays_copy() : '' ) : $new;
 			$html .= '<h4>' . esc_html__( 'Undo single changes', 'alphabridge-mcp' ) . '</h4>';
 			// How to undo one only where a row below has its button.
-			$html .= array() === array_filter( array_column( $run['pairs'], 'plan_state' ) ) ? '' : '<p class="ab-note">' . esc_html__( 'You can undo each change on its own. The table says what happens to it. What was changed on the live site since then stays as it is.', 'alphabridge-mcp' ) . ' ' . esc_html__( 'New pages and posts go to the trash if nothing depends on them; you can restore them from there. New images are removed from the live site, unless something there still uses them or the copy no longer has them.', 'alphabridge-mcp' ) . '</p>';
+			$html .= array() === array_filter( array_column( $run['pairs'], 'plan_state' ) ) ? '' : '<p class="ab-note">' . esc_html__( 'You can undo each change on its own. The table says what happens to it. What was changed on the live site since then stays as it is.', 'alphabridge-mcp' ) . esc_html( '' === $new ? '' : ' ' . $new ) . '</p>';
 			$html .= '<div class="ab-table-wrap"><table class="ab-table ab-staging-transfer__back"><thead><tr><th scope="col">' . esc_html__( 'Step', 'alphabridge-mcp' ) . '</th><th scope="col">' . esc_html__( 'Change', 'alphabridge-mcp' ) . '</th><th scope="col">' . esc_html__( 'What Undo does', 'alphabridge-mcp' ) . '</th><th scope="col"><span class="screen-reader-text">' . esc_html__( 'Actions', 'alphabridge-mcp' ) . '</span></th></tr></thead><tbody>';
 			$will  = array(
 				'back'                => __( 'goes back to the version before', 'alphabridge-mcp' ),

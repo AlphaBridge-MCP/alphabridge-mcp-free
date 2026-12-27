@@ -58,6 +58,11 @@ class CodePackerSpy {
 		return self::told( 'unpacked', func_get_args(), array() );
 	}
 
+	/** Beside the contract: the memory reaches for every package. */
+	public static function short_of( $files, $bytes ) {
+		return self::told( 'short_of', func_get_args(), null );
+	}
+
 	public static function taken( $gid, array $manifest, array $have ) {
 		return self::told(
 			'taken',
@@ -86,6 +91,16 @@ final class CodePackerFiles extends CodePackerSpy {
 	public static function unit_ok( $kind, $ref ) {
 		return in_array( $kind, array( 'language', 'upload', 'font' ), true ) ? is_string( $ref ) && false === strpos( $ref, 'unpacked' ) : parent::unit_ok( $kind, $ref );
 	}
+}
+
+/** A packer of an older version, which cannot say what the memory reaches for: no short_of(). */
+final class CodePackerOlder {
+	const MAX_BYTES = CodePackerSpy::MAX_BYTES;
+	public static function unit_ok( $kind, $ref ) { return CodePackerSpy::unit_ok( $kind, $ref ); } // phpcs:ignore
+	public static function path_ok( $path ) { return CodePackerSpy::path_ok( $path ); } // phpcs:ignore
+	public static function lines_of( $unit, $form, $kind, $ref, array $file, callable $put ) { return CodePackerSpy::lines_of( $unit, $form, $kind, $ref, $file, $put ); } // phpcs:ignore
+	public static function unpacked( array $held ) { return CodePackerSpy::unpacked( $held ); } // phpcs:ignore
+	public static function taken( $gid, array $manifest, array $have ) { return CodePackerSpy::taken( $gid, $manifest, $have ); } // phpcs:ignore
 }
 
 /** A packer whose package holds ten bytes of files at most. */
