@@ -671,7 +671,7 @@ final class AB_MCP_Sync_Push {
 		}
 		// The order: an object created in the run before the one that refers
 		// to it (decision 16); a cycle is locked (mutual references).
-		$ordered = self::order( $items );
+		$ordered = self::order( $items, $source );
 		if ( is_wp_error( $ordered ) ) {
 			return $ordered;
 		}
@@ -2135,10 +2135,11 @@ final class AB_MCP_Sync_Push {
 	 * an item gives (a term, by its depth; N-c no. 5 of the seam), else the
 	 * rank of the core.
 	 *
-	 * @param array $items Items by entry number.
+	 * @param array  $items  Items by entry number.
+	 * @param string $source The source of the run.
 	 * @return array{items:array,locked:array}|WP_Error
 	 */
-	private static function order( array $items ) {
+	private static function order( array $items, $source ) {
 		// The objects the run creates, by the space of their ids: a post in
 		// the space of posts, a term in the space of terms (a new post in a
 		// new category, a new term under a new parent: branch 9).
@@ -2223,7 +2224,11 @@ final class AB_MCP_Sync_Push {
 			$items[ $n ]['depends_on'] = array_values( array_unique( $items[ $n ]['depends_on'] ) );
 		}
 		list( $items, $locked ) = self::children_first( $items );
-		list( $items, $more )   = self::structure_first( $items );
+		$new                    = self::items_made( $items, $source );
+		if ( is_wp_error( $new ) ) {
+			return $new;
+		}
+		list( $items, $more )   = self::structure_first( $items, $new );
 		$locked                 = array_merge( $locked, $more );
 		// Menus that take each other's position (an exchange: a loop of these
 		// orders) are locked, each of them: no order lets every step find the
@@ -2418,12 +2423,15 @@ final class AB_MCP_Sync_Push {
 	 * of what is under them (order()), as children_first(): one above waits for
 	 * the step of each under it. One that something needs which neither goes
 	 * nor is written by the run is locked (AB_MCP_Sync_Out::holds()), and
-	 * with it whatever only went because it went.
+	 * with it whatever only went because it went. An item that goes out of a
+	 * menu waits for the step of each one the run makes in that menu: where one
+	 * is not written, the menu keeps the items it has.
 	 *
-	 * @param array $items Items by entry number, each with depends_on.
+	 * @param array              $items Items by entry number, each with depends_on.
+	 * @param array<string,int[]> $new   items_made().
 	 * @return array{0:array,1:array} The items that go on, and the entries locked, each with its key.
 	 */
-	private static function structure_first( array $items ) {
+	private static function structure_first( array $items, array $new ) {
 		$locked = array();
 		$goes   = array();
 		foreach ( $items as $n => $item ) {
@@ -2459,8 +2467,43 @@ final class AB_MCP_Sync_Push {
 					}
 				}
 			}
+			foreach ( 'menu_item' === $item['kind'] ? (array) ( $item['identity']['menus'] ?? array() ) : array() as $menu ) {
+				$items[ $n ]['depends_on'] = array_values( array_unique( array_merge( $items[ $n ]['depends_on'], $new[ (string) $menu ] ?? array() ) ) );
+			}
 		}
 		return array( $items, $locked );
+	}
+
+	/**
+	 * The menu items the run makes, by the menu of this site they come into:
+	 * the counterpart of the one they hang in on the staging site. Those of a
+	 * menu the run makes itself are none of them: nothing goes out of it.
+	 *
+	 * @param array  $items  Items by entry number.
+	 * @param string $source The source of the run.
+	 * @return array<string,int[]>|WP_Error By the number of the menu here, the entry numbers.
+	 */
+	private static function items_made( array $items, $source ) {
+		$out  = array();
+		$here = array();
+		foreach ( $items as $n => $item ) {
+			foreach ( 'menu_item' === $item['kind'] && 'create' === $item['op'] ? $item['refs'] : array() as list( $space, $ref ) ) {
+				if ( 'term' !== $space ) {
+					continue;
+				}
+				if ( ! array_key_exists( (string) $ref, $here ) ) {
+					$pair = AB_MCP_Sync_Pairs::find_staging( (string) $source, 'menu', (string) $ref );
+					if ( is_wp_error( $pair ) ) {
+						return $pair;
+					}
+					$here[ (string) $ref ] = $pair['live_ref'] ?? null;
+				}
+				if ( null !== $here[ (string) $ref ] ) {
+					$out[ (string) $here[ (string) $ref ] ][] = (int) $n;
+				}
+			}
+		}
+		return $out;
 	}
 
 	/**

@@ -739,11 +739,65 @@ final class AB_MCP_Sync_Out {
 			$there = $id > 0 ? AB_MCP_Sync_Rows::there( 'term' === $of ? 'term' : 'post', array( $id ) ) : null;
 			$pair  = array() === $there ? AB_MCP_Sync_Pairs::find_live( (string) ( AB_MCP_Sync_Anchor::active()['source_id'] ?? '' ), $of, (string) $id ) : null;
 			if ( is_array( $pair ) && self::by_run( $pair, $of, $id ) ) {
-				/* translators: 1: kind of the object, as the tools name it (term, menu_item), 2: its number on this site. */
-				return sprintf( __( 'It needs the %1$s %2$d, which a run took out of this site and which is not back yet, so it stays as it is. Once that one is back, plan the way back again.', 'alphabridge-mcp' ), $of, $id );
+				return self::needs( $of, $id );
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Why a menu item a run made stays for now, or null: an item the same run
+	 * took out of its menu is not back. The way back lays those in first; where
+	 * one does not come, the new ones stay, as the old ones stay on the way
+	 * there (AB_MCP_Sync_Push::structure_first()), so that the menu is never
+	 * left without items. One this way back laid in counts as back, whatever a
+	 * person did with it since.
+	 *
+	 * @param int   $run_id  The run of the way back.
+	 * @param array $took    AB_MCP_Sync_Run::wrote() of the step that made it.
+	 * @param int   $live_id The item here.
+	 * @return string|null
+	 */
+	public static function before_new( $run_id, array $took, $live_id ) {
+		if ( 'menu_item' !== ( $took['record']['parts']['object']['kind'] ?? null ) ) {
+			return null;
+		}
+		$terms = AB_MCP_Sync_Rows::object_terms( (int) $live_id );
+		$wrote = AB_MCP_Sync_Run::steps( (int) $took['run'] );
+		$back  = (int) $run_id === (int) $took['run'] ? $wrote : AB_MCP_Sync_Run::steps( (int) $run_id );
+		if ( null === $terms || ! is_array( $wrote ) || ! is_array( $back ) ) {
+			return self::row_unread( (int) $live_id );
+		}
+		$menus = array_column( array_filter( $terms, static fn( array $term ): bool => 'nav_menu' === $term['taxonomy'] ), 'term_id' );
+		$laid  = array();
+		foreach ( $back as $step ) {
+			if ( 'revert' === $step['op'] && 'done' === $step['state'] ) {
+				$laid[ (int) ( $step['parts']['forward_seq'] ?? 0 ) ] = true;
+			}
+		}
+		$out = array();
+		foreach ( $wrote as $step ) {
+			$of = 'write' === $step['op'] && in_array( $step['state'], array( 'done', 'unclear' ), true ) ? (array) ( $step['parts']['object'] ?? array() ) : array();
+			if ( 'remove' === ( $of['op'] ?? null ) && 'menu_item' === $of['kind'] && ! isset( $laid[ (int) $step['seq'] ] ) && array() !== array_intersect( array_map( 'intval', (array) ( $of['identity']['menus'] ?? array() ) ), $menus ) ) {
+				$out[] = (int) $of['live_ref'];
+			}
+		}
+		$there = array() === $out ? array() : AB_MCP_Sync_Rows::there( 'post', $out );
+		// Another post under its number is not the item.
+		$gone  = null === $there ? $out : array_values( array_diff( $out, array_keys( array_filter( $there, static fn( array $row ): bool => 'nav_menu_item' === $row['post_type'] ) ) ) );
+		return array() === $gone ? null : self::needs( 'menu_item', $gone[0] );
+	}
+
+	/**
+	 * What the way back says of an object that waits for one a run took out.
+	 *
+	 * @param string $of Its kind.
+	 * @param int    $id Its number here.
+	 * @return string
+	 */
+	private static function needs( $of, $id ) {
+		/* translators: 1: kind of the object, as the tools name it (term, menu_item), 2: its number on this site. */
+		return sprintf( __( 'It needs the %1$s %2$d, which a run took out of this site and which is not back yet, so it stays as it is. Once that one is back, plan the way back again.', 'alphabridge-mcp' ), $of, $id );
 	}
 
 	/**

@@ -4446,7 +4446,8 @@ final class AB_MCP_Sync_Engine {
 	 * open (AB_MCP_Sync_Out::stays_home()); so is an object as its step left
 	 * it that this site still uses (still_used()), also a page above such a
 	 * one, which goes with it; a position of such a menu goes back all the
-	 * same (shared_first()). The
+	 * same (shared_first()). So is a new menu item whose menu does not have
+	 * back yet what the run took out of it (AB_MCP_Sync_Out::before_new()). The
 	 * files the run laid stay (decision 26), and the fields of a shared row
 	 * the step set for the object go back where still its own, either way.
 	 *
@@ -4465,6 +4466,11 @@ final class AB_MCP_Sync_Engine {
 		if ( ! self::is_ref( $live_id ) ) {
 			/* translators: %d: step number. */
 			return self::fail_step( $run_id, $seq, 'begun', sprintf( __( 'Step %d made no object (its row was not written); there is nothing to take back for it.', 'alphabridge-mcp' ), (int) $took['record']['seq'] ) );
+		}
+		$waits = AB_MCP_Sync_Out::before_new( $run_id, $took, $live_id );
+		if ( null !== $waits ) {
+			// What its menu had before the run is not back: it stays, and its way back open.
+			return self::fail_step( $run_id, $seq, 'begun', $waits, null, true );
 		}
 		$made_by = self::writer_of( $journal );
 		$out     = self::out_of( $run_id, $step, $took, $live_id, $made_by, $ctx['source'] );
