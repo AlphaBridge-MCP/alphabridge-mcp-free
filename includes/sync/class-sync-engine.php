@@ -1608,7 +1608,7 @@ final class AB_MCP_Sync_Engine {
 		// before and right after a call of the step's own; own, own_after and
 		// own_target where that call changed the part (the ownership rule).
 		if ( null === $current ) {
-			$journal['object']['after'] = self::newest();
+			$journal['object']['after'] = self::newest() + array_intersect_key( (array) ( $prepared['args'] ?? array() ), array_flip( array( 'name', 'slug' ) ) );
 		}
 		$parts = array();
 		foreach ( $w::journal_parts( $prepared, $current ) as $one ) {
@@ -4753,7 +4753,9 @@ final class AB_MCP_Sync_Engine {
 
 	/**
 	 * The highest numbers of a post and of a term on this site right before a
-	 * step makes a new object: after them its own stands (made_of()).
+	 * step makes a new object: after them its own stands (made_of()), and what
+	 * it left without one (AB_MCP_Sync_Out::scraps()), which the journal names
+	 * beside them for a category, tag or menu (its name and address).
 	 *
 	 * @return array{posts:int,terms:int}|array Empty where they do not read.
 	 */

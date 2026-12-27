@@ -52,11 +52,12 @@
  * interruption the person went past last, past()), half (that of one that
  * could not be closed, as files are only half here), passes (the run the
  * person goes past and that print, while its close is not noted), back (the
- * print of the interruption its Undo began from), orphans (the runs that may
- * have left a new object nobody proves, orphans()) and redo (by key what
- * a request the server ended was writing then, whether the click bound it
- * anew since, redone()); undo (its
- * Undo as AB_MCP_Transfer_All::put_back() keeps it, null before) and
+ * print of the interruption its Undo began from), closes (the run that Undo
+ * closes, until what it left without an object is out, 0 for none), orphans
+ * (the runs that may have left something new nobody proves, orphans()) and
+ * redo (by key what a request the server ended was writing then, whether the
+ * click bound it anew since, redone()); undo (its Undo as
+ * AB_MCP_Transfer_All::put_back() keeps it, null before) and
  * undone (the time the Undo took every run back, 0 before; phase undone
  * from its first step on); stay and more (what the question says of the
  * changes of the copy that are no piece: how many stay as they are on
@@ -705,10 +706,13 @@ final class AB_MCP_Put_Live {
 	}
 
 	/**
-	 * The entry with a run closed for its person noted (orphans) where a step of
-	 * it may have left a new object on the live site that nothing proves as its
-	 * own (AB_MCP_Sync_Engine::made_of()): the «Undo» leaves it there and counts
-	 * it (undo_said()).
+	 * What a run closed for its person left of something new without its object
+	 * goes out of the live site, where it is proven to be of that run
+	 * (AB_MCP_Sync_Out::scraps()), before the click makes it anew or its «Undo»
+	 * says that all is as before. The entry with the run noted (orphans) where
+	 * something of that stays, or a step of it may have left a new object that
+	 * nothing proves as its own (AB_MCP_Sync_Engine::made_of()): the «Undo»
+	 * leaves it there and counts it (undo_said()).
 	 *
 	 * @param array $e      The entry.
 	 * @param int   $run_id The run.
@@ -717,7 +721,8 @@ final class AB_MCP_Put_Live {
 	private static function orphans( array $e, $run_id ) {
 		$steps = AB_MCP_Sync_Run::steps( (int) $run_id );
 		foreach ( is_array( $steps ) ? $steps : array() as $step ) {
-			if ( ! empty( $step['result']['unsure'] ) ) {
+			$left = AB_MCP_Sync_Out::scraps( $step );
+			if ( false === $left || ( null === $left && ! empty( $step['result']['unsure'] ) ) ) {
 				$e['orphans'][ (int) $run_id ] = true;
 			}
 		}
@@ -942,9 +947,10 @@ final class AB_MCP_Put_Live {
 		}
 		if ( 'undone' !== $e['phase'] || ( null !== $broke && $broke['print'] !== $e['back'] ) ) {
 			// The newest report does not know what goes back now (remains()).
-			$last      = AB_MCP_Sync_Report::mine();
-			$e['read'] = is_string( $last ) ? array( $last, 0, 0 ) : $e['read'];
-			$e['back'] = null === $broke ? '' : $broke['print'];
+			$last        = AB_MCP_Sync_Report::mine();
+			$e['read']   = is_string( $last ) ? array( $last, 0, 0 ) : $e['read'];
+			$e['back']   = null === $broke ? '' : $broke['print'];
+			$e['closes'] = null === $broke ? 0 : $broke['run'];
 			// After this no round of the click begins (H1).
 			$e['phase']     = 'undone';
 			$e['fetch']     = false;
@@ -960,8 +966,15 @@ final class AB_MCP_Put_Live {
 			if ( is_wp_error( $closed ) ) {
 				return self::not_closed( $closed );
 			}
-			$e              = self::orphans( $e, $broke['run'] );
+		}
+		if ( (int) $e['closes'] > 0 ) {
+			// Also where the request that closed it ended right after.
+			$e              = self::orphans( $e, (int) $e['closes'] );
+			$e['closes']    = 0;
 			$entries[ $at ] = $e;
+			if ( ! self::save( $entries ) ) {
+				return self::unkept();
+			}
 		}
 		$busy = '';
 		foreach ( $entries as $i => $one ) {
@@ -4330,6 +4343,7 @@ final class AB_MCP_Put_Live {
 			'passes'    => null,
 			'half'      => '',
 			'back'      => '',
+			'closes'    => 0,
 			'orphans'   => array(),
 			'redo'      => array(),
 			'undo'      => null,

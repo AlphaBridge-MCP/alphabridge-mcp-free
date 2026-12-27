@@ -2776,6 +2776,41 @@ final class AB_MCP_Sync_Attachment_Writer {
 	}
 
 	/**
+	 * The files a step laid for a new image whose entry it never made, as the
+	 * server ended its request, taken out again (AB_MCP_Sync_Out::scraps()).
+	 * Only a file its journal names as laid and the step's own, still with the
+	 * bytes it laid, and named by no entry of the library: it is of no use to
+	 * anyone, and the next click lays it anew. Every other one stays: one the
+	 * request ended in as it was made, changed since, or named since.
+	 *
+	 * @param array $journal The journal of the step.
+	 * @return bool|null True where none is left, false where one stays or it does not read, null where the step had laid none.
+	 */
+	public static function scraps( array $journal ) {
+		$files = array();
+		foreach ( (array) ( $journal['files'] ?? array() ) as $file ) {
+			if ( ! in_array( $file['state'], array( 'present', 'planned', 'failed' ), true ) ) {
+				$files[ (string) $file['path'] ] = $file;
+			}
+		}
+		$watch   = array( 'watch' => array_map( 'strval', array_keys( $files ) ) );
+		$there   = array_diff( (array) self::files_state( $watch ), array( 'absent' ) );
+		$uploads = AB_MCP_Sync_Media::uploads();
+		$root    = '' === $uploads['problem'] ? realpath( $uploads['dir'] ) : false;
+		if ( array() === $there ) {
+			return null;
+		}
+		$named = AB_MCP_Sync_Media::named_by( $watch['watch'], 0, self::SHARED_MAX );
+		foreach ( false === $root || null === $named ? array() : array_diff_key( $there, $named ) as $path => $state ) {
+			$file = $files[ $path ];
+			if ( ! empty( $file['own'] ) && 'laid' === $file['state'] && $file['sha256'] . ':' . (int) $file['size'] === $state ) {
+				wp_delete_file( $root . '/' . $path );
+			}
+		}
+		return array() === array_diff( (array) self::files_state( $watch ), array( 'absent' ) );
+	}
+
+	/**
 	 * Why a file has to stay for what is on this site: what uses it or may use
 	 * it (use_of()), its comments, or that this could not be read; '' where
 	 * nothing does.

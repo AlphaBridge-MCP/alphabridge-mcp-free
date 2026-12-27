@@ -722,6 +722,60 @@ final class AB_MCP_Sync_Out {
 	}
 
 	/**
+	 * What a step that was making something new left on this site without its
+	 * object as the server ended its request, taken out again, once the click of
+	 * a person closed its run (click in its result): the row of a category, tag
+	 * or menu that is in no taxonomy yet (bare_term()), or the files of an image
+	 * that has no entry (AB_MCP_Sync_Attachment_Writer::scraps()). Only what is
+	 * proven to be of that step goes, everything else stays as it is.
+	 *
+	 * @param array $step The step.
+	 * @return bool|null True where all of it is out, false where some stays or it does not read, null where there is none.
+	 */
+	public static function scraps( array $step ) {
+		$object = (array) ( $step['parts']['object'] ?? array() );
+		$kind   = (string) ( $object['kind'] ?? '' );
+		if ( 'write' !== $step['op'] || 'unclear' !== $step['state'] || empty( $step['result']['click'] ) || 'create' !== ( $object['op'] ?? null ) || isset( $object['live_ref'] ) ) {
+			return null;
+		}
+		if ( in_array( $kind, array( 'term', 'menu' ), true ) ) {
+			return self::bare_term( (array) ( $object['after'] ?? array() ) );
+		}
+		// Where an image came since that may be that of the step, its files may be those of that one.
+		return 'attachment' === $kind && empty( $step['result']['unsure'] ) ? AB_MCP_Sync_Attachment_Writer::scraps( $step['parts'] ) : null;
+	}
+
+	/**
+	 * scraps() of a category, tag or menu: WordPress makes the row with its name
+	 * and address first and puts it into its taxonomy after that; until then no
+	 * list shows it, and no way back finds it. It goes where it is the only one
+	 * in no taxonomy made since the step began, has the very name and address
+	 * the step was to write, and no meta.
+	 *
+	 * @param array $after The numbers before the step, with that name and address (newest() of the engine).
+	 * @return bool|null As scraps().
+	 */
+	private static function bare_term( array $after ) {
+		global $wpdb;
+		if ( ! isset( $after['terms'], $after['name'], $after['slug'] ) ) {
+			return null;
+		}
+		$bare = "FROM {$wpdb->terms} WHERE term_id > %d AND NOT EXISTS ( SELECT 1 FROM {$wpdb->term_taxonomy} WHERE {$wpdb->term_taxonomy}.term_id = {$wpdb->terms}.term_id )";
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT term_id, name, slug {$bare} ORDER BY term_id LIMIT 2", (int) $after['terms'] ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables from $wpdb; a row no function of WordPress reads.
+		if ( '' !== (string) $wpdb->last_error || ! is_array( $rows ) ) {
+			return false;
+		}
+		if ( array() === $rows ) {
+			return null;
+		}
+		$id = (int) $rows[0]['term_id'];
+		if ( 1 !== count( $rows ) || (string) $after['name'] !== $rows[0]['name'] || (string) $after['slug'] !== $rows[0]['slug'] || array() !== AB_MCP_Sync_Rows::meta( 'term', $id ) ) {
+			return false;
+		}
+		return 1 === $wpdb->query( $wpdb->prepare( "DELETE {$bare} AND term_id = %d", (int) $after['terms'], $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- as above; wp_delete_term() takes only a term of a taxonomy.
+	}
+
+	/**
 	 * What a run a click closed after the server ended its request was taking
 	 * out of this site, and no way back of it since brought back, with where it
 	 * is now, for the page «Takeover»: a page or post in the trash (trash), or
