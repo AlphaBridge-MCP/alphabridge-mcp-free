@@ -11471,6 +11471,10 @@ msgid "The staging site did not take the confirmed order (the secret did not arr
 msgstr "Le site de staging n’a pas accepté la commande confirmée (le secret n’est pas arrivé, l’adresse ne correspond pas ou les horloges des deux sites divergent) : réessayez ; si cela persiste, vérifiez l’heure des deux sites et que le serveur du site de staging transmet ses propres en-têtes de requête."
 
 #, php-format
+msgid "Your copy answered with an error (HTTP %d), so this site could not get your changes. Open the copy. If it shows an error, take back what you changed there last, for example deactivate the plugin you added last, then click Put this state live again. If the copy works and this happens again, wait a few minutes and try again."
+msgstr "Votre copie a répondu par une erreur (HTTP %d), ce site n’a donc pas pu récupérer vos modifications. Ouvrez la copie. Si elle affiche une erreur, annulez-y votre dernière modification, par exemple en désactivant l’extension ajoutée en dernier, puis cliquez de nouveau sur Mettre cet état en ligne. Si la copie fonctionne et que cela se reproduit, attendez quelques minutes et réessayez."
+
+#, php-format
 msgid "Fetching is switched off on the staging site: switch it on again on its page AlphaBridge → Staging (%s), then try again."
 msgstr "La récupération est désactivée sur le site de staging : réactivez-la sur sa page AlphaBridge → Staging (%s), puis réessayez."
 

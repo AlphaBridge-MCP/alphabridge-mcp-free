@@ -65,6 +65,7 @@ final class AB_MCP_Transfer_View {
 		'no_connection'   => array( 'self', 5, 1 ),
 		'not_confirmed'   => array( 'self', 5, 1 ),
 		'not_taken'       => array( 'self', 5, 1 ),
+		'copy_failed'     => array( 'self', 5, 1 ),
 		// The import orders a part anew inside already.
 		'import'          => array( 'self', 2, 1 ),
 		'chunks'          => array( 'self', 2, 1 ),

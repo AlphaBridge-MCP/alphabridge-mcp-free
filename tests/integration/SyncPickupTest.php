@@ -719,6 +719,35 @@ final class SyncPickupTest extends TestCase {
 		);
 	}
 
+	/**
+	 * Prüft: where the server of the copy answers the order of a single unit
+	 * with an error, that unit stays out and every other one comes; so it is
+	 * already where it does not answer in time.
+	 * Sonst: one plugin the copy cannot give out holds the whole click.
+	 */
+	#[\PHPUnit\Framework\Attributes\TestWith( array( 500 ) )]
+	#[\PHPUnit\Framework\Attributes\TestWith( array( 0 ) )]
+	public function testAUnitTheServerOfTheCopyFailsAtStaysOutAlone( int $status ): void {
+		$json   = self::files( 1, 'json' );
+		$pdf    = self::files( 2, 'pdf' );
+		$answer = 0 === $status ? new \WP_Error( 'http_request_failed', 'cURL error 28 (test).' ) : array(
+			'response' => array(
+				'code'    => $status,
+				'message' => '',
+			),
+			'headers'  => array(),
+			'body'     => 'There has been a critical error on this website.',
+			'cookies'  => array(),
+		);
+		self::assertSame(
+			array(
+				'orders' => array( 1, 2 ),
+				'came'   => array( $pdf ),
+			),
+			self::files_fetched( array( 'language' => $json, 'upload' => $pdf ), static fn( array $refs ) => $json === $refs ? $answer : null )
+		);
+	}
+
 	/** The packages of the area in, by gid: their entries, the oldest first. */
 	private static function packages(): array {
 		$stock = AB_MCP_Protected_Store::stock( 'in' );
@@ -1039,8 +1068,22 @@ final class SyncPickupTest extends TestCase {
 		$said['not_confirmed'] = self::refused( 'not_confirmed', new SyncPickupTestFetcher( array( 'headers' => array() ) ) );
 		// B asked back and got the sheet, but the secret is another: not taken.
 		$said['not_taken'] = self::refused( 'not_taken', new SyncPickupTestFetcher( array( 'headers' => array( 'X-AlphaBridge-Order-Secret' => str_repeat( 'a', 64 ) ) ) ) );
+		// The server of B answers with an error, before its question back or after it: neither the clocks nor the address.
+		$said['copy_failed'] = self::refused( 'copy_failed', new SyncPickupCannedFetcher( 500 ) );
+		$given               = new class() {
+			/** @return array|\WP_Error */
+			public function get( $url, array $args = array() ) {
+				$answer = ( new SyncPickupTestFetcher() )->get( $url, $args );
+				return is_wp_error( $answer ) ? $answer : array( 'response' => array( 'code' => 503, 'message' => '' ), 'body' => '<h1>Service Unavailable</h1>' ) + $answer;
+			}
+		};
+		$after = AB_MCP_Sync_Pickup::begin( true, $given );
+		self::assertInstanceOf( \WP_Error::class, $after );
+		self::assertSame( str_replace( 'HTTP 500', 'HTTP 503', $said['copy_failed'] ), $after->get_error_message() );
+		self::assertStringContainsString( 'answered with an error (HTTP 503)', $after->get_error_message() );
+		self::assertSame( $after->get_error_message(), self::entrance()['pickup']['way'] ?? null, 'The page says it again with its number.' );
 		self::assertSame( $said['no_connection'], $said['redirect'], 'A redirect is no connection.' );
-		self::assertCount( 3, array_unique( $said ), 'Each case its own sentence.' );
+		self::assertCount( 4, array_unique( $said ), 'Each case its own sentence.' );
 		self::fetches_again();
 	}
 
