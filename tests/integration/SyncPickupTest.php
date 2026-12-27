@@ -627,6 +627,66 @@ final class SyncPickupTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: a unit of 6,200 files, whose first package leaves out more of them
+	 * than the sheet of the next order can name by their paths, stays out alone,
+	 * before that package is taken over: code_of() names it with the limit 0,
+	 * and the other unit comes. A packer of an older version knows no such note:
+	 * with it the unit is ordered as before, and what is left of it does not come.
+	 * Sonst: the staging site refuses the next order, and nobody learns that
+	 * the number of the files is the reason.
+	 */
+	#[\PHPUnit\Framework\Attributes\TestWith( array( \AlphaBridge\Tests\CodePackerSpy::class, 1, true ) )]
+	#[\PHPUnit\Framework\Attributes\TestWith( array( \AlphaBridge\Tests\CodePackerOlder::class, 2, false ) )]
+	public function testAUnitWithMoreFilesThanAnOrderCanNameStaysOutAlone( string $packer, int $packages, bool $noted ): void {
+		self::pair();
+		self::herbstfest();
+		self::unit_apart();
+		$folder = \AB_MCP_IT_Code::put( 'b', 'plugin', 'ab-it-aktiv', '2.0.0' ) . '/' . str_repeat( 'a', 120 ) . '/' . str_repeat( 'b', 120 );
+		self::assertTrue( mkdir( $folder, 0755, true ) );
+		for ( $i = 0; $i < 6200; $i++ ) {
+			file_put_contents( "$folder/$i.txt", (string) $i );
+		}
+		\AB_MCP_Sync_Packers::register( 'code', $packer );
+		try {
+			$said = self::fetched(
+				new SyncPickupTestFetcher( array( 'packer' => true ) ),
+				static fn(): array => array(
+					'code' => array(
+						array(
+							'kind' => 'plugin',
+							'ref'  => 'ab-it-aktiv',
+						),
+						array(
+							'kind' => 'plugin',
+							'ref'  => 'ab-it-inaktiv',
+						),
+					),
+				)
+			);
+			self::assertIsString( $said, is_wp_error( $said ) ? $said->get_error_message() : '' );
+			$code = AB_MCP_Sync_Pickup::code_of();
+			$came = array_map( static fn( string $id ): string => (string) ( (array) \AB_MCP_Staging_Gate::as_person( static fn() => \AB_MCP_Sync_Import::taken( $id, 'code' ) )['manifest'] )['kinds'][0]['subtype'], $code['packages'] );
+			self::assertSame(
+				array(
+					array_slice( array( 'ab-it-aktiv', 'ab-it-inaktiv' ), -$packages ),
+					$noted ? array(
+						array(
+							'kind'  => 'plugin',
+							'ref'   => 'ab-it-aktiv',
+							'limit' => 0,
+						),
+					) : array(),
+				),
+				array( $came, $code['short'] )
+			);
+		} finally {
+			\AB_MCP_Sync_Packers::forget();
+			\AlphaBridge\Tests\CodePackerSpy::reset();
+			\AB_MCP_IT_Code::clear();
+		}
+	}
+
+	/**
 	 * Fehlerweg of F1 of «Pro-Klick»: a copy of an older version takes the
 	 * order sheet of an order of the environment or of code and answers it
 	 * as a route it does not know. Fetching goes on without it, as before

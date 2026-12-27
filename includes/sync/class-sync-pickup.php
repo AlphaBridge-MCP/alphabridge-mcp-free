@@ -119,6 +119,9 @@ final class AB_MCP_Sync_Pickup {
 		'font'     => 20,
 	);
 
+	/** Bytes of an order sheet (AB_MCP_Sync_Order::MAX_BYTES) kept for all it names beside its refs (sheet()): some 350, and the addresses of the two sites. */
+	const SHEET_REST = 2048;
+
 	/** Bytes of the answer to an order at most (the package without its chunks). */
 	const MAX_BYTES = 1048576;
 
@@ -379,8 +382,9 @@ final class AB_MCP_Sync_Pickup {
 	 * The packages of code the pickup of this person took over for its
 	 * report (N1 of «Pro-Klick»: the files of the units of code its caller
 	 * named), for the run of the code its caller begins with them: the
-	 * report_id, the package ids and the units left out as the memory of PHP
-	 * does not reach for their files (short: kind, ref and its limit in MB,
+	 * report_id, the package ids and the units left out for the number of
+	 * their files (short: kind, ref and the limit in MB of the memory of PHP
+	 * that does not reach for them, 0 where no order names so many,
 	 * units_step()); null where the pickup of this person for the pair as it
 	 * is is not done. Reads only.
 	 *
@@ -680,7 +684,7 @@ final class AB_MCP_Sync_Pickup {
 			'env'       => array(),
 			'units'     => array(),
 			'code_ids'  => array(),
-			// The units left out for the memory of PHP: kind, ref, limit (units_step()).
+			// The units left out for the number of their files: kind, ref, limit (code_of()).
 			'short'     => array(),
 			// How many units of one file an order may name (asked()): most, once
 			// the staging site did not answer in time; next, while an order it
@@ -2198,7 +2202,11 @@ final class AB_MCP_Sync_Pickup {
 	 * PHP would end the request in the middle, and at every next try again.
 	 * Where it does not, the next request takes the package, which holds
 	 * nothing yet of what this one read; where it does not reach even there,
-	 * this unit alone stays out, noted in short (code_of()).
+	 * this unit alone stays out, noted in short (code_of()). So does, before
+	 * any package of it is taken over, a unit whose files left out do not fit
+	 * on the sheet of the next order, each named there by its path: the
+	 * staging site refuses a longer one. A packer that cannot say what it is
+	 * short of (an older version) reads no such note, and the unit is ordered.
 	 *
 	 * @param array  $state   State (changed).
 	 * @param object $fetcher Fetcher.
@@ -2256,6 +2264,7 @@ final class AB_MCP_Sync_Pickup {
 					'ref'   => (string) $refs[0]['ref'],
 					'files' => (int) ( $says['objects'] ?? 0 ),
 					'bytes' => intdiv( 3 * (int) ( $says['unpacked'] ?? 0 ), 4 ),
+					'many'  => strlen( (string) wp_json_encode( $left ) ) > AB_MCP_Sync_Order::MAX_BYTES - self::SHEET_REST && is_callable( array( AB_MCP_Sync_Packers::of( 'code' ), 'short_of' ) ),
 				),
 			);
 			$args             = array(
@@ -2273,16 +2282,16 @@ final class AB_MCP_Sync_Pickup {
 			unset( $state['current']['begin'] );
 		}
 		$unit  = $state['current']['unit'] ?? null;
-		$limit = is_array( $unit ) ? AB_MCP_Sync_Packers::short_of( 'code', $unit['files'], $unit['bytes'] ) : null;
+		$limit = is_array( $unit ) && empty( $unit['many'] ) ? AB_MCP_Sync_Packers::short_of( 'code', $unit['files'], $unit['bytes'] ) : null;
 		if ( null !== $limit && ! $first ) {
 			$state['current']['begin'] = $args;
 			return false;
 		}
-		if ( null !== $limit ) {
+		if ( null !== $limit || ! empty( $unit['many'] ) ) {
 			$state['short'][] = array(
 				'kind'  => $unit['kind'],
 				'ref'   => $unit['ref'],
-				'limit' => $limit,
+				'limit' => (int) $limit,
 			);
 			$state['units']   = array_values( array_filter( $state['current']['rest'], static fn( array $one ): bool => $unit['kind'] !== $one['kind'] || $unit['ref'] !== (string) $one['ref'] ) );
 			$state['current'] = null;
