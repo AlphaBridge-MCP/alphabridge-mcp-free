@@ -3699,9 +3699,8 @@ final class AB_MCP_Transfer_View {
 	/**
 	 * The line above the card while a run is interrupted (decision 18: the
 	 * page shows it first), with the way to its journal; '' otherwise, and
-	 * where the card of the click names the interruption and how to go on
-	 * (broke of AB_MCP_Put_Live::shown(); without a connection it has only its
-	 * line with «Undo»).
+	 * where the card of the click has the way past it
+	 * (AB_MCP_Transfer::card_leads()).
 	 *
 	 * @param array|null $open The run that is not closed, settled.
 	 * @param array|null $put  AB_MCP_Put_Live::shown() of the page.
@@ -3711,7 +3710,7 @@ final class AB_MCP_Transfer_View {
 		if ( ! is_array( $open ) || 'interrupted' !== $open['state'] ) {
 			return '';
 		}
-		if ( isset( $put['click']['broke'] ) && '' === (string) ( $put['click']['alone'] ?? '' ) ) {
+		if ( AB_MCP_Transfer::card_leads( $put ) ) {
 			return '';
 		}
 		/* translators: %d: run number. */
@@ -3817,7 +3816,9 @@ final class AB_MCP_Transfer_View {
 
 	/**
 	 * An interrupted run (decision 18): its journal, parts with their state,
-	 * its rest, and «Close as checked».
+	 * its rest, and «Close as checked»; without that button and what it does
+	 * where the card of the click has the way past it (card of the run,
+	 * AB_MCP_Transfer::card_leads()): then only what happened.
 	 *
 	 * @param array $run   AB_MCP_Transfer::run_view().
 	 * @param int   $shown The run whose details the page shows, 0 for none: where it is this one, «Details» leads here.
@@ -3827,6 +3828,9 @@ final class AB_MCP_Transfer_View {
 		$id   = (int) $run['run']['run_id'];
 		/* translators: %d: run number. */
 		$html = '<div class="ab-staging ab-staging-transfer__interrupted"' . ( $id === (int) $shown ? ' id="' . esc_attr( AB_MCP_Transfer::ANCHOR_RUN ) . '"' : '' ) . '><h3 class="ab-setting__title">' . esc_html( sprintf( __( 'No. %d was interrupted', 'alphabridge-mcp' ), $id ) ) . '</h3>';
+		if ( ! empty( $run['card'] ) ) {
+			return $html . self::journal_html( $run ) . '</div>';
+		}
 		// Why its way back does not go (plan ohne-lizenz-wege, part 8.1a), only where Pro is the reason: what no_way_b() says in Free otherwise is for the assistant.
 		$none  = AB_MCP_Sync_Run::no_way_b( $run['run'] );
 		$none  = null === $none || AB_MCP_Sync_AI_Run::after_close( $run['run'] ) === $none ? '' : ' ' . $none;
