@@ -3065,7 +3065,8 @@ final class AB_MCP_Put_Live {
 	/**
 	 * The units of code a run of the entrance refused, by key: a step of the
 	 * unit failed or was left out with the code of its refusal; not one another
-	 * round can lift (ROUND_AGAIN). Reads only.
+	 * round can lift (ROUND_AGAIN, and a reading the time of a call ran out for:
+	 * its code begins as an option does, so no constant holds it). Reads only.
 	 *
 	 * @param int $run_id The run.
 	 * @return array<string,true>
@@ -3074,11 +3075,12 @@ final class AB_MCP_Put_Live {
 		$run   = AB_MCP_Sync_Run::get( (int) $run_id );
 		$steps = AB_MCP_Sync_Run::steps( (int) $run_id );
 		$units = is_array( $run ) ? array_column( (array) ( $run['plan']['code']['units'] ?? array() ), null, 'seq' ) : array();
+		$again = array_merge( self::ROUND_AGAIN, array( 'ab_mcp_read_late' ) );
 		$out   = array();
 		foreach ( is_array( $steps ) ? $steps : array() as $step ) {
 			$unit = $units[ (int) $step['seq'] ] ?? null;
 			$code = (string) ( $step['result']['code'] ?? '' );
-			if ( isset( $unit['kind'], $unit['ref'] ) && in_array( $step['state'], array( 'failed', 'skipped' ), true ) && '' !== $code && ! in_array( $code, self::ROUND_AGAIN, true ) ) {
+			if ( isset( $unit['kind'], $unit['ref'] ) && in_array( $step['state'], array( 'failed', 'skipped' ), true ) && '' !== $code && ! in_array( $code, $again, true ) ) {
 				// The switch of the theme stands in the list by a key of its own, not by the theme.
 				$out[ 'theme_choice' === ( $unit['unit_op'] ?? null ) ? AB_MCP_Put_Live_Theme::CHOICE : self::key( (string) $unit['kind'], (string) $unit['ref'] ) ] = true;
 			}
