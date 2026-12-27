@@ -6091,6 +6091,9 @@ msgstr "Ainda não há nada aqui: este site não está ligado a nenhuma cópia d
 msgid "The connection to the copy is not confirmed at the moment, so you see only what went live before. To undo something, confirm the connection first."
 msgstr "A ligação à cópia não está confirmada de momento, por isso só vê o que foi publicado antes. Para anular alguma coisa, confirme primeiro a ligação."
 
+msgid "The connection to the copy is not confirmed at the moment, so you see only what went live before."
+msgstr "A ligação à cópia não está confirmada de momento, por isso só vê o que foi publicado antes."
+
 msgid "This site is not connected to a staging copy at the moment, so you see only what went live before."
 msgstr "De momento, este site não está ligado a nenhuma cópia de staging, por isso só vê o que foi publicado antes."
 
@@ -10241,6 +10244,9 @@ msgstr "A operação n.º %d foi interrompida"
 msgid "This stopped in the middle, so something may be only half done. 1. Open the pages and images named in the table on the live site and look at them. If one is not right, correct it there. 2. Click Close as checked. That changes nothing on your site. After it you can put changes live again."
 msgstr "Parou a meio, por isso algo pode estar feito só em parte. 1. Abra no site de produção as páginas e imagens indicadas na tabela e veja-as. Se alguma coisa não estiver bem, corrija-a aí. 2. Clique em «Fechar como verificada». Isso não muda nada no seu site. Depois pode voltar a publicar alterações."
 
+msgid "This stopped in the middle, so something may be only half done. Undo takes back what went live; new images can stay. To put the rest live, connect the copy again first."
+msgstr "Parou a meio, por isso algo pode estar feito só em parte. «Anular» retira o que foi publicado; as imagens novas podem ficar. Para publicar o resto, ligue primeiro a cópia de novo."
+
 #, php-format
 msgid "Its instruction (WIEDERHERSTELLEN.txt in the folder marks of the protected store) does not read, so no command of it is named here. Check over SFTP where its versions are before moving anything: its target is %1$s, and the place of its other version in the protected store is %2$s (the backup of the old version, or the stage of a unit made new). The way back of run %3$d through AlphaBridge, where it goes, is the one the page AlphaBridge → Staging names with the run."
 msgstr "As respetivas instruções (WIEDERHERSTELLEN.txt na pasta marks do armazenamento protegido) não podem ser lidas, por isso nenhum dos respetivos comandos é indicado aqui. Verifique por SFTP onde estão as respetivas versões antes de mover alguma coisa: o destino é %1$s, e o lugar da outra versão no armazenamento protegido é %2$s (a cópia de segurança da versão antiga, ou a preparação de uma unidade criada de novo). O caminho de volta da execução %3$d através do AlphaBridge, onde for possível, é o que a página «AlphaBridge → Staging» indica com a execução."
@@ -13126,6 +13132,10 @@ msgid "Undo did not bring this back: %s. It is in the trash of the live site now
 msgstr "Anular não trouxe isto de volta: %s. Está agora no lixo do site de produção. Se o quiser aí de novo, restaure-o a partir do lixo."
 
 #, php-format
+msgid "Undo left this on the live site, because AlphaBridge could not be sure that it came from the click: %s. Visitors do not see it, so you can leave it as it is."
+msgstr "Anular deixou isto no site de produção, porque o AlphaBridge não podia ter a certeza de que vinha do clique: %s. Os visitantes não o veem, por isso pode deixá-lo como está."
+
+#, php-format
 msgid "Undo did not bring this back whole: %1$s. It is still on the live site, but its address is now %2$s. If you want the old address, change it there yourself."
 msgstr "Anular não trouxe isto totalmente de volta: %1$s. Ainda está no site de produção, mas o seu endereço é agora %2$s. Se quiser o endereço antigo, altere-o aí por si."
 
@@ -13848,3 +13858,9 @@ msgstr[1] "%d ficheiros de tradução"
 
 msgid "This file does not go live with the click, because a plugin on one of the two sites decides where uploads are kept. Upload it on the live site yourself, the same way as on the copy, and change the page it belongs to there as well."
 msgstr "Este ficheiro não é publicado com o clique, porque um plugin num dos dois sites determina onde ficam guardados os ficheiros carregados. Carregue-o no site de produção, da mesma forma que na cópia, e altere lá também a página a que pertence."
+
+msgid "This file does not go live with the click, because the live site already has another file with the same name. Upload it on the copy again under another file name, use that one instead of this one and delete this one there, then click Put this state live again."
+msgstr "Este ficheiro não é publicado com o clique, porque o site de produção já tem outro ficheiro com o mesmo nome. Carregue-o de novo na cópia com outro nome de ficheiro, use esse em vez deste e elimine este lá; depois clique de novo em «Publicar este estado»."
+
+msgid "This file does not go live with the click. Please upload it on the live site yourself and use it there where you need it."
+msgstr "Este ficheiro não é publicado com o clique. Carregue-o no site de produção e use-o lá onde precisar dele."

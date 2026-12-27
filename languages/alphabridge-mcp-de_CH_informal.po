@@ -6091,6 +6091,9 @@ msgstr "Hier steht noch nichts: Diese Website ist mit keiner Staging-Kopie verbu
 msgid "The connection to the copy is not confirmed at the moment, so you see only what went live before. To undo something, confirm the connection first."
 msgstr "Die Verbindung zur Kopie ist zurzeit nicht bestätigt, darum siehst du nur, was früher live ging. Willst du etwas rückgängig machen, bestätige zuerst die Verbindung."
 
+msgid "The connection to the copy is not confirmed at the moment, so you see only what went live before."
+msgstr "Die Verbindung zur Kopie ist zurzeit nicht bestätigt, darum siehst du nur, was früher live ging."
+
 msgid "This site is not connected to a staging copy at the moment, so you see only what went live before."
 msgstr "Diese Website ist gerade mit keiner Staging-Kopie verbunden, darum siehst du nur, was früher live ging."
 
@@ -10241,6 +10244,9 @@ msgstr "Nr. %d wurde unterbrochen"
 msgid "This stopped in the middle, so something may be only half done. 1. Open the pages and images named in the table on the live site and look at them. If one is not right, correct it there. 2. Click Close as checked. That changes nothing on your site. After it you can put changes live again."
 msgstr "Das brach mittendrin ab, darum ist etwas vielleicht nur halb gemacht. 1. Öffne die Seiten und Bilder aus der Tabelle auf der Live-Website und sieh sie dir an. Stimmt etwas nicht, bring es dort in Ordnung. 2. Klicke auf «Als geprüft abschliessen». Das ändert nichts an deiner Website. Danach kannst du wieder Änderungen live stellen."
 
+msgid "This stopped in the middle, so something may be only half done. Undo takes back what went live; new images can stay. To put the rest live, connect the copy again first."
+msgstr "Das brach mittendrin ab, darum ist etwas vielleicht nur halb gemacht. «Rückgängig» nimmt zurück, was live ging; neue Bilder können bleiben. Für den Rest verbinde zuerst die Kopie wieder."
+
 #, php-format
 msgid "Its instruction (WIEDERHERSTELLEN.txt in the folder marks of the protected store) does not read, so no command of it is named here. Check over SFTP where its versions are before moving anything: its target is %1$s, and the place of its other version in the protected store is %2$s (the backup of the old version, or the stage of a unit made new). The way back of run %3$d through AlphaBridge, where it goes, is the one the page AlphaBridge → Staging names with the run."
 msgstr "Seine Anleitung (WIEDERHERSTELLEN.txt im Ordner marks der geschützten Ablage) lässt sich nicht lesen; darum wird hier kein Befehl daraus genannt. Vor jedem Verschieben über SFTP prüfen, wo seine Versionen liegen: Sein Ziel ist %1$s, und der Platz seiner anderen Version in der geschützten Ablage ist %2$s (die Sicherung der alten Version oder die Bereitstellung einer neu angelegten Einheit). Der Rückweg von Lauf %3$d über AlphaBridge, wo er möglich ist, ist der, den die Seite AlphaBridge → Staging beim Lauf nennt."
@@ -13126,6 +13132,10 @@ msgid "Undo did not bring this back: %s. It is in the trash of the live site now
 msgstr "Rückgängig hat das nicht zurückgeholt: %s. Es liegt jetzt im Papierkorb der Live-Website. Willst du es dort wieder haben, stell es aus dem Papierkorb wieder her."
 
 #, php-format
+msgid "Undo left this on the live site, because AlphaBridge could not be sure that it came from the click: %s. Visitors do not see it, so you can leave it as it is."
+msgstr "Rückgängig hat das auf der Live-Website gelassen, weil AlphaBridge nicht sicher sein konnte, dass es vom Klick stammt: %s. Besucher sehen es nicht, du kannst es also so lassen."
+
+#, php-format
 msgid "Undo did not bring this back whole: %1$s. It is still on the live site, but its address is now %2$s. If you want the old address, change it there yourself."
 msgstr "Rückgängig hat das nicht ganz zurückgeholt: %1$s. Es ist noch auf der Live-Website, aber die Adresse ist jetzt %2$s. Willst du die alte Adresse, ändere sie dort selbst."
 
@@ -13848,3 +13858,9 @@ msgstr[1] "%d Übersetzungsdateien"
 
 msgid "This file does not go live with the click, because a plugin on one of the two sites decides where uploads are kept. Upload it on the live site yourself, the same way as on the copy, and change the page it belongs to there as well."
 msgstr "Diese Datei geht mit dem Klick nicht live, weil ein Plugin auf einer der zwei Websites bestimmt, wo hochgeladene Dateien liegen. Lade sie auf der Live-Website selbst hoch, auf demselben Weg wie auf der Kopie, und ändere dort auch die Seite, zu der sie gehört."
+
+msgid "This file does not go live with the click, because the live site already has another file with the same name. Upload it on the copy again under another file name, use that one instead of this one and delete this one there, then click Put this state live again."
+msgstr "Diese Datei geht mit dem Klick nicht live, weil auf der Live-Website schon eine andere Datei mit demselben Namen liegt. Lade sie auf der Kopie nochmals unter einem anderen Dateinamen hoch, verwende diese statt der bisherigen, lösche die bisherige dort und klicke dann nochmals auf «Diesen Stand live stellen»."
+
+msgid "This file does not go live with the click. Please upload it on the live site yourself and use it there where you need it."
+msgstr "Diese Datei geht mit dem Klick nicht live. Lade sie bitte selbst auf der Live-Website hoch und verwende sie dort, wo du sie brauchst."
