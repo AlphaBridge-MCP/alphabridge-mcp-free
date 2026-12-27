@@ -1210,6 +1210,17 @@ Ablehnung entsteht, nennt sie den Weg.
   Entwurfs ohne Datum). Ein Menüpunkt geht nur zurück, wenn seine Zeile und
   alle Felder dastehen und allein die Zuordnung zum Menü fehlt; löschte
   WordPress schon Felder, bleibt er. Ein halb gelöschter Begriff bleibt immer.
+- Reste von Neuem ohne sein Objekt (`AB_MCP_Sync_Out::scraps()`, für denselben
+  Lauf wie oben, vor dem zweiten Klick und vor «Undo»): Die Zeile einer neuen
+  Kategorie, eines Schlagworts oder eines Menüs ohne Taxonomie geht nur weg,
+  wenn sie die einzige solche seit dem Beginn des Schritts ist, genau seinen
+  Namen und seine Adresse trägt und kein Feld hat. Eine Bilddatei ohne Eintrag
+  geht nur weg, wenn das Journal sie als eigene und gelegte nennt, sie noch
+  dieselben Bytes hat und kein Eintrag der Mediathek sie nennt; kam seither ein
+  Bild dazu, das das des Schritts sein könnte, bleiben alle. Was bleibt, zählt
+  «Undo». Folge: Endet die Anfrage, während sie eine Bilddatei schreibt, bleibt
+  diese eine halb liegen. Ein Bild, dessen Eintrag schon dasteht, bleibt immer
+  samt seinen Dateien und wird gezählt und genannt.
 - Halbes Entfernen und zweiter Klick (`out_anew()`): Das Halbe wird nach
   denselben Belegen zuerst wieder ganz, dann nimmt der Klick es neu heraus;
   dazwischen ist eine Seite kurz wieder unter ihrer alten Adresse öffentlich.
