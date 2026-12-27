@@ -122,6 +122,9 @@ final class AB_MCP_Sync_Engine {
 	/** Seconds the check and the verification keep for one more object; with less left, the next call goes on. */
 	const RESERVE = AB_MCP_Sync_Resources::WORK_RESERVE;
 
+	/** Seconds a page a visitor asked for may still take once a position of a menu moved (pages_end()). */
+	const PAGE_SECONDS = 2;
+
 	/**
 	 * The kinds of the units of the code whose steps one call of action=next
 	 * runs one after the other (Z8b limit 14, more_files()): the files of the
@@ -1789,7 +1792,24 @@ final class AB_MCP_Sync_Engine {
 		list( $journal, $result ) = self::after_parts( $run_id, $seq, $journal, $live_id, $w, $result );
 		$result                   = self::with_files( $result, $journal, $w );
 		$ended = self::end_step( $run_id, $seq, array( 'state' => 'done', 'parts' => $journal, 'result' => $result, 'pair_id' => $pair_id ) );
+		if ( 'create' !== $item['op'] ) {
+			self::pages_end( self::shared_parts( $journal ) );
+		}
 		return is_wp_error( $ended ) ? $ended : array( 'next' => $result['message'] . ' Call action=next for the next step.' );
+	}
+
+	/**
+	 * Waits until the pages visitors asked for before a step moved a position
+	 * of a menu are out (PAGE_SECONDS), forward and on the way back: such a
+	 * page read the position before, and shows the menu that stood there only
+	 * once it comes to it. What goes next is that menu, or items of it.
+	 *
+	 * @param array[] $moved The positions the step moved (shared_parts()); none, and it does not wait.
+	 */
+	private static function pages_end( array $moved ) {
+		if ( array() !== $moved ) {
+			sleep( self::PAGE_SECONDS );
+		}
 	}
 
 	/**
@@ -4401,6 +4421,8 @@ final class AB_MCP_Sync_Engine {
 		// even a file of its own), named with their paths.
 		$result = self::with_files( $result, $journal, $w );
 		$ended  = self::end_step( $run_id, $seq, array( 'state' => $all_back ? 'done' : 'unclear', 'result' => $result, 'pair_id' => $pair_id ) );
+		$back   = array_column( array_filter( $outcomes, static fn( array $part ): bool => 'restored' === $part['state'] ), 'part' );
+		self::pages_end( array_filter( self::shared_parts( $journal ), static fn( array $part ): bool => in_array( $part['part'], $back, true ) ) );
 		return is_wp_error( $ended ) ? $ended : array( 'next' => $result['message'] );
 	}
 
