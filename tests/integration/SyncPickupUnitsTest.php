@@ -313,6 +313,103 @@ final class SyncPickupUnitsTest extends TestCase {
 		}
 	}
 
+	/** What the newest report says of the fonts and the files of the uploads: result and action, by kind and path. */
+	private static function loose(): array {
+		$source = (string) AB_MCP_Sync_Anchor::active()['source_id'];
+		$found  = AB_MCP_Staging_Gate::as_person( static fn() => AB_MCP_Sync_Report::find( (string) AB_MCP_Transfer::entrance( $source )['report']['report_id'], $source ) );
+		$out    = array();
+		foreach ( $found['index']['parts'] as $part ) {
+			foreach ( AB_MCP_Sync_Proposal::read_part( $found['gid'], $part ) as $entry ) {
+				if ( 'environment' === $entry['kind'] && in_array( $entry['subtype'], array( 'font', 'upload' ), true ) ) {
+					$out[ $entry['ref'] ] = $entry['result'] . ' ' . $entry['action'];
+				}
+			}
+		}
+		ksort( $out );
+		return $out;
+	}
+
+	/** The places of the pairs of uploads and fonts: as the table holds them, and as the page and wp_site_pairs list them. */
+	private static function places(): array {
+		$source = (string) AB_MCP_Sync_Anchor::active()['source_id'];
+		$of     = static function ( array $pairs ): array {
+			$out = array_column( array_filter( $pairs, static fn( array $pair ): bool => in_array( $pair['kind'], array( 'font', 'upload' ), true ) ), 'live_ref' );
+			sort( $out );
+			return $out;
+		};
+		require_once AB_MCP_DIR . 'includes/sync/class-sync-pairs-tool.php';
+		return array(
+			'table' => $of( AB_MCP_Sync_Pairs::page_source( $source )['pairs'] ),
+			'page'  => $of( AB_MCP_Sync_Pairs::page_source_shown( $source )['pairs'] ),
+			'tool'  => $of( AB_MCP_Staging_Gate::as_person( static fn() => \AB_MCP_Sync_Pairs_Tool::call( array( 'action' => 'list' ) ) )['pairs'] ),
+		);
+	}
+
+	/**
+	 * Prüft, on a copy made with the button, with files of the uploads and a
+	 * font changed before its first fetching and again after it: an image only
+	 * the copy changed is one a takeover writes; an image, a stylesheet and a
+	 * font this site deleted stay deleted; one both changed is locked and
+	 * named with its reason; one only this site changed and one deleted on the
+	 * copy alone stay as they are here, and nothing says a word of them. No
+	 * pair has the place of a document, of what a shop sells or of a file in a
+	 * protected or private folder, and once a plugin protects a folder, here
+	 * or on the copy, no list of the pairs shows a place in it, also where no
+	 * report says any more what the copy protects.
+	 * Sonst: what a person deleted on the live site comes back with a click.
+	 */
+	public function testFilesOfTheUploadsAndFontsFollowTheSiteThatChangedThem(): void {
+		$is = array(
+			'2097/01/list-beat.pdf'      => 'equal none',
+			'2097/01/loose.gif'          => 'equal none',
+			'ab-it-font.woff2'           => 'deleted_live none',
+			'ab-it-slider/both.gif'      => 'conflict locked',
+			'ab-it-slider/copy.gif'      => 'changed_on_staging take_over',
+			'ab-it-slider/gone.gif'      => 'deleted_live none',
+			'ab-it-slider/live.gif'      => 'changed_live keep',
+			'ab-it-slider/same.gif'      => 'equal none',
+			'ab-it-slider/style.css'     => 'deleted_live none',
+			'ab-it-slider/there.gif'     => 'only_live keep',
+		);
+		foreach ( array( 'a', 'b' ) as $site ) {
+			self::uploads( $site, self::kept_files() );
+		}
+		self::of( 'a_copy' );
+		foreach ( array( 'first', 'second' ) as $round ) {
+			self::uploads( 'b', array( 'ab-it-slider/copy.gif' => "GIF89a on the copy, $round", 'ab-it-slider/both.gif' => "GIF89a there, $round" ) );
+			self::uploads( 'a', array( 'ab-it-slider/live.gif' => "GIF89a on the live site, $round", 'ab-it-slider/both.gif' => "GIF89a here, $round" ) );
+			if ( 'first' === $round ) {
+				self::uploads( 'a', array_fill_keys( array( 'ab-it-slider/gone.gif', 'ab-it-slider/style.css', 'fonts/ab-it-font.woff2' ), null ) );
+				self::uploads( 'b', array( 'ab-it-slider/there.gif' => null ) );
+			} else {
+				self::uploads( 'a', array( 'ab-it-slider/same.gif' => null ) );
+				$is = array( 'ab-it-slider/same.gif' => 'deleted_live none' ) + $is;
+				ksort( $is );
+			}
+			self::of( 'fetched' );
+			self::assertSame( $is, array_diff_key( self::loose(), array( 'woocommerce_uploads/2097/sold.gif' => 1, 'woocommerce_uploads/2097/sold.pdf' => 1 ) ), $round );
+			$stays = self::of( 'stayed' );
+			self::assertContains( 'file “ab-it-slider/both.gif” in the uploads folder', $stays[ self::BOTH ] ?? array(), $round . ' ' . wp_json_encode( $stays ) );
+			self::assertDoesNotMatchRegularExpression( '~live\.gif|gone\.gif|there\.gif|same\.gif|style\.css|ab-it-font|beat|sold~', (string) wp_json_encode( $stays, JSON_UNESCAPED_SLASHES ), $round );
+		}
+		$noted = array( '2097/01/loose.gif', 'ab-it-font.woff2', 'ab-it-slider/both.gif', 'ab-it-slider/copy.gif', 'ab-it-slider/gone.gif', 'ab-it-slider/live.gif', 'ab-it-slider/same.gif', 'ab-it-slider/style.css' );
+		self::assertSame( array( 'table' => $noted, 'page' => $noted, 'tool' => $noted ), self::places() );
+
+		self::uploads( 'b', array( 'ab-it-slider/index.html' => '' ) );
+		self::of( 'fetched' );
+		$noted = array( '2097/01/loose.gif', 'ab-it-font.woff2' );
+		self::assertSame( array( 'page' => $noted, 'tool' => $noted ), array_diff_key( self::places(), array( 'table' => 1 ) ), 'Protected on the copy alone.' );
+		foreach ( AB_MCP_Protected_Store::groups( 'reports' ) as $group ) {
+			AB_MCP_Protected_Store::remove( 'reports', $group['gid'] );
+		}
+		self::assertSame( array( 'page' => $noted, 'tool' => $noted ), array_diff_key( self::places(), array( 'table' => 1 ) ), 'And no report says so any more.' );
+		self::uploads( 'b', array( 'ab-it-slider/index.html' => null ) );
+		self::of( 'fetched' );
+		self::assertContains( 'ab-it-slider/same.gif', self::places()['tool'] );
+		self::uploads( 'a', array( 'ab-it-slider/index.html' => '' ) );
+		self::assertSame( array( 'page' => $noted, 'tool' => $noted ), array_diff_key( self::places(), array( 'table' => 1 ) ), 'Protected here since.' );
+	}
+
 	/**
 	 * Prüft, on a copy made with the button and changed before its first
 	 * fetching: a plugin, a plugin of one file and a theme updated there are

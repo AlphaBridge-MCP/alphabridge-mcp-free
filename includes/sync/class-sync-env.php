@@ -881,6 +881,27 @@ final class AB_MCP_Sync_Env {
 	}
 
 	/**
+	 * Whether a list of the pairs may name a file of the uploads: in no
+	 * private folder and in none either site protects. Where nothing tells
+	 * which folders the staging site protects, in none that may be protected.
+	 *
+	 * @param string                  $path  A path below the uploads.
+	 * @param array<string,true>|null $there protected_in() of the staging site, null where not known.
+	 * @return bool
+	 */
+	public static function listed_upload( $path, $there ) {
+		if ( self::private_upload( $path ) || self::protected_upload( $path, (array) $there ) ) {
+			return false;
+		}
+		for ( $up = dirname( (string) $path ); null === $there && '.' !== $up && '/' !== $up; $up = dirname( $up ) ) {
+			if ( self::may_protect( $up ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
 	 * A state at the beginning of a step.
 	 *
 	 * @param string $walk Walk.
