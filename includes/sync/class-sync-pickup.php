@@ -1434,7 +1434,9 @@ final class AB_MCP_Sync_Pickup {
 	 * menu renamed here stays as it is. Where anything is in doubt, none: the
 	 * copy has two of that name, or one whose name it does not tell (held for a
 	 * credential), did not read every object of the kind, or not the new one
-	 * whole.
+	 * whole, as this site not its own; or the one of that name was there when
+	 * the copy was made, so it stands for another object here and only got the
+	 * name since.
 	 *
 	 * @param string $kind  Pair kind.
 	 * @param string $sref  The number on the copy of the one deleted there.
@@ -1445,15 +1447,26 @@ final class AB_MCP_Sync_Pickup {
 	private static function anew( $kind, $sref, $lref, array $lines ) {
 		$gone = $lines['s'][ $kind . "\0" . $sref ] ?? null;
 		$live = $lines['l'][ $kind . "\0" . $lref ] ?? null;
-		$name = is_array( $live ) && 'trash' !== ( $live['post_status'] ?? '' ) ? self::name_of( $live ) : null;
+		$name = is_array( $live ) && 'trash' !== ( $live['post_status'] ?? '' ) && self::read_whole( $live ) ? self::name_of( $live ) : null;
 		if ( null === $name || empty( $lines['whole'][ $kind ] ) || 'trash' !== ( $gone['post_status'] ?? '' )
 			|| 1 !== preg_match( '/^[0-9]+ ([0-9a-f]{64}) __trashed\z/', (string) self::name_of( $gone ), $was ) || ! hash_equals( $was[1], hash( 'sha256', $name ) ) ) {
 			return '';
 		}
 		$named = $lines['named'][ $kind ] ?? array();
 		$same  = array_keys( $named, $name, true );
-		$new   = 1 === count( $same ) && ! in_array( null, $named, true ) ? $lines['s'][ $kind . "\0" . $same[0] ] : array();
-		return is_string( $new['hash'] ?? null ) && true === ( $new['complete'] ?? null ) && array() === ( $new['locks'] ?? null ) && ! isset( $new['twin'] ) && AB_MCP_Sync_Canon::VERSION === ( $new['canon'] ?? null ) ? (string) $same[0] : '';
+		$new   = 1 === count( $same ) && ! in_array( null, $named, true ) && ! isset( $lines['start'][ $kind . "\0" . $same[0] ] ) ? $lines['s'][ $kind . "\0" . $same[0] ] : array();
+		return self::read_whole( $new ) ? (string) $same[0] : '';
+	}
+
+	/**
+	 * Whether a line tells its object whole: a hash of this version of the
+	 * canon, nothing left out, no lock and no second of its identity.
+	 *
+	 * @param array $line A line of an inventory.
+	 * @return bool
+	 */
+	private static function read_whole( array $line ) {
+		return is_string( $line['hash'] ?? null ) && true === ( $line['complete'] ?? null ) && array() === ( $line['locks'] ?? null ) && ! isset( $line['twin'] ) && AB_MCP_Sync_Canon::VERSION === ( $line['canon'] ?? null );
 	}
 
 	/**
@@ -1532,7 +1545,11 @@ final class AB_MCP_Sync_Pickup {
 				return $pair;
 			}
 			if ( null !== $pair && $one['from'] === (string) $pair['staging_ref'] ) {
-				$pair = AB_MCP_Sync_Pairs::renumber( $one['pair'], $one['ref'], AB_MCP_Sync_Pairs::snapshot_hash( AB_MCP_Sync_Pairs::snapshot( $one['pair'] ) ) );
+				$was = AB_MCP_Sync_Pairs::snapshot( $one['pair'] );
+				if ( is_wp_error( $was ) ) {
+					return $was;
+				}
+				$pair = AB_MCP_Sync_Pairs::renumber( $one['pair'], $one['ref'], AB_MCP_Sync_Pairs::snapshot_hash( $was ) );
 			}
 			if ( is_wp_error( $pair ) && ! in_array( $pair->get_error_code(), array( 'ab_mcp_staging_pair_conflict', 'ab_mcp_staging_pair_transition', 'ab_mcp_staging_pair_changed' ), true ) ) {
 				return $pair;
@@ -2016,7 +2033,7 @@ final class AB_MCP_Sync_Pickup {
 			}
 		}
 		foreach ( array( $s, $l ) as $line ) {
-			if ( true !== ( $line['complete'] ?? null ) || array() !== ( $line['locks'] ?? null ) || isset( $line['twin'] ) || AB_MCP_Sync_Canon::VERSION !== ( $line['canon'] ?? null ) || in_array( $line['post_status'] ?? '', array( 'trash', 'auto-draft' ), true ) ) {
+			if ( ! self::read_whole( $line ) || in_array( $line['post_status'] ?? '', array( 'trash', 'auto-draft' ), true ) ) {
 				return null;
 			}
 		}
