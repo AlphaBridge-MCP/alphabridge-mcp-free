@@ -240,6 +240,16 @@ final class AB_MCP_Put_Live {
 	 */
 	const KEEPS = 'keeps';
 
+	/**
+	 * The key of listed() of the entrance under which it names the menus the
+	 * list has a sentence of its own for, each by its key as in put of
+	 * AB_MCP_Transfer::unpaired(): name, the click would write it, but another
+	 * menu of this site has its name; place, it was deleted on the copy, and the
+	 * menu that takes a position there which it still has here is not there yet;
+	 * so each of its items the list names by itself.
+	 */
+	const MENUS = 'menus';
+
 	/** The groups of listed() the question names («Also going live: …»). */
 	const GROUPS = array( 'design', 'plugins', 'settings' );
 
@@ -3292,7 +3302,8 @@ final class AB_MCP_Put_Live {
 	 * and post that goes into the trash (TRASH), which no entrance adds, groups
 	 * (GROUPS, each 0 or more), new, gone, on, off and theme (names, each a
 	 * text), quiet (QUIET, by key), keeps (KEEPS, why by key), stay (with quiet counted here), front (the
-	 * settings going() takes out of the list, by key);
+	 * settings going() takes out of the list, by key; with them the menus of
+	 * own_menus(), which stay in it: remains() tells of each why it stays);
 	 * null without an entrance or where it lists nothing it reads.
 	 *
 	 * @param array|null $in The entrance of the person.
@@ -3354,8 +3365,34 @@ final class AB_MCP_Put_Live {
 			self::QUIET => (array) $quiet,
 			self::KEEPS => $keeps,
 			'stay'   => max( 0, $stay ),
-			'front'  => $front,
+			'front'  => $front + self::own_menus( (array) ( $said[ self::MENUS ] ?? array() ), (array) ( $put['names'] ?? array() ) ),
 		);
+	}
+
+	/**
+	 * The menus the entrance names with a reason of their own (MENUS), by key,
+	 * each with it as held, as the list reads it
+	 * (AB_MCP_Transfer_View::stays_text()): place only of one removed on the
+	 * copy, name only of any other.
+	 *
+	 * @param array                $said  What the entrance says.
+	 * @param array<string,array> $names names of put.
+	 * @return array<string,array{held:array{lock:string,facts:array}}>
+	 */
+	private static function own_menus( array $said, array $names ) {
+		$out = array();
+		foreach ( array_intersect_key( $said, $names ) as $key => $why ) {
+			$one = $names[ $key ];
+			if ( 'removed' === ( $one['why'] ?? '' ) ? 'place' === $why && in_array( $one['kind'], array( 'menu', 'menu_item' ), true ) : 'name' === $why && 'menu' === $one['kind'] ) {
+				$out[ $key ] = array(
+					'held' => array(
+						'lock'  => 'menu:' . $why,
+						'facts' => array(),
+					),
+				);
+			}
+		}
+		return $out;
 	}
 
 	/**

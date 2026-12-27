@@ -13398,6 +13398,12 @@ msgstr "Das wurde auf der Live-Website gelöscht, darum bringt der Klick es nich
 msgid "This was removed on the copy. The click leaves it on the live site. If you no longer need it, remove it there yourself."
 msgstr "Das wurde auf der Kopie entfernt. Der Klick lässt es auf der Live-Website stehen. Brauchen Sie es nicht mehr, entfernen Sie es dort selbst."
 
+msgid "Stays on the copy, because another menu on the live site already has this name. Give this menu another name on the copy, then click Put this state live again."
+msgstr "Bleibt auf der Kopie, weil auf der Live-Website schon ein anderes Menü diesen Namen hat. Geben Sie dem Menü auf der Kopie einen anderen Namen und klicken Sie dann noch einmal „Diesen Stand live stellen“."
+
+msgid "Stays on the live site with this click, because the menu that takes its place does not go live yet and the navigation would be empty there."
+msgstr "Bleibt bei diesem Klick auf der Live-Website, weil das Menü, das seinen Platz einnimmt, noch nicht live geht und die Navigation dort sonst leer wäre."
+
 msgid "This contains something the click cannot check, a script for example, so it stays on the copy. Please make this change directly on the live site."
 msgstr "Das enthält etwas, das der Klick nicht prüfen kann, zum Beispiel ein Skript. Darum bleibt es auf der Kopie. Machen Sie diese Änderung bitte direkt auf der Live-Website."
 

@@ -1670,6 +1670,28 @@ final class AB_MCP_Transfer_View {
 	}
 
 	/**
+	 * Of a menu deleted on the copy that still has a position here which another
+	 * menu takes there (AB_MCP_Put_Live::MENUS): never to remove it, as visitors
+	 * would find no navigation until that one is live.
+	 *
+	 * @return string Plain text.
+	 */
+	private static function menu_place_text() {
+		return __( 'Stays on the live site with this click, because the menu that takes its place does not go live yet and the navigation would be empty there.', 'alphabridge-mcp' );
+	}
+
+	/**
+	 * Of a menu whose name another menu of this site has: WordPress takes no
+	 * second one of that name, so the way is another name on the copy, not the
+	 * same change here.
+	 *
+	 * @return string Plain text.
+	 */
+	private static function menu_name_text() {
+		return __( 'Stays on the copy, because another menu on the live site already has this name. Give this menu another name on the copy, then click Put this state live again.', 'alphabridge-mcp' );
+	}
+
+	/**
 	 * The form of «Put this state live»: the click, and while the click of
 	 * the person goes on the next step, with the mark where $marks (its
 	 * stand moves with each step; only the time counts, as the fetching of
@@ -2245,6 +2267,9 @@ final class AB_MCP_Transfer_View {
 				}
 				return __( 'This was deleted on the live site, so the click does not bring it back. If you want it there again, restore it from the trash on the live site or create it there anew.', 'alphabridge-mcp' );
 			case 'removed':
+				if ( 'menu:place' === ( $one['held']['lock'] ?? null ) ) {
+					return 'menu' === $one['kind'] ? self::menu_place_text() : self::out_text( 'held_menu' );
+				}
 				return self::removed_text();
 			case 'out':
 				return self::out_text( (string) $one['out'] );
@@ -2314,6 +2339,9 @@ final class AB_MCP_Transfer_View {
 		}
 		if ( isset( $one['held']['name'] ) || in_array( $one['held']['lock'] ?? null, array( AB_MCP_Transfer_Held::NAVIGATION, AB_MCP_Transfer_Held::UNPUBLISHED ), true ) ) {
 			return AB_MCP_Transfer_Held::text( $one['held'], $one['held']['name'] ?? '' );
+		}
+		if ( 'menu:name' === ( $one['held']['lock'] ?? null ) ) {
+			return self::menu_name_text();
 		}
 		if ( isset( AB_MCP_Sync_Pairs::COPY_PARTS[ $one['kind'] ] ) || 'file' === ( $one['why'] ?? null ) ) {
 			// The copy may differ by the tool that made it, or by its theme: no advice without «If».
