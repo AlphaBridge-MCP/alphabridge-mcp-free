@@ -1,7 +1,8 @@
 <?php
 /**
  * What a person deleted for good on the staging copy: a page or a post out of
- * its trash, a menu item, a category or a tag, which have none. Its packages
+ * its trash, a menu item, a category or a tag, which have none, a template, a
+ * template part, a pattern or a navigation of the site editor. Its packages
  * go on naming it with the status trash, as they name a page that lies there,
  * so the live site, which needs nothing new, offers to take it out as well
  * (AB_MCP_Sync_Out).
@@ -25,11 +26,17 @@
  * same name stands for (AB_MCP_Sync_Pickup::anew()); by itself it takes no
  * menu out there.
  *
+ * WHAT THE SITE EDITOR DELETES (AB_MCP_Sync_Out::SITE) it deletes past the
+ * trash, a template as it is reset as well: that counts only where the browser
+ * of the person asks the REST API for this very object (ordered_site()), as of a
+ * menu; out of the trash it counts as a page does.
+ *
  * WHAT IS NOTED, by number: the type, the language and the time of the last
  * save in the trash, not of the emptying: a page the person brought back on
  * the live site since stays there when the trash is emptied later; of what has
- * no trash the time of its deletion, of a menu item its menus, of a term and
- * a menu its term_taxonomy_id, of a menu the SHA-256 of its slug as well. A
+ * no trash or was deleted past it the time of its deletion, of a menu item its menus, of a term and
+ * a menu its term_taxonomy_id, of a menu the SHA-256 of its slug as well, of
+ * what the site editor keeps that of its address and theme. A
  * post and a term can have the same number, so a term and a menu have
  * a key of their own (t5). No title, address or content. At most MAX, the
  * oldest goes.
@@ -72,7 +79,7 @@ final class AB_MCP_Sync_Gone {
 	/** @var array[] The requests to the REST API that run now, the outermost first, each as its handler and the request (rest_begins()). */
 	private static $rest = array();
 
-	/** @var array<int,array> By its number the note of the post deleted last, where it did not lie in the trash: ordered(). */
+	/** @var array<int,array> By its number the note of the post deleted last, where it did not count by itself: ordered(). */
 	private static $past = array();
 
 	/**
@@ -106,14 +113,63 @@ final class AB_MCP_Sync_Gone {
 					return;
 				}
 				$language = AB_MCP_Sync_Out::covers( 'post', $post->post_type ) ? AB_MCP_Sync_Rows::language_now( $id ) : null;
-				if ( null !== $language ) {
+				$name     = null === $language ? null : self::name( $post, $language );
+				if ( null !== $name ) {
+					$now               = 'trash' !== $post->post_status && self::ordered_site( $post );
 					self::$held[ $id ] = array(
-						'counts' => 'trash' === $post->post_status,
-						'note'   => array( $post->post_type, $language, AB_MCP_Sync_Rows::modified_at( $post->post_modified_gmt ?? null ) ),
+						'counts' => $now || 'trash' === $post->post_status,
+						'note'   => array_merge( array( $post->post_type, $language, $now ? time() : AB_MCP_Sync_Rows::modified_at( $post->post_modified_gmt ?? null ) ), $name ),
 					);
 				}
 			}
 		);
+	}
+
+	/**
+	 * What the note of a post tells of its name: of one of the site editor that of
+	 * AB_MCP_Sync_Start::name(), as its line would, of one in the trash by the
+	 * address it had before.
+	 *
+	 * @param WP_Post $post     The post.
+	 * @param string  $language Its language, '' for none.
+	 * @return string[]|null None for any other type; null where its theme does not read.
+	 */
+	private static function name( $post, $language ) {
+		if ( ! AB_MCP_Sync_Out::site( 'post', $post->post_type ) ) {
+			return array();
+		}
+		require_once __DIR__ . '/class-sync-start.php';
+		$terms = AB_MCP_Sync_Rows::object_terms( (int) $post->ID );
+		if ( null === $terms ) {
+			return null;
+		}
+		$theme    = array_column( array_filter( $terms, static fn( $term ) => 'wp_theme' === $term['taxonomy'] ), 'slug' );
+		$identity = array(
+			'post_type' => $post->post_type,
+			'post_name' => 'trash' === $post->post_status ? AB_MCP_Sync_Start::address_before( $post->post_name ) : $post->post_name,
+			'theme'     => (string) end( $theme ),
+		) + ( '' === $language ? array() : array( 'language' => $language ) );
+		return array( AB_MCP_Sync_Start::name( $identity ) );
+	}
+
+	/**
+	 * Whether the person deletes this very object of the site editor with this
+	 * request, or resets this template: the one place that says it. The editor
+	 * names a template by its theme and its address, and every other by its number.
+	 *
+	 * @param WP_Post $post The post, not in the trash.
+	 * @return bool
+	 */
+	private static function ordered_site( $post ) {
+		$id = (int) $post->ID;
+		if ( ! in_array( $post->post_type, AB_MCP_Sync_Out::SITE, true ) || ! self::person( 'delete_post', $id ) ) {
+			return false;
+		}
+		if ( ! in_array( $post->post_type, AB_MCP_Sync_Start::NAMED, true ) ) {
+			return self::over_rest( 'WP_REST_Posts_Controller', $id );
+		}
+		$themes = get_the_terms( $id, 'wp_theme' );
+		return is_array( $themes ) && 1 === count( $themes ) && self::over_rest( 'WP_REST_Templates_Controller', $id, reset( $themes )->name . '//' . $post->post_name );
 	}
 
 	/**
@@ -237,21 +293,28 @@ final class AB_MCP_Sync_Gone {
 	/**
 	 * Whether the browser of the person asks the REST API to delete this very
 	 * object: the request that runs now is the one that came over the line, or
-	 * one its batch names; its handler deletes objects of this kind, and it
-	 * names this number. One a plugin makes with rest_do_request() is neither.
+	 * one its batch names; its handler deletes objects of this kind, or resets a
+	 * template to the file of the theme (source), and it names this number, or
+	 * this template. One a plugin makes with rest_do_request() is neither.
 	 *
 	 * @param string $controller The class of the handler of this kind.
 	 * @param int    $id         The number.
+	 * @param string $template   Of a template its theme and address, as theme//address.
 	 * @return bool
 	 */
-	private static function over_rest( $controller, $id ) {
+	private static function over_rest( $controller, $id, $template = '' ) {
 		$one = end( self::$rest );
 		if ( ! defined( 'REST_REQUEST' ) || ! REST_REQUEST || ! is_array( $one ) || ! $one[1] instanceof WP_REST_Request ) {
 			return false;
 		}
 		list( $handler, $request ) = $one;
 		$does = $handler['callback'] ?? null;
-		if ( ! is_array( $does ) || ! ( $does[0] ?? null ) instanceof $controller || 'delete_item' !== ( $does[1] ?? null ) || (int) $request['id'] !== $id ) {
+		if ( ! is_array( $does ) || ! ( $does[0] ?? null ) instanceof $controller ) {
+			return false;
+		}
+		$reset = '' !== $template && 'update_item' === ( $does[1] ?? null ) && 'theme' === $request['source'];
+		$names = explode( '//', (string) $request['id'], 2 ) + array( '', '' );
+		if ( ( ! $reset && 'delete_item' !== ( $does[1] ?? null ) ) || ( '' === $template ? (int) $request['id'] !== $id : $names[0] . '//' . sanitize_title( $names[1] ) !== $template ) ) {
 			return false;
 		}
 		$route = static fn( $path ): string => untrailingslashit( (string) $path );
@@ -265,7 +328,7 @@ final class AB_MCP_Sync_Gone {
 			return false;
 		}
 		foreach ( (array) $batch['requests'] as $asked ) {
-			if ( 'DELETE' === strtoupper( (string) ( $asked['method'] ?? 'POST' ) ) && $route( wp_parse_url( (string) ( $asked['path'] ?? '' ), PHP_URL_PATH ) ) === $route( $request->get_route() ) ) {
+			if ( $request->get_method() === strtoupper( (string) ( $asked['method'] ?? 'POST' ) ) && $route( wp_parse_url( (string) ( $asked['path'] ?? '' ), PHP_URL_PATH ) ) === $route( $request->get_route() ) ) {
 				return true;
 			}
 		}
@@ -286,7 +349,7 @@ final class AB_MCP_Sync_Gone {
 
 	/**
 	 * Its row is gone (deleted_post, which WordPress calls only then): noted
-	 * where it lay in the trash, a menu item where before() held it. Any other deletion takes an earlier note of
+	 * where it lay in the trash or the person asked for it, a menu item where before() held it. Any other deletion takes an earlier note of
 	 * its number away: the page came back since, and this deletion is none
 	 * that counts.
 	 *
@@ -316,7 +379,7 @@ final class AB_MCP_Sync_Gone {
 		$note       = self::$past[ (int) $id ] ?? null;
 		self::$past = array();
 		if ( null !== $note ) {
-			self::note( (int) $id, array( $note[0], $note[1], time() ) );
+			self::note( (int) $id, array_replace( $note, array( 2 => time() ) ) );
 		}
 	}
 
@@ -454,7 +517,8 @@ final class AB_MCP_Sync_Gone {
 					} elseif ( $term ) {
 						$identity = ( '' === $language ? array() : array( 'language' => $language ) ) + array( 'slug' => $ref . ' __trashed', 'taxonomy' => $type );
 					} else {
-						$identity = array( 'language' => $language, 'post_name' => $ref . ' __trashed', 'post_type' => $type, 'theme' => '' );
+						// Of one of the site editor the name it had between the two (AB_MCP_Sync_Start::name_before()).
+						$identity = array( 'language' => $language, 'post_name' => $ref . ( isset( $note[3] ) ? ' ' . $note[3] : '' ) . ' __trashed', 'post_type' => $type, 'theme' => '' );
 					}
 					$object  = AB_MCP_Sync_Canon::finish( $item ? 'menu_item' : ( $menu ? 'menu' : ( $term ? 'term' : 'post' ) ), $ref, $identity, array( 'row' => array( 'post_status' => 'trash' ) ), AB_MCP_Sync_Canon::acc() );
 					$lines[] = AB_MCP_Sync_Export::line( $object + array( 'status' => 'z8', 'post_status' => 'trash', 'modified' => $at ), $modified );

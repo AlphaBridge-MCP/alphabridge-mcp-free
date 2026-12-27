@@ -13332,8 +13332,18 @@ msgstr "modelo «%s»"
 
 #, php-format
 msgctxt "a change on the copy"
+msgid "template “%s” (reset)"
+msgstr "modelo «%s» (reposto)"
+
+#, php-format
+msgctxt "a change on the copy"
 msgid "template part “%s”"
 msgstr "parte de modelo «%s»"
+
+#, php-format
+msgctxt "a change on the copy"
+msgid "template part “%s” (reset)"
+msgstr "parte de modelo «%s» (reposta)"
 
 #, php-format
 msgctxt "a change on the copy"
@@ -13654,6 +13664,9 @@ msgstr "Fica no site de produção, porque aí foi alterado depois de ter feito 
 msgid "Stays on the live site, because it was saved there after you deleted it on the copy. To remove it, put it in the trash on the live site."
 msgstr "Fica no site de produção, porque aí foi guardado depois de o ter eliminado na cópia. Para o remover, ponha-o no lixo no site de produção."
 
+msgid "Stays on the live site, because it was saved there after you deleted it on the copy. If you no longer need it, open Appearance → Editor on the live site and reset or delete it there."
+msgstr "Fica no site de produção, porque aí foi guardado depois de o ter eliminado na cópia. Se já não precisar dele, abra «Apresentação → Editor» no site de produção e reponha-o ou elimine-o aí."
+
 msgid "This goes to the trash on the live site with the next click on Put this state live."
 msgstr "Com o próximo clique em «Publicar este estado», vai para o lixo no site de produção."
 
@@ -13718,11 +13731,17 @@ msgstr "Fica no site de produção, porque aí ainda há algo abaixo dele. Para 
 msgid "Stays on the live site, because it was changed there after you made the copy. To remove it, delete it there yourself."
 msgstr "Fica no site de produção, porque aí foi alterado depois de ter feito a cópia. Para o remover, elimine-o diretamente aí."
 
+msgid "Stays on the live site, because it was changed there after you made the copy. If you no longer need it, open Appearance → Editor on the live site and reset or delete it there."
+msgstr "Fica no site de produção, porque aí foi alterado depois de ter feito a cópia. Se já não precisar dele, abra «Apresentação → Editor» no site de produção e reponha-o ou elimine-o aí."
+
 msgid "Stays on the live site, because Undo brought it back there. To remove it, delete it there yourself."
 msgstr "Fica no site de produção, porque Anular o recuperou aí. Para o remover, elimine-o diretamente aí."
 
 msgid "Stays on the live site. To remove it, delete it there yourself."
 msgstr "Fica no site de produção. Para o remover, elimine-o diretamente aí."
+
+msgid "Stays on the live site. If you no longer need it, open Appearance → Editor on the live site and reset or delete it there."
+msgstr "Fica no site de produção. Se já não precisar dele, abra «Apresentação → Editor» no site de produção e reponha-o ou elimine-o aí."
 
 msgid "This is removed from the live site with the next click on Put this state live."
 msgstr "Com o próximo clique em «Publicar este estado», é removido do site de produção."

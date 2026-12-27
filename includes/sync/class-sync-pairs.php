@@ -492,10 +492,10 @@ final class AB_MCP_Sync_Pairs {
 		'theme_choice' => array( 'activation' ),
 	);
 
-	/** The kinds whose pair may name an object made anew on the staging site under the name of the one deleted there (renumber()), each with its subtypes (null: every one): a menu, and what WordPress finds by its name alone, a template or a template part of a theme. */
+	/** The kinds whose pair may name an object made anew on the staging site under the name of the one deleted there (renumber()), each with its subtypes (null: every one): a menu, a template or a template part of a theme, which WordPress finds by its name alone, a navigation and a pattern. */
 	const RENEWS = array(
 		'menu' => null,
-		'post' => array( 'wp_template', 'wp_template_part' ),
+		'post' => array( 'wp_template', 'wp_template_part', 'wp_navigation', 'wp_block' ),
 	);
 
 	/* ------------------------------------------------------------ read */

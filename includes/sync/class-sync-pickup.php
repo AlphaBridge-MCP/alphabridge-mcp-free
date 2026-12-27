@@ -1434,7 +1434,8 @@ final class AB_MCP_Sync_Pickup {
 	 * menu renamed here stays as it is. A template or a template part needs no
 	 * note: WordPress shows the one that has the name and the theme, whoever made
 	 * it, and the copy has the former one no more, or in its trash; a note of it
-	 * that tells another name is a doubt. Where anything is in doubt, none: the
+	 * that tells another name is a doubt. A navigation or a pattern needs the note,
+	 * as a menu does. Where anything is in doubt, none: the
 	 * copy has two of that name, or one whose name it does not tell (held for a
 	 * credential), did not read every object of the kind, or not the new one
 	 * whole, as this site not its own; or the one of that name was there when
@@ -1450,9 +1451,9 @@ final class AB_MCP_Sync_Pickup {
 	private static function anew( $kind, $sref, $lref, array $lines ) {
 		$gone = $lines['s'][ $kind . "\0" . $sref ] ?? null;
 		$live = $lines['l'][ $kind . "\0" . $lref ] ?? null;
-		$of   = is_array( $live ) ? self::renews_as( $live ) : '';
-		$name = '' !== $of && 'trash' !== ( $live['post_status'] ?? '' ) && self::read_whole( $live ) ? self::name_of( $live ) : null;
-		if ( null === $name || empty( $lines['whole'][ $of ] ) || ! self::was_named( $kind, $gone, $name ) ) {
+		$of   = is_array( $live ) ? AB_MCP_Sync_Start::among( $live ) : '';
+		$name = '' !== $of && 'trash' !== ( $live['post_status'] ?? '' ) && self::read_whole( $live ) ? AB_MCP_Sync_Start::known_as( $live ) : null;
+		if ( null === $name || empty( $lines['whole'][ $of ] ) || ! self::was_named( $live, $gone, $name ) ) {
 			return '';
 		}
 		$named = $lines['named'][ $of ] ?? array();
@@ -1463,36 +1464,22 @@ final class AB_MCP_Sync_Pickup {
 
 	/**
 	 * Whether the copy has the object no more that had this name there (anew()):
-	 * a menu by the note of its deletion, which tells its name; a template or a
-	 * template part by its line missing, or one in the trash, whose note where it
-	 * has one tells the same name.
+	 * by the note of its deletion or its line in the trash, which tell the same
+	 * name (AB_MCP_Sync_Start::name_before()); a template or a template part also
+	 * by its line missing.
 	 *
-	 * @param string     $kind Pair kind.
+	 * @param array      $live The line of the one of this site.
 	 * @param array|null $gone Its line of the copy.
-	 * @param string     $name name_of() of the one of this site.
+	 * @param string     $name AB_MCP_Sync_Start::known_as() of the one of this site.
 	 * @return bool
 	 */
-	private static function was_named( $kind, $gone, $name ) {
-		if ( null === $gone && 'post' === $kind ) {
-			return true;
+	private static function was_named( array $live, $gone, $name ) {
+		$is = AB_MCP_Sync_Start::is( $live );
+		if ( null === $gone ) {
+			return null !== $is['name'];
 		}
-		if ( 'trash' !== ( $gone['post_status'] ?? '' ) ) {
-			return false;
-		}
-		$noted = AB_MCP_Sync_Start::noted_name( $gone );
-		return null === $noted ? 'post' === $kind : hash_equals( $noted, 'post' === $kind ? $name : hash( 'sha256', $name ) );
-	}
-
-	/**
-	 * The objects among which a name of AB_MCP_Sync_Pairs::RENEWS is one's own,
-	 * by kind and, of a post, its type.
-	 *
-	 * @param array $line A line of an inventory.
-	 * @return string kind NUL type; '' for an object of no such kind.
-	 */
-	private static function renews_as( array $line ) {
-		$is = AB_MCP_Sync_Start::is( $line );
-		return AB_MCP_Sync_Pairs::renews( $is['kind'], $is['subtype'] ) ? $is['kind'] . "\0" . ( 'post' === $is['kind'] ? $is['subtype'] : '' ) : '';
+		$was = 'trash' === ( $gone['post_status'] ?? '' ) ? AB_MCP_Sync_Start::name_before( $gone ) : null;
+		return null !== $was && hash_equals( $was, 'post' === $is['kind'] ? $name : hash( 'sha256', $name ) );
 	}
 
 	/**
@@ -1507,26 +1494,9 @@ final class AB_MCP_Sync_Pickup {
 	}
 
 	/**
-	 * The name an object of AB_MCP_Sync_Pairs::RENEWS is known by, of a menu its
-	 * slug, of a template or template part the SHA-256 of its name and theme
-	 * (AB_MCP_Sync_Start::is()).
-	 *
-	 * @param array $line A line of an inventory.
-	 * @return string|null Null where the line does not tell it.
-	 */
-	private static function name_of( array $line ) {
-		$post = 'post' === ( $line['kind'] ?? null );
-		$name = $line['identity'][ $post ? 'post_name' : 'slug' ] ?? null;
-		if ( ! is_string( $name ) || '' === $name || ( $post && ( ! is_string( $line['identity']['theme'] ?? null ) || '?' === ( $line['identity']['language'] ?? '' ) ) ) ) {
-			return null;
-		}
-		return $post ? AB_MCP_Sync_Start::is( $line )['name'] : $name;
-	}
-
-	/**
 	 * Whether anew() has a say about an object: of a menu only with a click that
-	 * takes menu items out (AB_MCP_Sync_Out), of a template or a template part
-	 * only where this site has a writer for it. Without one all is as before.
+	 * takes menu items out (AB_MCP_Sync_Out), of a post only where this site has a
+	 * writer for its type. Without one all is as before.
 	 *
 	 * @param string      $kind    Pair kind.
 	 * @param string|null $subtype Post type.
@@ -1921,10 +1891,9 @@ final class AB_MCP_Sync_Pickup {
 	 * The lines of both sites as the report compared them (A of «Paaren»):
 	 * staging from the packages of the report, live from its inventory;
 	 * each side by kind NUL ref; beside them the state the copy began from
-	 * (start: AB_MCP_Sync_Start::of()), and for anew(), by renews_as(), the name
-	 * of each object the copy has now (named; null where its line does not tell
-	 * it; one held for a credential may be of any type) and whether it read all of
-	 * them (whole). Read once per request and report.
+	 * (start: AB_MCP_Sync_Start::of()), and for anew() the names of the
+	 * objects the copy has now (named: AB_MCP_Sync_Start::names_now()) and
+	 * whether it read all of a type (whole). Read once per request and report.
 	 *
 	 * @param array  $found  AB_MCP_Sync_Report::find(), done.
 	 * @param string $source The source of the confirmed key.
@@ -1951,21 +1920,12 @@ final class AB_MCP_Sync_Pickup {
 			's'      => array(),
 			'l'      => array(),
 			'start'  => $start,
-			'named'  => array(),
+			'named'  => AB_MCP_Sync_Start::names_now( $staging['lines'] ),
 			'whole'  => array(),
 		);
 		foreach ( AB_MCP_Sync_Pairs::RENEWS as $kind => $types ) {
 			foreach ( $types ?? array( null ) as $type ) {
 				$out['whole'][ $kind . "\0" . $type ] = AB_MCP_Sync_Report::complete( $staging, $kind, $type );
-			}
-		}
-		foreach ( $staging['lines'] as $line ) {
-			$held = isset( $line['held'] );
-			$ref  = (string) ( $line['ref'] ?? 'sha:' . ( $line['ref_sha256'] ?? '' ) );
-			foreach ( $held ? preg_grep( '/^' . preg_quote( (string) ( $line['kind'] ?? '' ), '/' ) . '\x00/', array_keys( $out['whole'] ) ) : array( self::renews_as( $line ) ) as $of ) {
-				if ( '' !== $of && 'trash' !== ( $line['post_status'] ?? '' ) ) {
-					$out['named'][ $of ][ $ref ] = $held ? null : self::name_of( $line );
-				}
 			}
 		}
 		foreach ( array( 's' => $staging['lines'], 'l' => $live['lines'] ) as $side => $list ) {
