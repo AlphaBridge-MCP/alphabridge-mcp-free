@@ -299,7 +299,7 @@ final class SyncPlanLockTest extends TestCase {
 		self::assertTrue( AB_MCP_Sync_Writers::register( 'menu', AB_MCP_Sync_Writers::WHOLE, MenuWriterWithoutExchangeLock::class ) );
 		self::assertSame( array( AB_MCP_Sync_Writers::WHOLE => MenuWriterWithoutExchangeLock::class ), AB_MCP_Sync_Writers::all()['menu'], 'The writer of this test answers for menu.' );
 		$menu = static fn( string $ref, array $after = array() ): array => array( 'kind' => 'menu', 'subtype' => 'nav_menu', 'op' => 'update', 'staging_ref' => $ref, 'action' => 'take_over', 'refs' => array(), 'menu_after' => $after );
-		$got  = ( new ReflectionMethod( AB_MCP_Sync_Push::class, 'order' ) )->invoke( null, array( 1 => $menu( '5', array( 2 ) ), 2 => $menu( '6', array( 1 ) ), 3 => $menu( '7' ) ) );
+		$got  = ( new ReflectionMethod( AB_MCP_Sync_Push::class, 'order' ) )->invoke( null, array( 1 => $menu( '5', array( 2 ) ), 2 => $menu( '6', array( 1 ) ), 3 => $menu( '7' ) ), '' );
 		self::assertSame( array( 3 ), array_keys( $got['items'] ), 'Neither menu of the exchange is left to write; the other menu goes on.' );
 		$core = AB_MCP_Sync_Kinds::lock( 'menu', 'position_exchange' );
 		$want = array();

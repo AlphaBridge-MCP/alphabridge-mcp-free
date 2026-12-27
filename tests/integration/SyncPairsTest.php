@@ -497,6 +497,30 @@ final class SyncPairsTest extends TestCase {
 		self::assertSame( 'a ', self::row( $id )['staging_ref'] );
 	}
 
+	/**
+	 * Prüft: only the active pair of a menu names another object of the staging
+	 * site, once, never one that has a pair of its own, and its bases stay. It
+	 * goes back to an earlier state only with the step whose journal names that
+	 * state, and goes on naming the new object.
+	 * Sonst: two pairs name one menu, or an «Undo» puts a pair back that is of
+	 * another object.
+	 */
+	public function testThePairOfAMenuNamesTheOneMadeAnewAndKeepsItOnTheWayBack(): void {
+		$menu = self::make( array( 'kind' => 'menu', 'live_ref' => '2', 'staging_ref' => '2', 'base_origin' => 'clone' ) );
+		$id   = $menu['id'];
+		$was  = AB_MCP_Sync_Pairs::snapshot( $id );
+		self::make( array( 'kind' => 'menu', 'live_ref' => '3', 'staging_ref' => '3', 'base_origin' => 'clone' ) );
+		self::assertError( 'ab_mcp_staging_pair_conflict', AB_MCP_Sync_Pairs::renumber( $id, '3', self::now( $id ) ) );
+		self::assertError( 'ab_mcp_staging_pair_changed', AB_MCP_Sync_Pairs::renumber( $id, '9', self::h( 'other' ) ) );
+		$post = self::make( array( 'live_ref' => '40', 'staging_ref' => '40', 'base_origin' => 'clone' ) );
+		self::assertError( 'ab_mcp_staging_pair_transition', AB_MCP_Sync_Pairs::renumber( $post['id'], '41', self::now( $post['id'] ) ) );
+		$now = AB_MCP_Sync_Pairs::renumber( $id, '9', self::now( $id ) );
+		self::assertSame( array( '9', '2', $menu['base_live'], $menu['base_staging'], 'clone' ), array( $now['staging_ref'], $now['live_ref'], $now['base_live'], $now['base_staging'], $now['base_origin'] ) );
+		foreach ( array( null, array( 'run_id' => 1, 'seq' => 99 ) ) as $step ) {
+			self::assertSame( array( 'column' => 'staging_ref' ), self::assertError( 'ab_mcp_staging_pair_snapshot_foreign', AB_MCP_Sync_Pairs::restore( $id, $was, self::now( $id ), $step ) )->get_error_data() );
+		}
+	}
+
 	public function testRestoreNeitherRemovesAPairNorEndsResidualOrUnclearNorTakesAForeignSnapshot(): void {
 		$pair   = self::make();
 		$id     = $pair['id'];
