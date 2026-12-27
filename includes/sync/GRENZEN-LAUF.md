@@ -1221,6 +1221,15 @@ Ablehnung entsteht, nennt sie den Weg.
   «Undo». Folge: Endet die Anfrage, während sie eine Bilddatei schreibt, bleibt
   diese eine halb liegen. Ein Bild, dessen Eintrag schon dasteht, bleibt immer
   samt seinen Dateien und wird gezählt und genannt.
+- «Undo» und «Undo all» ohne Verbindung zur Staging-Kopie
+  (`AB_MCP_Sync_Anchor::alone_print()`): nur für die Person auf der Seite, nur
+  mit der hier bestätigten Rolle «production». Gelesen wird mit der eigenen
+  Adresse (`addresses()`), dazu mit der eingetragenen der Kopie, solange eine
+  dasteht. Ein Stück, das noch die ausgetragene Adresse der Kopie nennt, gilt
+  als «seither geändert» und bleibt. Lag die Kopie in einem Unterordner, kann
+  das auch ein neues Stück treffen, das einen Link ab der Wurzel mit einer
+  Nummer enthält: es bleibt, nie umgekehrt. Neue Bilder bleiben immer, denn die
+  Kopie wird nicht gefragt.
 - Halbes Entfernen und zweiter Klick (`out_anew()`): Das Halbe wird nach
   denselben Belegen zuerst wieder ganz, dann nimmt der Klick es neu heraus;
   dazwischen ist eine Seite kurz wieder unter ihrer alten Adresse öffentlich.

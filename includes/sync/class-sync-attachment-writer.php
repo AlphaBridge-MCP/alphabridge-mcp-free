@@ -2950,12 +2950,16 @@ final class AB_MCP_Sync_Attachment_Writer {
 	 * (AB_MCP_Sync_Pickup::files_there()): with them the next click brings
 	 * the image again. No answer, one of another key, an address without
 	 * https, an attachment deleted there or one with another file: it does
-	 * not say so.
+	 * not say so. Without a connection nobody is asked, and what the copy said
+	 * before counts no more.
 	 *
 	 * @param array $journal The journal of the step that made the image here.
 	 * @return bool
 	 */
 	private static function copy_has( array $journal ) {
+		if ( null === AB_MCP_Sync_Anchor::pair_print() ) {
+			return false;
+		}
 		$ref  = (string) ( $journal['object']['staging_ref'] ?? '' );
 		$said = self::$once['said'] ?? null;
 		$said = (int) ( $said['at'] ?? 0 ) > time() - self::SAID_FOR ? $said : array(

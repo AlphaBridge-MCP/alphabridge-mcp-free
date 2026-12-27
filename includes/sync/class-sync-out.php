@@ -967,10 +967,14 @@ final class AB_MCP_Sync_Out {
 	 * @param string        $kind   Pair kind.
 	 * @param array         $backup The backup of the step (current() of its writer).
 	 * @param string[]|null $parts  The parts the step wrote: of a post, only the terms among them count; null for every one.
+	 * @param array         $object The object in the journal of the step, whose pair names the source where no key is confirmed.
 	 * @return string|null
 	 */
-	public static function waits( $kind, array $backup, $parts = null ) {
-		$needs = array();
+	public static function waits( $kind, array $backup, $parts = null, array $object = array() ) {
+		$active = AB_MCP_Sync_Anchor::active();
+		$own    = is_array( $active ) || empty( $object['pair_id'] ) ? null : AB_MCP_Sync_Pairs::get( (int) $object['pair_id'] );
+		$source = (string) ( $active['source_id'] ?? ( is_array( $own ) ? $own['source_id'] : '' ) );
+		$needs  = array();
 		foreach ( 'post' === $kind ? (array) ( $backup['terms'] ?? array() ) : array() as $term ) {
 			if ( self::structure( 'term', $term['taxonomy'] ) && ( null === $parts || in_array( 'terms:' . $term['taxonomy'], $parts, true ) ) ) {
 				$needs[] = array( 'term', (int) $term['term_id'] );
@@ -985,7 +989,7 @@ final class AB_MCP_Sync_Out {
 		}
 		foreach ( $needs as list( $of, $id ) ) {
 			$there = $id > 0 ? AB_MCP_Sync_Rows::there( 'term' === $of ? 'term' : 'post', array( $id ) ) : null;
-			$pair  = array() === $there ? AB_MCP_Sync_Pairs::find_live( (string) ( AB_MCP_Sync_Anchor::active()['source_id'] ?? '' ), $of, (string) $id ) : null;
+			$pair  = array() === $there ? AB_MCP_Sync_Pairs::find_live( $source, $of, (string) $id ) : null;
 			if ( is_array( $pair ) && self::by_run( $pair, $of, $id ) ) {
 				return self::needs( $of, $id );
 			}
@@ -1173,7 +1177,7 @@ final class AB_MCP_Sync_Out {
 		}
 		if ( empty( $journal['object']['trash'] ) ) {
 			$kind  = (string) ( $journal['object']['kind'] ?? 'post' );
-			$waits = self::waits( $kind, $backup, array_column( $journal['parts'], 'part' ) );
+			$waits = self::waits( $kind, $backup, array_column( $journal['parts'], 'part' ), (array) ( $journal['object'] ?? array() ) );
 			return 'post' === $kind ? self::above( $backup, $id, $journal['parts'] ) ?? $waits ?? self::home( $journal, $id, $backup ) ?? self::taken( $journal, $id, $backup ) : $waits;
 		}
 		$laid = $journal['object']['laid'] ?? null;
@@ -1186,7 +1190,7 @@ final class AB_MCP_Sync_Out {
 			return empty( $journal['object']['left'] ) ? null : self::taken( $journal, $id, $backup );
 		}
 		if ( ! hash_equals( $laid, self::laid( $now ) ) ) {
-			$waits = self::waits( 'post', $backup );
+			$waits = self::waits( 'post', $backup, null, $journal['object'] );
 			if ( null !== $waits ) {
 				return $waits;
 			}
@@ -1512,7 +1516,7 @@ final class AB_MCP_Sync_Out {
 				return false;
 			}
 		}
-		return null !== self::waits( 'post', $backup );
+		return null !== self::waits( 'post', $backup, null, $journal['object'] );
 	}
 
 	/**
