@@ -3857,8 +3857,10 @@ final class AB_MCP_Transfer_View {
 	 * closed run of the type push first a form per change to undo it, with
 	 * what that would do; then its steps, folded, and open where the run is
 	 * not done or its steps do not read, for then they say what to look at.
+	 * A new image stays while this site is connected to no copy, as none says
+	 * that it still has it (AB_MCP_Sync_Attachment_Writer::take_out()).
 	 *
-	 * @param array $run AB_MCP_Transfer::run_view().
+	 * @param array $run AB_MCP_Transfer::run_view(), with alone where no copy is connected.
 	 * @return string
 	 */
 	private static function run_html( array $run ) {
@@ -3866,9 +3868,22 @@ final class AB_MCP_Transfer_View {
 		/* translators: 1: run number, 2: its state (not finished, done, …). */
 		$html = '<div class="ab-staging ab-staging-transfer__run" id="' . esc_attr( AB_MCP_Transfer::ANCHOR_RUN ) . '"><h3 class="ab-setting__title">' . esc_html( sprintf( __( 'No. %1$d (%2$s)', 'alphabridge-mcp' ), $id, self::run_state( $run['run']['state'] ) ) ) . '</h3>';
 		if ( array() !== $run['pairs'] ) {
+			$alone = ! empty( $run['alone'] );
+			$image = false;
+			foreach ( $alone ? $run['pairs'] : array() as $at => $pair ) {
+				if ( 'attachment' === $pair['kind'] && 'out where unchanged' === $pair['will'] ) {
+					$image               = true;
+					$run['pairs'][ $at ] = array(
+						'will'       => 'rest',
+						'plan_state' => null,
+					) + $pair;
+				}
+			}
+			$new   = __( 'New pages and posts go to the trash if nothing depends on them; you can restore them from there. New images are removed from the live site, unless something there still uses them or the copy no longer has them.', 'alphabridge-mcp' );
+			$new   = $alone ? ( $image ? AB_MCP_Sync_Out::stays_copy() : '' ) : $new;
 			$html .= '<h4>' . esc_html__( 'Undo single changes', 'alphabridge-mcp' ) . '</h4>';
 			// How to undo one only where a row below has its button.
-			$html .= array() === array_filter( array_column( $run['pairs'], 'plan_state' ) ) ? '' : '<p class="ab-note">' . esc_html__( 'You can undo each change on its own. The table says what happens to it. What was changed on the live site since then stays as it is.', 'alphabridge-mcp' ) . ' ' . esc_html__( 'New pages and posts go to the trash if nothing depends on them; you can restore them from there. New images are removed from the live site, unless something there still uses them or the copy no longer has them.', 'alphabridge-mcp' ) . '</p>';
+			$html .= array() === array_filter( array_column( $run['pairs'], 'plan_state' ) ) ? '' : '<p class="ab-note">' . esc_html__( 'You can undo each change on its own. The table says what happens to it. What was changed on the live site since then stays as it is.', 'alphabridge-mcp' ) . esc_html( '' === $new ? '' : ' ' . $new ) . '</p>';
 			$html .= '<div class="ab-table-wrap"><table class="ab-table ab-staging-transfer__back"><thead><tr><th scope="col">' . esc_html__( 'Step', 'alphabridge-mcp' ) . '</th><th scope="col">' . esc_html__( 'Change', 'alphabridge-mcp' ) . '</th><th scope="col">' . esc_html__( 'What Undo does', 'alphabridge-mcp' ) . '</th><th scope="col"><span class="screen-reader-text">' . esc_html__( 'Actions', 'alphabridge-mcp' ) . '</span></th></tr></thead><tbody>';
 			$will  = array(
 				'back'                => __( 'goes back to the version before', 'alphabridge-mcp' ),

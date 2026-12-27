@@ -793,7 +793,7 @@ final class AB_MCP_Transfer {
 		if ( $selected > 0 ) {
 			$run = AB_MCP_Sync_Run::get( $selected );
 			if ( is_array( $run ) ) {
-				$view['run'] = self::run_view( $run, true );
+				$view['run'] = self::run_view( $run, true ) + array( 'alone' => '' !== $view['alone'] );
 				if ( null !== $view['run']['m3'] ) {
 					$due[] = 'm3';
 				}

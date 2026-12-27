@@ -590,6 +590,29 @@ final class StagingTransferTest extends TestCase {
 		self::assertSame( '', AB_MCP_Transfer_View::interrupted_line( null ) );
 	}
 
+	/** Without a connection a new image stays: its row says so without a button, and the line above why. */
+	public function testWithoutAConnectionTheDetailsSayThatANewImageStays(): void {
+		require_once dirname( __DIR__ ) . '/includes/sync/class-sync-out.php';
+		$pairs = array(
+			array( 'seq' => 3, 'kind' => 'post', 'op' => 'create', 'live_ref' => '40', 'will' => 'trash where unchanged', 'plan_state' => str_repeat( 'c', 64 ) ),
+			array( 'seq' => 4, 'kind' => 'attachment', 'op' => 'create', 'live_ref' => '41', 'will' => 'out where unchanged', 'plan_state' => str_repeat( 'd', 64 ) ),
+		);
+		$said  = static function ( bool $alone, array $pairs ): array {
+			$html = AB_MCP_Transfer_View::html( self::view( 'production', array( 'run' => self::run_view( self::a_run( 5, 'closed_done' ), array( 'pairs' => $pairs, 'alone' => $alone ) ) ) ) );
+			$text = self::text( $html );
+			return array(
+				'goes'    => str_contains( $text, 'is new and is removed, unless it was changed or used since then' ),
+				'stays'   => str_contains( $text, 'is new and stays on the live site' ),
+				'line'    => str_contains( $text, 'New images are removed from the live site' ),
+				'why'     => str_contains( $text, \AB_MCP_Sync_Out::stays_copy() ),
+				'buttons' => substr_count( $text, 'Undo this change' ),
+			);
+		};
+		self::assertSame( array( 'goes' => true, 'stays' => false, 'line' => true, 'why' => false, 'buttons' => 2 ), $said( false, $pairs ) );
+		self::assertSame( array( 'goes' => false, 'stays' => true, 'line' => false, 'why' => true, 'buttons' => 1 ), $said( true, $pairs ) );
+		self::assertSame( array( 'goes' => false, 'stays' => false, 'line' => false, 'why' => false, 'buttons' => 1 ), $said( true, array_slice( $pairs, 0, 1 ) ), 'Nothing of images where the run has none.' );
+	}
+
 	public function testWithoutTheKeyTheRunsStayWithTheirJournalAndCloseAsChecked(): void {
 		// Codex round 1 of branch 12, B: the anchor gone, or the pair changed
 		// while a run is interrupted.
