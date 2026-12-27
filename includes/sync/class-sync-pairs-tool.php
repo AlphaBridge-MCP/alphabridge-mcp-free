@@ -1107,7 +1107,7 @@ final class AB_MCP_Sync_Pairs_Tool {
 			return $page;
 		}
 		$pairs = array();
-		foreach ( $page['pairs'] as $pair ) {
+		foreach ( AB_MCP_Sync_Pairs::listed( $source, $page['pairs'] ) as $pair ) {
 			if ( ( null !== $kind && $kind !== $pair['kind'] ) || ( null !== $state && $state !== $pair['state'] ) ) {
 				continue;
 			}
