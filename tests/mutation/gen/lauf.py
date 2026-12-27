@@ -937,8 +937,8 @@ e('home-waits-for-the-setting', 'goes() of AB_MCP_Put_Live: a page that is the h
 e('home-under-the-lock', 'precheck(): the home page stays published, asked again under the lock of its step', PW,
   "\t\t\tif ( isset( $places[ (int) $live_id ] ) ) {", "\t\t\tif ( false ) {", 'rem', 'testAPageThatBecomesTheHomePageBeforeItsStepStaysPublished')
 e('trash-notes-by-the-status', 'revert_boundary(): what belongs to a post goes back once it is out of the trash, also where its row reads other than the backup', EN,
-  "\t\t$untrash  = 'restored' === $state || (",
-  "\t\t$untrash  = 'restored' === $state || false && (", 'rem', 'testAPostThatComesBackWithAnotherTitleKeepsNoNoteOfTheTrash')
+  "|| ( 'unclear' === $state && 'trash' !== (",
+  "|| ( false && 'unclear' === $state && 'trash' !== (", 'rem', 'testAPostThatComesBackWithAnotherTitleKeepsNoNoteOfTheTrash')
 # What was deleted for good out of the trash of the staging copy (L1).
 e('gone-only-out-of-the-trash', 'deleted(): only what lay in the trash is noted, never what a plugin or an import deletes past it', GN,
   "\t\t\t\t\t\t'counts' => 'trash' === $post->post_status,",
