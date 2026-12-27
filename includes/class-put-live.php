@@ -1512,9 +1512,8 @@ final class AB_MCP_Put_Live {
 			return self::end( $entries, $at, $in );
 		}
 		if ( count( $e['rounds'] ) - (int) $e['retried'] >= max( 1, (int) $e['count']['n'] ) ) {
-			// The guard against a loop (A4): the click ends here (sentence 16).
-			$entries[ $at ] = array_merge( self::stopped( $e, '' ), array( 'phase' => 'done' ) );
-			return self::end( $entries, $at );
+			// The guard against a loop (A4): the click ends here (sentence 16 where something is open).
+			return self::end( $entries, $at, $in, true );
 		}
 		return self::chain_begin( $entries, $at, $all, $goes );
 	}
@@ -1703,7 +1702,8 @@ final class AB_MCP_Put_Live {
 	 * A step of a click with an entrance in phase take (take()). A click
 	 * that stopped or rests goes on (H2, fresh): an open run of it goes to
 	 * its end first, of its entrance (step with finish) or of its chain
-	 * (F3); then a new round over a fresh fetching. A run of the entrance a
+	 * (F3); then a new round over a fresh fetching, whatever the guard against
+	 * a loop says: each needs a click of the person. A run of the entrance a
 	 * request left outside the click is entered first (pro_found()).
 	 *
 	 * @param array[]     $entries The entries.
@@ -1751,10 +1751,8 @@ final class AB_MCP_Put_Live {
 		}
 		$e = $entries[ $at ];
 		self::clear( $e );
-		if ( ! self::pro_turn( $e ) ) {
-			$entries[ $at ] = array_merge( self::stopped( $e, '' ), array( 'phase' => 'done' ) );
-			return self::end( $entries, $at );
-		}
+		// The round it was left in is no round for the guard (pro_turn()): the next one has its number.
+		--$e['pro']['round'];
 		$e['pro']['fresh'] = false;
 		// It goes on: each file it did not write has its turn again.
 		$e['pro']['files'] = array();
@@ -1805,7 +1803,8 @@ final class AB_MCP_Put_Live {
 	/**
 	 * Whether a click with an entrance may begin another round: the guard
 	 * against a loop (A4) with the rounds the entrance needs (PRO_ROUNDS)
-	 * and those its files need beyond the first (deal()).
+	 * and those its files need beyond the first (deal()). A round a pause or a
+	 * stop broke off does not count (pro_take()).
 	 *
 	 * @param array $e The entry.
 	 * @return bool
@@ -2006,7 +2005,8 @@ final class AB_MCP_Put_Live {
 	 * The end of a round of a click with an entrance: a round that took
 	 * nothing the question counted ends the click, unless files wait that no
 	 * round brought yet (deal()); else the next round, as long as the guard
-	 * lets it (pro_turn(); else it stops, sentence 16).
+	 * lets it (pro_turn(); else it ends there, and stops, sentence 16, where
+	 * something is open: end()).
 	 *
 	 * @param array[] $entries The entries.
 	 * @param int     $at      The entry of the click.
@@ -2019,11 +2019,7 @@ final class AB_MCP_Put_Live {
 		if ( self::settled( $e ) <= (int) $e['pro']['from'] && array() === $files ) {
 			return self::end( $entries, $at );
 		}
-		if ( ! self::pro_turn( $e ) ) {
-			$entries[ $at ] = array_merge( self::stopped( $e, '' ), array( 'phase' => 'done' ) );
-			return self::end( $entries, $at );
-		}
-		return self::pro_round( $entries, $at );
+		return self::pro_turn( $e ) ? self::pro_round( $entries, $at ) : self::end( $entries, $at, null, true );
 	}
 
 	/**
@@ -2370,14 +2366,20 @@ final class AB_MCP_Put_Live {
 	 * trash, that nothing changed for them, with what is still there
 	 * (remains()).
 	 *
+	 * Where the guard against a loop lets no further round begin ($last), it
+	 * tries nothing again, and it stops where anything of the question did not
+	 * go live, also what its entrance listed: the comparison says so, never how
+	 * many rounds it had.
+	 *
 	 * @param array[]    $entries The entries.
 	 * @param int        $at      The entry of the click.
 	 * @param array|null $in      The entrance of the last fetching; null to read it.
+	 * @param bool       $last    Whether the guard lets no further round begin.
 	 * @return string|WP_Error What it says, a line each, or '' where it stopped or goes on (retry()).
 	 */
-	private static function end( array $entries, $at, $in = null ) {
+	private static function end( array $entries, $at, $in = null, $last = false ) {
 		$e     = self::took( $entries[ $at ] );
-		$again = empty( $e['stop'] ) ? self::retry( $e ) : null;
+		$again = empty( $e['stop'] ) && ! $last ? self::retry( $e ) : null;
 		if ( null !== $again ) {
 			$entries[ $at ] = $again;
 			return is_array( $again['pro'] ) ? self::pro_round( $entries, $at ) : ( self::save( $entries ) ? '' : self::unkept() );
@@ -2483,6 +2485,9 @@ final class AB_MCP_Put_Live {
 					$open[ $key ] = true;
 				}
 			}
+		}
+		if ( $last && array() !== $open && empty( $e['stop'] ) ) {
+			$e = self::stopped( $e, '' );
 		}
 		$e['open']      = array_fill_keys( array_keys( $open ), true );
 		$entries[ $at ] = $e;
