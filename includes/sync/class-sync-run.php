@@ -1670,7 +1670,8 @@ final class AB_MCP_Sync_Run {
 
 	/**
 	 * Whether a step was taking something out of this site: an object, a post
-	 * into the trash, or a plugin it turned off to remove its files next.
+	 * into the trash, a unit of code, or a plugin it turned off to remove its
+	 * files next.
 	 *
 	 * @param array $run  The run.
 	 * @param array $step The step.
@@ -1680,7 +1681,7 @@ final class AB_MCP_Sync_Run {
 		$object = (array) ( $step['parts']['object'] ?? array() );
 		$unit   = (array) ( $step['parts']['unit'] ?? array() );
 		if ( 'deactivate' !== ( $unit['op'] ?? null ) ) {
-			return ! empty( $object['trash'] ) || 'remove' === ( $object['op'] ?? null );
+			return ! empty( $object['trash'] ) || in_array( 'remove', array( $object['op'] ?? null, $unit['op'] ?? null ), true );
 		}
 		foreach ( (array) ( $run['plan']['code']['units'] ?? array() ) as $one ) {
 			if ( 'remove' === ( $one['unit_op'] ?? null ) && 'plugin' === ( $one['kind'] ?? null ) && ( $one['ref'] ?? null ) === ( $unit['ref'] ?? '' ) ) {
