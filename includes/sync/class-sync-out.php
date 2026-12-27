@@ -832,7 +832,10 @@ final class AB_MCP_Sync_Out {
 	 * @return array<string,array{to:int,back:int}>|null Null where they do not read.
 	 */
 	private static function moved( array $journal, $live_id, array $backup ) {
-		$w = 'menu' === ( $journal['object']['kind'] ?? null ) ? AB_MCP_Sync_Engine::writer_of( $journal ) : null;
+		if ( 'menu' !== ( $journal['object']['kind'] ?? null ) ) {
+			return array();
+		}
+		$w = AB_MCP_Sync_Engine::writer_of( $journal );
 		return null !== $w && is_callable( array( $w, 'moved' ) ) ? $w::moved( (int) $live_id, $journal, $backup ) : array();
 	}
 
