@@ -84,6 +84,13 @@ die dauerhafte Angabe), Quelle, «trifft Normalfall» und Begründung.
 - **Trifft Normalfall:** nein. Sie fällt live aus wie auf Staging (der Browser verwirft die Schrift und nimmt die
   Ersatzschrift); kein Datenverlust, kein Code: Endung und Prüfung des Kerns bleiben.
 
+### Lose Dateien in uploads: nur was zum Aussehen gehört (Zweig «Uploads»)
+
+- Eine Datei in uploads, die zu keinem Eintrag der Mediathek gehört, geht nur mit, wenn ihre Art zum Aussehen gehört (`AB_MCP_Sync_Env::UPLOAD_LOOK`, `look()`) und sie weder in einem Ordner für Anhänge und Sicherungen (`UPLOAD_PRIVATE`) noch in einem geschützten Ordner liegt (`UPLOAD_GUARDS`, `protected_folder()`). Oben in uploads, in einem Jahres- und in einem Monatsordner zählt eine Schutzdatei nicht; `woocommerce_uploads` bleibt wie bisher. Bleibt eine Datei nur wegen ihrer Art, nennt die Liste sie mit dem vorhandenen Satz.
+- Ein Plugin, das Fotos von Personen in uploads ablegt, ohne Schutzdatei und unter einem Namen, den `UPLOAD_PRIVATE` nicht kennt, ist von einer Galerie nicht zu unterscheiden: Diese Bilder gehen mit und zählen in der Rückfrage. Weg für die Person: sie auf der Kopie vor dem Klick in dem Plugin löschen. Ein weiteres Plugin kommt mit seiner Quelle in die Konstante.
+- Einen geschützten Ordner mit Dateien für das Aussehen, die anders sind als auf Live, nennt die Liste mit einer Zeile (`files:protected_folder`), einen unter `UPLOAD_PRIVATE` nie. Dateien der Mediathek darin zählen nicht mit: Sie gehen mit ihrem Eintrag oder bleiben mit ihm (GRENZEN-MEDIEN.md). Verglichen werden Pfade und Grössen, kein Inhalt: Ein Bild, das durch ein anderes gleicher Grösse ersetzt wurde, fällt nicht auf.
+- Von einer Kopie mit einer Fassung davor (`UPLOADS_FORM`) nimmt Live keine lose Datei aus einem Ordner oben in uploads, ausser aus Jahresordnern, auch keine Verkaufsdatei aus `woocommerce_uploads`. Mit AlphaBridge in derselben Fassung auf beiden Websites gehen sie.
+
 ### CSS und JavaScript in den Uploads (Zweig «Ablage», R5)
 
 - Eine CSS-Datei ist schon am Namen gesperrt, weil WordPress ihren Inhalt als reinen Text liest und darum jede ablehnt (`PLAIN`, 152 von 152 des Kerns 7.1.3); JavaScript bleibt offen, denn seinen Inhalt erkennt es meistens (210 von 233). Ein Skript, das die Prüfung doch ablehnt, kündigt die Rückfrage an, und es bleibt auf der Kopie.

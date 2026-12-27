@@ -13370,6 +13370,10 @@ msgstr "AlphaBridge Pro met ces modifications en ligne avec le même clic. Sans 
 msgid "This is different on the copy and on the live site, and nothing shows where it was changed. If the version on the copy is the right one, make the change directly on the live site."
 msgstr "Cela diffère entre la copie et le site de production, et rien n’indique où la modification a été faite. Si la version de la copie est la bonne, faites la modification directement sur le site de production."
 
+#, php-format
+msgid "Files in this folder stay on the copy, because the folder is protected: %s. If they belong to the look of your site, bring them to the live site yourself, in the plugin that uses them."
+msgstr "Les fichiers de ce dossier restent sur la copie, car le dossier est protégé : %s. S’ils font partie de l’apparence de votre site, ajoutez-les vous-même sur le site de production, dans l’extension qui les utilise."
+
 msgid "The click does not take over the settings of your theme. If you changed one on the copy, set it on the live site yourself, under Appearance → Customize."
 msgstr "Le clic ne reprend pas les réglages de votre thème. Si vous en avez modifié un sur la copie, réglez-le vous-même sur le site de production, sous Apparence → Personnaliser."
 

@@ -19,7 +19,10 @@
  *   no file of the server (.htaccess and every name beginning with .ht,
  *   .user.ini, php.ini, web.config), and a type the account may upload by its
  *   name (get_allowed_mime_types() of the account, as the media writer asks
- *   it, AB_MCP_Sync_Attachment_Writer); unfiltered_upload lifts nothing. Nor
+ *   it, AB_MCP_Sync_Attachment_Writer); unfiltered_upload lifts nothing. Of
+ *   these only a type that belongs to the look of a site, outside the
+ *   folders in which a plugin keeps what people sent it
+ *   (AB_MCP_Sync_Env::look(), private_upload()). Nor
  *   a type WordPress refuses by the content of every such file (PLAIN), where
  *   this server reads a type by the content.
  *   With the path of the file, its content as well
@@ -141,6 +144,11 @@ final class AB_MCP_Sync_File_Kind {
 			return 'files:code_in_uploads';
 		}
 		if ( '' === $name || 0 === strpos( $name, '.ht' ) || in_array( $name, self::SERVER_FILES, true ) || self::php_in( $name ) ) {
+			return 'files:code_in_uploads';
+		}
+		// Of the uploads only what belongs to the look of a site, and nothing a plugin keeps of people.
+		require_once __DIR__ . '/class-sync-env.php';
+		if ( ! AB_MCP_Sync_Env::look( $ref ) || AB_MCP_Sync_Env::private_upload( $ref ) ) {
 			return 'files:code_in_uploads';
 		}
 		$mimes = get_allowed_mime_types( wp_get_current_user() );
