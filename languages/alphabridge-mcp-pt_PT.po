@@ -13781,6 +13781,9 @@ msgstr "Com este clique, fica no site de produção, porque aí o menu a que per
 msgid "Stays on the live site with this click, because a menu there links to it, and that menu stays as it is until the new menu or theme of the copy goes live."
 msgstr "Com este clique, fica no site de produção, porque aí um menu tem uma ligação para ele, e esse menu fica como está até o novo menu ou tema da cópia ser publicado."
 
+msgid "Stays on the live site with this click, because the new items of this menu do not go live yet and the menu would be empty there."
+msgstr "Com este clique, fica no site de produção, porque os novos itens deste menu ainda não são publicados e aí o menu ficaria vazio."
+
 msgid "Both sites changed this since you made the copy, so the click keeps the version of the live site. If you still want your change from the copy, make it on the live site as well."
 msgstr "Ambos os sites alteraram isto desde que fez a cópia, por isso o clique mantém a versão do site de produção. Se ainda assim quiser a sua alteração da cópia, faça-a também no site de produção."
 

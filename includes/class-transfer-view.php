@@ -283,7 +283,7 @@ final class AB_MCP_Transfer_View {
 	const REASONS = array( 'draft', 'gone', 'removed', 'out', 'part', 'locked', 'password', 'setting', 'switch', 'both', 'differs', 'must_use', 'pro', 'unclear', 'row', '', 'language', 'file', 'protected', 'theme' );
 
 	/** The reasons a page or post deleted on the copy stays on the live site (AB_MCP_Sync_Out::each()), in the order the question names them; then those of a menu item, category or tag, which has no trash. */
-	const OUT = array( 'comments', 'front', 'posts_page', 'under', 'trash', 'changed', 'saved', 'rest', 'used', 'linked', 'default', 'above', 'edited', 'back', 'held_menu', 'held_link', 'removed', 'other' );
+	const OUT = array( 'comments', 'front', 'posts_page', 'under', 'trash', 'changed', 'saved', 'rest', 'used', 'linked', 'default', 'above', 'edited', 'back', 'held_menu', 'held_link', 'empty', 'removed', 'other' );
 
 	/** The page of wp-admin with the field of a setting each website has for itself, as WordPress names it in its menu. */
 	const SETTING_PAGES = array(
@@ -1600,6 +1600,8 @@ final class AB_MCP_Transfer_View {
 				return __( 'Stays on the live site with this click, because its menu stays there as it is until the new menu or theme of the copy goes live.', 'alphabridge-mcp' );
 			case 'held_link':
 				return __( 'Stays on the live site with this click, because a menu there links to it, and that menu stays as it is until the new menu or theme of the copy goes live.', 'alphabridge-mcp' );
+			case 'empty':
+				return __( 'Stays on the live site with this click, because the new items of this menu do not go live yet and the menu would be empty there.', 'alphabridge-mcp' );
 			case 'removed':
 				return self::removed_text();
 			case 'other':

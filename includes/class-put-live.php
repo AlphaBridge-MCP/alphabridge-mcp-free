@@ -233,7 +233,9 @@ final class AB_MCP_Put_Live {
 	 * stays, and the list says why: held_menu of a menu item, held_link of a
 	 * category or tag, and of a page or post, which the entrance names only
 	 * where a menu that stays with its position links to it. One above such a
-	 * page it names with under instead (key => under); removed of every other.
+	 * page it names with under instead (key => under), and with empty an item of
+	 * a menu whose new items stay on the copy (key => empty); removed of every
+	 * other.
 	 */
 	const KEEPS = 'keeps';
 
@@ -3245,7 +3247,7 @@ final class AB_MCP_Put_Live {
 		$keeps = array_intersect_key( $trash, array_flip( $given ) + $given );
 		foreach ( $keeps as $key => $why ) {
 			// To delete it there would take the item out of the menu that stays, also with the term or page it links to: no word of that.
-			$keeps[ $key ] = 'under' === ( $given[ $key ] ?? null ) ? 'under' : ( array( 'menu_item' => 'held_menu', 'term' => 'held_link', 'post' => 'held_link' )[ $put['names'][ $key ]['kind'] ] ?? 'removed' );
+			$keeps[ $key ] = in_array( $given[ $key ] ?? null, array( 'under', 'empty' ), true ) ? $given[ $key ] : ( array( 'menu_item' => 'held_menu', 'term' => 'held_link', 'post' => 'held_link' )[ $put['names'][ $key ]['kind'] ] ?? 'removed' );
 		}
 		foreach ( array_keys( array_diff_key( $trash, $keeps ) ) as $key ) {
 			$one          = $put['names'][ $key ];
