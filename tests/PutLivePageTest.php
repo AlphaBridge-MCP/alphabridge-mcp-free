@@ -1928,6 +1928,45 @@ final class PutLivePageTest extends TestCase {
 		self::assertStringContainsString( 'Undone. Your live site is as it was before.', $text );
 	}
 
+	/**
+	 * Prüft: where the server ended a request in the middle of a change, the
+	 * card names that change by kind and name and asks the person to look at
+	 * the live site; without a change of the list it says the same without a
+	 * name; where the files are only half there, that and the way back. Its form
+	 * alone carries the print of that interruption, with a nonce bound to it,
+	 * and no mark, so the page never sends it by itself; the line above the card
+	 * does not send the person elsewhere. A click that stopped for another cause
+	 * keeps its sentence and its form.
+	 * Sonst: the card names tools, or the page goes past the interruption alone.
+	 */
+	public function testTheCardNamesTheChangeAServerEndedInAndOnlyItsOwnFormGoesPastIt(): void {
+		$seen  = str_repeat( 'd', 64 );
+		$what  = array( 'kind' => 'post', 'subtype' => 'page', 'live' => '0', 'ref' => '7', 'name' => 'Team' );
+		$undo  = array( 'undo' => array( 'can' => true, 'undone' => 0, 'open' => false, 'held' => false, 'done' => 0, 'moved' => 0 ) );
+		$stops = 'Stopped after 3 of 12 changes';
+		$look  = 'Open your live site and look at it. If it works, click Put this state live to go on. If it does not, click Undo.';
+		foreach ( array(
+			"$stops, in the middle of this one: page “Team”. $look" => array( 'print' => $seen, 'half' => false, 'what' => $what ),
+			"$stops. $look"                                         => array( 'print' => $seen, 'half' => false, 'what' => null ),
+			'This is only half on your live site: page “Team”. Click Undo; that brings back what was there before. Then click Put this state live again. If it stops here a second time, install or update it on the live site yourself.' => array( 'print' => $seen, 'half' => true, 'what' => $what ),
+		) as $said => $broke ) {
+			$put  = array( 'click' => self::click( array( 'stop' => true, 'held' => 'Run 3 is interrupted: a step began.', 'broke' => $broke ) + $undo ) );
+			$html = AB_MCP_Transfer_View::put_html( self::view( $put ) );
+			self::assertStringContainsString( $said, self::text( $html ) );
+			self::assertStringNotContainsString( 'interrupted', $html );
+			self::assertSame( array(), self::marks( $html ), 'The page sends nothing by itself.' );
+			$x = self::xpath( $html );
+			foreach ( array( 'do' => 'checked', 'state' => $seen, '_wpnonce' => 'nonce-ab_mcp_put_live_' . $seen ) as $name => $value ) {
+				self::assertSame( $value, $x->query( '//form[@class="ab-ready__put"]//input[@name="' . $name . '"]' )->item( 0 )?->getAttribute( 'value' ), $name );
+			}
+			self::assertSame( '', AB_MCP_Transfer_View::interrupted_line( array( 'run_id' => 3, 'state' => 'interrupted' ), $put ) );
+		}
+		$html = AB_MCP_Transfer_View::put_html( self::view( array( 'click' => self::click( array( 'stop' => true, 'held' => 'The cause.', 'broke' => null ) + $undo ) ) ) );
+		self::assertStringContainsString( "$stops. The cause. To go on, click Put this state live. To take back what went live, click Undo.", self::text( $html ) );
+		self::assertSame( 0, self::xpath( $html )->query( '//form[@class="ab-ready__put"]//input[@name="state"]' )->length );
+		self::assertStringContainsString( 'Something was interrupted on this site (no. 3).', self::text( AB_MCP_Transfer_View::interrupted_line( array( 'run_id' => 3, 'state' => 'interrupted' ), array( 'click' => null ) ) ) );
+	}
+
 	/* ------------------------------------------------- R7: the gates (H4) */
 
 	/**
@@ -1943,6 +1982,7 @@ final class PutLivePageTest extends TestCase {
 		foreach ( array(
 			'no nonce'          => array( 'action' => 'ab_mcp_put_live' ),
 			'another nonce'     => array( 'action' => 'ab_mcp_put_live', '_wpnonce' => 'nonce-ab_mcp_transfer_pickup' ),
+			'the nonce of a step for the click past an interruption' => array( 'action' => 'ab_mcp_put_live', 'do' => 'checked', 'state' => self::PRINT, '_wpnonce' => 'nonce-ab_mcp_put_live' ),
 			'the nonce of «Yes» without its print' => array( 'action' => 'ab_mcp_put_live', 'do' => 'go', 'state' => self::PRINT, '_wpnonce' => 'nonce-ab_mcp_put_live' ),
 		) as $case => $post ) {
 			$_SERVER['REQUEST_METHOD'] = 'POST';

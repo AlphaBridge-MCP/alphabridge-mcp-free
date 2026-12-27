@@ -1171,7 +1171,7 @@ final class AB_MCP_Transfer_View {
 				/* translators: 1: changes put live so far, 2: changes of the question. */
 				$html .= '<p class="ab-direct__status" data-ab-auto-far>' . esc_html( 'check' === $click['phase'] ? __( 'Checking the copy…', 'alphabridge-mcp' ) : sprintf( __( 'Putting live… %1$d of %2$d', 'alphabridge-mcp' ), $click['taken'], (int) $click['n'] + (int) ( $click['p'] ?? 0 ) ) ) . '</p>';
 			}
-			$html .= self::put_form( $goes ? $click : null, $goes && $put['marks'] && $ok );
+			$html .= self::put_form( $goes ? $click : null, $goes && $put['marks'] && $ok, (string) ( $click['broke']['print'] ?? '' ) );
 			if ( ! $goes && ! $told && null !== $put['n'] ) {
 				$html .= self::put_state( $put );
 			}
@@ -1626,14 +1626,16 @@ final class AB_MCP_Transfer_View {
 	 *
 	 * @param array|null $click The click that goes on, or null.
 	 * @param bool       $marks Whether the form carries the mark.
+	 * @param string     $broke The print of the interruption the card names beside it (AB_MCP_Put_Live::past()), its nonce bound to it; '' for none.
 	 * @return string HTML, escaped.
 	 */
-	private static function put_form( $click, $marks ) {
+	private static function put_form( $click, $marks, $broke = '' ) {
 		$html = '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="ab-ready__put" data-ab-auto-key="' . esc_attr( 'put' . self::auto_key( 'put' ) ) . '"';
 		if ( $marks && is_array( $click ) ) {
 			$html .= self::auto_attrs( (string) $click['stand'], self::AUTO_FRESH - ( time() - (int) $click['moved'] ), true );
 		}
-		$html .= '>' . wp_nonce_field( 'ab_mcp_put_live', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="ab_mcp_put_live">';
+		$html .= '>' . wp_nonce_field( 'ab_mcp_put_live' . ( '' === $broke ? '' : '_' . $broke ), '_wpnonce', true, false ) . '<input type="hidden" name="action" value="ab_mcp_put_live">';
+		$html .= '' === $broke ? '' : '<input type="hidden" name="do" value="checked"><input type="hidden" name="state" value="' . esc_attr( $broke ) . '">';
 		$html .= '<p><button class="ab-btn ab-btn--big" name="put" value="go_on">' . esc_html__( 'Put this state live', 'alphabridge-mcp' ) . '</button></p>';
 		if ( $marks && is_array( $click ) ) {
 			$html .= self::auto_line( 'check' === $click['phase'] ? __( 'Paused. To go on, click Put this state live.', 'alphabridge-mcp' ) : self::put_stop_text( $click, false ) );
@@ -1647,12 +1649,29 @@ final class AB_MCP_Transfer_View {
 	 * the way to «More settings» → «Takeover» (AB_MCP_Put_Live::plain(),
 	 * P2-B1), and the way. It advises «Undo» only where that of this very
 	 * click stands beside it: any other on the card is that of an earlier one.
+	 * Where the server ended a request in the middle of a change (broke), the
+	 * sentence names that change and asks the person to look at the live site;
+	 * where its files are only half there, that and how to take it back.
 	 *
 	 * @param array $click AB_MCP_Put_Live::shown() click or line.
 	 * @param bool  $undo  Whether its «Undo» is offered beside the sentence.
 	 * @return string Plain text.
 	 */
 	private static function put_stop_text( array $click, $undo ) {
+		$broke = $click['broke'] ?? null;
+		if ( is_array( $broke ) ) {
+			$word = is_array( $broke['what'] ) ? self::change_word( $broke['what'] ) : '';
+			$of   = (int) $click['n'] + (int) ( $click['p'] ?? 0 );
+			if ( $broke['half'] && '' !== $word ) {
+				/* translators: %s: the change by kind and name, e.g. plugin “Akismet”. */
+				return sprintf( __( 'This is only half on your live site: %s. Click Undo; that brings back what was there before. Then click Put this state live again. If it stops here a second time, install or update it on the live site yourself.', 'alphabridge-mcp' ), $word );
+			}
+			return '' === $word
+				/* translators: 1: changes put live, 2: changes of the question. */
+				? sprintf( __( 'Stopped after %1$d of %2$d changes. Open your live site and look at it. If it works, click Put this state live to go on. If it does not, click Undo.', 'alphabridge-mcp' ), (int) $click['taken'], $of )
+				/* translators: 1: changes put live, 2: changes of the question, 3: the change by kind and name, e.g. plugin “Akismet” or page “Team”. */
+				: sprintf( __( 'Stopped after %1$d of %2$d changes, in the middle of this one: %3$s. Open your live site and look at it. If it works, click Put this state live to go on. If it does not, click Undo.', 'alphabridge-mcp' ), (int) $click['taken'], $of, $word );
+		}
 		$cause = AB_MCP_Put_Live::plain( (string) $click['held'] );
 		$said  = $undo
 			/* translators: 1: changes put live, 2: changes of the question, 3: the sentence of the cause, or nothing. */
@@ -3583,13 +3602,16 @@ final class AB_MCP_Transfer_View {
 
 	/**
 	 * The line above the card while a run is interrupted (decision 18: the
-	 * page shows it first), with the way to its journal; '' otherwise.
+	 * page shows it first), with the way to its journal; '' otherwise, and
+	 * where the card of the click names the interruption and how to go on
+	 * (broke of AB_MCP_Put_Live::shown()).
 	 *
 	 * @param array|null $open The run that is not closed, settled.
+	 * @param array|null $put  AB_MCP_Put_Live::shown() of the page.
 	 * @return string HTML, escaped.
 	 */
-	public static function interrupted_line( $open ) {
-		if ( ! is_array( $open ) || 'interrupted' !== $open['state'] ) {
+	public static function interrupted_line( $open, $put = null ) {
+		if ( ! is_array( $open ) || 'interrupted' !== $open['state'] || isset( $put['click']['broke'] ) ) {
 			return '';
 		}
 		/* translators: %d: run number. */
