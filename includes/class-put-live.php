@@ -4534,7 +4534,9 @@ final class AB_MCP_Put_Live {
 			'back'   => null,
 		);
 		$me    = (int) get_current_user_id();
-		$lined = static fn( array $one ): bool => in_array( $one['phase'], array( 'done', 'undone' ), true ) || ( 'take' === $one['phase'] && ! self::runs( $one ) );
+		// One the server ended a request in goes on by no request: without a connection only its line says so, at once (put_undo_html()).
+		$alone = '' !== self::alone();
+		$lined = static fn( array $one ): bool => in_array( $one['phase'], array( 'done', 'undone' ), true ) || ( 'take' === $one['phase'] && ( ! self::runs( $one ) || ( $alone && null !== self::broke( $one ) ) ) );
 		$mine  = null;
 		$undo  = self::undo_at( $all, $me );
 		$begun = 0;

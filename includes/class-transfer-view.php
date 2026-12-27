@@ -1237,7 +1237,8 @@ final class AB_MCP_Transfer_View {
 	 * it ended. Without what names the button «Put this state live», which
 	 * stands only on the whole card; so of a click that stopped half way,
 	 * while this site is connected to no copy (alone), what went live and its
-	 * «Undo». All text escaped.
+	 * «Undo», and that it stopped, with the way for the rest, until that «Undo»
+	 * began. All text escaped.
 	 *
 	 * @param array  $view    AB_MCP_Transfer::view(), with put.
 	 * @param bool   $ok      Whether the last step of the card went through.
@@ -1253,6 +1254,7 @@ final class AB_MCP_Transfer_View {
 			$half = is_array( $undo ) && 'take' === $line['phase'] && '' !== (string) ( $line['alone'] ?? '' ) ? array( 'phase' => 'done' ) : array();
 			if ( is_array( $undo ) && ( $undo['can'] || $undo['open'] || ( $stepped && (int) $undo['undone'] > 0 ) ) ) {
 				$html .= self::put_line( $half + array( 'stop' => false, 'named' => array(), 'stayed' => array() ) + $line, $put['click'] ?? null, $ok );
+				$html .= array() === $half ? '' : '<p class="ab-note">' . esc_html__( 'This stopped in the middle, so something may be only half done. Undo takes back what went live; new images can stay. To put the rest live, connect the copy again first.', 'alphabridge-mcp' ) . '</p>';
 			}
 		}
 		return $html;
