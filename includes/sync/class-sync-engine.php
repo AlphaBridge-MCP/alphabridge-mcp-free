@@ -122,6 +122,9 @@ final class AB_MCP_Sync_Engine {
 	/** Seconds the check and the verification keep for one more object; with less left, the next call goes on. */
 	const RESERVE = AB_MCP_Sync_Resources::WORK_RESERVE;
 
+	/** Seconds a page a visitor asked for may still take once a position of a menu moved (pages_end()). */
+	const PAGE_SECONDS = 2;
+
 	/**
 	 * The kinds of the units of the code whose steps one call of action=next
 	 * runs one after the other (Z8b limit 14, more_files()): the files of the
@@ -1450,8 +1453,9 @@ final class AB_MCP_Sync_Engine {
 	private static function boundary( array $run, array $step, array $item, array $ctx ) {
 		$run_id  = (int) $run['run_id'];
 		$seq     = (int) $step['seq'];
-		// The parent step of an attachment the run created (branch 10): an
-		// update of that attachment, the one its step made.
+		// The parent step of an attachment the run created (branch 10), or the
+		// step that sets the positions of its new menu: an update of that
+		// object, the one its step made.
 		if ( 'attach' === $item['op'] ) {
 			$item = self::attach_item( $run, $item );
 			if ( is_wp_error( $item ) ) {
@@ -1555,7 +1559,8 @@ final class AB_MCP_Sync_Engine {
 				/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on this site. */
 				return self::fail_step( $run_id, $seq, 'begun', sprintf( __( 'The %1$s %2$s of this site is no longer there; nothing was written.', 'alphabridge-mcp' ), $item['kind'], $live_id ), $journal );
 			}
-			$hash = $w::live_hash( $live_id, $ctx['source'] );
+			// A menu whose position a step of this run moved is compared as it was before that (its rule planned_hash()).
+			$hash = isset( $item['places'] ) && self::has_rule( $w, 'planned_hash' ) ? $w::planned_hash( $live_id, $item, $ctx['source'] ) : $w::live_hash( $live_id, $ctx['source'] );
 			if ( null === $hash || ! hash_equals( (string) $item['live_hash'], $hash ) ) {
 				/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on this site. */
 				return self::fail_step( $run_id, $seq, 'begun', sprintf( __( 'The %1$s %2$s of this site changed since the plan (or cannot be read whole); nothing was written. Make a new report and plan again.', 'alphabridge-mcp' ), $item['kind'], $live_id ), $journal );
@@ -1771,7 +1776,7 @@ final class AB_MCP_Sync_Engine {
 			$message = sprintf( __( 'The page %1$d of this site now has the address %2$s and is otherwise as it was, so that the page written after it can have the address this one had.', 'alphabridge-mcp' ), $live_id, $item[ AB_MCP_Sync_Post_Writer::ADDRESS ] );
 		} elseif ( ! empty( $prepared['parent_later'] ) ) {
 			$message .= ' ' . __( 'It hangs under no post yet: a step of its own sets its parent once the run has written that post.', 'alphabridge-mcp' );
-		} elseif ( ! empty( $item['attach'] ) ) {
+		} elseif ( ! empty( $item['attach'] ) && 'attachment' === $item['kind'] ) {
 			$message .= ' ' . __( 'Its parent is set.', 'alphabridge-mcp' );
 		}
 		$result = array(
@@ -1787,7 +1792,28 @@ final class AB_MCP_Sync_Engine {
 		list( $journal, $result ) = self::after_parts( $run_id, $seq, $journal, $live_id, $w, $result );
 		$result                   = self::with_files( $result, $journal, $w );
 		$ended = self::end_step( $run_id, $seq, array( 'state' => 'done', 'parts' => $journal, 'result' => $result, 'pair_id' => $pair_id ) );
+		if ( 'create' !== $item['op'] ) {
+			self::pages_end( $w, self::shared_parts( $journal ) );
+		}
 		return is_wp_error( $ended ) ? $ended : array( 'next' => $result['message'] . ' Call action=next for the next step.' );
+	}
+
+	/**
+	 * Waits until the pages visitors asked for before a step moved a position
+	 * of a menu are out (PAGE_SECONDS), forward and on the way back: such a
+	 * page read the position before, and shows the menu that stood there only
+	 * once it comes to it. What goes next is that menu, or items of it. Not
+	 * with a writer without the rule places(), an older AlphaBridge Pro: there
+	 * the menu that held the position gives it up first, and none may stand
+	 * there until the next step.
+	 *
+	 * @param string|null $w     The writer of the menus.
+	 * @param array[]     $moved The positions the step moved (shared_parts()); none, and it does not wait.
+	 */
+	private static function pages_end( $w, array $moved ) {
+		if ( array() !== $moved && self::has_rule( $w, 'places' ) ) {
+			sleep( self::PAGE_SECONDS );
+		}
 	}
 
 	/**
@@ -4333,9 +4359,10 @@ final class AB_MCP_Sync_Engine {
 		// A post is asked first whether the page above it lies in the trash
 		// and whether it is the front page now, one the step laid there
 		// whether it may come out as it was, and the setting of the front
-		// page whether its page is published (AB_MCP_Sync_Out::back()): where
-		// not, it stays whole and its way back stays open.
-		$held = AB_MCP_Sync_Out::back( $journal, $live_id, $backup );
+		// page whether its page is published (AB_MCP_Sync_Out::back()), a menu
+		// whether the one that gets a position back has its items again
+		// (before_place()): where not, it stays whole and its way back stays open.
+		$held = AB_MCP_Sync_Out::before_place( $run_id, $took, $live_id, $backup ) ?? AB_MCP_Sync_Out::back( $journal, $live_id, $backup );
 		if ( is_string( $held ) ) {
 			return self::fail_step( $run_id, $seq, 'begun', $held, null, true );
 		}
@@ -4375,7 +4402,7 @@ final class AB_MCP_Sync_Engine {
 				$pair_note .= ' ' . self::unit_rest_failed( $set );
 			}
 		} elseif ( null !== $pair_id ) {
-			list( $all_back, $pair_note, $said, $extra ) = self::pair_back( $pair_id, $forward, $all_back, (string) $object['kind'], $live_id );
+			list( $all_back, $pair_note, $said, $extra ) = self::pair_back( $pair_id, $forward + array( 'run_id' => (int) $took['run'] ), $all_back, (string) $object['kind'], $live_id );
 		}
 		$result = array(
 			'message'  => ( $said ?? ( $all_back
@@ -4399,6 +4426,8 @@ final class AB_MCP_Sync_Engine {
 		// even a file of its own), named with their paths.
 		$result = self::with_files( $result, $journal, $w );
 		$ended  = self::end_step( $run_id, $seq, array( 'state' => $all_back ? 'done' : 'unclear', 'result' => $result, 'pair_id' => $pair_id ) );
+		$back   = array_column( array_filter( $outcomes, static fn( array $part ): bool => 'restored' === $part['state'] ), 'part' );
+		self::pages_end( $w, array_filter( self::shared_parts( $journal ), static fn( array $part ): bool => in_array( $part['part'], $back, true ) ) );
 		return is_wp_error( $ended ) ? $ended : array( 'next' => $result['message'] );
 	}
 
@@ -4422,7 +4451,9 @@ final class AB_MCP_Sync_Engine {
 	 * open (AB_MCP_Sync_Out::stays_home()); so is an object as its step left
 	 * it that this site still uses (still_used()), also a page above such a
 	 * one, which goes with it; a position of such a menu goes back all the
-	 * same (shared_first()). The
+	 * same (shared_first()). So is a new menu item whose menu does not have
+	 * back yet what the run took out of it, and a new menu that keeps its
+	 * position for the same reason (AB_MCP_Sync_Out::before_new()). The
 	 * files the run laid stay (decision 26), and the fields of a shared row
 	 * the step set for the object go back where still its own, either way.
 	 *
@@ -4441,6 +4472,11 @@ final class AB_MCP_Sync_Engine {
 		if ( ! self::is_ref( $live_id ) ) {
 			/* translators: %d: step number. */
 			return self::fail_step( $run_id, $seq, 'begun', sprintf( __( 'Step %d made no object (its row was not written); there is nothing to take back for it.', 'alphabridge-mcp' ), (int) $took['record']['seq'] ) );
+		}
+		$waits = AB_MCP_Sync_Out::before_new( $run_id, $took, $live_id );
+		if ( null !== $waits ) {
+			// What its menu had before the run is not back: it stays, and its way back open.
+			return self::fail_step( $run_id, $seq, 'begun', $waits, null, true );
 		}
 		$made_by = self::writer_of( $journal );
 		$out     = self::out_of( $run_id, $step, $took, $live_id, $made_by, $ctx['source'] );
@@ -5134,7 +5170,7 @@ final class AB_MCP_Sync_Engine {
 		if ( array() !== $missing ) {
 			$result['files_missing'] = $missing;
 		}
-		$again = $in ? self::pair_again( (int) $object['pair_id'], (string) $took['record']['pair_before'], array() !== $was ) : null;
+		$again = $in ? self::pair_again( (int) $object['pair_id'], (string) $took['record']['pair_before'], array() !== $was, array( 'run_id' => (int) $took['run'], 'seq' => $from ) ) : null;
 		if ( is_wp_error( $again ) ) {
 			$in = false;
 			/* translators: %s: the error of the object pairs (one or more whole sentences). */
@@ -5160,7 +5196,7 @@ final class AB_MCP_Sync_Engine {
 	 *   and the step is not done, whatever went back (pair unknown).
 	 *
 	 * @param int             $pair_id  The pair.
-	 * @param array           $forward  The step taken back.
+	 * @param array           $forward  The step taken back, with its run_id.
 	 * @param bool            $all_back Whether every part went back.
 	 * @param string          $kind     The kind of the object, as the tools name it.
 	 * @param int|string|null $live_id  The object here.
@@ -5197,7 +5233,7 @@ final class AB_MCP_Sync_Engine {
 			AB_MCP_Sync_Pairs::set_state( $pair_id, 'unclear', $now_hash );
 			return array( $all_back, '', null, array() );
 		}
-		$restored = self::pair_again( $pair_id, (string) $forward['pair_before'], 'revert' === $pair['base_origin'] );
+		$restored = self::pair_again( $pair_id, (string) $forward['pair_before'], 'revert' === $pair['base_origin'], array( 'run_id' => (int) $forward['run_id'], 'seq' => (int) $forward['seq'] ) );
 		if ( is_wp_error( $restored ) ) {
 			/* translators: %s: the error of the object pairs (one or more whole sentences). */
 			return array( false, ' ' . sprintf( __( 'The pair did not go back to its state before. %s', 'alphabridge-mcp' ), $restored->get_error_message() ), null, array() );
@@ -5213,11 +5249,12 @@ final class AB_MCP_Sync_Engine {
 	 * @param int    $pair_id The pair.
 	 * @param string $before  The snapshot.
 	 * @param bool   $brought Whether its object was brought back.
+	 * @param array  $step    The step that wrote: run_id, seq.
 	 * @return array|WP_Error|null The pair as stored; null where it is gone.
 	 */
-	private static function pair_again( $pair_id, $before, $brought ) {
+	private static function pair_again( $pair_id, $before, $brought, array $step ) {
 		$now  = AB_MCP_Sync_Pairs::get( $pair_id );
-		$pair = is_array( $now ) ? AB_MCP_Sync_Pairs::restore( $pair_id, $before, AB_MCP_Sync_Pairs::snapshot_hash( AB_MCP_Sync_Pairs::snapshot( $pair_id ) ) ) : $now;
+		$pair = is_array( $now ) ? AB_MCP_Sync_Pairs::restore( $pair_id, $before, AB_MCP_Sync_Pairs::snapshot_hash( AB_MCP_Sync_Pairs::snapshot( $pair_id ) ), $step ) : $now;
 		return ! is_array( $pair ) || ! $brought ? $pair : AB_MCP_Sync_Pairs::rebase(
 			$pair_id,
 			array(
@@ -5492,7 +5529,9 @@ final class AB_MCP_Sync_Engine {
 	 * an update of that attachment: the step that created it is done and
 	 * names it and its pair; the pair is active and of this run; the
 	 * attachment is to hash to that step's target (the attachment
-	 * unattached), as an update compares the target of the plan.
+	 * unattached), as an update compares the target of the plan. The same
+	 * holds of the step that sets the positions of a new menu
+	 * (AB_MCP_Sync_Push::places_last()), made without them.
 	 *
 	 * @param array $run  Run.
 	 * @param array $item The item of the plan (op attach, attach_of).
@@ -5500,12 +5539,17 @@ final class AB_MCP_Sync_Engine {
 	 */
 	private static function attach_item( array $run, array $item ) {
 		$made = AB_MCP_Sync_Run::step( (int) $run['run_id'], isset( $item['attach_of'] ) ? (int) $item['attach_of'] : 0 );
+		$pair = is_array( $made ) && ! empty( $made['result']['pair_id'] ) ? AB_MCP_Sync_Pairs::get( (int) $made['result']['pair_id'] ) : null;
+		$own  = is_array( $pair ) && 'active' === $pair['state'] && (int) $pair['last_run'] === (int) $run['run_id'] && (string) $pair['live_ref'] === (string) ( $made['result']['live_ref'] ?? '' );
+		if ( 'attachment' !== $item['kind'] && ( ! $own || 'done' !== $made['state'] || ! isset( $made['parts']['object']['target'] ) ) ) {
+			/* translators: 1: number of the pair, 2: entry number of the report. */
+			return new WP_Error( 'ab_mcp_sync_run_invalid', sprintf( __( 'The pair %1$d of entry %2$d is no longer there. Make a new report (wp_site_diff) and plan again.', 'alphabridge-mcp' ), (int) ( $made['result']['pair_id'] ?? 0 ), (int) $item['n'] ) );
+		}
 		if ( ! is_array( $made ) || 'done' !== $made['state'] || ! is_array( $made['result'] ) || empty( $made['result']['live_ref'] ) || empty( $made['result']['pair_id'] ) || ! is_array( $made['parts'] ) || ! isset( $made['parts']['object']['target'] ) ) {
 			/* translators: 1: reference of the attachment on the staging site, 2: step number. */
 			return new WP_Error( 'ab_mcp_sync_run_invalid', sprintf( __( 'The attachment %1$s of the staging site was not made by step %2$d of this run, so its parent is not set. It stays unattached: a new report (wp_site_diff) shows it changed on staging, and a run from it sets the parent.', 'alphabridge-mcp' ), (string) $item['staging_ref'], isset( $item['attach_of'] ) ? (int) $item['attach_of'] : 0 ) );
 		}
-		$pair = AB_MCP_Sync_Pairs::get( (int) $made['result']['pair_id'] );
-		if ( ! is_array( $pair ) || 'active' !== $pair['state'] || (int) $pair['last_run'] !== (int) $run['run_id'] || (string) $pair['live_ref'] !== (string) $made['result']['live_ref'] ) {
+		if ( ! $own ) {
 			/* translators: 1: reference of the attachment on the staging site, 2: step number. */
 			return new WP_Error( 'ab_mcp_sync_run_invalid', sprintf( __( 'The pair of the attachment %1$s changed since step %2$d of this run made it, so its parent is not set. Make a new report (wp_site_diff) and plan again.', 'alphabridge-mcp' ), (string) $item['staging_ref'], (int) $item['attach_of'] ) );
 		}

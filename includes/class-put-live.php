@@ -231,7 +231,11 @@ final class AB_MCP_Put_Live {
 	 * out of the live site (TRASH) and the entrance holds back, an item of a
 	 * menu that keeps its position for example: it is in no list of the click,
 	 * stays, and the list says why: held_menu of a menu item, held_link of a
-	 * category or tag, removed of every other.
+	 * category or tag, and of a page or post, which the entrance names only
+	 * where a menu that stays with its position links to it. One above such a
+	 * page it names with under instead (key => under), and with empty an item of
+	 * a menu whose new items stay on the copy (key => empty); removed of every
+	 * other.
 	 */
 	const KEEPS = 'keeps';
 
@@ -667,6 +671,13 @@ final class AB_MCP_Put_Live {
 		if ( '' !== $broke['key'] ) {
 			$e['redo'][ $broke['key'] ] = false;
 		}
+		// A new menu the click made and gave no position yet is its own as well.
+		$run   = AB_MCP_Sync_Run::get( $broke['run'] );
+		$steps = is_array( $run ) ? AB_MCP_Sync_Run::steps( $broke['run'] ) : null;
+		$ended = is_array( $steps ) ? array_flip( array_column( array_filter( $steps, static fn( array $step ): bool => 'done' === $step['state'] ), 'seq' ) ) : array();
+		foreach ( is_array( $steps ) ? self::unplaced( $run, array_diff_key( self::keys_of( $run, false ), $ended ) ) : array() as $key ) {
+			$e['redo'][ $key ] = false;
+		}
 		// The click goes on as one that stopped, over a fresh fetching.
 		$e['stop']      = true;
 		$e['passes']    = array( $broke['run'], $print );
@@ -834,9 +845,9 @@ final class AB_MCP_Put_Live {
 				}
 				continue;
 			}
+			list( $kind, $ref ) = explode( '|', $key, 2 );
+			$pair               = is_array( $anchor ) ? AB_MCP_Sync_Pairs::find_staging( (string) $anchor['source_id'], $kind, $ref ) : null;
 			if ( ! isset( $in['unpaired']['put']['names'][ $key ] ) ) {
-				list( $kind, $ref ) = explode( '|', $key, 2 );
-				$pair               = is_array( $anchor ) ? AB_MCP_Sync_Pairs::find_staging( (string) $anchor['source_id'], $kind, $ref ) : null;
 				if ( is_array( $pair ) && 'active' === $pair['state'] ) {
 					$of          = isset( $e['goal'][ $key ] ) ? 'goal' : 'pro';
 					$e['took']  += 'goal' === $of ? array( $key => true ) : array();
@@ -847,7 +858,9 @@ final class AB_MCP_Put_Live {
 			} elseif ( isset( $e['goal'][ $key ], $parts[ $key ] ) ) {
 				$e['goal'][ $key ] = array_intersect_key( self::bound( $parts[ $key ], $source ), $live ) + $e['goal'][ $key ];
 			} elseif ( isset( $one['bound'] ) ) {
-				$e['pro']['list'][ $key ]['bound'] = array_intersect_key( (array) self::pro_bound( $key, $one, $in, $source ), $live ) + $one['bound'];
+				// One the question did not find here is the one the click made since: its pair names it.
+				$made                              = 'menu' === $kind && empty( $one['live']['ref'] ) && is_array( $pair ) ? array( 'live' => array( 'ref' => (int) $pair['live_ref'] ) ) : array();
+				$e['pro']['list'][ $key ]['bound'] = array_intersect_key( (array) self::pro_bound( $key, $made + $one, $in, $source ), $live ) + $one['bound'];
 			}
 		}
 		return $e;
@@ -3051,7 +3064,22 @@ final class AB_MCP_Put_Live {
 				}
 			}
 		}
-		return $whole ? array_diff_key( $out, array_flip( $open ) ) : $out;
+		return array_diff_key( $out, array_flip( self::unplaced( $run, $open ) ), $whole ? array_flip( $open ) : array() );
+	}
+
+	/**
+	 * Of the steps of a run that did not end done, by seq with their key
+	 * (keys_of()), those that set the positions of a new menu
+	 * (AB_MCP_Sync_Push::places_last()): the menu is there, but no visitor sees
+	 * it at its position, so it did not go live yet.
+	 *
+	 * @param array             $run  The run.
+	 * @param array<int,string> $open The steps.
+	 * @return array<int,string>
+	 */
+	private static function unplaced( array $run, array $open ) {
+		$sets = array_filter( (array) ( $run['plan']['objects'] ?? array() ), static fn( $object ): bool => is_array( $object ) && 'attach' === ( $object['op'] ?? null ) && 'menu' === ( $object['kind'] ?? null ) );
+		return array_intersect_key( $open, array_flip( array_map( 'intval', array_column( $sets, 'seq' ) ) ) );
 	}
 
 	/**
@@ -3215,10 +3243,11 @@ final class AB_MCP_Put_Live {
 		$put = is_array( $in ) ? (array) ( $in['unpaired']['put'] ?? array() ) : array();
 		// What goes into the trash is listed here alone, by the one place that says it (AB_MCP_Sync_Out::each()).
 		$trash = array_filter( array_intersect_key( (array) ( $put['trash'] ?? array() ), $put['names'] ?? array() ), static fn( $why ): bool => '' === $why );
-		$keeps = array_intersect_key( $trash, array_flip( array_filter( (array) ( $said[ self::KEEPS ] ?? array() ), 'is_string' ) ) );
+		$given = array_filter( (array) ( $said[ self::KEEPS ] ?? array() ), 'is_string' );
+		$keeps = array_intersect_key( $trash, array_flip( $given ) + $given );
 		foreach ( $keeps as $key => $why ) {
-			// To delete it there would take the item out of the menu that stays, also with the term it links to: no word of that.
-			$keeps[ $key ] = array( 'menu_item' => 'held_menu', 'term' => 'held_link' )[ $put['names'][ $key ]['kind'] ] ?? 'removed';
+			// To delete it there would take the item out of the menu that stays, also with the term or page it links to: no word of that.
+			$keeps[ $key ] = in_array( $given[ $key ] ?? null, array( 'under', 'empty' ), true ) ? $given[ $key ] : ( array( 'menu_item' => 'held_menu', 'term' => 'held_link', 'post' => 'held_link' )[ $put['names'][ $key ]['kind'] ] ?? 'removed' );
 		}
 		foreach ( array_keys( array_diff_key( $trash, $keeps ) ) as $key ) {
 			$one          = $put['names'][ $key ];

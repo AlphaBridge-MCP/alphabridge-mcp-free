@@ -579,8 +579,9 @@ final class AB_MCP_Sync_Push {
 			$items[ $n ] = $item;
 		}
 		// The menus of the run a menu comes after (branch 11, B2), by the rule
-		// after_holders() of the writers of the plan (D4 of the seam).
-		foreach ( self::writers_rule( $items, 'after_holders', array( $items ) ) as $n => $after ) {
+		// after_holders() of the writers of the plan (D4 of the seam); a writer
+		// with the rule places() orders them itself (places_last()).
+		foreach ( self::moves_places( $items ) ? array() : self::writers_rule( $items, 'after_holders', array( $items ) ) as $n => $after ) {
 			$items[ $n ]['menu_after'] = $after;
 		}
 		// The locks of the media (media_locks()): a path two attachments of
@@ -670,11 +671,11 @@ final class AB_MCP_Sync_Push {
 		}
 		// The order: an object created in the run before the one that refers
 		// to it (decision 16); a cycle is locked (mutual references).
-		$ordered = self::order( $items );
+		$ordered = self::order( $items, $source );
 		if ( is_wp_error( $ordered ) ) {
 			return $ordered;
 		}
-		$items = self::faces_first( $ordered['items'] );
+		$items = self::places_last( self::faces_first( $ordered['items'] ), $source );
 		foreach ( $ordered['locked'] as $l ) {
 			$locked[] = $l;
 		}
@@ -683,6 +684,11 @@ final class AB_MCP_Sync_Push {
 			// exchange of positions of menus: Codex round 1 of branch 11, B2).
 			/* translators: %s: the first locked entries, each with its number, kind, subtype and why it is locked. */
 			return new WP_Error( 'ab_mcp_sync_push_nothing', sprintf( __( 'Nothing of the selection is written: the order of the run locks every object chosen. %s Choose objects that do not refer to each other, or follow the way each lock names.', 'alphabridge-mcp' ), self::locked_list( $ordered['locked'] ) ), array( 'locked' => $locked ) );
+		}
+		// The steps that set a position of a new menu count as well (places_last()).
+		$refused = self::too_many( count( $items ) + count( $parents ) );
+		if ( null !== $refused ) {
+			return $refused;
 		}
 		$bound = null === $one ? array() : AB_MCP_Sync_Single::whole( $items, $one, $locked );
 		if ( is_wp_error( $bound ) ) {
@@ -698,6 +704,10 @@ final class AB_MCP_Sync_Push {
 			++$seq;
 			$items[ $n ]['seq'] = $seq;
 			$by_n[ $n ]         = $seq;
+			if ( isset( $item['attach_of'] ) ) {
+				// The step that sets the position of a new menu, after the one that makes it.
+				$items[ $n ]['attach_of'] = $by_n[ $item['attach_of'] ];
+			}
 			$bytes             += 2 * (int) $item['size'] + self::JOURNAL_BYTES;
 			// The backup of an object of this site holds its rows as they are,
 			// not the staging side: reserved from them, uncompressed, as the
@@ -1269,9 +1279,10 @@ final class AB_MCP_Sync_Push {
 	 * an update of the attachment its step made, after it and its post. In
 	 * a run of one piece it carries the lists of the step of its attachment
 	 * (T2-P2b): it writes the attachment again, and a reference left out
-	 * there asks no number here either, a bound target is read again.
+	 * there asks no number here either, a bound target is read again. So is
+	 * the step that sets the positions of a new menu (places_last()).
 	 *
-	 * @param array  $item   The item of the attachment.
+	 * @param array  $item   The item of the attachment, or of the menu.
 	 * @param int    $of     The step that creates it.
 	 * @param int    $seq    The number of this step.
 	 * @param string $source The source of the run.
@@ -1280,7 +1291,7 @@ final class AB_MCP_Sync_Push {
 	private static function attach_step( array $item, $of, $seq, $source ) {
 		return array(
 			'n'            => (int) $item['n'],
-			'kind'         => 'attachment',
+			'kind'         => (string) $item['kind'],
 			'subtype'      => (string) $item['subtype'],
 			'op'           => 'attach',
 			'staging_ref'  => (string) $item['staging_ref'],
@@ -2056,16 +2067,79 @@ final class AB_MCP_Sync_Push {
 	}
 
 	/**
+	 * Whether a writer of the plan orders the steps that move a position
+	 * itself, by its rule places() (places_last()); else its rule
+	 * after_holders() does, as before.
+	 *
+	 * @param array $items Items by entry number.
+	 * @return bool
+	 */
+	private static function moves_places( array $items ) {
+		foreach ( $items as $item ) {
+			if ( null !== self::writer_rule( $item, 'places', array( array() ) ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The items of a plan in their order (order()), where the steps that move
+	 * a position of a menu come after everything else the run writes and
+	 * before anything it takes out, so that a visitor sees at each position
+	 * the menu of before with its items, then the new one with its items. By
+	 * the rule places() of the writer of the menus:
+	 *
+	 * last: the menus whose step moves a position, by entry number in the
+	 * order of their steps, each with the entries it waits for (after) and
+	 * what its writer has to know of the positions the run moves (moves). A
+	 * menu the run makes is made without its positions; a step of its own
+	 * sets them (attach_step()), and what waits for the menu here waits for
+	 * that step.
+	 * out: the entries that take something out of a menu that gives its
+	 * position up, each with the menus whose step it waits for: where that one
+	 * does not end done, the menu of before stays with its items.
+	 *
+	 * @param array  $items  Items by entry number, ordered.
+	 * @param string $source The source of the run.
+	 * @return array Items, the step of a new menu under p<entry number>.
+	 */
+	private static function places_last( array $items, $source ) {
+		$places = self::writers_rule( $items, 'places', array( $items ) );
+		$last   = $places['last'] ?? array();
+		$step   = static fn( $n ) => isset( $last[ $n ] ) && 'create' === $items[ $n ]['op'] ? 'p' . $n : $n;
+		$steps  = array();
+		foreach ( $last as $n => $one ) {
+			$item = $items[ $n ];
+			if ( 'create' === $item['op'] ) {
+				$items[ $n ]['places_later'] = true;
+				$item                        = self::attach_step( $item, $n, 0, $source ) + array( 'depends_on' => array( $n ) );
+			} else {
+				$item['places'] = $one['moves'];
+				unset( $items[ $n ] );
+			}
+			$item['depends_on']  = array_values( array_unique( array_merge( $item['depends_on'], array_map( $step, $one['after'] ) ) ) );
+			$steps[ $step( $n ) ] = $item;
+		}
+		foreach ( $places['out'] ?? array() as $n => $after ) {
+			$items[ $n ]['depends_on'] = array_values( array_unique( array_merge( $items[ $n ]['depends_on'], array_map( $step, $after ) ) ) );
+		}
+		$out = array_filter( $items, static fn( array $item ): bool => AB_MCP_Sync_Out::step( $item ) || AB_MCP_Sync_Out::removes( $item ) );
+		return array_diff_key( $items, $out ) + $steps + $out;
+	}
+
+	/**
 	 * The items in the order of their references: a target created in the
 	 * same run comes first (depends_on); a cycle is locked. The rank where
 	 * nothing else orders: what the rule first_by_depth() of the writer of
 	 * an item gives (a term, by its depth; N-c no. 5 of the seam), else the
 	 * rank of the core.
 	 *
-	 * @param array $items Items by entry number.
+	 * @param array  $items  Items by entry number.
+	 * @param string $source The source of the run.
 	 * @return array{items:array,locked:array}|WP_Error
 	 */
-	private static function order( array $items ) {
+	private static function order( array $items, $source ) {
 		// The objects the run creates, by the space of their ids: a post in
 		// the space of posts, a term in the space of terms (a new post in a
 		// new category, a new term under a new parent: branch 9).
@@ -2150,7 +2224,11 @@ final class AB_MCP_Sync_Push {
 			$items[ $n ]['depends_on'] = array_values( array_unique( $items[ $n ]['depends_on'] ) );
 		}
 		list( $items, $locked ) = self::children_first( $items );
-		list( $items, $more )   = self::structure_first( $items );
+		$new                    = self::items_made( $items, $source );
+		if ( is_wp_error( $new ) ) {
+			return $new;
+		}
+		list( $items, $more )   = self::structure_first( $items, $new );
 		$locked                 = array_merge( $locked, $more );
 		// Menus that take each other's position (an exchange: a loop of these
 		// orders) are locked, each of them: no order lets every step find the
@@ -2345,12 +2423,15 @@ final class AB_MCP_Sync_Push {
 	 * of what is under them (order()), as children_first(): one above waits for
 	 * the step of each under it. One that something needs which neither goes
 	 * nor is written by the run is locked (AB_MCP_Sync_Out::holds()), and
-	 * with it whatever only went because it went.
+	 * with it whatever only went because it went. An item that goes out of a
+	 * menu waits for the step of each one the run makes in that menu: where one
+	 * is not written, the menu keeps the items it has.
 	 *
-	 * @param array $items Items by entry number, each with depends_on.
+	 * @param array              $items Items by entry number, each with depends_on.
+	 * @param array<string,int[]> $new   items_made().
 	 * @return array{0:array,1:array} The items that go on, and the entries locked, each with its key.
 	 */
-	private static function structure_first( array $items ) {
+	private static function structure_first( array $items, array $new ) {
 		$locked = array();
 		$goes   = array();
 		foreach ( $items as $n => $item ) {
@@ -2386,8 +2467,43 @@ final class AB_MCP_Sync_Push {
 					}
 				}
 			}
+			foreach ( 'menu_item' === $item['kind'] ? (array) ( $item['identity']['menus'] ?? array() ) : array() as $menu ) {
+				$items[ $n ]['depends_on'] = array_values( array_unique( array_merge( $items[ $n ]['depends_on'], $new[ (string) $menu ] ?? array() ) ) );
+			}
 		}
 		return array( $items, $locked );
+	}
+
+	/**
+	 * The menu items the run makes, by the menu of this site they come into:
+	 * the counterpart of the one they hang in on the staging site. Those of a
+	 * menu the run makes itself are none of them: nothing goes out of it.
+	 *
+	 * @param array  $items  Items by entry number.
+	 * @param string $source The source of the run.
+	 * @return array<string,int[]>|WP_Error By the number of the menu here, the entry numbers.
+	 */
+	private static function items_made( array $items, $source ) {
+		$out  = array();
+		$here = array();
+		foreach ( $items as $n => $item ) {
+			foreach ( 'menu_item' === $item['kind'] && 'create' === $item['op'] ? $item['refs'] : array() as list( $space, $ref ) ) {
+				if ( 'term' !== $space ) {
+					continue;
+				}
+				if ( ! array_key_exists( (string) $ref, $here ) ) {
+					$pair = AB_MCP_Sync_Pairs::find_staging( (string) $source, 'menu', (string) $ref );
+					if ( is_wp_error( $pair ) ) {
+						return $pair;
+					}
+					$here[ (string) $ref ] = $pair['live_ref'] ?? null;
+				}
+				if ( null !== $here[ (string) $ref ] ) {
+					$out[ (string) $here[ (string) $ref ] ][] = (int) $n;
+				}
+			}
+		}
+		return $out;
 	}
 
 	/**

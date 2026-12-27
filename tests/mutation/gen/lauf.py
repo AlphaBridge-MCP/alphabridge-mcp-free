@@ -423,7 +423,7 @@ e('engine-rest-residual', 'revert_new(): a new object stays as a rest, its pair 
   "\t\t\t\t$kept = is_array( $pair ) && 'residual' !== $pair['state'] ? AB_MCP_Sync_Pairs::set_state(",
   "\t\t\t\t$kept = false ? AB_MCP_Sync_Pairs::set_state(", 'ssp', 'testWithoutATrashAtTheStepThePostStaysPublishedAsARest')
 e('engine-pair-restore', 'pair_back(): the pair goes back to its snapshot before the step (decision 10)', EN,
-  "\t\t$restored = self::pair_again( $pair_id, (string) $forward['pair_before'], 'revert' === $pair['base_origin'] );", "\t\t$restored = true;", 'it', E2E)
+  "\t\t$restored = self::pair_again( $pair_id, (string) $forward['pair_before'], 'revert' === $pair['base_origin'], array( 'run_id' => (int) $forward['run_id'], 'seq' => (int) $forward['seq'] ) );", "\t\t$restored = true;", 'it', E2E)
 # The pre-check of Z8b branch 5, V12 (it meets the ordinary case: a takeover,
 # its pair discarded, the way back): the pair is read and its snapshot checked
 # before it is hashed; a pair that is gone is a state, one that cannot be read
@@ -924,7 +924,7 @@ e('trash-read-back', 'trashed(): the step is done only where the post reads back
   "\t\tif ( is_array( $now ) && 'trash' === $now['row']['post_status'] ) {",
   "\t\tif ( is_array( $now ) ) {", 'rem', 'testAStepThatDoesNotReadTheTrashBackIsUnclear')
 e('trash-back-asks', 'revert_boundary(): a post comes out of the trash only where it can be as it was', EN,
-  "\t\t$held = AB_MCP_Sync_Out::back( $journal, $live_id, $backup );",
+  "\t\t$held = AB_MCP_Sync_Out::before_place( $run_id, $took, $live_id, $backup ) ?? AB_MCP_Sync_Out::back( $journal, $live_id, $backup );",
   "\t\t$held = null;", 'rem', 'testAPageWhoseAddressIsTakenStaysInTheTrashUntilItIsFree')
 e('trash-template-as-before', 'trashed(): the template WordPress replaces with default under a theme that does not have it is the one of before again', EN,
   "$w::meta_values( $current, '_wp_page_template' ), $w::meta_hash( (array)",

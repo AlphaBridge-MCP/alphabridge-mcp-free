@@ -17,12 +17,21 @@
  * also where WordPress deletes it with the page or the term it names, which
  * is noted itself (person(), with_it()).
  *
+ * A MENU counts only where the person deletes this very one (ordered_menu()):
+ * on the menu screen, in the Customizer or by the request of the browser to
+ * the REST API. What a plugin or an import deletes within a request of the
+ * person is not noted, also where it goes through the REST API itself
+ * (over_rest()). Its note says which menu of the live site a new one of the
+ * same name stands for (AB_MCP_Sync_Pickup::anew()); by itself it takes no
+ * menu out there.
+ *
  * WHAT IS NOTED, by number: the type, the language and the time of the last
  * save in the trash, not of the emptying: a page the person brought back on
  * the live site since stays there when the trash is emptied later; of what has
- * no trash the time of its deletion, of a menu item its menus, of a term its
- * term_taxonomy_id. A post and a term can have the same number, so a term has
- * a key of its own (t5). No title, address or content. At most MAX, the
+ * no trash the time of its deletion, of a menu item its menus, of a term and
+ * a menu its term_taxonomy_id, of a menu the SHA-256 of its slug as well. A
+ * post and a term can have the same number, so a term and a menu have
+ * a key of their own (t5). No title, address or content. At most MAX, the
  * oldest goes.
  *
  * FOR WHOM. Only a single site confirmed as the staging copy of a pair, by
@@ -59,6 +68,9 @@ final class AB_MCP_Sync_Gone {
 
 	/** @var array<int|string,array{counts:bool,note:array}> By key what a post or a term is, between the two calls of its deletion: WordPress deletes the revisions of a page and the menu items that name it within them. */
 	private static $held = array();
+
+	/** @var array[] The requests to the REST API that run now, the outermost first, each as its handler and the request (rest_begins()). */
+	private static $rest = array();
 
 	/** @var array<int,array> By its number the note of the post deleted last, where it did not lie in the trash: ordered(). */
 	private static $past = array();
@@ -106,7 +118,8 @@ final class AB_MCP_Sync_Gone {
 
 	/**
 	 * A term is about to be deleted (pre_delete_term, which WordPress calls
-	 * once nothing refuses it any more, before any other callback).
+	 * once nothing refuses it any more, before any other callback); a menu is
+	 * one, whose items WordPress deleted before.
 	 *
 	 * @param int    $term     The term.
 	 * @param string $taxonomy Its taxonomy.
@@ -121,13 +134,14 @@ final class AB_MCP_Sync_Gone {
 				}
 				require_once __DIR__ . '/class-sync-out.php';
 				require_once __DIR__ . '/class-sync-rows.php';
-				$row      = AB_MCP_Sync_Out::structure( 'term', (string) $taxonomy ) && self::person( 'delete_term', $id ) ? AB_MCP_Sync_Rows::term( $id, $taxonomy ) : null;
+				$menu     = 'nav_menu' === $taxonomy;
+				$row      = ( $menu ? self::ordered_menu( $id ) : AB_MCP_Sync_Out::structure( 'term', (string) $taxonomy ) ) && self::person( 'delete_term', $id ) ? AB_MCP_Sync_Rows::term( $id, $taxonomy ) : null;
 				$ttid     = (int) ( $row['term_taxonomy_id'] ?? 0 );
-				$language = $ttid > 0 ? AB_MCP_Sync_Rows::language_now( $id, $ttid ) : null;
+				$language = $ttid > 0 && ! $menu ? AB_MCP_Sync_Rows::language_now( $id, $ttid ) : ( $menu && $ttid > 0 ? '' : null );
 				if ( null !== $language ) {
 					self::$held[ 't' . $id ] = array(
 						'counts' => true,
-						'note'   => array( (string) $taxonomy, $language, time(), $ttid ),
+						'note'   => array_merge( array( (string) $taxonomy, $language, time(), $ttid ), $menu ? array( hash( 'sha256', (string) $row['slug'] ) ) : array() ),
 					);
 				}
 			}
@@ -157,6 +171,105 @@ final class AB_MCP_Sync_Gone {
 	 */
 	private static function person( $cap, ...$args ) {
 		return did_action( 'init' ) && ! ( class_exists( 'AB_MCP_Sync_Guard', false ) && AB_MCP_Sync_Guard::$owner ) && current_user_can( $cap, ...$args );
+	}
+
+	/**
+	 * Whether the person deletes this very menu with this request, the one
+	 * place that says it: on the menu screen (its link «Delete Menu», or the
+	 * list of menus there), in the Customizer, whose setting of the menu says
+	 * so as it is saved, or over the REST API.
+	 *
+	 * @param int $id The menu.
+	 * @return bool
+	 */
+	private static function ordered_menu( $id ) {
+		if ( is_admin() && 'nav-menus.php' === ( $GLOBALS['pagenow'] ?? '' ) ) {
+			// WordPress checks the nonce of the screen before it deletes; what a plugin does there is another menu, or the one the person named.
+			$do  = $_REQUEST['action'] ?? ''; // phpcs:ignore WordPress.Security.NonceVerification,WordPress.Security.ValidatedSanitizedInput -- compared only.
+			$all = 'delete' === $do ? array( $_REQUEST['menu'] ?? 0 ) : ( 'delete_menus' === $do ? (array) ( $_REQUEST['delete_menus'] ?? array() ) : array() ); // phpcs:ignore WordPress.Security.NonceVerification,WordPress.Security.ValidatedSanitizedInput -- numbers, compared only.
+			if ( in_array( $id, array_map( 'intval', array_filter( $all, 'is_scalar' ) ), true ) ) {
+				return true;
+			}
+		}
+		$customize = $GLOBALS['wp_customize'] ?? null;
+		if ( $customize instanceof WP_Customize_Manager && did_action( 'customize_save_nav_menu' ) ) {
+			$setting = $customize->get_setting( "nav_menu[$id]" );
+			if ( $setting instanceof WP_Customize_Nav_Menu_Setting && false === $setting->post_value() ) {
+				return true;
+			}
+		}
+		return self::over_rest( 'WP_REST_Menus_Controller', $id );
+	}
+
+	/**
+	 * A request to the REST API is about to run its handler, that of the
+	 * browser or one a plugin makes within it (rest_request_before_callbacks,
+	 * after every other callback): laid on top. Changes nothing of it.
+	 *
+	 * @param mixed           $response What the filter carries.
+	 * @param array           $handler  The handler of the route.
+	 * @param WP_REST_Request $request  The request.
+	 * @return mixed $response.
+	 */
+	public static function rest_begins( $response, $handler, $request ) {
+		self::$rest[] = array( $handler, $request );
+		return $response;
+	}
+
+	/**
+	 * It ran (rest_request_after_callbacks, before every other callback): the
+	 * one below it is the one that runs again, with whatever an error left on
+	 * top of it taken off.
+	 *
+	 * @param mixed           $response What the filter carries.
+	 * @param array           $handler  The handler of the route.
+	 * @param WP_REST_Request $request  The request.
+	 * @return mixed $response.
+	 */
+	public static function rest_ends( $response, $handler, $request ) {
+		$at = array_search( $request, array_column( self::$rest, 1 ), true );
+		if ( false !== $at ) {
+			self::$rest = array_slice( self::$rest, 0, $at );
+		}
+		return $response;
+	}
+
+	/**
+	 * Whether the browser of the person asks the REST API to delete this very
+	 * object: the request that runs now is the one that came over the line, or
+	 * one its batch names; its handler deletes objects of this kind, and it
+	 * names this number. One a plugin makes with rest_do_request() is neither.
+	 *
+	 * @param string $controller The class of the handler of this kind.
+	 * @param int    $id         The number.
+	 * @return bool
+	 */
+	private static function over_rest( $controller, $id ) {
+		$one = end( self::$rest );
+		if ( ! defined( 'REST_REQUEST' ) || ! REST_REQUEST || ! is_array( $one ) || ! $one[1] instanceof WP_REST_Request ) {
+			return false;
+		}
+		list( $handler, $request ) = $one;
+		$does = $handler['callback'] ?? null;
+		if ( ! is_array( $does ) || ! ( $does[0] ?? null ) instanceof $controller || 'delete_item' !== ( $does[1] ?? null ) || (int) $request['id'] !== $id ) {
+			return false;
+		}
+		$route = static fn( $path ): string => untrailingslashit( (string) $path );
+		$came  = $route( $GLOBALS['wp']->query_vars['rest_route'] ?? '' );
+		if ( 1 === count( self::$rest ) ) {
+			return $route( $request->get_route() ) === $came;
+		}
+		list( $handler, $batch ) = self::$rest[0];
+		$does                    = $handler['callback'] ?? null;
+		if ( 2 !== count( self::$rest ) || ! is_array( $does ) || ! ( $does[0] ?? null ) instanceof WP_REST_Server || 'serve_batch_request_v1' !== ( $does[1] ?? null ) || $route( $batch->get_route() ) !== $came ) {
+			return false;
+		}
+		foreach ( (array) $batch['requests'] as $asked ) {
+			if ( 'DELETE' === strtoupper( (string) ( $asked['method'] ?? 'POST' ) ) && $route( wp_parse_url( (string) ( $asked['path'] ?? '' ), PHP_URL_PATH ) ) === $route( $request->get_route() ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -316,8 +429,8 @@ final class AB_MCP_Sync_Gone {
 				);
 				// Read into this package before it was deleted: that line stays the one.
 				foreach ( $packed as $object ) {
-					if ( in_array( $object['kind'], array( 'post', 'menu_item', 'term' ), true ) ) {
-						unset( $out[ 'term' === $object['kind'] ? 't' . $object['ref'] : (int) $object['ref'] ] );
+					if ( in_array( $object['kind'], array( 'post', 'menu_item', 'term', 'menu' ), true ) ) {
+						unset( $out[ in_array( $object['kind'], array( 'term', 'menu' ), true ) ? 't' . $object['ref'] : (int) $object['ref'] ] );
 					}
 				}
 				$lines = array();
@@ -325,6 +438,7 @@ final class AB_MCP_Sync_Gone {
 					list( $type, $language, $at ) = $note;
 					$term = is_string( $key );
 					$item = 'nav_menu_item' === $type;
+					$menu = 'nav_menu' === $type;
 					$of   = $term ? get_taxonomy( $type ) : get_post_type_object( $type );
 					$cap  = $item ? 'edit_theme_options' : ( $of->cap->{ $term ? 'delete_terms' : 'edit_others_posts' } ?? null );
 					if ( null === $cap || ! current_user_can( $cap ) ) {
@@ -334,12 +448,15 @@ final class AB_MCP_Sync_Gone {
 					// The space in the address: WordPress gives no post and no term such a one.
 					if ( $item ) {
 						$identity = array( 'menus' => array_map( 'intval', (array) ( $note[3] ?? array() ) ), 'object' => '', 'parent' => null, 'position' => 0, 'target' => null, 'type' => '' );
+					} elseif ( $menu ) {
+						// The SHA-256 of the slug it had between the two (anew() of AB_MCP_Sync_Pickup).
+						$identity = array( 'slug' => $ref . ' ' . ( $note[4] ?? '' ) . ' __trashed', 'taxonomy' => $type );
 					} elseif ( $term ) {
 						$identity = ( '' === $language ? array() : array( 'language' => $language ) ) + array( 'slug' => $ref . ' __trashed', 'taxonomy' => $type );
 					} else {
 						$identity = array( 'language' => $language, 'post_name' => $ref . ' __trashed', 'post_type' => $type, 'theme' => '' );
 					}
-					$object  = AB_MCP_Sync_Canon::finish( $item ? 'menu_item' : ( $term ? 'term' : 'post' ), $ref, $identity, array( 'row' => array( 'post_status' => 'trash' ) ), AB_MCP_Sync_Canon::acc() );
+					$object  = AB_MCP_Sync_Canon::finish( $item ? 'menu_item' : ( $menu ? 'menu' : ( $term ? 'term' : 'post' ) ), $ref, $identity, array( 'row' => array( 'post_status' => 'trash' ) ), AB_MCP_Sync_Canon::acc() );
 					$lines[] = AB_MCP_Sync_Export::line( $object + array( 'status' => 'z8', 'post_status' => 'trash', 'modified' => $at ), $modified );
 				}
 				return $lines;
@@ -350,7 +467,8 @@ final class AB_MCP_Sync_Gone {
 	/**
 	 * Whether the place of a note was read for a package: a post by its number
 	 * among the posts, a menu item by its number among the items of the menus,
-	 * a term by its term_taxonomy_id, as the inventory reads them.
+	 * a term by its term_taxonomy_id, a menu by its own among the menus, as the
+	 * inventory reads them.
 	 *
 	 * @param array             $note  The note.
 	 * @param int|string        $key   Its key.
@@ -360,14 +478,18 @@ final class AB_MCP_Sync_Gone {
 	 * @return bool
 	 */
 	private static function within( array $note, $key, array $order, $from, $to ) {
-		$kind  = is_string( $key ) ? 'term' : ( 'nav_menu_item' === $note[0] ? 'menu' : 'post' );
+		$menus = 'nav_menu' === $note[0];
+		$kind  = $menus || 'nav_menu_item' === $note[0] ? 'menu' : ( is_string( $key ) ? 'term' : 'post' );
 		$place = is_string( $key ) ? (int) ( $note[3] ?? 0 ) : $key;
-		// How far a cursor got in this kind: 0 before it and in the menus, before their items.
-		$read = static function ( array $at ) use ( $kind, $order ) {
+		// How far a cursor got in this kind: 0 before it and for an item in the menus, which come before their items; for a menu all of it among the items.
+		$read = static function ( array $at ) use ( $kind, $order, $menus ) {
 			if ( $kind !== $at['kind'] ) {
 				return $order[ $at['kind'] ] > $order[ $kind ] ? PHP_INT_MAX : 0;
 			}
-			return 'menu' === $kind && 'items' !== ( $at['inner']['part'] ?? '' ) ? 0 : (int) ( $at['inner']['after'] ?? 0 );
+			if ( 'menu' === $kind && $menus === ( 'items' === ( $at['inner']['part'] ?? '' ) ) ) {
+				return $menus ? PHP_INT_MAX : 0;
+			}
+			return (int) ( $at['inner']['after'] ?? 0 );
 		};
 		return 'unit' !== $note[0] && $place > ( null === $from ? 0 : $read( $from ) ) && $place <= ( null === $to ? PHP_INT_MAX : $read( $to ) );
 	}

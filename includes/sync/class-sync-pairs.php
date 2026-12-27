@@ -492,6 +492,9 @@ final class AB_MCP_Sync_Pairs {
 		'theme_choice' => array( 'activation' ),
 	);
 
+	/** The kinds whose pair may name an object made anew on the staging site under the name of the one deleted there (renumber()). */
+	const RENEWS = array( 'menu' );
+
 	/* ------------------------------------------------------------ read */
 
 	/**
@@ -805,6 +808,36 @@ final class AB_MCP_Sync_Pairs {
 			return null !== $conflict ? $conflict : self::db_error();
 		}
 		return self::get( (int) $id );
+	}
+
+	/**
+	 * The pair of an object of this site names another object of the staging
+	 * site from now on: the one a person made anew there under the same name,
+	 * after deleting the one it named (AB_MCP_Sync_Pickup::anew(), which says
+	 * so). Only that number changes, the bases stay: what is different there
+	 * is a change of the staging site. Only a kind of RENEWS, only an active
+	 * pair of a run or of the copy, and never beside a second pair of that
+	 * object, as create() refuses one.
+	 *
+	 * @param int    $id          Pair id.
+	 * @param string $staging_ref The object made anew.
+	 * @param string $expected    Snapshot hash of the pair as the caller read it.
+	 * @return array|WP_Error The pair as stored.
+	 */
+	public static function renumber( $id, $staging_ref, $expected ) {
+		$raw = self::read_expected( $id, $expected );
+		if ( ! is_array( $raw ) ) {
+			return $raw;
+		}
+		if ( ! in_array( $raw['kind'], self::RENEWS, true ) || 'active' !== $raw['state'] || ! in_array( $raw['base_origin'], array( 'push', 'clone' ), true ) ) {
+			return self::transition_refused( $raw['state'], 'renumber' );
+		}
+		$bad = self::check_fields( array( 'kind' => $raw['kind'], 'staging_ref' => $staging_ref ) );
+		if ( null !== $bad ) {
+			return $bad;
+		}
+		$conflict = self::conflict( array( 'staging_ref' => (string) $staging_ref ) + $raw, array( 'staging_ref' ) );
+		return $conflict ?? self::swap( $raw, array( 'staging_ref' => (string) $staging_ref ) );
 	}
 
 	/**
@@ -1493,12 +1526,14 @@ final class AB_MCP_Sync_Pairs {
 	 * before it and is never removed here: it becomes residual instead.
 	 *
 	 * The pair of a unit only to the state before the step its journal names
-	 * ($step, Z44).
+	 * ($step, Z44). Where the staging site made the object anew since the step
+	 * (renumber()), the pair goes on naming the new one: only for a kind of
+	 * RENEWS, and only to that state its journal names.
 	 *
 	 * @param int         $id       Pair id.
 	 * @param string|null $before   Snapshot taken before the step.
 	 * @param string      $expected Snapshot hash of the state the step left.
-	 * @param array|null  $step     For the pair of a unit: run_id and seq of the step.
+	 * @param array|null  $step     For the pair of a unit or a kind of RENEWS: run_id and seq of the step.
 	 * @return array|WP_Error The pair as stored.
 	 */
 	public static function restore( $id, $before, $expected, $step = null ) {
@@ -1517,6 +1552,9 @@ final class AB_MCP_Sync_Pairs {
 		$set = self::parse_snapshot( $before );
 		if ( is_wp_error( $set ) ) {
 			return $set;
+		}
+		if ( $set['staging_ref'] !== $raw['staging_ref'] && in_array( $raw['kind'], self::RENEWS, true ) && self::step_before( (int) $id, (string) $raw['source_id'], (string) $before, $step ) ) {
+			$set['staging_ref'] = $raw['staging_ref'];
 		}
 		foreach ( array( 'source_id', 'kind', 'live_ref', 'staging_ref' ) as $column ) {
 			if ( $set[ $column ] !== $raw[ $column ] ) {
@@ -1831,11 +1869,12 @@ final class AB_MCP_Sync_Pairs {
 	/**
 	 * The named refusal of a second pair on one of the unique keys.
 	 *
-	 * @param array $row The row to write.
+	 * @param array    $row     The row to write.
+	 * @param string[] $columns The refs asked: of a pair that is there (renumber()) only the one it takes.
 	 * @return WP_Error|null
 	 */
-	private static function conflict( array $row ) {
-		foreach ( array( 'live_ref', 'staging_ref' ) as $column ) {
+	private static function conflict( array $row, array $columns = array( 'live_ref', 'staging_ref' ) ) {
+		foreach ( $columns as $column ) {
 			foreach ( array( true, false ) as $bytes ) {
 				$found = self::lookup( $row['source_id'], $row['kind'], $column, $row[ $column ], $bytes );
 				if ( is_wp_error( $found ) ) {

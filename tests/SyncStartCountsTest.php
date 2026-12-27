@@ -500,7 +500,7 @@ final class SyncStartCountsTest extends TestCase {
 		$copy  = array( 'hash' => 'y', 'locks' => array( array( 'key' => 'attachment:missing_file' ) ) ) + $image;
 		$asks  = static fn( array $copy ): array => ( new \ReflectionMethod( AB_MCP_Sync_Pickup::class, 'to_ask' ) )->invoke(
 			null,
-			array( array( 'kind' => 'attachment', 'live' => array( 'ref' => '7' ), 'was' => self::was( $image ) ) ),
+			array( array( 'kind' => 'attachment', 'staging' => array( 'ref' => '7' ), 'live' => array( 'ref' => '7' ), 'was' => self::was( $image ) ) ),
 			array( 's' => array( "attachment\0" . '7' => $copy ), 'l' => array( "attachment\0" . '7' => $image ) )
 		);
 		self::assertSame( array(), $asks( $copy ) );

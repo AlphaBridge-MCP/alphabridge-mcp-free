@@ -1000,7 +1000,8 @@ final class AB_MCP_Sync_Pickup {
 		}
 		$state['hash'] = (string) $answer['report_hash'];
 		// The first report of a fetching with entries to pair, or units
-		// (units_wait()), or of a copy with a state it began from
+		// (units_wait()), or a pair whose object the copy made anew
+		// (anew_wait()), or of a copy with a state it began from
 		// (AB_MCP_Sync_Start), also one used up already of which something is
 		// still to pair (late()): the stage pairs, once (a state of before it
 		// has none: '').
@@ -1017,12 +1018,18 @@ final class AB_MCP_Sync_Pickup {
 			return $units;
 		}
 		$units = array() !== (array) $units;
-		if ( $began || $late || ( $first && ( $units || (int) ( $answer['counts']['actions']['pair'] ?? 0 ) > 0 ) ) ) {
+		$anew  = is_array( $found ) ? self::anew_wait( $found, self::source() ) : array();
+		if ( is_wp_error( $anew ) ) {
+			return $anew;
+		}
+		$anew = array() !== $anew;
+		if ( $began || $late || ( $first && ( $units || $anew || (int) ( $answer['counts']['actions']['pair'] ?? 0 ) > 0 ) ) ) {
 			$state['paired'] = array(
 				'report' => $state['report_id'],
 				'start'  => $began || $late ? 0 : null,
 				'late'   => $late,
 				'units'  => $units,
+				'anew'   => $anew,
 				'after'  => 0,
 				'begun'  => false,
 				'again'  => false,
@@ -1145,7 +1152,8 @@ final class AB_MCP_Sync_Pickup {
 	 * tells which site changed the object since. Where that state was used up
 	 * before the entrance into the trash of this site was there, the lines
 	 * of late() instead, once. Then, at every fetching, the
-	 * units both sites have (units_made()). Then the next part of the
+	 * units both sites have (units_made()), and the pairs whose object a
+	 * person made anew on the copy (anew_made()). Then the next part of the
 	 * entries of the first report (at most $pairs_step that pairable() lets
 	 * through, after the last one), their lines of both sites as the report
 	 * compared them (A of «Paaren»), the live objects read fresh once; then
@@ -1190,12 +1198,13 @@ final class AB_MCP_Sync_Pickup {
 		$from  = isset( $paired['start'] );
 		$late  = $from && ! empty( $paired['late'] );
 		$units = ! $from && ! empty( $paired['units'] );
+		$anew  = ! $from && ! $units && ! empty( $paired['anew'] );
 		$lines = $units ? AB_MCP_Sync_Unit_Proof::of_report( (string) $paired['report'], $source ) : self::pairs_lines( $found, $source );
 		if ( is_wp_error( $lines ) ) {
 			return $lines;
 		}
-		if ( $units ) {
-			$part = self::units_wait( $found, $source );
+		if ( $units || $anew ) {
+			$part = $units ? self::units_wait( $found, $source ) : self::anew_wait( $found, $source );
 			$part = is_wp_error( $part ) ? $part : array( 'entries' => $part, 'next' => null );
 		} else {
 			$part = $from ? self::pairs_began( $lines, (int) $paired['start'], $late ) : self::pairs_part( $found, (int) $paired['after'] );
@@ -1204,7 +1213,7 @@ final class AB_MCP_Sync_Pickup {
 			return $part;
 		}
 		$objects = array();
-		foreach ( $from || $units ? array() : $part['entries'] as $entry ) {
+		foreach ( $from || $units || $anew ? array() : $part['entries'] as $entry ) {
 			$objects[] = array(
 				'kind' => (string) $entry['kind'],
 				'ref'  => (string) $entry['live']['ref'],
@@ -1220,13 +1229,16 @@ final class AB_MCP_Sync_Pickup {
 			'same' => 0,
 			'open' => 0,
 		) : AB_MCP_Sync_Run::under_lock(
-			static function () use ( $part, $lines, $now, $apart, $source, $units ) {
+			static function () use ( $part, $lines, $now, $apart, $source, $units, $anew ) {
 				$open = AB_MCP_Sync_Run::open_run();
 				if ( is_array( $open ) || is_wp_error( $open ) ) {
 					return self::said( 'run' );
 				}
 				if ( $units ) {
 					return AB_MCP_Sync_Pairs::transaction( static fn() => self::units_made( $part['entries'], $lines, $apart, $source ) );
+				}
+				if ( $anew ) {
+					return AB_MCP_Sync_Pairs::transaction( static fn() => self::anew_made( $part['entries'] ) );
 				}
 				$pairs = array();
 				$after = 0;
@@ -1265,14 +1277,15 @@ final class AB_MCP_Sync_Pickup {
 		if ( $late && null === $part['next'] ) {
 			AB_MCP_Sync_Start::late_done( $source, 'post' );
 		}
-		if ( $from || $units || null !== $part['next'] ) {
-			// After the last line of the state (start null) the units, then the entries of the report begin.
+		if ( $from || $units || $anew || null !== $part['next'] ) {
+			// After the last line of the state (start null) the units, then what was made anew, then the entries of the report begin.
 			$state['paired'] = array(
 				'report' => $paired['report'],
 				'start'  => $from ? $part['next'] : null,
 				'late'   => $late && null !== $part['next'],
 				'units'  => $from && ! empty( $paired['units'] ),
-				'after'  => $from || $units ? 0 : $part['next'],
+				'anew'   => ( $from || $units ) && ! empty( $paired['anew'] ),
+				'after'  => $from || $units || $anew ? 0 : $part['next'],
 				'begun'  => false,
 				'again'  => false,
 			);
@@ -1409,6 +1422,144 @@ final class AB_MCP_Sync_Pickup {
 	}
 
 	/**
+	 * The object of the copy that stands for one of this site since a person
+	 * deleted its counterpart there and made another one under the same name:
+	 * the one place that says it, before the first fetching (pairs_began()) and
+	 * at every later one (anew_wait()). Its number there, '' for none.
+	 *
+	 * Only a kind of AB_MCP_Sync_Pairs::RENEWS, and only with the note of the
+	 * copy that a person deleted it (AB_MCP_Sync_Gone): what a plugin or an
+	 * import made anew stays another object. The name is the same three times,
+	 * as it was when it was deleted, on this site now, and of the new one: a
+	 * menu renamed here stays as it is. Where anything is in doubt, none: the
+	 * copy has two of that name, or one whose name it does not tell (held for a
+	 * credential), did not read every object of the kind, or not the new one
+	 * whole, as this site not its own; or the one of that name was there when
+	 * the copy was made, so it stands for another object here and only got the
+	 * name since.
+	 *
+	 * @param string $kind  Pair kind.
+	 * @param string $sref  The number on the copy of the one deleted there.
+	 * @param string $lref  Its number here.
+	 * @param array  $lines pairs_lines().
+	 * @return string
+	 */
+	private static function anew( $kind, $sref, $lref, array $lines ) {
+		$gone = $lines['s'][ $kind . "\0" . $sref ] ?? null;
+		$live = $lines['l'][ $kind . "\0" . $lref ] ?? null;
+		$name = is_array( $live ) && 'trash' !== ( $live['post_status'] ?? '' ) && self::read_whole( $live ) ? self::name_of( $live ) : null;
+		if ( null === $name || empty( $lines['whole'][ $kind ] ) || 'trash' !== ( $gone['post_status'] ?? '' )
+			|| 1 !== preg_match( '/^[0-9]+ ([0-9a-f]{64}) __trashed\z/', (string) self::name_of( $gone ), $was ) || ! hash_equals( $was[1], hash( 'sha256', $name ) ) ) {
+			return '';
+		}
+		$named = $lines['named'][ $kind ] ?? array();
+		$same  = array_keys( $named, $name, true );
+		$new   = 1 === count( $same ) && ! in_array( null, $named, true ) && ! isset( $lines['start'][ $kind . "\0" . $same[0] ] ) ? $lines['s'][ $kind . "\0" . $same[0] ] ?? array() : array();
+		return self::read_whole( $new ) ? (string) $same[0] : '';
+	}
+
+	/**
+	 * Whether a line tells its object whole: a hash of this version of the
+	 * canon, nothing left out, no lock and no second of its identity.
+	 *
+	 * @param array $line A line of an inventory.
+	 * @return bool
+	 */
+	private static function read_whole( array $line ) {
+		return is_string( $line['hash'] ?? null ) && true === ( $line['complete'] ?? null ) && array() === ( $line['locks'] ?? null ) && ! isset( $line['twin'] ) && AB_MCP_Sync_Canon::VERSION === ( $line['canon'] ?? null );
+	}
+
+	/**
+	 * The name an object of AB_MCP_Sync_Pairs::RENEWS is known by, of a menu its
+	 * slug.
+	 *
+	 * @param array $line A line of an inventory.
+	 * @return string|null Null where the line does not tell it.
+	 */
+	private static function name_of( array $line ) {
+		$name = $line['identity']['slug'] ?? null;
+		return is_string( $name ) && '' !== $name ? $name : null;
+	}
+
+	/**
+	 * Whether anew() has a say: only with a click that takes menu items out
+	 * (AB_MCP_Sync_Out). Without one all is as before.
+	 *
+	 * @return bool
+	 */
+	private static function renews() {
+		// The engine first, at which another plugin admits the entrance.
+		require_once __DIR__ . '/class-sync-engine.php';
+		return AB_MCP_Sync_Out::takes( 'menu_item', null );
+	}
+
+	/**
+	 * The pairs of a report whose object the copy made anew (anew()), each with
+	 * its number there before (from) and now (ref).
+	 *
+	 * @param array  $found  AB_MCP_Sync_Report::find(), done.
+	 * @param string $source The source of the confirmed key.
+	 * @return array<int,array{pair:int,from:string,ref:string}>|WP_Error
+	 */
+	private static function anew_wait( array $found, $source ) {
+		$gone = array();
+		foreach ( self::renews() ? (array) ( $found['index']['parts'] ?? array() ) : array() as $part ) {
+			$list = AB_MCP_Sync_Proposal::read_part( $found['gid'], $part, AB_MCP_Sync_Report::concurrent() );
+			if ( is_wp_error( $list ) ) {
+				return $list;
+			}
+			foreach ( $list as $entry ) {
+				// With a side of the copy: the line of its note.
+				if ( in_array( $entry['kind'] ?? null, AB_MCP_Sync_Pairs::RENEWS, true ) && 'active' === ( $entry['pair']['state'] ?? null ) && 'deleted' === ( $entry['sides']['staging'] ?? null ) && isset( $entry['staging']['ref'], $entry['live']['ref'] ) ) {
+					$gone[] = $entry;
+				}
+			}
+		}
+		$lines = array() === $gone ? array() : self::pairs_lines( $found, $source );
+		if ( is_wp_error( $lines ) ) {
+			return $lines;
+		}
+		$out = array();
+		foreach ( $gone as $entry ) {
+			$ref = self::anew( (string) $entry['kind'], (string) $entry['staging']['ref'], (string) $entry['live']['ref'], $lines );
+			if ( '' !== $ref ) {
+				$out[] = array( 'pair' => (int) $entry['pair']['id'], 'from' => (string) $entry['staging']['ref'], 'ref' => $ref );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * These pairs name the new object of the copy, inside the transaction of
+	 * the pairs. One that changed since the report, or whose new object has a
+	 * pair of its own by now, stays as it is.
+	 *
+	 * @param array[] $entries anew_wait().
+	 * @return array{made:int}|WP_Error made: also what was done by this part made once before.
+	 */
+	private static function anew_made( array $entries ) {
+		$made = 0;
+		foreach ( $entries as $one ) {
+			$pair = AB_MCP_Sync_Pairs::get( $one['pair'] );
+			if ( is_wp_error( $pair ) ) {
+				return $pair;
+			}
+			if ( null !== $pair && $one['from'] === (string) $pair['staging_ref'] ) {
+				$was = AB_MCP_Sync_Pairs::snapshot( $one['pair'] );
+				if ( is_wp_error( $was ) ) {
+					return $was;
+				}
+				$pair = AB_MCP_Sync_Pairs::renumber( $one['pair'], $one['ref'], AB_MCP_Sync_Pairs::snapshot_hash( $was ) );
+			}
+			if ( is_wp_error( $pair ) && ! in_array( $pair->get_error_code(), array( 'ab_mcp_staging_pair_conflict', 'ab_mcp_staging_pair_transition', 'ab_mcp_staging_pair_changed' ), true ) ) {
+				return $pair;
+			}
+			$made += is_array( $pair ) && $one['ref'] === (string) $pair['staging_ref'] ? 1 : 0;
+		}
+		return array( 'made' => $made );
+	}
+
+	/**
 	 * The source of the confirmed key, '' for none.
 	 *
 	 * @return string
@@ -1435,7 +1586,8 @@ final class AB_MCP_Sync_Pickup {
 	 * The next part of the state the copy began from: of its lines from $at
 	 * on those that count (AB_MCP_Sync_Start::counts()), at most $pairs_step,
 	 * each as an entry with the same kind and ref on both sites (was: the
-	 * line); next, the line the part after it begins with, null where they
+	 * line), or where a person made it anew on the copy with its number there
+	 * (anew()); next, the line the part after it begins with, null where they
 	 * are through.
 	 *
 	 * @param array $lines pairs_lines().
@@ -1449,18 +1601,21 @@ final class AB_MCP_Sync_Pickup {
 			'next'    => null,
 		);
 		$step = max( 1, (int) self::$pairs_step );
+		$anew = ! $late && self::renews();
 		foreach ( array_slice( $late ? self::late() : $lines['start'], $at, null, true ) as $key => $was ) {
 			if ( count( $out['entries'] ) >= $step ) {
 				$out['next'] = $at;
 				return $out;
 			}
 			++$at;
-			$both = array( $lines['s'][ $key ] ?? null, $lines['l'][ $key ] ?? null );
+			$there = $anew ? self::anew( $was['kind'], $was['ref'], $was['ref'], $lines ) : '';
+			$there = '' === $there ? $was['ref'] : $there;
+			$both  = array( $lines['s'][ $was['kind'] . "\0" . $there ] ?? null, $lines['l'][ $key ] ?? null );
 			if ( $late ? AB_MCP_Sync_Start::counts_late( $was, ...$both ) : AB_MCP_Sync_Start::counts( $was, ...$both ) ) {
 				$out['entries'][] = array(
 					'kind'    => $was['kind'],
 					'subtype' => $was['subtype'],
-					'staging' => array( 'ref' => $was['ref'] ),
+					'staging' => array( 'ref' => $there ),
 					'live'    => array( 'ref' => $was['ref'] ),
 					'was'     => $was,
 				);
@@ -1608,7 +1763,7 @@ final class AB_MCP_Sync_Pickup {
 		$objects = array();
 		foreach ( $entries as $entry ) {
 			$ref = (string) $entry['live']['ref'];
-			$s   = $lines['s'][ $entry['kind'] . "\0" . $ref ] ?? null;
+			$s   = $lines['s'][ $entry['kind'] . "\0" . $entry['staging']['ref'] ] ?? null;
 			$l   = $lines['l'][ $entry['kind'] . "\0" . $ref ] ?? null;
 			if ( isset( $entry['was'] ) && ! empty( $s['complete'] ) && ! empty( $l['complete'] )
 				&& $entry['was']['hash'] === ( $l['hash'] ?? null ) && $l['hash'] !== ( $s['hash'] ?? null ) && ! self::left_out( $s ) ) {
@@ -1723,11 +1878,14 @@ final class AB_MCP_Sync_Pickup {
 	 * The lines of both sites as the report compared them (A of «Paaren»):
 	 * staging from the packages of the report, live from its inventory;
 	 * each side by kind NUL ref; beside them the state the copy began from
-	 * (start: AB_MCP_Sync_Start::of()). Read once per request and report.
+	 * (start: AB_MCP_Sync_Start::of()), and for anew(), by kind, the name of
+	 * each object the copy has now (named; null where its line does not tell
+	 * it) and whether it read all of them (whole). Read once per request and
+	 * report.
 	 *
 	 * @param array  $found  AB_MCP_Sync_Report::find(), done.
 	 * @param string $source The source of the confirmed key.
-	 * @return array{s:array,l:array,start:array}|WP_Error
+	 * @return array{s:array,l:array,start:array,named:array,whole:array<string,bool>}|WP_Error
 	 */
 	private static function pairs_lines( array $found, $source ) {
 		if ( null !== self::$pairs_lines && self::$pairs_lines['report'] === (string) $found['gid'] ) {
@@ -1750,7 +1908,17 @@ final class AB_MCP_Sync_Pickup {
 			's'      => array(),
 			'l'      => array(),
 			'start'  => $start,
+			'named'  => array(),
+			'whole'  => array(),
 		);
+		foreach ( AB_MCP_Sync_Pairs::RENEWS as $kind ) {
+			$out['whole'][ $kind ] = AB_MCP_Sync_Report::complete( $staging, $kind, null );
+		}
+		foreach ( $staging['lines'] as $line ) {
+			if ( in_array( $line['kind'] ?? null, AB_MCP_Sync_Pairs::RENEWS, true ) && 'trash' !== ( $line['post_status'] ?? '' ) ) {
+				$out['named'][ $line['kind'] ][ (string) ( $line['ref'] ?? 'sha:' . ( $line['ref_sha256'] ?? '' ) ) ] = isset( $line['held'] ) ? null : self::name_of( $line );
+			}
+		}
 		foreach ( array( 's' => $staging['lines'], 'l' => $live['lines'] ) as $side => $list ) {
 			foreach ( $list as $line ) {
 				if ( is_array( $line ) && isset( $line['kind'], $line['ref'] ) ) {
@@ -1865,7 +2033,7 @@ final class AB_MCP_Sync_Pickup {
 			}
 		}
 		foreach ( array( $s, $l ) as $line ) {
-			if ( true !== ( $line['complete'] ?? null ) || array() !== ( $line['locks'] ?? null ) || isset( $line['twin'] ) || AB_MCP_Sync_Canon::VERSION !== ( $line['canon'] ?? null ) || in_array( $line['post_status'] ?? '', array( 'trash', 'auto-draft' ), true ) ) {
+			if ( ! self::read_whole( $line ) || in_array( $line['post_status'] ?? '', array( 'trash', 'auto-draft' ), true ) ) {
 				return null;
 			}
 		}

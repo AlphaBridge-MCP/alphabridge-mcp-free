@@ -585,6 +585,43 @@ final class SyncGoneTest extends TestCase {
 		self::assertSame( array( 6 ), self::noted(), 'The post 5 is another object than the term 5.' );
 	}
 
+	/**
+	 * Prüft: a menu the person deletes on the menu screen is noted with the
+	 * SHA-256 of its slug, alone or in the list there; one deleted elsewhere, or
+	 * on the screen of another menu, is not. Its line goes into the package that read its
+	 * place among the menus, not among their items, and the import takes it.
+	 * Sonst: an import on the copy speaks for the person, or a line lies beside
+	 * a package that holds the kind whole.
+	 */
+	public function testAMenuIsNotedOnlyWhereThePersonDeletesThisOne(): void {
+		require_once __DIR__ . '/../includes/sync/class-sync-import.php';
+		$GLOBALS['ab_test_way']['taxonomies'] = array( 'nav_menu' => (object) array( 'cap' => (object) array( 'delete_terms' => 'edit_theme_options' ) ) );
+		$GLOBALS['ab_test_did']['init']       = 1;
+		self::term_gone( 4, 14, 'nav_menu' );
+		self::assertSame( array(), self::noted(), 'Not on the menu screen.' );
+		$GLOBALS['ab_test_is_admin'] = true;
+		$GLOBALS['pagenow']          = 'nav-menus.php';
+		$_REQUEST                    = array( 'action' => 'delete', 'menu' => '5' );
+		self::term_gone( 4, 14, 'nav_menu' );
+		self::assertSame( array(), self::noted(), 'The screen deletes another one.' );
+		self::term_gone( 5, 15, 'nav_menu' );
+		$_REQUEST = array( 'action' => 'delete_menus', 'delete_menus' => array( '6' ) );
+		self::term_gone( 6, 16, 'nav_menu' );
+		$_REQUEST = array();
+		self::assertSame( array( 't5', 't6' ), self::noted() );
+		$menu = static fn( string $part, int $after ): array => array( 'kind' => 'menu', 'inner' => array( 'part' => $part, 'after' => $after ) );
+		self::assertSame( array( 5, 6 ), self::lines() );
+		self::assertSame( array( 5 ), self::lines( null, $menu( 'menus', 15 ) ) );
+		self::assertSame( array( 6 ), self::lines( $menu( 'menus', 15 ), $menu( 'items', 3 ) ) );
+		self::assertSame( array(), self::lines( $menu( 'items', 3 ), null ) );
+		$takes = new \ReflectionMethod( \AB_MCP_Sync_Import::class, 'line_shaped' );
+		foreach ( AB_MCP_Sync_Gone::lines( array(), null, null, true ) as $line ) {
+			self::assertTrue( $takes->invoke( null, $line ) );
+			self::assertSame( array( 'menu', 'trash', 'nav_menu' ), array( $line['kind'], $line['post_status'], $line['identity']['taxonomy'] ) );
+			self::assertSame( $line['ref'] . ' ' . hash( 'sha256', '0' ) . ' __trashed', $line['identity']['slug'] );
+		}
+	}
+
 	/** @var string What the notes of the staging site are bound to. */
 	private static $bound = '';
 
