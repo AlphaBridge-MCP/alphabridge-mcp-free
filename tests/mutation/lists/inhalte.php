@@ -655,10 +655,11 @@ return array(
 		'id'      => 'inhalte/locked-dates-kept',
 		'clause'  => 'used(): the times stay as long as the copy stands',
 		'file'    => $st,
-		'search'  => "array( 'gid' => null, 'dates' => \$gid, 'removed' => \$removed )",
-		'replace' => "array( 'gid' => null, 'removed' => \$removed )",
+		'search'  => "array( 'gid' => null, 'dates' => \$gid, 'removed' => \$removed, 'late' => \$late )",
+		'replace' => "array( 'gid' => null, 'removed' => \$removed, 'late' => \$late )",
 		'run'     => $it( 'PutLiveCopyTest', 'testWhatWasRemovedOnTheCopyBeforeTheFirstFetchingIsNamed' ),
-		'expect'  => '/only its times are asked/',
+		// Without the times nothing says that AlphaBridge Pro takes the page in the trash there, before the row is looked at.
+		'expect'  => '/testWhatWasRemovedOnTheCopyBeforeTheFirstFetchingIsNamed/',
 	),
 	array(
 		'id'      => 'inhalte/stays-past-reason',
@@ -1068,5 +1069,23 @@ return array(
 		'replace' => "\t\t\tif ( 'undone' === \$one['phase'] ) {",
 		'run'     => $it( 'SyncRemoveTest', 'testNoOlderUndoBeforeTheNewerOneIsWhole' ),
 		'expect'  => '/testNoOlderUndoBeforeTheNewerOneIsWhole/',
+	),
+	array(
+		'id'      => 'inhalte/late-saved-since',
+		'clause'  => 'counts_late(): a page saved on this site since, though it reads as before, is not made up for',
+		'file'    => $st,
+		'search'  => "\n\t\t\t&& null !== \$was['modified'] && \$was['modified'] === ( \$live['modified'] ?? null );",
+		'replace' => ';',
+		'run'     => $it( 'SyncRemoveTest', 'testWhatWasDeletedBeforeTheFirstFetchingGoesOnceTheEntranceIsThere' ),
+		'expect'  => '/Only these two/',
+	),
+	array(
+		'id'      => 'inhalte/with-pro-counts-trash',
+		'clause'  => 'with_pro(): without Pro the pages its click would lay into the trash count beside «Get Pro»',
+		'file'    => 'includes/class-transfer.php',
+		'search'  => '} elseif ( null === AB_MCP_Put_Live::admitted() ) {',
+		'replace' => '} elseif ( false ) {',
+		'run'     => $it( 'SyncRemoveTest', 'testWithoutTheEntranceTheNumberWithProIsThatOfTheClick' ),
+		'expect'  => '/What was counted without Pro/',
 	),
 );

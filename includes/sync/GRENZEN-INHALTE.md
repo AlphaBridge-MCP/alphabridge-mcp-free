@@ -1184,9 +1184,18 @@ Grenzen:
 
 ## Papierkorb der Kopie, Papierkorb dieser Site (L1-1)
 
-- Kommt der Eingang (Pro) erst nach dem ersten Holen dazu, bleibt live, was auf der Kopie vorher im Papierkorb lag: Es hat
-  kein Paar (`AB_MCP_Sync_Start::counts()`). Ebenso, was schon beim Kopieren im Papierkorb lag; der Anfangsstand kennt es
-  nicht.
+- Kommt der Eingang (Pro) erst nach dem ersten Holen dazu, holt das nächste Holen einmal nach, was auf der Kopie vorher im
+  Papierkorb lag (`AB_MCP_Sync_Start::late()`): Ein Paar bekommt nur, was dort jetzt im Papierkorb liegt und auf Live noch
+  den Vergleichswert und die Zeit des letzten Speicherns vom Anfangsstand hat. Alles andere bleibt live, ohne eigenen Grund
+  in der Liste. Beides zusammen ist keine lückenlose Geschichte. Nachgeholt wird, solange der Anfangsstand liegt (180 Tage).
+- Es bleibt live, was schon beim Kopieren im Papierkorb lag; der Anfangsstand kennt es nicht.
+- Ohne Pro zählt «With Pro, …» gelöschte Seiten und Beiträge nach denselben Regeln wie der Klick
+  (`AB_MCP_Transfer::with_pro()`); darum trägt ihr Eintrag im Bericht auch gesperrt die Zeit des Löschens (`trashed`). Nicht
+  mitgezählt sind gelöschte Menüpunkte, Kategorien, Schlagwörter und Widgets, die der Klick mit Pro ebenfalls nimmt. Kam
+  das Inventar der Kopie in mehreren Paketen (ab 1'000 Objekten), sagt der Bericht zu einer Seite ohne Paar
+  `not_compared`; die Liste und die Zahl folgen auch dann dem Beleg des Anfangsstands (`removed`).
+- Wer eine Seite auf der Kopie aus dem Papierkorb holt, während die Rückfrage offen ist, und dann «Yes» klickt, dessen
+  Seite geht auf Live in den Papierkorb: Die Rückfrage hat sie genannt. «Undo» bringt sie zurück.
 - Eine neue Seite der Kopie mit der Adresse der gelöschten geht erst im Lauf danach live, denn der Papierkorb kommt nach
   allem, was der Lauf schreibt (Phase 6).
 - Zählt ein Plugin auf Live in einem verglichenen Feld mit, gilt die Seite als geändert und bleibt.

@@ -1592,6 +1592,29 @@ stehen wortgleich in `includes/sync/GRENZEN-CODE.md` von Pro; die übrigen bleib
   mindestens bis zur Frist des Schlusses. Pro fragt dann seine Prüfung des Schlusses nicht.
 - **Trifft Normalfall:** nein. Im Normalfall ist Pro mit Lizenz in jeder Anfrage geladen, bevor ein Lauf gelesen wird.
 
+### G-5-52 Speicher einer Anfrage: Der Klick bittet um so viel wie eine Seite von wp-admin; wo der Hoster mehr sperrt, bleibt es bei seinem Wert
+
+- **Fundstelle:** `wp_raise_memory_limit( 'admin' )` an drei Stellen: `AB_MCP_Admin::transfer_post_only()`
+  (`includes/class-admin.php`) für jedes Formular des Abschnitts «Takeover», also auch «Put this state live», sein «Undo»
+  und das Holen; `AB_MCP_Sync_Resources::raise()` für jeden ausführenden Aufruf der Werkzeuge der KI;
+  `AB_MCP_Sync_Order::fulfil()` für jede bestätigte Bestellung auf der Kopie.
+- **Quelle:** Messung vom 27.12.2026 über die echten Formulare, PHP 8.5 ohne OPcache, WordPress 7.1.3 mit Free und Pro.
+- **Was:** WordPress hebt die Grenze auf `WP_MAX_MEMORY_LIMIT` (Vorgabe 256 MB) und senkt sie nie. Sperrt der Hoster das
+  (`php_admin_value`, `max_memory_limit` ab PHP 8.5), gilt sein Wert weiter. Bei 128 MB endet der Klick mit einem Plugin
+  von 60 MB und 5'705 geänderten Dateien dann mit einem Fehler 500: manchmal schon beim Prüfen der Kopie, beim
+  Bereitstellen mit jedem weiteren Klick wieder. Auf Live ist nichts verändert, und auch die Beiträge und Einstellungen
+  desselben Klicks gehen nicht live.
+- **Wie viel es braucht:** Ein Plugin liegt nie ganz im Speicher (höchstens ein Stück eines Pakets, rund 5 MB, mit seinen
+  Kopien); es wächst die Liste seiner Dateien. Höchste Spitze einer Anfrage auf Live: 106 MB bei 1'905 Dateien (19 MB),
+  134 MB bei 5'705 (60 MB), 171 MB bei 17'107 (179 MB). Rund 65 bis 80 MB davon
+  braucht schon der Start von WordPress mit Free und Pro ohne OPcache.
+  Auf der Kopie: 86, 101 und 137 MB bei denselben Grössen.
+- **Ab rund 8'000 Dateien geht ein Plugin mit dem Klick nicht live**, auch mit genug Speicher: Die Liste der Dateien, die
+  nicht ins erste Paket passen, wird länger als eine Bestellung sein darf (`AB_MCP_Sync_Order::MAX_BYTES`, 256 KB). Das
+  Plugin bleibt auf der Kopie. Zum Vergleich: WooCommerce 11.3.2 hat 5'701 Dateien (100 KB), Jetpack 4'426, Elementor 3'716.
+- **Trifft Normalfall:** nein, wo WordPress die Grenze heben darf. Wo der Hoster 128 MB festhält, ja, ab einem Plugin
+  dieser Grösse.
+
 ## Übernommen aus Zweig 2 (`bericht-zweig-2.md`, Abschnitt Grenzkandidaten; G-M9 aus «Behebung 2»)
 
 ### G-M1 Ein Lesen über Teile ist kein Augenblick

@@ -1289,6 +1289,9 @@ final class PutLiveCopyTest extends TestCase {
 	/** The sentence of what was removed on the copy. */
 	private const L4 = 'This was removed on the copy. The click leaves it on the live site. If you no longer need it, remove it there yourself.';
 
+	/** The sentence of what goes with AlphaBridge Pro, also a page in the trash of the copy its click takes. */
+	private const PRO = 'AlphaBridge Pro takes these live with the same click. Without Pro, make these changes directly on the live site.';
+
 	/** The list «Stayed on the copy» of the page: by its sentence what it holds for, a line each. */
 	private static function stayed(): array {
 		$doc = new \DOMDocument();
@@ -1384,7 +1387,7 @@ final class PutLiveCopyTest extends TestCase {
 		self::fetched();
 		$said = self::stayed();
 		self::assertStringNotContainsString( 'Remove the same', implode( ' ', array_keys( $said ) ) );
-		self::assertContains( 'menu item “Anfahrt”', $said['AlphaBridge Pro takes these live with the same click. Without Pro, make these changes directly on the live site.'] ?? array() );
+		self::assertContains( 'menu “Haupt”, menu item “Anfahrt”', $said['AlphaBridge Pro takes these live with the same click. Without Pro, make these changes directly on the live site.'] ?? array() );
 	}
 
 	/** The sentences of what no click may read. */
@@ -2175,9 +2178,10 @@ final class PutLiveCopyTest extends TestCase {
 	 * Prüft, before the first fetching a page deleted on the copy, one put in
 	 * the trash there, an image, an item of a menu and a whole menu with its
 	 * item deleted there: the card counts them and the list says that they
-	 * were removed there and stay, the menu once, also after a second
+	 * were removed there and stay, of the page in the trash that AlphaBridge
+	 * Pro takes it, the menu once, also after a second
 	 * fetching and beside a changeset of the Customizer there; the state
-	 * itself is used up; each page and image is the way to this very one here.
+	 * itself is used up; each page and image that stays is the way to this very one here.
 	 * A page made on the live site since is none of them. One restored on the copy, and one deleted on the
 	 * live site too, are named no more.
 	 * Sonst: red at 85019040, nobody says that they stay on the live site;
@@ -2208,15 +2212,16 @@ final class PutLiveCopyTest extends TestCase {
 			)
 		);
 		self::page_a( 'hier' );
-		$named = array( 'page “Weg”', 'page “Papierkorb”', 'image “haus”', 'menu “Haupt”, menu item “Kontakt”', 'menu “Fuss”' );
+		$named = array( 'page “Weg”', 'image “haus”', 'menu “Haupt”, menu item “Kontakt”', 'menu “Fuss”' );
 		foreach ( array( 'the first fetching', 'the second' ) as $when ) {
 			self::fetched();
 			self::assertStringContainsString( '6 changes ', self::of( PutLiveTest::class, 'card' ), 'With the must-use plugin that makes the copy, ' . $when );
 			self::assertEqualsCanonicalizing( $named, self::stayed()[ self::L4 ] ?? null, $when );
+			self::assertSame( array( 'page “Papierkorb”' ), self::stayed()[ self::PRO ] ?? null, $when );
 			self::assertSame( 1, AB_MCP_Transfer::view()['entrance']['unpaired']['live'] ?? null, 'The page made here, ' . $when );
 		}
 		$html = \AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() );
-		foreach ( array( $gone, $trash, $image ) as $id ) {
+		foreach ( array( $gone, $image ) as $id ) {
 			self::assertStringContainsString( '<a href="' . esc_url( admin_url( 'post.php?post=' . $id . '&action=edit' ) ) . '">', $html, 'The way to this very one.' );
 		}
 		self::assertSame( array( 'source_id', 'dates', 'removed' ), array_keys( (array) self::row_a( AB_MCP_Sync_Start::OPTION ) ), 'Used up: only its times are asked.' );
@@ -2225,7 +2230,8 @@ final class PutLiveCopyTest extends TestCase {
 		self::b( array( array( 'op' => 'update_post', 'args' => array( 'ID' => $trash, 'post_status' => 'publish', 'post_name' => 'papierkorb' ) ) ) );
 		wp_delete_post( $gone, true );
 		self::fetched();
-		self::assertEqualsCanonicalizing( array_slice( $named, 2 ), self::stayed()[ self::L4 ] ?? null );
+		self::assertEqualsCanonicalizing( array_slice( $named, 1 ), self::stayed()[ self::L4 ] ?? null );
+		self::assertArrayNotHasKey( self::PRO, self::stayed() );
 	}
 
 	/** The sentence of a change nothing more is known of. */
@@ -2234,7 +2240,8 @@ final class PutLiveCopyTest extends TestCase {
 	/**
 	 * Prüft, on a copy without any post, as a tool that leaves them out makes
 	 * it, a page put in the trash there and an image deleted there that the
-	 * live site changed since: only the page is named as removed. Restored on
+	 * live site changed since: only the page is named, as one that goes with
+	 * AlphaBridge Pro. Restored on
 	 * the copy under another address, it is named no more, and nothing keeps
 	 * it for a later fetching. Another theme there takes a widget area away,
 	 * and a widget is replaced in another one: neither is called removed, nor
@@ -2258,7 +2265,8 @@ final class PutLiveCopyTest extends TestCase {
 		self::b( $steps );
 		wp_update_post( array( 'ID' => $image, 'post_title' => 'Kampagne' ) );
 		self::fetched();
-		self::assertSame( array( 'page “Team”' ), self::stayed()[ self::L4 ] ?? null );
+		self::assertSame( array( 'page “Team”' ), self::stayed()[ self::PRO ] ?? null );
+		self::assertArrayNotHasKey( self::L4, self::stayed() );
 		self::assertSame( array( "post|$team" ), array_keys( AB_MCP_Sync_Start::removed_on( AB_MCP_Sync_Anchor::active()['source_id'] ) ) );
 
 		self::b(

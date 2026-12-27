@@ -1572,6 +1572,41 @@ final class SyncReportTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: without the entrance a report offers nothing of what lies in the
+	 * trash of the copy: its results, actions, locks and numbers are those of
+	 * any deletion there. Only beside them stands when the copy laid a page
+	 * there (trashed), with its pair or without one, for the page that says
+	 * what AlphaBridge Pro would take; not where a person confirmed the base,
+	 * where this site changed the page, in the trash of this site, or of a
+	 * menu item.
+	 * Sonst: a locked entry passes for one that goes; or the number beside
+	 * «Get Pro» counts what the click leaves.
+	 */
+	public function testWithoutTheEntranceOnlyTheTimeOfTheTrashStandsBesideTheLock(): void {
+		\AB_MCP_Sync_Out::admit( null );
+		$away    = static fn( string $ref, string $name ): array => self::page( $ref, $name . '__trashed', 't', array( 'post_status' => 'trash', 'modified' => 1700 ) );
+		$staging = array( $away( '51', 'geht' ), $away( '52', 'bestaetigt' ), $away( '53', 'geaendert' ), $away( '54', 'allein' ), array( 'post_status' => 'trash', 'modified' => 1700 ) + self::item( '61', 6, 'kontakt', 't' ) );
+		$live    = array( self::page( '11', 'geht', 'l0' ), self::page( '12', 'bestaetigt', 'l0' ), self::page( '13', 'geaendert', 'l1' ), self::page( '15', 'hier__trashed', 'l0', array( 'post_status' => 'trash', 'modified' => 1700 ) ), self::item( '161', 16, 'kontakt', 'l0' ) );
+		$clone   = array( 'base_origin' => 'clone' );
+		$report  = self::report( $staging, $live, array( self::pair( 1, 'post', '11', '51', 'active', $clone ), self::pair( 2, 'post', '12', '52', 'active', array( 'base_origin' => 'proposal' ) ), self::pair( 3, 'post', '13', '53', 'active', $clone ), self::pair( 4, 'menu_item', '161', '61', 'active', $clone ) ) );
+		$says    = static fn( array $entry ): array => array( $entry['result'], $entry['action'], array_column( $entry['locks'] ?? array(), 'key' ) );
+		$lock    = array( 'deleted_on_staging', 'locked', array( '*:delete' ) );
+		$of      = array(
+			'geht'       => self::of( $report, 'post', '51' ),
+			'bestaetigt' => self::of( $report, 'post', '52' ),
+			'geaendert'  => self::of( $report, 'post', '53' ),
+			'allein'     => self::of( $report, 'post', '54' ),
+			'hier'       => self::of( $report, 'post', '15' ),
+			'kontakt'    => self::of( $report, 'menu_item', '161' ),
+		);
+		self::assertSame( array( 'geht' => $lock, 'bestaetigt' => $lock, 'geaendert' => array( 'deleted_against_changed_live', 'keep', array( '*:delete' ) ), 'allein' => array( 'in_trash', 'none', array() ), 'hier' => array( 'in_trash', 'none', array() ), 'kontakt' => array( 'deleted_on_staging', 'locked', array( '*:delete', 'menu:remove_item' ) ) ), array_map( $says, $of ) );
+		self::assertSame( array( 'entries' => 6, 'results' => array( 'deleted_against_changed_live' => 1, 'deleted_on_staging' => 3, 'in_trash' => 2 ) ), array_diff_key( $report['counts'], array( 'actions' => 0 ) ) );
+		self::assertEquals( array( 'locked' => 3, 'keep' => 1, 'none' => 2 ), array_filter( $report['counts']['actions'] ) );
+		self::assertSame( array( array( '*:delete', 4 ), array( 'menu:remove_item', 1 ) ), array_map( static fn( array $lock ): array => array( $lock['key'], $lock['entries'] ), $report['blocked'] ) );
+		self::assertSame( array( 'geht' => 1700, 'allein' => 1700 ), array_map( static fn( array $entry ): int => $entry['trashed'], array_filter( $of, static fn( array $entry ): bool => array_key_exists( 'trashed', $entry ) ) ) );
+	}
+
+	/**
 	 * Prüft: the place of the entrance into the trash takes only a loaded
 	 * class with both methods, public and static, and one only; without it no
 	 * kind is taken.

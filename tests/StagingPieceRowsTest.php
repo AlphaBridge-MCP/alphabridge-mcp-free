@@ -538,6 +538,8 @@ final class StagingPieceRowsTest extends TestCase {
 			array( 'image “logo”' . $way( 71 ), 'image “logo”' . $way( 72 ), 'page “Team”', 'menu “#3”, menu item' ),
 			$list( array( 'a' => $one( 'attachment', '71', array( 'name' => 'logo' ) ), 'b' => $one( 'attachment', '72', array( 'name' => 'logo' ) ), 'c' => $one( 'post', '73', array( 'name' => 'Team' ) ), 'd' => $one( 'menu_item', '9', array( 'menus' => array( 3 ) ) ) ) )
 		);
+		// What the click of Pro would take from there as well: without it the person opens the page here.
+		self::assertSame( array( 'page “Kontakt”' . $way( 72 ), 'tagline' ), $list( array( 'a' => $one( 'post', '72', array( 'name' => 'Kontakt', 'why' => 'pro' ) ), 'b' => $one( 'option', '0', array( 'ref' => 'blogdescription', 'why' => 'pro' ) ) ) ) );
 		$many = $list( array_fill( 0, 12, $one( 'attachment', '71', array( 'name' => 'logo' ) ) ) );
 		self::assertSame( array_fill( 0, 12, 'image “logo”' . $way( 71 ) ), $many );
 		$menus = array();

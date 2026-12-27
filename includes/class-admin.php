@@ -2422,13 +2422,19 @@ class AB_MCP_Admin {
 	}
 
 	/**
-	 * A form of the section «Takeover» acts on a POST only.
+	 * A form of the section «Takeover» acts on a POST only, and with the
+	 * memory WordPress asks for on every page of wp-admin (admin.php;
+	 * admin-post.php does not ask): the click «Put this state live», its
+	 * «Undo», the fetching and the other forms of the section come through
+	 * here after guard(). It never lowers the limit; where the host does not
+	 * let it be raised, it stays as it is (GRENZEN-CODE.md, G-5-52).
 	 */
 	private function transfer_post_only() {
 		$method = isset( $_SERVER['REQUEST_METHOD'] ) && is_string( $_SERVER['REQUEST_METHOD'] ) ? wp_unslash( $_SERVER['REQUEST_METHOD'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- compared exactly with 'POST' below, never stored or shown.
 		if ( 'POST' !== $method ) {
 			wp_die( esc_html__( 'Nothing was changed: the forms of the takeover work only from their buttons on the page AlphaBridge → Staging. Open that page and click it there.', 'alphabridge-mcp' ), '', array( 'response' => 405 ) );
 		}
+		@wp_raise_memory_limit( 'admin' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a host with an upper limit (max_memory_limit of PHP) answers with a warning, and a redirect follows.
 	}
 
 	/**
