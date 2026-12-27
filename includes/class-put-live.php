@@ -669,6 +669,13 @@ final class AB_MCP_Put_Live {
 		if ( '' !== $broke['key'] ) {
 			$e['redo'][ $broke['key'] ] = false;
 		}
+		// A new menu the click made and gave no position yet is its own as well.
+		$run   = AB_MCP_Sync_Run::get( $broke['run'] );
+		$steps = is_array( $run ) ? AB_MCP_Sync_Run::steps( $broke['run'] ) : null;
+		$ended = is_array( $steps ) ? array_flip( array_column( array_filter( $steps, static fn( array $step ): bool => 'done' === $step['state'] ), 'seq' ) ) : array();
+		foreach ( is_array( $steps ) ? self::unplaced( $run, array_diff_key( self::keys_of( $run, false ), $ended ) ) : array() as $key ) {
+			$e['redo'][ $key ] = false;
+		}
 		// The click goes on as one that stopped, over a fresh fetching.
 		$e['stop']      = true;
 		$e['passes']    = array( $broke['run'], $print );
@@ -836,9 +843,9 @@ final class AB_MCP_Put_Live {
 				}
 				continue;
 			}
+			list( $kind, $ref ) = explode( '|', $key, 2 );
+			$pair               = is_array( $anchor ) ? AB_MCP_Sync_Pairs::find_staging( (string) $anchor['source_id'], $kind, $ref ) : null;
 			if ( ! isset( $in['unpaired']['put']['names'][ $key ] ) ) {
-				list( $kind, $ref ) = explode( '|', $key, 2 );
-				$pair               = is_array( $anchor ) ? AB_MCP_Sync_Pairs::find_staging( (string) $anchor['source_id'], $kind, $ref ) : null;
 				if ( is_array( $pair ) && 'active' === $pair['state'] ) {
 					$of          = isset( $e['goal'][ $key ] ) ? 'goal' : 'pro';
 					$e['took']  += 'goal' === $of ? array( $key => true ) : array();
@@ -849,7 +856,9 @@ final class AB_MCP_Put_Live {
 			} elseif ( isset( $e['goal'][ $key ], $parts[ $key ] ) ) {
 				$e['goal'][ $key ] = array_intersect_key( self::bound( $parts[ $key ], $source ), $live ) + $e['goal'][ $key ];
 			} elseif ( isset( $one['bound'] ) ) {
-				$e['pro']['list'][ $key ]['bound'] = array_intersect_key( (array) self::pro_bound( $key, $one, $in, $source ), $live ) + $one['bound'];
+				// One the question did not find here is the one the click made since: its pair names it.
+				$made                              = 'menu' === $kind && empty( $one['live']['ref'] ) && is_array( $pair ) ? array( 'live' => array( 'ref' => (int) $pair['live_ref'] ) ) : array();
+				$e['pro']['list'][ $key ]['bound'] = array_intersect_key( (array) self::pro_bound( $key, $made + $one, $in, $source ), $live ) + $one['bound'];
 			}
 		}
 		return $e;
@@ -3053,7 +3062,22 @@ final class AB_MCP_Put_Live {
 				}
 			}
 		}
-		return $whole ? array_diff_key( $out, array_flip( $open ) ) : $out;
+		return array_diff_key( $out, array_flip( self::unplaced( $run, $open ) ), $whole ? array_flip( $open ) : array() );
+	}
+
+	/**
+	 * Of the steps of a run that did not end done, by seq with their key
+	 * (keys_of()), those that set the positions of a new menu
+	 * (AB_MCP_Sync_Push::places_last()): the menu is there, but no visitor sees
+	 * it at its position, so it did not go live yet.
+	 *
+	 * @param array             $run  The run.
+	 * @param array<int,string> $open The steps.
+	 * @return array<int,string>
+	 */
+	private static function unplaced( array $run, array $open ) {
+		$sets = array_filter( (array) ( $run['plan']['objects'] ?? array() ), static fn( $object ): bool => is_array( $object ) && 'attach' === ( $object['op'] ?? null ) && 'menu' === ( $object['kind'] ?? null ) );
+		return array_intersect_key( $open, array_flip( array_map( 'intval', array_column( $sets, 'seq' ) ) ) );
 	}
 
 	/**
