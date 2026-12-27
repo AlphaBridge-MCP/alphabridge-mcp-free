@@ -469,6 +469,7 @@ final class AB_MCP_Sync_Media {
 			$lines = isset( $out[ $side ] ) ? array_values( $lines ) : $lines;
 		}
 		unset( $lines );
+		$alone = array();
 		foreach ( $pairs as $i => $pair ) {
 			if ( 'attachment' !== $pair['kind'] ) {
 				continue;
@@ -478,7 +479,12 @@ final class AB_MCP_Sync_Media {
 				|| ( ! isset( $has['live'][ (string) $pair['live_ref'] ] ) && self::left_to_its_site( (array) AB_MCP_Sync_Rows::meta( 'post', (int) $pair['live_ref'] ) ) );
 			if ( $kept ) {
 				$pairs[ $i ]['kept'] = true;
+				// Its line of the staging site would be an image without a pair: a second one here.
+				$alone[ (string) $pair['staging_ref'] ] = true;
 			}
+		}
+		if ( array() !== array_intersect_key( $alone, $has['staging'] ?? array() ) ) {
+			$staging = array_values( array_filter( $staging, static fn( array $line ): bool => 'attachment' !== ( $line['kind'] ?? null ) || ! isset( $alone[ (string) ( $line['ref'] ?? '' ) ] ) ) );
 		}
 	}
 

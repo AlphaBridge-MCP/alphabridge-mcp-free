@@ -2799,13 +2799,14 @@ final class SyncEnvTest extends TestCase {
 	 */
 	public function testAnEntryLeftToItsSiteIsInNoLineAndItsPairIsNotCompared(): void {
 		$page = self::showing( array( '1', '3' ), array( 'identity' => array( 'post_type' => 'page', 'file' => 'forminator/no-attachment' ) ) );
-		$s    = array( self::entry_line( '1', 'forminator/cv.pdf' ), self::entry_line( '2', '2026/12/a.jpg' ), self::entry_line( '3', array( '~b' => base64_encode( "forminator/\xE4.pdf" ) ) ), $page );
-		$l    = array( self::entry_line( '14', 'gallery/a.jpg' ), self::entry_line( '12', '2026/12/a.jpg' ), self::entry_line( '13', '2026/12/other.jpg' ) );
-		$p    = array( self::entry_pair( '1', '11' ), self::entry_pair( '2', '12' ), self::entry_pair( '3', '13' ), self::entry_pair( '4', '14' ), array( 'kind' => 'post' ) + self::entry_pair( '1', '14' ) );
+		$s    = array( self::entry_line( '1', 'forminator/cv.pdf' ), self::entry_line( '2', '2026/12/a.jpg' ), self::entry_line( '3', array( '~b' => base64_encode( "forminator/\xE4.pdf" ) ) ), $page, self::entry_line( '5', '2026/12/moved.jpg' ) );
+		$l    = array( self::entry_line( '14', 'gallery/a.jpg' ), self::entry_line( '12', '2026/12/a.jpg' ), self::entry_line( '13', '2026/12/other.jpg' ), self::entry_line( '15', 'forminator/moved.jpg' ) );
+		// 5 is an ordinary image on the staging site, whose counterpart here lies in a private folder now: no second one is made here.
+		$p    = array( self::entry_pair( '1', '11' ), self::entry_pair( '2', '12' ), self::entry_pair( '3', '13' ), self::entry_pair( '4', '14' ), array( 'kind' => 'post' ) + self::entry_pair( '1', '14' ), self::entry_pair( '5', '15' ) );
 		$was  = array( $s, $l );
 		\AB_MCP_Sync_Media::leave( $s, $l, $p, array( self::file_unit( 'upload', 'gallery/index.html' ) ), null );
 		self::assertSame( array( array( $was[0][1], $page ), array( $was[1][1] ) ), array( $s, $l ), 'In a private folder also where a page shows it.' );
-		self::assertSame( array( true, null, true, true, null ), array_map( static fn( array $one ) => $one['kept'] ?? null, $p ) );
+		self::assertSame( array( true, null, true, true, null, true ), array_map( static fn( array $one ) => $one['kept'] ?? null, $p ) );
 		$none = \AB_MCP_Sync_Decision::report( array(), array(), array( array( 'kept' => true ) + self::site_file_pair( 'attachment', '14', 4 ) ), '__return_true' );
 		self::assertSame( array(), $none['entries'], 'No entry of its pair.' );
 	}
