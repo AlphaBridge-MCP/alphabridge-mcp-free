@@ -924,7 +924,7 @@ e('trash-read-back', 'trashed(): the step is done only where the post reads back
   "\t\tif ( is_array( $now ) && 'trash' === $now['row']['post_status'] ) {",
   "\t\tif ( is_array( $now ) ) {", 'rem', 'testAStepThatDoesNotReadTheTrashBackIsUnclear')
 e('trash-back-asks', 'revert_boundary(): a post comes out of the trash only where it can be as it was', EN,
-  "\t\t$held = AB_MCP_Sync_Out::back( $journal, $live_id, $backup );",
+  "\t\t$held = AB_MCP_Sync_Out::before_place( $run_id, $took, $live_id, $backup ) ?? AB_MCP_Sync_Out::back( $journal, $live_id, $backup );",
   "\t\t$held = null;", 'rem', 'testAPageWhoseAddressIsTakenStaysInTheTrashUntilItIsFree')
 e('trash-template-as-before', 'trashed(): the template WordPress replaces with default under a theme that does not have it is the one of before again', EN,
   "$w::meta_values( $current, '_wp_page_template' ), $w::meta_hash( (array)",
