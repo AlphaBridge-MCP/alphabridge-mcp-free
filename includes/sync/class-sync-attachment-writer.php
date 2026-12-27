@@ -600,11 +600,12 @@ final class AB_MCP_Sync_Attachment_Writer {
 		// only a size or a backup of the attachment lies there: every step that
 		// writes an attachment, a new one or one that is here, comes this way.
 		foreach ( $named as $path ) {
-			if ( AB_MCP_Sync_Env::cache_way( $path, false ) ) {
+			if ( AB_MCP_Sync_Env::kept_entry( $path ) ) {
+				// Never its name: it may be that of a person.
 				return self::uploads_refusal(
 					array(
 						'problem' => 'by_code',
-						'cause'   => $path,
+						'cause'   => 'uploads',
 					)
 				);
 			}
@@ -986,16 +987,16 @@ final class AB_MCP_Sync_Attachment_Writer {
 
 	/**
 	 * Why the uploads of this site take no file of a run: another code leads
-	 * them elsewhere, or a file lies where a plugin writes by itself
-	 * (AB_MCP_Sync_Env::cache_way(); a lock, the cause its fact), or their
+	 * them elsewhere, or a file lies in a folder whose files stay on their
+	 * site (AB_MCP_Sync_Env::kept_entry(); a lock, the cause its fact), or their
 	 * setting names no plain folder (a lock); or that setting did not read
 	 * (no lock, AB_MCP_Sync_Post_Writer::unread()).
 	 *
-	 * @param array $uploads AB_MCP_Sync_Media::uploads(), with a problem; or by_code with the path of that file as its cause.
+	 * @param array $uploads AB_MCP_Sync_Media::uploads(), with a problem; or by_code with uploads as its cause for such a file.
 	 * @return WP_Error
 	 */
 	private static function uploads_refusal( array $uploads ) {
-		/* translators: %s: the cause, as the code names it (multisite, filter:…, upload_path, uploads, the path of a file). */
+		/* translators: %s: the cause, as the code names it (multisite, filter:…, upload_path, uploads). */
 		$said = sprintf( __( 'The uploads of this site cannot be used for the files of the attachment (%s).', 'alphabridge-mcp' ), $uploads['cause'] );
 		if ( 'unreadable' === $uploads['problem'] ) {
 			return AB_MCP_Sync_Post_Writer::unread( $said, 'ab_mcp_sync_files_unread' );

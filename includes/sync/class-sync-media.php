@@ -360,26 +360,132 @@ final class AB_MCP_Sync_Media {
 	}
 
 	/**
-	 * Whether the main file of an attachment lies where the takeover leaves
-	 * the files to their site: in a folder of AB_MCP_Sync_Env::UPLOAD_CACHES
-	 * or as one of UPLOAD_FILES, at its place and in any spelling
-	 * (AB_MCP_Sync_Env::cache_way()). An absolute path under the uploads
-	 * counts as the one relative to them, and a leading ./ names no other
-	 * place, as paths() takes both.
+	 * Whether the takeover leaves an attachment to its site: its main file
+	 * lies in a folder whose files stay (AB_MCP_Sync_Env::kept_entry()), or
+	 * a row says that someone sent it (AB_MCP_Sync_Env::PRIVATE_META). One in
+	 * a protected folder is asked with the report (leave()).
 	 *
 	 * @param array[] $rows Its meta rows: key, value (meta_id order).
 	 * @return bool
 	 */
 	public static function left_to_its_site( array $rows ) {
+		require_once __DIR__ . '/class-sync-env.php';
+		$path = null;
 		foreach ( $rows as $row ) {
-			if ( '_wp_attached_file' === ( $row['key'] ?? null ) ) {
+			if ( AB_MCP_Sync_Env::PRIVATE_META === ( $row['key'] ?? null ) ) {
+				return true;
+			}
+			if ( null === $path && '_wp_attached_file' === ( $row['key'] ?? null ) ) {
 				$path = (string) ( $row['value'] ?? '' );
-				require_once __DIR__ . '/class-sync-env.php';
-				$path = '/' === substr( $path, 0, 1 ) ? self::under( $path, self::uploads()['dir'] ) : $path;
-				return AB_MCP_Sync_Env::cache_way( (string) preg_replace( '#^(?:\./)+#', '', $path ), false );
 			}
 		}
-		return false;
+		return null !== $path && AB_MCP_Sync_Env::kept_entry( self::below( $path ) );
+	}
+
+	/**
+	 * The path of _wp_attached_file below the uploads: an absolute one under
+	 * them counts as the one relative to them, and a leading ./ names no
+	 * other place, as paths() takes both.
+	 *
+	 * @param string $path The value as stored.
+	 * @return string
+	 */
+	private static function below( $path ) {
+		return (string) preg_replace( '#^(?:\./)+#', '', '/' === substr( $path, 0, 1 ) ? self::under( $path, self::uploads()['dir'] ) : $path );
+	}
+
+	/**
+	 * Take out of the lines of both sites every attachment that stays on its
+	 * site, so that no entry, no number and no name comes of it, also where a
+	 * staging site with a version before sends it, and mark its pair (kept):
+	 * it is compared on no side, and never called deleted. That is one in a
+	 * folder whose files stay (AB_MCP_Sync_Env::kept_entry()), and one in a
+	 * folder either site protects (protected_upload()) that nothing on the
+	 * staging site shows: no line there that is no attachment and whose
+	 * references are read whole names it, but one a plugin writes by itself
+	 * (AB_MCP_Sync_Start::by_hand()), such as what someone sent with a form.
+	 * One that is shown is an image as any other, and so is that of its pair
+	 * or with its file on this site.
+	 *
+	 * @param array[]      $staging Lines of the staging site.
+	 * @param array[]      $live    Lines of this site.
+	 * @param array[]      $pairs   The pairs of the source; kept is set true on those of such an attachment.
+	 * @param array[]      $env     Lines of the environment of the staging site (none without one).
+	 * @param array[]|null $guards  The field guards of its inventory (guards_field()).
+	 */
+	public static function leave( array &$staging, array &$live, array &$pairs, array $env, $guards ) {
+		require_once __DIR__ . '/class-sync-env.php';
+		require_once __DIR__ . '/class-sync-start.php';
+		$there = AB_MCP_Sync_Env::protected_in( $env, $guards );
+		// The main file of an attachment below the uploads; null for any other line.
+		$file_of = static function ( array $line ) {
+			if ( 'attachment' !== ( $line['kind'] ?? null ) || ! isset( $line['ref'] ) ) {
+				return null;
+			}
+			$file = $line['identity']['file'] ?? '';
+			$file = is_array( $file ) ? (string) base64_decode( (string) ( $file['~b'] ?? '' ) ) : (string) $file; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- the byte form of the canonical form.
+			return '' === $file ? '' : self::below( $file );
+		};
+		$named = array();
+		foreach ( $staging as $line ) {
+			$kind = $line['kind'] ?? null;
+			if ( 'attachment' === $kind || empty( $line['complete'] ) || ( 'post' === $kind && ! AB_MCP_Sync_Start::by_hand( 'post', (string) ( $line['identity']['post_type'] ?? '' ) ) ) ) {
+				continue;
+			}
+			foreach ( (array) ( $line['refs'] ?? array() ) as $ref ) {
+				if ( 'post' === ( $ref['space'] ?? null ) ) {
+					$named[ (string) $ref['id'] ] = true;
+				}
+			}
+		}
+		// By the file: two entries of one file (an image in two languages) are one image.
+		$shown = array();
+		foreach ( array() === $named ? array() : $staging as $line ) {
+			$file = $file_of( $line );
+			if ( null !== $file && isset( $named[ (string) $line['ref'] ] ) ) {
+				$shown[ $file ] = true;
+			}
+		}
+		$of  = array_column( array_filter( $pairs, static fn( array $pair ): bool => 'attachment' === $pair['kind'] ), 'staging_ref', 'live_ref' );
+		$out = array();
+		$has = array();
+		foreach ( array( 'staging' => &$staging, 'live' => &$live ) as $side => &$lines ) {
+			foreach ( $lines as $i => $line ) {
+				$file = $file_of( $line );
+				if ( null === $file ) {
+					continue;
+				}
+				$ref = (string) $line['ref'];
+				// One of this site goes with that of its pair, whose side comes first.
+				$pair = 'live' === $side ? (string) ( $of[ $ref ] ?? '' ) : '';
+				$goes = isset( $shown[ $file ] ) || isset( $has['staging'][ $pair ] );
+				if ( isset( $out['staging'][ $pair ] ) || ( '' !== $file && ( AB_MCP_Sync_Env::kept_entry( $file ) || ( ! $goes && AB_MCP_Sync_Env::protected_upload( $file, $there ) ) ) ) ) {
+					$out[ $side ][ $ref ] = true;
+					unset( $lines[ $i ] );
+				} else {
+					$has[ $side ][ $ref ] = true;
+				}
+			}
+			$lines = isset( $out[ $side ] ) ? array_values( $lines ) : $lines;
+		}
+		unset( $lines );
+		$alone = array();
+		foreach ( $pairs as $i => $pair ) {
+			if ( 'attachment' !== $pair['kind'] ) {
+				continue;
+			}
+			// One this site leaves out by itself has no line: its rows say why.
+			$kept = isset( $out['staging'][ (string) $pair['staging_ref'] ] ) || isset( $out['live'][ (string) $pair['live_ref'] ] )
+				|| ( ! isset( $has['live'][ (string) $pair['live_ref'] ] ) && self::left_to_its_site( (array) AB_MCP_Sync_Rows::meta( 'post', (int) $pair['live_ref'] ) ) );
+			if ( $kept ) {
+				$pairs[ $i ]['kept'] = true;
+				// Its line of the staging site would be an image without a pair: a second one here.
+				$alone[ (string) $pair['staging_ref'] ] = true;
+			}
+		}
+		if ( array() !== array_intersect_key( $alone, $has['staging'] ?? array() ) ) {
+			$staging = array_values( array_filter( $staging, static fn( array $line ): bool => 'attachment' !== ( $line['kind'] ?? null ) || ! isset( $alone[ (string) ( $line['ref'] ?? '' ) ] ) ) );
+		}
 	}
 
 	/**

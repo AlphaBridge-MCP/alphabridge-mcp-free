@@ -1012,7 +1012,9 @@ final class AB_MCP_Sync_Export {
 	 * report never reads as a unit because it is AlphaBridge's own (the
 	 * must-use loader, the folders of AlphaBridge in the uploads) is own; so
 	 * is what the takeover leaves to its site there, asked for by name
-	 * (AB_MCP_Sync_Env::cache_way(); a folder also on the way to it). A
+	 * (AB_MCP_Sync_Env::loose_upload(): what a plugin keeps of people, a
+	 * protected folder, a cache, a file that is not of the look), and every
+	 * folder of the uploads, whose files would come along unasked. A
 	 * link on the way to it below that folder is never followed: the
 	 * manifest locks the unit (link), so nothing outside is packed.
 	 *
@@ -1028,7 +1030,7 @@ final class AB_MCP_Sync_Export {
 		$path = $base . '/' . $one['ref'];
 		$top  = explode( '/', $one['ref'], 2 )[0];
 		if ( ( 'mu_plugin' === $one['kind'] && AB_MCP_Sync_Env::LOADER === $one['ref'] )
-			|| ( 'upload' === $one['kind'] && ( in_array( $top, AB_MCP_Sync_Env::OWN_UPLOADS, true ) || 0 === strpos( $top, AB_MCP_Sync_Env::OWN_UPLOADS_PREFIX ) || AB_MCP_Sync_Env::cache_way( $one['ref'], is_dir( $path ) && ! is_link( $path ) ) ) ) ) {
+			|| ( 'upload' === $one['kind'] && ( in_array( $top, AB_MCP_Sync_Env::OWN_UPLOADS, true ) || 0 === strpos( $top, AB_MCP_Sync_Env::OWN_UPLOADS_PREFIX ) || is_dir( $path ) || ! AB_MCP_Sync_Env::loose_upload( $one['ref'] ) ) ) ) {
 			return 'own';
 		}
 		require_once dirname( __DIR__ ) . '/lifecycle/class-own-files.php';

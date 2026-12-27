@@ -374,7 +374,7 @@ final class SyncPickupUnitsTest extends TestCase {
 			self::of( 'fetched' );
 			$stays = self::of( 'stayed' );
 			self::assertSame( array( 'must-use plugin “Haus-Regeln”' ), array_values( array_diff( $stays['This must-use plugin stays on the copy, because WordPress runs such a plugin at once, without turning it on first. A tool that copies a site may have put it there. If you added or changed it yourself, do the same on the live site.'] ?? array(), array( 'must-use plugin “ab-it-copy.php”' ) ) ) );
-			self::assertEqualsCanonicalizing( array( 'file “2026/11/ab-it-preisliste.pdf” in the uploads folder' ), array_values( $stays['Please make this change directly on the live site.'] ?? array() ) );
+			self::assertEqualsCanonicalizing( array( 'file “2026/11/ab-it-preisliste.pdf” in the uploads folder' ), array_values( $stays['The click does not take this along, so the live site stays as it is. If you changed it on the copy, do the same on the live site.'] ?? array() ) );
 			self::assertSame( array( '1 translation file' ), array_values( $stays['AlphaBridge Pro takes these live with the same click. Without Pro, make these changes directly on the live site.'] ?? array() ) );
 		} finally {
 			foreach ( array( 'a', 'b' ) as $site ) {

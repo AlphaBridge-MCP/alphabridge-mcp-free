@@ -1383,7 +1383,8 @@ final class AB_MCP_Transfer {
 	 * copies a site locks or hides the copy with one, or keeps it from sending
 	 * mail; theme, a setting of the theme; language, a file of a translation
 	 * the live site keeps its own of; file, a file of the uploads no
-	 * takeover writes for its type; ''
+	 * takeover writes for its type; protected, a folder of the uploads
+	 * whose files stay, as a plugin protects it; ''
 	 * for every other. Reads only.
 	 *
 	 * @param array $entry The entry, no piece the click takes.
@@ -1412,6 +1413,9 @@ final class AB_MCP_Transfer {
 		}
 		if ( 'mu_plugin' === ( $entry['subtype'] ?? null ) && 'remove' !== $action ) {
 			return 'must_use';
+		}
+		if ( 'upload_folder' === ( $entry['subtype'] ?? null ) ) {
+			return 'protected';
 		}
 		if ( 'upload' === ( $entry['subtype'] ?? null ) && in_array( 'files:code_in_uploads', array_column( (array) ( $entry['locks'] ?? array() ), 'key' ), true ) ) {
 			return 'file';
