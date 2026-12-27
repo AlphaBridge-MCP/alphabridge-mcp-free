@@ -1192,8 +1192,10 @@ Grenzen:
 - Ohne Pro zählt «With Pro, …» gelöschte Seiten und Beiträge nach denselben Regeln wie der Klick
   (`AB_MCP_Transfer::with_pro()`); darum trägt ihr Eintrag im Bericht auch gesperrt die Zeit des Löschens (`trashed`). Nicht
   mitgezählt sind gelöschte Menüpunkte, Kategorien, Schlagwörter und Widgets, die der Klick mit Pro ebenfalls nimmt. Kam
-  das Inventar der Kopie in mehreren Paketen, sagt der Bericht zu einer Seite ohne Paar `not_compared`: Vor dem ersten
-  Holen Gelöschtes nennt dann ohne Pro weder die Zahl noch die Liste, und mit Pro geht es doch.
+  das Inventar der Kopie in mehreren Paketen (ab 1'000 Objekten), sagt der Bericht zu einer Seite ohne Paar
+  `not_compared`; die Liste und die Zahl folgen auch dann dem Beleg des Anfangsstands (`removed`).
+- Wer eine Seite auf der Kopie aus dem Papierkorb holt, während die Rückfrage offen ist, und dann «Yes» klickt, dessen
+  Seite geht auf Live in den Papierkorb: Die Rückfrage hat sie genannt. «Undo» bringt sie zurück.
 - Eine neue Seite der Kopie mit der Adresse der gelöschten geht erst im Lauf danach live, denn der Papierkorb kommt nach
   allem, was der Lauf schreibt (Phase 6).
 - Zählt ein Plugin auf Live in einem verglichenen Feld mit, gilt die Seite als geändert und bleibt.

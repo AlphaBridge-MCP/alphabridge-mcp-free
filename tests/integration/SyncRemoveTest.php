@@ -2255,6 +2255,35 @@ final class SyncRemoveTest extends TestCase {
 		self::assertStringContainsString( 'With Pro, 5 of them go live with this button.', $text, 'With the two settings WordPress set back on the copy as its home page went.' );
 	}
 
+	/**
+	 * Prüft: a copy with more objects than one package of its inventory
+	 * holds, so that the report calls a page without a pair not compared. A
+	 * page deleted there before the first fetching stands in the list without
+	 * Pro, with the way to it, and with Pro the click takes it.
+	 * Sonst: red at 9ff0b119, the list says nothing of it, and the person
+	 * takes both sites for the same.
+	 */
+	public function testOnALargeSiteWhatWasDeletedBeforeTheFirstFetchingIsNamedWithoutProAndGoesWithIt(): void {
+		global $wpdb;
+		require_once AB_MCP_DIR . 'includes/sync/class-sync-order.php';
+		$rows = array();
+		for ( $i = 0; $i < \AB_MCP_Sync_Order::OBJECTS; $i++ ) {
+			$rows[] = "( 'seite-$i', 'Seite $i', 'Wie am Anfang.', 'page', 'publish', '', '', '', '', '2026-01-01 10:00:00', '2026-01-01 10:00:00', '2026-01-01 10:00:00', '2026-01-01 10:00:00' )";
+		}
+		// phpcs:ignore WordPress.DB.PreparedSQL -- numbers alone.
+		self::assertSame( \AB_MCP_Sync_Order::OBJECTS, $wpdb->query( "INSERT INTO {$wpdb->posts} ( post_name, post_title, post_content, post_type, post_status, post_excerpt, to_ping, pinged, post_content_filtered, post_date, post_date_gmt, post_modified, post_modified_gmt ) VALUES " . implode( ', ', $rows ) ) );
+		$gone = self::on_a( 'page', 'altes-angebot', array( 'post_title' => 'Altes Angebot' ) );
+		self::deleted_before_the_entrance( array( 'altes-angebot' => $gone ), array( 'altes-angebot' => $gone ) );
+		$found = \AB_MCP_Staging_Gate::as_person( static fn() => \AB_MCP_Sync_Report::find( (string) get_option( \AB_MCP_Sync_Pickup::OPTION )['report_id'], (string) AB_MCP_Sync_Anchor::active()['source_id'] ) );
+		self::assertGreaterThan( 1, $found['index']['staging']['packages'] ?? 0 );
+		$names = array_filter( self::put_now()['names'], static fn( array $one ): bool => 'post' === $one['kind'] );
+		self::assertSame( array( array( (string) $gone, 'pro' ) ), array_map( static fn( array $one ): array => array( (string) $one['live'], $one['why'] ), array_values( $names ) ) );
+		self::assertStringContainsString( '<a href="' . esc_url( get_edit_post_link( $gone, 'raw' ) ) . '">page “Altes Angebot”</a>', \AB_MCP_Transfer_View::stays_html( $names, array() ) );
+		self::with_pro_now();
+		self::assertSame( 'confirm', self::copy_of( 'asked' )['phase'] ?? null );
+		self::assertSame( array( 'post|' . $gone ), self::trash_keys() );
+	}
+
 	/** The question of the card: its text, and by each name in a list of it the address the name leads to. */
 	private static function question(): array {
 		$html = \AB_MCP_Transfer_View::put_html( AB_MCP_Transfer::view() );

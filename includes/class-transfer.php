@@ -1220,11 +1220,12 @@ final class AB_MCP_Transfer {
 					continue;
 				}
 				// Removed on the copy, as the report proves it (AB_MCP_Sync_Start::removed()); before the first fetching
-				// no pair says it, so the entry calls it only on this site. A content it does not prove says nothing.
+				// no pair says it, so the entry calls it only on this site, or not compared where the inventory of the copy
+				// came in several packages. A content it does not prove says nothing.
 				$result  = is_array( $entry ) ? $entry['result'] ?? null : null;
-				$removed = in_array( $result, array( 'only_live', ...self::REMOVED ), true ) && isset( $gone[ (string) $entry['kind'] . '|' . (string) ( $entry['live']['ref'] ?? '' ) ] );
+				$removed = in_array( $result, array( 'only_live', 'not_compared', ...self::REMOVED ), true ) && isset( $gone[ (string) $entry['kind'] . '|' . (string) ( $entry['live']['ref'] ?? '' ) ] );
 				$silent  = ! $removed && in_array( $result, self::REMOVED, true ) && AB_MCP_Sync_Start::content( (string) $entry['kind'], (string) ( $entry['subtype'] ?? '' ) );
-				$entry   = $removed && 'only_live' === $result ? array( 'result' => 'deleted_on_staging', 'action' => 'locked' ) + $entry : $entry;
+				$entry   = $removed && ! in_array( $result, self::REMOVED, true ) ? array( 'result' => 'deleted_on_staging', 'action' => 'locked' ) + $entry : $entry;
 				$own     = is_array( $entry ) && AB_MCP_Sync_Push::own_piece( $entry );
 				$action = $own ? (string) ( $entry['action'] ?? '' ) : '';
 				$action = $own && 'choose' === ( $entry['single']['action'] ?? null ) ? 'choose' : $action;

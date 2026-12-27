@@ -2035,7 +2035,7 @@ final class AB_MCP_Transfer_View {
 					$text = '<p><strong>' . esc_html( self::words_list( self::words_of( $all, $n ), $n ) ) . '</strong></p>' . $text . self::stays_parts( (array) ( $all[0]['parts'] ?? array() ) );
 				} elseif ( 'theme' !== $why ) {
 					// What the person opens or removes themselves: each with the way to this very one.
-					$words = 'out' === $why ? array_slice( $all, 0, $room - count( $rows ) ) : self::stays_items( $all, $room - count( $rows ), in_array( $why, array( 'draft', 'removed', 'locked', 'password' ), true ) );
+					$words = 'out' === $why ? array_slice( $all, 0, $room - count( $rows ) ) : self::stays_items( $all, $room - count( $rows ), in_array( $why, array( 'draft', 'removed', 'locked', 'password', 'pro' ), true ) );
 					/* translators: %d: how many. */
 					$text .= '<ul>' . ( array() === $words ? '<li>' . esc_html( sprintf( _n( '%d other item', '%d other items', $n, 'alphabridge-mcp' ), $n ) ) . '</li>' : self::stays_rows( $words, array(), $n ) ) . '</ul>';
 				}
