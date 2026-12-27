@@ -911,7 +911,8 @@ final class AB_MCP_Put_Live {
 	 * way back, not the proof of its files, says what of it is here) and takes
 	 * it back as the youngest of the click; only for the very interruption the
 	 * card showed ($ended, kept as back for the steps after it), never one of
-	 * a card from before it.
+	 * a card from before it, nor once the click went past that interruption: a
+	 * form left in another tab takes nothing back that went live since.
 	 *
 	 * @param string $print The print of the click.
 	 * @param string $ended As undo().
@@ -935,7 +936,8 @@ final class AB_MCP_Put_Live {
 			return '';
 		}
 		$broke = self::broke( $e );
-		if ( null !== $broke && ! hash_equals( $broke['print'], '' === $ended ? (string) $e['back'] : $ended ) ) {
+		if ( null !== $broke ? ! hash_equals( $broke['print'], '' === $ended ? (string) $e['back'] : $ended ) : '' !== $ended && ! hash_equals( (string) $e['back'], $ended ) ) {
+			// Also where the click went past the interruption of the form since.
 			return self::stale();
 		}
 		if ( 'undone' !== $e['phase'] || ( null !== $broke && $broke['print'] !== $e['back'] ) ) {

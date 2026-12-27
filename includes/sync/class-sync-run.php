@@ -1726,6 +1726,13 @@ final class AB_MCP_Sync_Run {
 				$set['parts']                       = $step['parts'];
 				$set['parts']['object']['live_ref'] = (string) $made;
 			}
+			$own = '' === $click || null !== $step['pair_id'] ? null : AB_MCP_Sync_Engine::pair_of( $run_id, $set + $step );
+			if ( is_wp_error( $own ) ) {
+				return $own;
+			}
+			if ( null !== $own ) {
+				$set['pair_id'] = (int) $own;
+			}
 			$done = self::update_step( $run_id, (int) $step['seq'], $set, 'begun' );
 			if ( is_wp_error( $done ) ) {
 				return $done;

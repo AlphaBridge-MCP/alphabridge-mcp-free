@@ -4765,11 +4765,12 @@ final class AB_MCP_Sync_Engine {
 
 	/**
 	 * The new object of a step whose request ended before it noted its number:
-	 * the one of its type made after the step wrote its journal (newest()),
-	 * a post also by this person, whose first part reads as the step was to
-	 * write it. 0 where none was made, or the journal does not say where to
-	 * look; -1 where there is one of its type since, but none, or more than
-	 * one, reads so: whether it is that of the step is not known. Reads only.
+	 * the one of its type made after the step wrote its journal (newest())
+	 * whose first part reads as the step was to write it, whoever it belongs to:
+	 * a page keeps the person who wrote it on the copy, and that first part
+	 * holds its author. 0 where none was made, or the journal does not say
+	 * where to look; -1 where there is one of its type since, but none, or more
+	 * than one, reads so: whether it is that of the step is not known. Reads only.
 	 *
 	 * @param array $step The step.
 	 * @return int
@@ -4785,7 +4786,7 @@ final class AB_MCP_Sync_Engine {
 		}
 		$type = (string) $w::subtype_of( $object );
 		if ( ! in_array( $object['kind'] ?? null, array( 'term', 'menu' ), true ) ) {
-			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE ID > %d AND post_type = %s AND post_author = %d AND post_status NOT IN ( 'auto-draft', 'trash' ) ORDER BY ID LIMIT 50", (int) $object['after']['posts'], $type, (int) get_current_user_id() ) );
+			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE ID > %d AND post_type = %s AND post_status NOT IN ( 'auto-draft', 'trash' ) ORDER BY ID LIMIT 50", (int) $object['after']['posts'], $type ) );
 		} else {
 			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT term_id FROM {$wpdb->term_taxonomy} WHERE term_id > %d AND taxonomy = %s ORDER BY term_id LIMIT 50", (int) $object['after']['terms'], $type ) );
 		}
@@ -4797,6 +4798,30 @@ final class AB_MCP_Sync_Engine {
 			}
 		}
 		return 1 === count( $made ) ? $made[0] : ( array() === (array) $ids ? 0 : -1 );
+	}
+
+	/**
+	 * The pair a step made of its new object right before its request ended, so
+	 * that its number is not in the step: the one of both numbers, that of the
+	 * object here and that on the copy, made by this very run. With it the way
+	 * back of the step takes the pair out as well, or the next click would take
+	 * the object for one deleted here. Reads only.
+	 *
+	 * @param int   $run_id The run.
+	 * @param array $step   The step, with the number of its object where it is known.
+	 * @return int|null|WP_Error Null where there is none.
+	 */
+	public static function pair_of( $run_id, array $step ) {
+		$object = (array) ( $step['parts']['object'] ?? array() );
+		if ( 'create' !== ( $object['op'] ?? null ) || ! isset( $object['kind'], $object['live_ref'], $object['staging_ref'] ) ) {
+			return null;
+		}
+		$run  = AB_MCP_Sync_Run::get( (int) $run_id );
+		$pair = is_array( $run ) ? AB_MCP_Sync_Pairs::find_live( (string) $run['source_id'], (string) $object['kind'], (string) $object['live_ref'] ) : $run;
+		if ( ! is_array( $pair ) ) {
+			return $pair;
+		}
+		return 'push' === $pair['base_origin'] && (int) $pair['last_run'] === (int) $run_id && (string) $pair['staging_ref'] === (string) $object['staging_ref'] ? (int) $pair['id'] : null;
 	}
 
 	/**
