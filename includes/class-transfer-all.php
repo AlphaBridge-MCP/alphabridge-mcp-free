@@ -2482,8 +2482,8 @@ final class AB_MCP_Transfer_All {
 		}
 		$writer = AB_MCP_Sync_Engine::writer_of( array( 'object' => (array) ( $step['parts']['object'] ?? array() ) ) );
 		if ( null === $source ) {
-			$partner = AB_MCP_Sync_Anchor::partner();
-			$source  = is_wp_error( $partner ) ? array() : AB_MCP_Sync_Inventory::source( array( home_url(), (string) $partner ), AB_MCP_Sync_Inventory::BUDGET );
+			$both   = AB_MCP_Sync_Anchor::addresses();
+			$source = is_wp_error( $both ) ? array() : AB_MCP_Sync_Inventory::source( $both, AB_MCP_Sync_Inventory::BUDGET );
 		}
 		// The ref as its writer takes it, a name as well (live_of(); A after Codex on 107682e2).
 		$hash = null === $writer || ! is_array( $source ) || array() === $source ? null : $writer::live_hash( AB_MCP_Sync_Engine::live_of( $writer, $item['live_ref'] ), AB_MCP_Sync_Acf::source( $source, $step['parts']['object'] ) );

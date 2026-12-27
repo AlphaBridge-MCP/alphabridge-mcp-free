@@ -4738,7 +4738,7 @@ class AB_MCP_Sync_Post_Writer {
 	 *
 	 * @param string $key    Lock key (post:…).
 	 * @param string $detail What was found, a whole sentence in the language of the site.
-	 * @param array  $facts  What the sentence for a person names, each a text: slug, the address not free here; field and space (field_facts()).
+	 * @param array  $facts  What the sentence for a person names, each a text: slug, the address not free here; field and space (field_facts()); file, the path where another file lies here.
 	 * @return WP_Error
 	 */
 	public static function locked( $key, $detail, array $facts = array() ) {

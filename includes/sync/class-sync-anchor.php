@@ -112,6 +112,9 @@ final class AB_MCP_Sync_Anchor {
 	/** The format of the pair print. */
 	const PRINT_FORMAT = 'ab-pair-print/1';
 
+	/** Format of the print of a site connected to no staging copy (alone_print()), the mark that it has no connection. */
+	const ALONE_FORMAT = 'ab-alone-print/1';
+
 	/** How a key came to this site. */
 	const VIA = array( 'route', 'code', 'copy' );
 
@@ -746,6 +749,59 @@ final class AB_MCP_Sync_Anchor {
 			JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
 		);
 		return is_string( $json ) ? hash( 'sha256', $json ) : null;
+	}
+
+	/**
+	 * The print of this live site while it is connected to no staging copy (no
+	 * pair_print(): no address of a copy is stored, or its key is not
+	 * confirmed): SHA-256 over this site's address, the confirmed role
+	 * production (who, when, where), the mark that there is no connection
+	 * (ALONE_FORMAT) and the address of a copy that is stored without its key;
+	 * with $run also over the source and the key that run itself carries. In
+	 * the way back a person takes on the page it stands where pair_print()
+	 * stands with a connection (AB_MCP_Sync_Revert::plan(), AB_MCP_Put_Live::
+	 * undo()), so nothing begins that the page showed before the connection
+	 * changed. Null with a connection, on a network, and where the role is not
+	 * confirmed at this address, as for the database of this site under another
+	 * one (AB_MCP_Staging::record()).
+	 *
+	 * @param array|null $run A run (source_id, key_id); null for the site alone.
+	 * @return string|null
+	 */
+	public static function alone_print( $run = null ) {
+		$record = AB_MCP_Staging::record();
+		$role   = $record['role'];
+		$site   = AB_MCP_Sync_Key::site_form( home_url() );
+		if ( null === $role || AB_MCP_Staging::ROLE_PRODUCTION !== $role['value'] || '' === $site || is_multisite() || null !== self::pair_print() ) {
+			return null;
+		}
+		$json = wp_json_encode(
+			array(
+				'format' => self::ALONE_FORMAT,
+				'site'   => $site,
+				'role'   => array( $role['value'], $role['user_id'], $role['source'], $role['at'] ),
+				'pair'   => $record['pair']['partner_url'] ?? null,
+				'run'    => is_array( $run ) ? array( (string) $run['source_id'], (string) $run['key_id'] ) : null,
+			),
+			JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
+		);
+		return is_string( $json ) ? hash( 'sha256', $json ) : null;
+	}
+
+	/**
+	 * The addresses the content of this site is read with
+	 * (AB_MCP_Sync_Inventory::source()): its own and that of its copy; its own
+	 * alone while no copy is stored (alone_print()): what still names a copy
+	 * then reads as changed.
+	 *
+	 * @return string[]|WP_Error As partner() where this site is no confirmed live site.
+	 */
+	public static function addresses() {
+		$partner = self::partner();
+		if ( is_wp_error( $partner ) && null === self::alone_print() ) {
+			return $partner;
+		}
+		return array_merge( array( home_url() ), is_wp_error( $partner ) ? array() : array( (string) $partner ) );
 	}
 
 	/* ------------------------------------------------------------ private */

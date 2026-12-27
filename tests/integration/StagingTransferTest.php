@@ -825,7 +825,7 @@ final class StagingTransferTest extends TestCase {
 		self::assertSame( $run_id, (int) $view['runs'][0]['run_id'], 'The runs.' );
 		self::assertNull( $view['report'] );
 		self::assertNull( $view['pairs'] );
-		self::assertStringContainsString( 'The connection to the copy is not confirmed at the moment, so you see only what went live before.', AB_MCP_Transfer_View::html( $view ) );
+		self::assertStringContainsString( 'The connection to the copy is not confirmed at the moment, so you see only what went live before.</p>', AB_MCP_Transfer_View::html( $view ) );
 		self::assertStringContainsString( 'value="ab_mcp_transfer_checked"', AB_MCP_Transfer_View::html( $view ) );
 		$status = AB_MCP_Staging::report( false )['transfer'];
 		self::assertSame( $run_id, $status['run']['run_id'], 'wp_staging_status names it too.' );
@@ -1168,12 +1168,45 @@ final class StagingTransferTest extends TestCase {
 		self::assertFalse( $view['runs'][0]['go_on'], 'Without the key: not offered.' );
 		$html = AB_MCP_Transfer_View::html( $view );
 		self::assertStringNotContainsString( 'value="ab_mcp_transfer_go_on"', $html );
-		self::assertStringContainsString( 'The connection to the copy is not confirmed at the moment, so you see only what went live before. To undo something, confirm the connection first.', $html );
+		self::assertStringContainsString( 'The connection to the copy is not confirmed at the moment, so you see only what went live before.</p>', $html );
 		$status = AB_MCP_Staging::report( false )['transfer'];
 		self::assertSame( (int) $left['run_id'], $status['run']['run_id'] );
 		self::assertStringContainsString( 'waits', $status['run']['next'] );
 		self::assertDoesNotMatchRegularExpression( '/wp_site_(push|revert|pairs)/', $status['run']['next'], 'No way that needs the key.' );
 		self::assertDoesNotMatchRegularExpression( '/wp_site_(push|revert|pairs)/', $status['next'] );
+	}
+
+	/**
+	 * Prüft: without the confirmed key the person takes a pair back on the
+	 * page, bound to that state: a form shown before the key went begins
+	 * nothing, a tool plans nothing and goes on with nothing.
+	 * Sonst: the backups lie here and nobody can use them, or a plan made with
+	 * a connection runs without one.
+	 */
+	public function testThePersonTakesAPairBackWithoutTheKeyAndAToolDoesNot(): void {
+		self::pair();
+		$p = self::same_pages( array( 'contact' => 'Write to us.' ) );
+		self::change_on_b( $p['contact'][1], 'contact', 'Write to us on staging.' );
+		$push = self::begun( array( 'contact' ) )['run_id'];
+		self::finish( $push );
+		$seq  = self::seq_of( $push, $p['contact'][0] );
+		$with = self::back_entry( AB_MCP_Transfer::view( array( 'run' => $push ) ), $seq );
+		self::assertTrue( AB_MCP_Sync_Anchor::forget() );
+		$live    = get_post( $p['contact'][0] )->post_content;
+		$refused = AB_MCP_Transfer::take_back( $push, $seq, $with['plan_state'], true );
+		self::assertSame( 'ab_mcp_sync_revert_changed', is_wp_error( $refused ) ? $refused->get_error_code() : $refused, 'The form of before.' );
+		$tool = \AB_MCP_Sync_Revert::plan( array( 'action' => 'plan', 'run_id' => $push ) );
+		self::assertSame( 'ab_mcp_sync_pairs_no_anchor', is_wp_error( $tool ) ? $tool->get_error_code() : 'planned' );
+		$without = self::back_entry( AB_MCP_Transfer::view( array( 'run' => $push ) ), $seq );
+		$begun   = AB_MCP_Transfer::begin_run_back( $push, $without['plan_state'], true, array( $seq ) );
+		self::assertIsInt( $begun, is_wp_error( $begun ) ? $begun->get_error_message() : '' );
+		$tool = \AB_MCP_Sync_Revert::call( array( 'action' => 'next', 'run_id' => $begun ) );
+		self::assertSame( 'ab_mcp_sync_pairs_no_anchor', is_wp_error( $tool ) ? $tool->get_error_code() : 'went on' );
+		self::assertSame( $live, get_post( $p['contact'][0] )->post_content, 'Nothing is written yet.' );
+		self::assertTrue( array_column( AB_MCP_Transfer::view()['runs'], 'go_on', 'run_id' )[ $begun ], 'The person goes on.' );
+		self::assertIsString( AB_MCP_Transfer::go_on( $begun ) );
+		self::assertSame( 'closed_reverted', \AB_MCP_Sync_Run::get( $begun )['state'] );
+		self::assertStringNotContainsString( 'on staging', get_post( $p['contact'][0] )->post_content );
 	}
 
 	public function testOlderRunsTurnThePageOfThePageStaging(): void {

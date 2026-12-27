@@ -489,7 +489,7 @@ final class AB_MCP_Transfer_Held {
 		$piece = self::piece( $run );
 		$lines = null === $piece || array() === (array) ( $why['facts'] ?? array() ) ? null : AB_MCP_Staging_Gate::as_person( static fn() => AB_MCP_Sync_Engine::lines( $run ) );
 		$title = is_array( $lines ) ? ( $lines['lines'][ $piece['kind'] . "\0" . $piece['staging_ref'] ]['content']['row']['post_title'] ?? null ) : null;
-		return self::text( $why, null === $title ? '' : (string) AB_MCP_Sync_Post_Writer::bytes( $title ), 'create' === ( $piece['op'] ?? null ) );
+		return self::text( $why, null === $title ? '' : (string) AB_MCP_Sync_Post_Writer::bytes( $title ), 'create' === ( $piece['op'] ?? null ), (string) ( $piece['kind'] ?? '' ) );
 	}
 
 	/**
@@ -521,15 +521,17 @@ final class AB_MCP_Transfer_Held {
 	 * it is the home page or the posts page here (HOME); a navigation that
 	 * would show in place of another (NAVIGATION); a setting names a page that
 	 * is not published here (UNPUBLISHED); an image whose files lie where code
-	 * decides (ELSEWHERE);
+	 * decides (ELSEWHERE); a file another lock of attachment: holds, whether
+	 * another file lies at its place here (its fact file) or not;
 	 * a page of a page builder, by what keeps it back; else, also where nothing says which, the general one.
 	 *
 	 * @param array  $why  why(); none for a piece an image of which stays.
 	 * @param string $name Its name; '' where it is not known.
 	 * @param bool   $new  Whether nothing of it is on this site.
+	 * @param string $kind Its kind (attachment); a page that waits for a file has the lock of that file.
 	 * @return string
 	 */
-	public static function text( array $why = array(), $name = '', $new = false ) {
+	public static function text( array $why = array(), $name = '', $new = false, $kind = '' ) {
 		if ( self::draft_here( $why ) > 0 ) {
 			return __( 'This did not go live completely: on the live site it is a draft your visitors do not see. Open the draft, compare it with the copy and publish it.', 'alphabridge-mcp' );
 		}
@@ -546,6 +548,11 @@ final class AB_MCP_Transfer_Held {
 		}
 		if ( self::ELSEWHERE === ( $why['lock'] ?? null ) && isset( $why['facts']['cause'] ) ) {
 			return __( 'This file does not go live with the click, because a plugin on one of the two sites decides where uploads are kept. Upload it on the live site yourself, the same way as on the copy, and change the page it belongs to there as well.', 'alphabridge-mcp' );
+		}
+		if ( 'attachment' === $kind && 0 === strpos( (string) ( $why['lock'] ?? '' ), 'attachment:' ) ) {
+			return 'attachment:replace_file' === $why['lock'] && isset( $why['facts']['file'] )
+				? __( 'This file does not go live with the click, because the live site already has another file with the same name. Upload it on the copy again under another file name, use that one instead of this one and delete this one there, then click Put this state live again.', 'alphabridge-mcp' )
+				: __( 'This file does not go live with the click. Please upload it on the live site yourself and use it there where you need it.', 'alphabridge-mcp' );
 		}
 		$lock  = '' === (string) $name ? '' : (string) ( $why['lock'] ?? '' );
 		$facts = (array) ( $why['facts'] ?? array() );

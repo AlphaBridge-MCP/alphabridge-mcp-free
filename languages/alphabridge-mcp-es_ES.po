@@ -6091,6 +6091,12 @@ msgstr "Aquí todavía no hay nada: este sitio no está conectado a ninguna copi
 msgid "The connection to the copy is not confirmed at the moment, so you see only what went live before. To undo something, confirm the connection first."
 msgstr "La conexión con la copia no está confirmada por ahora, así que solo ves lo que se publicó antes. Para deshacer algo, confirma primero la conexión."
 
+msgid "The connection to the copy is not confirmed at the moment, so you see only what went live before."
+msgstr "La conexión con la copia no está confirmada por ahora, así que solo ves lo que se publicó antes."
+
+msgid "This site is not connected to a staging copy at the moment, so you see only what went live before."
+msgstr "Este sitio no está conectado ahora mismo a ninguna copia de staging, así que solo ves lo que se publicó antes."
+
 msgid "Technical details"
 msgstr "Detalles técnicos"
 
@@ -10238,6 +10244,9 @@ msgstr "La operación n.º %d se interrumpió"
 msgid "This stopped in the middle, so something may be only half done. 1. Open the pages and images named in the table on the live site and look at them. If one is not right, correct it there. 2. Click Close as checked. That changes nothing on your site. After it you can put changes live again."
 msgstr "Se detuvo a medias, así que quizá algo quedó hecho solo en parte. 1. Abre en el sitio de producción las páginas e imágenes que nombra la tabla y míralas. Si algo no está bien, corrígelo allí. 2. Haz clic en «Cerrar como revisada». Eso no cambia nada en tu sitio. Después podrás volver a publicar cambios."
 
+msgid "This stopped in the middle, so something may be only half done. Undo takes back what went live; new images can stay. To put the rest live, connect the copy again first."
+msgstr "Se detuvo a medias, así que quizá algo quedó hecho solo en parte. «Deshacer» retira lo que se publicó; las imágenes nuevas pueden quedarse. Para publicar el resto, vuelve a conectar primero la copia."
+
 #, php-format
 msgid "Its instruction (WIEDERHERSTELLEN.txt in the folder marks of the protected store) does not read, so no command of it is named here. Check over SFTP where its versions are before moving anything: its target is %1$s, and the place of its other version in the protected store is %2$s (the backup of the old version, or the stage of a unit made new). The way back of run %3$d through AlphaBridge, where it goes, is the one the page AlphaBridge → Staging names with the run."
 msgstr "Sus instrucciones (WIEDERHERSTELLEN.txt en la carpeta marks del almacén protegido) no se pueden leer, así que aquí no se indica ninguno de sus comandos. Antes de mover nada, comprueba por SFTP dónde están sus versiones: su destino es %1$s, y el lugar de su otra versión en el almacén protegido es %2$s (la copia de seguridad de la versión antigua, o la preparación de una unidad creada de nuevo). La vuelta atrás de la ejecución %3$d a través de AlphaBridge, donde sea posible, es la que indica la página AlphaBridge → Staging con la ejecución."
@@ -13123,6 +13132,10 @@ msgid "Undo did not bring this back: %s. It is in the trash of the live site now
 msgstr "Deshacer no ha recuperado esto: %s. Ahora está en la papelera del sitio de producción. Si lo quieres de nuevo allí, restáuralo desde la papelera."
 
 #, php-format
+msgid "Undo left this on the live site, because AlphaBridge could not be sure that it came from the click: %s. Visitors do not see it, so you can leave it as it is."
+msgstr "Deshacer ha dejado esto en el sitio de producción, porque AlphaBridge no podía estar seguro de que viniera del clic: %s. Los visitantes no lo ven, así que puedes dejarlo como está."
+
+#, php-format
 msgid "Undo did not bring this back whole: %1$s. It is still on the live site, but its address is now %2$s. If you want the old address, change it there yourself."
 msgstr "Deshacer no ha recuperado esto por completo: %1$s. Sigue en el sitio de producción, pero su dirección es ahora %2$s. Si quieres la dirección anterior, cámbiala allí tú mismo."
 
@@ -13296,6 +13309,11 @@ msgstr "menú «%s»"
 msgctxt "a change on the copy"
 msgid "menu item “%s”"
 msgstr "elemento de menú «%s»"
+
+#, php-format
+msgctxt "a change on the copy"
+msgid "menu item from the menu “%s”"
+msgstr "elemento del menú «%s»"
 
 #, php-format
 msgctxt "a change on the copy"
@@ -13840,3 +13858,9 @@ msgstr[1] "%d archivos de traducción"
 
 msgid "This file does not go live with the click, because a plugin on one of the two sites decides where uploads are kept. Upload it on the live site yourself, the same way as on the copy, and change the page it belongs to there as well."
 msgstr "Este archivo no se publica con el clic, porque un plugin de uno de los dos sitios determina dónde se guardan los archivos subidos. Súbelo directamente al sitio de producción, de la misma manera que en la copia, y cambia allí también la página a la que pertenece."
+
+msgid "This file does not go live with the click, because the live site already has another file with the same name. Upload it on the copy again under another file name, use that one instead of this one and delete this one there, then click Put this state live again."
+msgstr "Este archivo no se publica con el clic, porque en el sitio de producción ya hay otro archivo con el mismo nombre. Súbelo de nuevo a la copia con otro nombre de archivo, usa ese en lugar de este y borra este allí; después haz clic de nuevo en «Publicar este estado»."
+
+msgid "This file does not go live with the click. Please upload it on the live site yourself and use it there where you need it."
+msgstr "Este archivo no se publica con el clic. Súbelo tú directamente al sitio de producción y úsalo allí donde lo necesites."

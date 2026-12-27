@@ -562,7 +562,7 @@ final class AB_MCP_Transfer {
 			$out['rests']   = is_wp_error( $shown ) ? array() : $shown['rests'];
 			$out['unclear'] = is_wp_error( $shown ) ? array() : $shown['unclear'];
 		}
-		if ( ! self::keyed() ) {
+		if ( ! self::keyed() && ! self::goes_alone( $run ) ) {
 			// The ways of the tools need the key (Codex round 2 of branch 12,
 			// B): only what goes without it.
 			$out['next'] = self::way_without_key( $run, $interrupted );
@@ -579,6 +579,18 @@ final class AB_MCP_Transfer {
 	 */
 	public static function keyed() {
 		return ! is_wp_error( AB_MCP_Sync_Proposal::source_id() );
+	}
+
+	/**
+	 * Whether a run goes on without a connection: an open way back the person
+	 * began on the page, while this confirmed live site has none
+	 * (AB_MCP_Sync_Anchor::alone_print()).
+	 *
+	 * @param array $run The run.
+	 * @return bool
+	 */
+	private static function goes_alone( array $run ) {
+		return 'revert' === $run['type'] && 'open' === $run['state'] && AB_MCP_Sync_AI_Run::of_person( $run ) && null !== AB_MCP_Sync_Anchor::alone_print();
 	}
 
 	/**
@@ -684,7 +696,9 @@ final class AB_MCP_Transfer {
 	 * With the confirmed key and the tables, entrance: what the entrance of
 	 * the person reads with the switch of the person open (entrance());
 	 * with the tables, chain: the chain of «Take over all» the page shows
-	 * (AB_MCP_Transfer_All::shown()).
+	 * (AB_MCP_Transfer_All::shown()); alone, the print of this live site
+	 * without a connection (AB_MCP_Put_Live::alone()), '' otherwise: with it
+	 * the clicks stay for their «Undo».
 	 *
 	 * @param array $args run (the run whose steps to show), pairs_after (the page of the pairs), pieces_after (the page of the pieces of the entrance).
 	 * @return array
@@ -703,6 +717,7 @@ final class AB_MCP_Transfer {
 			'pinned'      => array(),
 			'pinned_more' => 0,
 			'anchored'    => false,
+			'alone'       => '',
 			'open'        => null,
 			'interrupted' => null,
 			'run'         => null,
@@ -724,6 +739,7 @@ final class AB_MCP_Transfer {
 		}
 		$anchored         = 'production' === $status['side'] && null !== $status['anchor']['active'];
 		$view['anchored'] = $anchored;
+		$view['alone']    = $anchored ? '' : AB_MCP_Put_Live::alone();
 		$due              = array();
 
 		$report = $anchored ? AB_MCP_Sync_Report::latest( (string) AB_MCP_Sync_Anchor::active()['source_id'] ) : null;
@@ -836,12 +852,13 @@ final class AB_MCP_Transfer {
 		// any person, else the newest of the person; read at its runs. The
 		// click of «Put this state live» for the card (P, E).
 		$entrance = self::entrance( $source, $args );
+		$undoes   = $anchored || '' !== $view['alone'];
 		return $view + array(
 			'entrance' => $entrance,
 			'chain'    => AB_MCP_Transfer_All::shown(),
-			'put'      => $anchored ? AB_MCP_Put_Live::shown( $entrance ) : null,
-			'uses'     => $anchored ? AB_MCP_Put_Live::uses() : array(),
-			'not_back' => $anchored ? AB_MCP_Put_Live::not_back() : array(),
+			'put'      => $undoes ? AB_MCP_Put_Live::shown( $entrance ) : null,
+			'uses'     => $undoes ? AB_MCP_Put_Live::uses() : array(),
+			'not_back' => $undoes ? AB_MCP_Put_Live::not_back() : array(),
 		);
 	}
 
@@ -3188,7 +3205,7 @@ final class AB_MCP_Transfer {
 	 * @return bool
 	 */
 	private static function goes_on( array $run, $checked ) {
-		if ( null !== $checked || 'open' !== $run['state'] || ! self::keyed() ) {
+		if ( null !== $checked || 'open' !== $run['state'] || ( ! self::keyed() && ! self::goes_alone( $run ) ) ) {
 			return false;
 		}
 		if ( self::piece( $run ) ) {

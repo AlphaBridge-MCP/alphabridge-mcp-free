@@ -948,7 +948,8 @@ final class AB_MCP_Sync_Attachment_Writer {
 	 * replaces (else refused, nothing written over: a run confirmed by a
 	 * version that did not replace, without its booking). Any other file
 	 * there (another plain file outside the list, a link, a folder) locks
-	 * (attachment:replace_file).
+	 * (attachment:replace_file); only of a plain file its path is a fact of the
+	 * lock, for the sentence that says so (AB_MCP_Transfer_Held::text()).
 	 *
 	 * @param string   $root     The resolved uploads.
 	 * @param array    $file     The file of the target list: path, sha256, size.
@@ -958,7 +959,8 @@ final class AB_MCP_Sync_Attachment_Writer {
 	 */
 	private static function state_here( $root, array $file, array $own, array $replaces ) {
 		$state = AB_MCP_Sync_Media::target_state( $root, $file['path'] );
-		if ( 'file' === $state ) {
+		$plain = 'file' === $state;
+		if ( $plain ) {
 			$sha = @hash_file( 'sha256', $root . '/' . $file['path'] ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a failed read is answered.
 			if ( ! is_string( $sha ) ) {
 				// Not read: whether it is another file is not known.
@@ -980,7 +982,7 @@ final class AB_MCP_Sync_Attachment_Writer {
 		}
 		if ( 'other' === $state ) {
 			/* translators: %s: the path of a file under the uploads. */
-			return AB_MCP_Sync_Post_Writer::locked( 'attachment:replace_file', sprintf( __( 'This site has another file at %s (or a link, or a folder), which is never written over.', 'alphabridge-mcp' ), $file['path'] ) );
+			return AB_MCP_Sync_Post_Writer::locked( 'attachment:replace_file', sprintf( __( 'This site has another file at %s (or a link, or a folder), which is never written over.', 'alphabridge-mcp' ), $file['path'] ), $plain ? array( 'file' => (string) $file['path'] ) : array() );
 		}
 		return $state;
 	}
@@ -1334,7 +1336,8 @@ final class AB_MCP_Sync_Attachment_Writer {
 		}
 		// Ahead of the folder and the file: whatever this request makes
 		// from here on stands in the journal (creating: unclear until the
-		// file is shown laid, never the run's own by that state alone).
+		// file is shown laid, never the run's own by that state alone), with
+		// since when: the last the run writes until the file is whole (scraps()).
 		// The rights as the check before asked them, again right before
 		// the file (Codex round 1, A5: a filter that ran as the files were
 		// provided may have changed them): nothing is laid without them.
@@ -1342,9 +1345,15 @@ final class AB_MCP_Sync_Attachment_Writer {
 		if ( true !== $may ) {
 			return self::one_failed( $journal, $may );
 		}
-		$journal['files'][ $i ]['state'] = 'creating';
-		if ( true !== $save( $journal ) ) {
-			$journal['files'][ $i ]['state'] = 'planned';
+		$ahead                = $journal;
+		$ahead['files'][ $i ] = array_merge(
+			$journal['files'][ $i ],
+			array(
+				'state' => 'creating',
+				'since' => time(),
+			)
+		);
+		if ( true !== $save( $ahead ) ) {
 			/* translators: %s: the path of a file under the uploads. */
 			return self::one_failed( $journal, sprintf( __( 'The journal of the step could not be saved before the file %s, so it was not laid.', 'alphabridge-mcp' ), $file['path'] ) );
 		}
@@ -2776,6 +2785,87 @@ final class AB_MCP_Sync_Attachment_Writer {
 	}
 
 	/**
+	 * The files a step laid for a new image whose entry it never made, as the
+	 * server ended its request, taken out again (AB_MCP_Sync_Out::scraps()).
+	 * Only a file the step laid or was making (by_step()) and no entry of the
+	 * library names: it is of no use to anyone, and the next click lays it
+	 * anew. Every other one stays: changed since, or named since.
+	 *
+	 * @param array $journal The journal of the step.
+	 * @return bool|null True where none is left, false where one stays or it does not read, null where the step had laid none.
+	 */
+	public static function scraps( array $journal ) {
+		$files = self::begun_files( $journal );
+		if ( array() === self::lying( $files ) ) {
+			return null;
+		}
+		$uploads = AB_MCP_Sync_Media::uploads();
+		$root    = '' === $uploads['problem'] ? realpath( $uploads['dir'] ) : false;
+		foreach ( false === $root ? array() : self::unnamed( $journal ) as $path => $state ) {
+			if ( self::by_step( $files[ $path ], $state, $root . '/' . $path ) ) {
+				wp_delete_file( $root . '/' . $path );
+			}
+		}
+		return array() === self::lying( $files );
+	}
+
+	/**
+	 * The files a step laid or was making that lie on this site and no entry of
+	 * the library names (scraps()); none where that does not read. Reads only.
+	 *
+	 * @param array $journal The journal of the step.
+	 * @return array<string,string> By path what lies there (files_state()).
+	 */
+	public static function unnamed( array $journal ) {
+		$there = self::lying( self::begun_files( $journal ) );
+		$named = array() === $there ? array() : AB_MCP_Sync_Media::named_by( array_keys( $there ), 0, self::SHARED_MAX );
+		return null === $named ? array() : array_diff_key( $there, $named );
+	}
+
+	/**
+	 * The files of a journal the step made or may have made, by path.
+	 *
+	 * @param array $journal The journal.
+	 * @return array<string,array>
+	 */
+	private static function begun_files( array $journal ) {
+		return array_column( array_filter( (array) ( $journal['files'] ?? array() ), static fn( array $file ): bool => ! in_array( $file['state'], array( 'present', 'planned', 'failed' ), true ) ), null, 'path' );
+	}
+
+	/**
+	 * What lies at the paths of these files (files_state()), but for those
+	 * where nothing does.
+	 *
+	 * @param array<string,array> $files Files by path.
+	 * @return array<string,string>
+	 */
+	private static function lying( array $files ) {
+		return array_diff( (array) self::files_state( array( 'watch' => array_keys( $files ) ) ), array( 'absent' ) );
+	}
+
+	/**
+	 * Whether a file scraps() found is proven to be of the step: one its journal
+	 * names as laid and its own, still with the bytes it laid; or the one the
+	 * request ended in as it was made (creating; the step makes a file only
+	 * where nothing lies), a plain file no larger than it was to be, and last
+	 * written no earlier than the step began it and at most GRACE after that,
+	 * the last sign of life of the run: a later one may be that of a person.
+	 *
+	 * @param array  $file  The file in the journal.
+	 * @param string $state What lies there now (files_state()).
+	 * @param string $full  Its path.
+	 * @return bool
+	 */
+	private static function by_step( array $file, $state, $full ) {
+		if ( 'creating' !== $file['state'] ) {
+			return ! empty( $file['own'] ) && 'laid' === $file['state'] && $file['sha256'] . ':' . (int) $file['size'] === $state;
+		}
+		$since = (int) ( $file['since'] ?? 0 );
+		$at    = (int) @filemtime( $full ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a time that does not read is 0, and the file stays.
+		return 1 === preg_match( '/\A[0-9a-f]{64}:([0-9]+)\z/', $state, $is ) && (int) $is[1] <= (int) $file['size'] && $since > 0 && $at >= $since && $at <= $since + AB_MCP_Sync_Out::GRACE;
+	}
+
+	/**
 	 * Why a file has to stay for what is on this site: what uses it or may use
 	 * it (use_of()), its comments, or that this could not be read; '' where
 	 * nothing does.
@@ -2915,12 +3005,16 @@ final class AB_MCP_Sync_Attachment_Writer {
 	 * (AB_MCP_Sync_Pickup::files_there()): with them the next click brings
 	 * the image again. No answer, one of another key, an address without
 	 * https, an attachment deleted there or one with another file: it does
-	 * not say so.
+	 * not say so. Without a connection nobody is asked, and what the copy said
+	 * before counts no more.
 	 *
 	 * @param array $journal The journal of the step that made the image here.
 	 * @return bool
 	 */
 	private static function copy_has( array $journal ) {
+		if ( null === AB_MCP_Sync_Anchor::pair_print() ) {
+			return false;
+		}
 		$ref  = (string) ( $journal['object']['staging_ref'] ?? '' );
 		$said = self::$once['said'] ?? null;
 		$said = (int) ( $said['at'] ?? 0 ) > time() - self::SAID_FOR ? $said : array(

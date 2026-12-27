@@ -309,7 +309,8 @@ final class AB_MCP_Sync_Revert {
 			return new WP_Error( 'ab_mcp_sync_revert_action', __( 'wp_site_revert takes action=plan (with run_id and steps; the token in the same call), next or status (with run_id). Pass one of them.', 'alphabridge-mcp' ) );
 		}
 		$source = AB_MCP_Sync_Proposal::source_id();
-		if ( is_wp_error( $source ) ) {
+		// Without a connection only the person goes on with a way back.
+		if ( is_wp_error( $source ) && ( 'next' !== $action || 'person' !== AB_MCP_Staging_Gate::connection()['kind'] || null === AB_MCP_Sync_Anchor::alone_print() ) ) {
 			return $source;
 		}
 		if ( 'status' === $action ) {
@@ -475,7 +476,10 @@ final class AB_MCP_Sync_Revert {
 	/* ------------------------------------------------------------ plan */
 
 	/**
-	 * The plan of the way back, read fresh.
+	 * The plan of the way back, read fresh. Without a connection only for the
+	 * person: over the source the run carries, bound to the print of this site
+	 * on its own (AB_MCP_Sync_Anchor::alone_print()) in the place of that of
+	 * the pair.
 	 *
 	 * @param array      $a   Arguments.
 	 * @param array|null $run The run as read and settled under the lock of
@@ -487,15 +491,17 @@ final class AB_MCP_Sync_Revert {
 		if ( ! isset( $a['action'] ) || 'plan' !== $a['action'] ) {
 			return new WP_Error( 'ab_mcp_sync_revert_action', __( 'wp_site_revert takes action=plan (with run_id and steps; the token in the same call), next or status (with run_id). Pass one of them.', 'alphabridge-mcp' ) );
 		}
+		// The tool passes no run, the person on the page passes the run it
+		// read (plan_for_person()): only the tool is held in Free (F3).
+		$tool   = ! is_array( $run );
 		$source = AB_MCP_Sync_Proposal::source_id();
+		$alone  = $tool || ! is_wp_error( $source ) ? null : AB_MCP_Sync_Anchor::alone_print( $run );
+		$source = null === $alone ? $source : (string) $run['source_id'];
 		if ( is_wp_error( $source ) ) {
 			return $source;
 		}
-		// The tool passes no run, the person on the page passes the run it
-		// read (plan_for_person()): only the tool is held in Free (F3).
-		$tool  = ! is_array( $run );
 		$held  = $tool && AB_MCP_Sync_AI_Run::holds();
-		$print = AB_MCP_Sync_Anchor::pair_print();
+		$print = $alone ?? AB_MCP_Sync_Anchor::pair_print();
 		if ( null === $print ) {
 			return new WP_Error(
 				'ab_mcp_sync_pairs_no_anchor',

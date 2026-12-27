@@ -52,11 +52,12 @@
  * interruption the person went past last, past()), half (that of one that
  * could not be closed, as files are only half here), passes (the run the
  * person goes past and that print, while its close is not noted), back (the
- * print of the interruption its Undo began from), orphans (the runs that may
- * have left a new object nobody proves, orphans()) and redo (by key what
- * a request the server ended was writing then, whether the click bound it
- * anew since, redone()); undo (its
- * Undo as AB_MCP_Transfer_All::put_back() keeps it, null before) and
+ * print of the interruption its Undo began from), closes (the run that Undo
+ * closes, until what it left without an object is out, 0 for none), orphans
+ * (the runs that may have left something new nobody proves, orphans()) and
+ * redo (by key what a request the server ended was writing then, whether the
+ * click bound it anew since, redone()); undo (its Undo as
+ * AB_MCP_Transfer_All::put_back() keeps it, null before) and
  * undone (the time the Undo took every run back, 0 before; phase undone
  * from its first step on); stay and more (what the question says of the
  * changes of the copy that are no piece: how many stay as they are on
@@ -424,21 +425,24 @@ final class AB_MCP_Put_Live {
 	 * that put something live; else nothing
 	 * happens. No question first (as in the picture): the first step sets
 	 * the click undone (after it no round begins), then AB_MCP_Transfer_All::
-	 * put_back(), one run a step.
+	 * put_back(), one run a step. Also while this live site is connected to no
+	 * staging copy (alone()), then with the print of that state the form
+	 * carries; where the connection came or went since, nothing begins.
 	 *
 	 * @param string $print     The print of the click the line showed.
 	 * @param bool   $confirmed True only after the nonce of the form was checked.
 	 * @param string $ended     The print of the interruption the card named beside it, '' for none.
+	 * @param string $alone     The print of the site without a connection the card was shown with (alone()), '' for one with it.
 	 * @return string|WP_Error What the card says once ('' where its line says it).
 	 */
-	public static function undo( $print, $confirmed, $ended = '' ) {
-		return self::gated( $confirmed, static fn() => self::undo_locked( (string) $print, (string) $ended ) );
+	public static function undo( $print, $confirmed, $ended = '', $alone = '' ) {
+		return self::gated( $confirmed, static fn() => hash_equals( self::alone(), (string) $alone ) ? self::undo_locked( (string) $print, (string) $ended ) : self::stale(), true );
 	}
 
 	/**
 	 * The gates of step() and undo() (Regel 4, H4): the nonce checked, the
-	 * live site with the confirmed key, a person, the lock of the chains;
-	 * then $fn. A request the server ends in $fn (its time or its memory is
+	 * live site with the confirmed key, or for an Undo without one (alone()), a
+	 * person, the lock of the chains; then $fn. A request the server ends in $fn (its time or its memory is
 	 * used up) runs no finally: the lock goes at the end of PHP then, after
 	 * every other function there, so that no transaction it rolls back takes
 	 * the removal back, and only the row that still holds the value of this
@@ -446,15 +450,16 @@ final class AB_MCP_Put_Live {
 	 *
 	 * @param bool     $confirmed True only after the nonce of the form was checked.
 	 * @param callable $fn        The step, the lock held.
+	 * @param bool     $undo      Whether it is one of an Undo.
 	 * @return string|WP_Error
 	 */
-	private static function gated( $confirmed, callable $fn ) {
+	private static function gated( $confirmed, callable $fn, $undo = false ) {
 		if ( true !== $confirmed ) {
 			return new WP_Error( 'ab_mcp_put_live_unconfirmed', __( 'Nothing was changed: the forms of the takeover work only from their buttons on the page AlphaBridge → Staging. Open that page and click it there.', 'alphabridge-mcp' ) );
 		}
 		AB_MCP_Transfer::load();
 		require_once __DIR__ . '/sync/class-sync-pickup.php';
-		if ( ! self::here() ) {
+		if ( ! self::here() && ( ! $undo || '' === self::alone() ) ) {
 			return AB_MCP_Sync_Pickup::said( 'anchor' );
 		}
 		return AB_MCP_Staging_Gate::as_person(
@@ -503,6 +508,18 @@ final class AB_MCP_Put_Live {
 		}
 		$active = AB_MCP_Sync_Anchor::active();
 		return is_array( $active ) && '' !== (string) ( $active['source_id'] ?? '' ) && AB_MCP_Sync_Schema::available();
+	}
+
+	/**
+	 * The print of this confirmed live site while it is connected to no staging
+	 * copy (AB_MCP_Sync_Anchor::alone_print()), with the tables of the takeover:
+	 * then nothing goes live, but what went live goes back. '' otherwise. Reads
+	 * only.
+	 *
+	 * @return string
+	 */
+	public static function alone() {
+		return class_exists( 'AB_MCP_Staging' ) && AB_MCP_Sync_Schema::available() ? (string) AB_MCP_Sync_Anchor::alone_print() : '';
 	}
 
 	/**
@@ -705,10 +722,13 @@ final class AB_MCP_Put_Live {
 	}
 
 	/**
-	 * The entry with a run closed for its person noted (orphans) where a step of
-	 * it may have left a new object on the live site that nothing proves as its
-	 * own (AB_MCP_Sync_Engine::made_of()): the «Undo» leaves it there and counts
-	 * it (undo_said()).
+	 * What a run closed for its person left of something new without its object
+	 * goes out of the live site, where it is proven to be of that run
+	 * (AB_MCP_Sync_Out::scraps()), before the click makes it anew or its «Undo»
+	 * says that all is as before. The entry with the run noted (orphans) where
+	 * something of that stays, or a step of it may have left a new object that
+	 * nothing proves as its own (AB_MCP_Sync_Engine::made_of()): the «Undo»
+	 * leaves it there and counts it (undo_said()).
 	 *
 	 * @param array $e      The entry.
 	 * @param int   $run_id The run.
@@ -717,7 +737,8 @@ final class AB_MCP_Put_Live {
 	private static function orphans( array $e, $run_id ) {
 		$steps = AB_MCP_Sync_Run::steps( (int) $run_id );
 		foreach ( is_array( $steps ) ? $steps : array() as $step ) {
-			if ( ! empty( $step['result']['unsure'] ) ) {
+			$left = AB_MCP_Sync_Out::scraps( $step );
+			if ( false === $left || ( null === $left && ! empty( $step['result']['unsure'] ) ) ) {
 				$e['orphans'][ (int) $run_id ] = true;
 			}
 		}
@@ -815,7 +836,8 @@ final class AB_MCP_Put_Live {
 	 * The entry with what a request the server ended was writing (redo) as the
 	 * first report after it finds it, once: a thing that is the same on both
 	 * sites went live and counts as taken, and so does a unit of code the click
-	 * made with the files of the copy (the next round switches it on); of any
+	 * made with the files of the copy (the next round switches it on), and one
+	 * the copy no longer had at the question that is gone here now; of any
 	 * other the version here now is the one the click replaces, for the question
 	 * bound the one before that request. A change here after that report counts
 	 * as one of a person again.
@@ -841,6 +863,9 @@ final class AB_MCP_Put_Live {
 				$was = (array) ( $one['bound'] ?? array() );
 				$now = self::pro_bound( $key, $one, $in, $source );
 				if ( ! is_array( $now ) || '' === $now['ref'] ) {
+					if ( is_array( $now ) && '' !== (string) ( $was['ref'] ?? '' ) && array() === ( $was['staging'] ?? null ) ) {
+						$e['pro']['took'][ $key ] = true;
+					}
 					continue;
 				}
 				$files = '' === (string) ( $was['ref'] ?? '' ) && '' !== (string) ( $now['live']['files'] ?? '' ) && ( $was['staging']['files'] ?? null ) === $now['live']['files'];
@@ -865,7 +890,7 @@ final class AB_MCP_Put_Live {
 				$e['goal'][ $key ] = array_intersect_key( self::bound( $parts[ $key ], $source ), $live ) + $e['goal'][ $key ];
 			} elseif ( isset( $one['bound'] ) ) {
 				// One the question did not find here is the one the click made since: its pair names it.
-				$made                              = 'menu' === $kind && empty( $one['live']['ref'] ) && is_array( $pair ) ? array( 'live' => array( 'ref' => (int) $pair['live_ref'] ) ) : array();
+				$made                              = empty( $one['live']['ref'] ) && is_array( $pair ) ? array( 'live' => array( 'ref' => (int) $pair['live_ref'] ) ) : array();
 				$e['pro']['list'][ $key ]['bound'] = array_intersect_key( (array) self::pro_bound( $key, $made + $one, $in, $source ), $live ) + $one['bound'];
 			}
 		}
@@ -942,9 +967,10 @@ final class AB_MCP_Put_Live {
 		}
 		if ( 'undone' !== $e['phase'] || ( null !== $broke && $broke['print'] !== $e['back'] ) ) {
 			// The newest report does not know what goes back now (remains()).
-			$last      = AB_MCP_Sync_Report::mine();
-			$e['read'] = is_string( $last ) ? array( $last, 0, 0 ) : $e['read'];
-			$e['back'] = null === $broke ? '' : $broke['print'];
+			$last        = AB_MCP_Sync_Report::mine();
+			$e['read']   = is_string( $last ) ? array( $last, 0, 0 ) : $e['read'];
+			$e['back']   = null === $broke ? '' : $broke['print'];
+			$e['closes'] = null === $broke ? 0 : $broke['run'];
 			// After this no round of the click begins (H1).
 			$e['phase']     = 'undone';
 			$e['fetch']     = false;
@@ -960,8 +986,15 @@ final class AB_MCP_Put_Live {
 			if ( is_wp_error( $closed ) ) {
 				return self::not_closed( $closed );
 			}
-			$e              = self::orphans( $e, $broke['run'] );
+		}
+		if ( (int) $e['closes'] > 0 ) {
+			// Also where the request that closed it ended right after.
+			$e              = self::orphans( $e, (int) $e['closes'] );
+			$e['closes']    = 0;
 			$entries[ $at ] = $e;
+			if ( ! self::save( $entries ) ) {
+				return self::unkept();
+			}
 		}
 		$busy = '';
 		foreach ( $entries as $i => $one ) {
@@ -2185,19 +2218,26 @@ final class AB_MCP_Put_Live {
 	/**
 	 * What an Undo of the person did not bring back of what a request the server
 	 * ended was taking out, and where it is now (AB_MCP_Sync_Out::not_back()),
-	 * for the page «Takeover». Reads only.
+	 * and what it left of something new such a request was making (orphans(),
+	 * AB_MCP_Sync_Out::left_over()), for the page «Takeover». Reads only.
 	 *
-	 * @return array<string,array{at:string,kind:string,live:int}>
+	 * @return array<string,array{at:string,kind:string,live:int|string}>
 	 */
 	public static function not_back() {
-		return self::after_undo( static fn( array $runs ): array => array_merge( array(), ...array_map( array( 'AB_MCP_Sync_Out', 'not_back' ), $runs ) ) );
+		return self::after_undo(
+			static fn( array $runs, array $e ): array => array_merge(
+				array(),
+				...array_map( array( 'AB_MCP_Sync_Out', 'not_back' ), $runs ),
+				...array_map( array( 'AB_MCP_Sync_Out', 'left_over' ), array_keys( $e['orphans'] ) )
+			)
+		);
 	}
 
 	/**
 	 * What $of says of the runs of the entrance of each click of the person
 	 * whose Undo began and does not go on.
 	 *
-	 * @param callable $of Of runs, by key.
+	 * @param callable $of Of runs and the entry of their click, by key.
 	 * @return array
 	 */
 	private static function after_undo( callable $of ) {
@@ -2205,7 +2245,7 @@ final class AB_MCP_Put_Live {
 		$out = array();
 		foreach ( self::entries() as $one ) {
 			if ( $me === (int) $one['user'] && is_array( $one['undo'] ) && ! self::runs( $one ) ) {
-				$out += $of( self::pro_runs( $one ) );
+				$out += $of( self::pro_runs( $one ), $one );
 			}
 		}
 		return $out;
@@ -4330,6 +4370,7 @@ final class AB_MCP_Put_Live {
 			'passes'    => null,
 			'half'      => '',
 			'back'      => '',
+			'closes'    => 0,
 			'orphans'   => array(),
 			'redo'      => array(),
 			'undo'      => null,
@@ -4493,7 +4534,9 @@ final class AB_MCP_Put_Live {
 			'back'   => null,
 		);
 		$me    = (int) get_current_user_id();
-		$lined = static fn( array $one ): bool => in_array( $one['phase'], array( 'done', 'undone' ), true ) || ( 'take' === $one['phase'] && ! self::runs( $one ) );
+		// One the server ended a request in goes on by no request: without a connection only its line says so, at once (put_undo_html()).
+		$alone = '' !== self::alone();
+		$lined = static fn( array $one ): bool => in_array( $one['phase'], array( 'done', 'undone' ), true ) || ( 'take' === $one['phase'] && ( ! self::runs( $one ) || ( $alone && null !== self::broke( $one ) ) ) );
 		$mine  = null;
 		$undo  = self::undo_at( $all, $me );
 		$begun = 0;
@@ -4577,6 +4620,7 @@ final class AB_MCP_Put_Live {
 			'held'   => '' === AB_MCP_Sync_Pickup::lost() && AB_MCP_Sync_Pickup::said( 'key' )->get_error_message() === $e['held'] ? '' : (string) $e['held'],
 			// What the «Undo» beside it is bound to (undo_locked()).
 			'ends'   => null === $broke ? '' : $broke['print'],
+			'alone'  => self::alone(),
 			'broke'  => null === $broke || 'take' !== $e['phase'] ? null : array(
 				'print' => $broke['print'],
 				'half'  => $broke['half'],

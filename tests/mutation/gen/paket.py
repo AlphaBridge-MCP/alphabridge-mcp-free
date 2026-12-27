@@ -476,14 +476,15 @@ e('paket/print-site-form', 'pair_print(): this site\'s address from home_url() a
 e('paket/print-site-unreadable', 'pair_print(): no print for an own address site_form() cannot read', A,
   "\t\tif ( '' === $site ) {\n\t\t\treturn null;\n\t\t}\n", "",
   'address', 'testASiteWhoseOwnNameCannotBeReadHasNoPrint')
-PRINT_ROLE = "array( $role['value'], $role['user_id'], $role['source'], $role['at'] )"
+# With the line after it: alone_print() names the same role in a print of its own.
+PRINT_ROLE = "array( $role['value'], $role['user_id'], $role['source'], $role['at'] ),\n\t\t\t\t'pair'   => array("
 PRINT_PAIR = "array( $pair['partner_url'], $pair['partner_role'], $pair['user_id'], $pair['source'], $pair['at'] )"
 PRINT_ANCHOR = "array( $active['source_id'], $active['key_id'], $active['public_key'], $active['via'], $active['user_id'], $active['at'] )"
 for name, search, replace in (
-    ('site', "\t\t\t\t'site'   => $site,\n", ''),
-    ('role-at', PRINT_ROLE, "array( $role['value'], $role['user_id'], $role['source'] )"),
-    ('role-who', PRINT_ROLE, "array( $role['value'], $role['source'], $role['at'] )"),
-    ('role-where', PRINT_ROLE, "array( $role['value'], $role['user_id'], $role['at'] )"),
+    ('site', "self::PRINT_FORMAT,\n\t\t\t\t'site'   => $site,\n", "self::PRINT_FORMAT,\n"),
+    ('role-at', PRINT_ROLE, "array( $role['value'], $role['user_id'], $role['source'] ),\n\t\t\t\t'pair'   => array("),
+    ('role-who', PRINT_ROLE, "array( $role['value'], $role['source'], $role['at'] ),\n\t\t\t\t'pair'   => array("),
+    ('role-where', PRINT_ROLE, "array( $role['value'], $role['user_id'], $role['at'] ),\n\t\t\t\t'pair'   => array("),
     ('pair-at', PRINT_PAIR, "array( $pair['partner_url'], $pair['partner_role'], $pair['user_id'], $pair['source'] )"),
     ('pair-who', PRINT_PAIR, "array( $pair['partner_url'], $pair['partner_role'], $pair['source'], $pair['at'] )"),
     ('pair-where', PRINT_PAIR, "array( $pair['partner_url'], $pair['partner_role'], $pair['user_id'], $pair['at'] )"),

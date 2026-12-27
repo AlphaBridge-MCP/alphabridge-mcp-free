@@ -1210,6 +1210,36 @@ Ablehnung entsteht, nennt sie den Weg.
   Entwurfs ohne Datum). Ein Menüpunkt geht nur zurück, wenn seine Zeile und
   alle Felder dastehen und allein die Zuordnung zum Menü fehlt; löschte
   WordPress schon Felder, bleibt er. Ein halb gelöschter Begriff bleibt immer.
+- Reste von Neuem ohne sein Objekt (`AB_MCP_Sync_Out::scraps()`, für denselben
+  Lauf wie oben, vor dem zweiten Klick und vor «Undo»): Die Zeile einer neuen
+  Kategorie, eines Schlagworts oder eines Menüs ohne Taxonomie geht nur weg,
+  wenn sie die einzige solche seit dem Beginn des Schritts ist, genau seinen
+  Namen und seine Adresse trägt und kein Feld hat. Eine Bilddatei ohne Eintrag
+  geht nur weg, wenn das Journal sie als eigene und gelegte nennt, sie noch
+  dieselben Bytes hat und kein Eintrag der Mediathek sie nennt; kam seither ein
+  Bild dazu, das das des Schritts sein könnte, bleiben alle. Die Datei, bei
+  deren Schreiben die Anfrage endete (`creating`), geht nur weg, wenn sie nicht
+  grösser ist als vorgesehen, kein Eintrag sie nennt und ihre Zeit nicht vor
+  dem Beginn dieses Schreibens liegt und höchstens 60 Sekunden danach
+  (`GRACE`). Dieser Beginn (`since` bei der Datei im Journal) ist das letzte
+  Lebenszeichen des Laufs: Bis die Datei ganz ist, schreibt er nichts mehr.
+  Zwei Folgen: Dauert das Schreiben einer grossen Datei länger als die Minute,
+  bleibt ihr halber Rest liegen, und die Liste nennt den Weg mit einem anderen
+  Dateinamen. Und legt jemand in dieser Minute von Hand (SFTP) eine höchstens so
+  grosse Datei genau dorthin, bevor der Lauf seine anlegte, geht sie weg. Was
+  bleibt, zählt «Undo», und «Takeover» nennt es (`left_over()`): eine Datei ohne
+  Eintrag mit ihrem Pfad, eine Zeile ohne Taxonomie mit ihrem Namen. Ein Bild,
+  dessen Eintrag schon dasteht, bleibt immer samt seinen Dateien und wird
+  gezählt und genannt.
+- «Undo» und «Undo all» ohne Verbindung zur Staging-Kopie
+  (`AB_MCP_Sync_Anchor::alone_print()`): nur für die Person auf der Seite, nur
+  mit der hier bestätigten Rolle «production». Gelesen wird mit der eigenen
+  Adresse (`addresses()`), dazu mit der eingetragenen der Kopie, solange eine
+  dasteht. Ein Stück, das noch die ausgetragene Adresse der Kopie nennt, gilt
+  als «seither geändert» und bleibt. Lag die Kopie in einem Unterordner, kann
+  das auch ein neues Stück treffen, das einen Link ab der Wurzel mit einer
+  Nummer enthält: es bleibt, nie umgekehrt. Neue Bilder bleiben immer, denn die
+  Kopie wird nicht gefragt.
 - Halbes Entfernen und zweiter Klick (`out_anew()`): Das Halbe wird nach
   denselben Belegen zuerst wieder ganz, dann nimmt der Klick es neu heraus;
   dazwischen ist eine Seite kurz wieder unter ihrer alten Adresse öffentlich.

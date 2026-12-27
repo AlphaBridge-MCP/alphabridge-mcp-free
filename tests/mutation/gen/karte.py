@@ -347,13 +347,13 @@ e('discard-row-condition', 'discard_row(): one row deleted, else changed', PR,
   "\t\treturn 1 === (int) $done ? true : self::changed();\n\t}\n\n\t/**\n\t * The rows of a page",
   "\t\treturn true;\n\t}\n\n\t/**\n\t * The rows of a page", 'it', IT_ROW_PRINT)
 e('row-go-on', 'goes_on(): go on with an open run of this person, with the key', TR,
-  "\t\tif ( null !== $checked || 'open' !== $run['state'] || ! self::keyed() ) {",
+  "\t\tif ( null !== $checked || 'open' !== $run['state'] || ( ! self::keyed() && ! self::goes_alone( $run ) ) ) {",
   "\t\tif ( null !== $checked || 'open' !== $run['state'] ) {", 'it', IT_GO_ON_KEY)
 e('row-go-on-any', 'run_row(): go on only with an open run of the way back or of a piece of this person', TR,
   "\t\t\t'go_on'   => self::goes_on( $run, $checked ),",
   "\t\t\t'go_on'   => false,", 'it', IT_NORMAL)
 e('next-without-key', 'run_status(): without the key no way that needs it', TR,
-  "\t\tif ( ! self::keyed() ) {\n\t\t\t// The ways of the tools need the key", "\t\tif ( false ) {\n\t\t\t// The ways of the tools need the key", 'it', IT_GO_ON_KEY)
+  "\t\tif ( ! self::keyed() && ! self::goes_alone( $run ) ) {\n\t\t\t// The ways of the tools need the key", "\t\tif ( false ) {\n\t\t\t// The ways of the tools need the key", 'it', IT_GO_ON_KEY)
 e('pinned', 'view(): the runs to act on whatever page it is', TR,
   "\t\t\t$view['pinned']       = $pinned['runs'];", "\t\t\t$view['pinned']       = array();", 'it', IT_PINNED)
 e('pinned-not-twice', 'pinned(): not a run on the page already', TR,

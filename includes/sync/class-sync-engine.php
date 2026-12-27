@@ -657,7 +657,9 @@ final class AB_MCP_Sync_Engine {
 	/**
 	 * What every step of a run needs: the map of the pairs (staging id =>
 	 * live id, by space), the addresses of both sites, the routes of this
-	 * site, the source of the canonical form of this site.
+	 * site, the source of the canonical form of this site. A way back also
+	 * where no copy is stored, read with the address of this site alone
+	 * (AB_MCP_Sync_Anchor::addresses()).
 	 *
 	 * @param array $run Run.
 	 * @return array|WP_Error
@@ -670,7 +672,8 @@ final class AB_MCP_Sync_Engine {
 			return AB_MCP_Sync_Run::clock_unknown();
 		}
 		$partner = AB_MCP_Sync_Anchor::partner();
-		if ( is_wp_error( $partner ) ) {
+		$both    = AB_MCP_Sync_Anchor::addresses();
+		if ( is_wp_error( $partner ) && ( is_wp_error( $both ) || 'revert' !== ( $run['type'] ?? '' ) ) ) {
 			return $partner;
 		}
 		$map   = array(
@@ -697,12 +700,11 @@ final class AB_MCP_Sync_Engine {
 			$after = $page['next'];
 			++$pages;
 		} while ( null !== $after && $pages < 1000 );
-		$home = home_url();
 		return array(
 			'map'       => $map,
-			'addresses' => array( (string) $partner => (string) $home ),
+			'addresses' => is_wp_error( $partner ) ? array() : array( (string) $partner => (string) home_url() ),
 			'routes'    => AB_MCP_Sync_Urls::routes(),
-			'source'    => AB_MCP_Sync_Inventory::source( array( $home, $partner ), AB_MCP_Sync_Inventory::BUDGET ),
+			'source'    => AB_MCP_Sync_Inventory::source( $both, AB_MCP_Sync_Inventory::BUDGET ),
 			'now'       => $now,
 			'users'     => array(),
 		);
@@ -1608,7 +1610,7 @@ final class AB_MCP_Sync_Engine {
 		// before and right after a call of the step's own; own, own_after and
 		// own_target where that call changed the part (the ownership rule).
 		if ( null === $current ) {
-			$journal['object']['after'] = self::newest();
+			$journal['object']['after'] = self::newest() + array_intersect_key( (array) ( $prepared['args'] ?? array() ), array_flip( array( 'name', 'slug' ) ) );
 		}
 		$parts = array();
 		foreach ( $w::journal_parts( $prepared, $current ) as $one ) {
@@ -4753,7 +4755,9 @@ final class AB_MCP_Sync_Engine {
 
 	/**
 	 * The highest numbers of a post and of a term on this site right before a
-	 * step makes a new object: after them its own stands (made_of()).
+	 * step makes a new object: after them its own stands (made_of()), and what
+	 * it left without one (AB_MCP_Sync_Out::scraps()), which the journal names
+	 * beside them for a category, tag or menu (its name and address).
 	 *
 	 * @return array{posts:int,terms:int}|array Empty where they do not read.
 	 */
@@ -5215,7 +5219,7 @@ final class AB_MCP_Sync_Engine {
 			$data[] = $one;
 		}
 		$was   = AB_MCP_Sync_Out::structure( (string) $object['kind'], self::subtype_in( $journal ) ) ? AB_MCP_Sync_Backup::get( $took['run'], $journal['backup'] ) : array();
-		$waits = is_wp_error( $was ) ? $was->get_error_message() : AB_MCP_Sync_Out::waits( (string) $object['kind'], $was );
+		$waits = is_wp_error( $was ) ? $was->get_error_message() : AB_MCP_Sync_Out::waits( (string) $object['kind'], $was, null, $object );
 		if ( null !== $waits ) {
 			return self::fail_step( $run_id, $seq, 'begun', $waits, null, true );
 		}

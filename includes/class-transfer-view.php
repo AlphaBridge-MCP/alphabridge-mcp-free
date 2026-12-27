@@ -306,7 +306,7 @@ final class AB_MCP_Transfer_View {
 	 * may read it, else what the report calls it). '' for what has no word here (a table, the server): the
 	 * sentence counts it only.
 	 *
-	 * @param array $one kind, subtype, live, ref and name (put names of AB_MCP_Transfer::unpaired()); of a widget its area as subtype.
+	 * @param array $one kind, subtype, live, ref and name (put names of AB_MCP_Transfer::unpaired()); of a widget its area as subtype; of a menu item that lost its fields what it showed as is (AB_MCP_Sync_Out::not_back()).
 	 * @return string Plain text.
 	 */
 	public static function change_word( array $one ) {
@@ -326,7 +326,11 @@ final class AB_MCP_Transfer_View {
 			$name = $term instanceof WP_Term ? (string) $term->name : $name;
 		} elseif ( 'menu_item' === $kind ) {
 			$post = $live > 0 ? get_post( $live ) : null;
-			$item = $post instanceof WP_Post ? wp_setup_nav_menu_item( clone $post ) : null;
+			$item = $post instanceof WP_Post ? clone $post : null;
+			foreach ( null === $item ? array() : (array) ( $one['is'] ?? array() ) as $field => $value ) {
+				$item->$field = $value;
+			}
+			$item = null === $item ? null : wp_setup_nav_menu_item( $item );
 			$name = is_object( $item ) ? (string) $item->title : $name;
 		} elseif ( 'widget_area' === $kind ) {
 			$name = (string) ( $GLOBALS['wp_registered_sidebars'][ (string) $one['ref'] ]['name'] ?? '' );
@@ -471,6 +475,7 @@ final class AB_MCP_Transfer_View {
 				'live'    => $live,
 				'ref'     => $ref,
 				'name'    => $name,
+				'is'      => $object['is'] ?? array(),
 			)
 		);
 		return '' !== $word ? $word : trim( self::kind( $kind ) . ' ' . $ref );
@@ -690,16 +695,19 @@ final class AB_MCP_Transfer_View {
 		} elseif ( ! $runs ) {
 			$html .= '<p class="ab-note">' . esc_html__( 'Nothing to show yet: this site is not connected to a staging copy.', 'alphabridge-mcp' ) . '</p>';
 		}
+		$alone = '' !== (string) ( $view['alone'] ?? '' );
 		if ( null === $active && $runs ) {
 			// The runs stay without the key (Codex round 1 of branch 12, B);
-			// only what needs it is left out, and why.
-			$html .= '<p class="ab-note ab-staging-transfer__no-key">' . esc_html__( 'The connection to the copy is not confirmed at the moment, so you see only what went live before. To undo something, confirm the connection first.', 'alphabridge-mcp' ) . '</p>';
+			// only what needs it is left out, and why. On the confirmed live site what went live goes back without it;
+			// there the side is production where the address of a copy is stored and only its key is not confirmed.
+			$bare  = 'production' === $view['side'] ? esc_html__( 'The connection to the copy is not confirmed at the moment, so you see only what went live before.', 'alphabridge-mcp' ) : esc_html__( 'This site is not connected to a staging copy at the moment, so you see only what went live before.', 'alphabridge-mcp' );
+			$html .= '<p class="ab-note ab-staging-transfer__no-key">' . ( $alone ? $bare : esc_html__( 'The connection to the copy is not confirmed at the moment, so you see only what went live before. To undo something, confirm the connection first.', 'alphabridge-mcp' ) ) . '</p>';
 		}
 		$html .= null === $in ? self::outcome_html( $view ) : self::said_html( $view, $in );
 		if ( null !== $view['interrupted'] ) {
 			$html .= self::interrupted_html( $view['interrupted'], (int) ( $view['run']['run']['run_id'] ?? 0 ) );
 		}
-		$html .= null === $in ? '' : self::pieces_html( $view, $in, $chain[0], $chain[1] );
+		$html .= null === $in ? ( $alone ? self::alone_html( $view ) : '' ) : self::pieces_html( $view, $in, $chain[0], $chain[1] );
 		$html .= self::not_back_html( (array) ( $view['not_back'] ?? array() ) ) . self::uses_html( (array) ( $view['uses'] ?? array() ) );
 		$store = null !== $active || 'production' === $view['side'] ? self::store_html( $view['store'] ) : '';
 		if ( null !== $active && ! $view['status']['tables'] ) {
@@ -1227,7 +1235,10 @@ final class AB_MCP_Transfer_View {
 	 * of the last step, and of put_html() only the lines whose «Undo» the
 	 * person can click or that goes on, and right after its last step the one
 	 * it ended. Without what names the button «Put this state live», which
-	 * stands only on the whole card. All text escaped.
+	 * stands only on the whole card; so of a click that stopped half way,
+	 * while this site is connected to no copy (alone), what went live and its
+	 * «Undo», and that it stopped, with the way for the rest, until that «Undo»
+	 * began. All text escaped.
 	 *
 	 * @param array  $view    AB_MCP_Transfer::view(), with put.
 	 * @param bool   $ok      Whether the last step of the card went through.
@@ -1240,8 +1251,10 @@ final class AB_MCP_Transfer_View {
 		$html = '' === (string) $said ? '' : self::put_answer( AB_MCP_Put_Live::plain( (string) $said ) );
 		foreach ( array( $put['line'] ?? null, $put['past'] ?? null, $put['back'] ?? null ) as $line ) {
 			$undo = is_array( $line ) && ! empty( $line['mine'] ) ? $line['undo'] ?? null : null;
+			$half = is_array( $undo ) && 'take' === $line['phase'] && '' !== (string) ( $line['alone'] ?? '' ) ? array( 'phase' => 'done' ) : array();
 			if ( is_array( $undo ) && ( $undo['can'] || $undo['open'] || ( $stepped && (int) $undo['undone'] > 0 ) ) ) {
-				$html .= self::put_line( array( 'stop' => false, 'named' => array(), 'stayed' => array() ) + $line, $put['click'] ?? null, $ok );
+				$html .= self::put_line( $half + array( 'stop' => false, 'named' => array(), 'stayed' => array() ) + $line, $put['click'] ?? null, $ok );
+				$html .= array() === $half ? '' : '<p class="ab-note">' . esc_html__( 'This stopped in the middle, so something may be only half done. Undo takes back what went live; new images can stay. To put the rest live, connect the copy again first.', 'alphabridge-mcp' ) . '</p>';
 			}
 		}
 		return $html;
@@ -1798,7 +1811,8 @@ final class AB_MCP_Transfer_View {
 	 * goes on (its stand moves with each run taken back). Where the server
 	 * ended a request of it in the middle of a change, also to the print of
 	 * that interruption (ended, AB_MCP_Put_Live::undo()), and never with the
-	 * mark: the person clicks it.
+	 * mark: the person clicks it. While this site is connected to no staging
+	 * copy also to the print of that state (alone).
 	 *
 	 * @param array $click AB_MCP_Put_Live::shown() click or line.
 	 * @param bool  $marks Whether the form carries the mark.
@@ -1812,12 +1826,14 @@ final class AB_MCP_Transfer_View {
 		}
 		$print = (string) $click['print'];
 		$ends  = (string) ( $click['ends'] ?? '' );
+		$alone = (string) ( $click['alone'] ?? '' );
 		$html  = '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="ab-ready__undo" data-ab-auto-key="' . esc_attr( 'undo' . self::auto_key( 'undo|' . $print ) ) . '"';
 		if ( $marks ) {
 			$html .= self::auto_attrs( 'undo' . substr( (string) $click['id'], 0, 8 ) . ':' . (int) $undo['done'] . ':' . (int) $undo['moved'], self::AUTO_FRESH - ( time() - (int) $undo['moved'] ), true );
 		}
-		$html .= '>' . wp_nonce_field( 'ab_mcp_put_live_undo_' . $print . ( '' === $ends ? '' : '_' . $ends ), '_wpnonce', true, false ) . '<input type="hidden" name="action" value="ab_mcp_put_live_undo"><input type="hidden" name="state" value="' . esc_attr( $print ) . '">';
+		$html .= '>' . wp_nonce_field( 'ab_mcp_put_live_undo_' . $print . ( '' === $ends ? '' : '_' . $ends ) . ( '' === $alone ? '' : '_alone_' . $alone ), '_wpnonce', true, false ) . '<input type="hidden" name="action" value="ab_mcp_put_live_undo"><input type="hidden" name="state" value="' . esc_attr( $print ) . '">';
 		$html .= '' === $ends ? '' : '<input type="hidden" name="ended" value="' . esc_attr( $ends ) . '">';
+		$html .= '' === $alone ? '' : '<input type="hidden" name="alone" value="' . esc_attr( $alone ) . '">';
 		$html .= '<button class="ab-btn ab-btn--ghost ab-btn--sm" name="undo" value="go_on">' . esc_html( _x( 'Undo', 'button that takes a put-live back', 'alphabridge-mcp' ) ) . '</button>';
 		if ( $marks ) {
 			$html .= self::auto_line( '' );
@@ -2485,7 +2501,8 @@ final class AB_MCP_Transfer_View {
 	 * for the rest as the page has it now: «Put this state live» only with a
 	 * current state (has_state()); without one «Fetch the state from
 	 * staging», which pickup_start() always shows; while a fetching goes on
-	 * neither is sure (pickup_buttons()), so none is named.
+	 * neither is sure (pickup_buttons()), and without a connection neither
+	 * stands there, so none is named.
 	 *
 	 * @param array $in The entrance.
 	 * @return string Plain text.
@@ -2494,7 +2511,7 @@ final class AB_MCP_Transfer_View {
 		if ( self::has_state( $in ) ) {
 			return __( 'Nothing happened for ten minutes, so it ended there. For the rest, click Put this state live above.', 'alphabridge-mcp' );
 		}
-		return is_array( $in['pickup'] ?? null ) && 'done' !== $in['pickup']['stage']
+		return ! empty( $in['alone'] ) || ( is_array( $in['pickup'] ?? null ) && 'done' !== $in['pickup']['stage'] )
 			? __( 'Nothing happened for ten minutes, so it ended there.', 'alphabridge-mcp' )
 			: __( 'Nothing happened for ten minutes, so it ended there. For the rest, click Fetch the state from staging above.', 'alphabridge-mcp' );
 	}
@@ -2533,6 +2550,23 @@ final class AB_MCP_Transfer_View {
 	 */
 	private static function waiting_chain_html( $chain, array $in ) {
 		return is_array( $chain ) && ! $chain['open'] ? '<div class="ab-staging-transfer__all">' . self::chains_html( $chain, $in, false ) . '</div>' : '';
+	}
+
+	/**
+	 * The same block while this site is connected to no staging copy (alone of
+	 * AB_MCP_Transfer::view()): there is no state and no fetching beside it, so
+	 * an open way back carries the mark (chain_of()).
+	 *
+	 * @param array $view AB_MCP_Transfer::view().
+	 * @return string HTML, escaped.
+	 */
+	private static function alone_html( array $view ) {
+		$in                    = array(
+			'run'   => null,
+			'alone' => true,
+		);
+		list( $chain, $marks ) = self::chain_of( $view, $in );
+		return is_array( $chain ) && ! $chain['open'] ? '<div class="ab-staging-transfer__all">' . self::chains_html( $chain, $in, $marks ) . '</div>' : '';
 	}
 
 	/**
@@ -2717,9 +2751,10 @@ final class AB_MCP_Transfer_View {
 	/**
 	 * What Undo did not bring back after the server ended a request that was
 	 * taking it out (AB_MCP_Sync_Out::not_back()): by its name, where it is now
-	 * and what the person can do.
+	 * and what the person can do; and what it left of something new
+	 * (AB_MCP_Sync_Out::left_over()), a file by its path, a row by its name.
 	 *
-	 * @param array $left By kind and number here: at, kind, live.
+	 * @param array $left By kind and number here: at, kind, live, and is and menu of a menu item (AB_MCP_Sync_Out::shown()), ref and identity of what is left of something new.
 	 * @return string HTML, escaped.
 	 */
 	private static function not_back_html( array $left ) {
@@ -2727,11 +2762,23 @@ final class AB_MCP_Transfer_View {
 		foreach ( $left as $one ) {
 			$word = self::object_word(
 				array(
-					'kind'     => $one['kind'],
-					'live_ref' => (string) $one['live'],
+					'kind'        => $one['kind'],
+					'live_ref'    => (string) $one['live'],
+					'staging_ref' => $one['ref'] ?? '',
+					'identity'    => $one['identity'] ?? array(),
+					'is'          => $one['is'] ?? array(),
 				)
 			);
+			$menu = self::kind( 'menu_item' ) === $word && ! empty( $one['menu'] ) ? get_term( (int) $one['menu'], 'nav_menu' ) : null;
+			if ( $menu instanceof WP_Term && '' !== trim( (string) $menu->name ) ) {
+				/* translators: %s: the name of a menu. Names a menu item whose own name is not known any more. */
+				$word = sprintf( _x( 'menu item from the menu “%s”', 'a change on the copy', 'alphabridge-mcp' ), $menu->name );
+			}
 			switch ( $one['at'] ) {
+				case 'left':
+					/* translators: %s: a file with its path, or a category, tag or menu by its name, e.g. file “2026/12/team.jpg” in the uploads folder, category “News”. Undo is a button, the click is on Put this state live. */
+					$text = sprintf( __( 'Undo left this on the live site, because AlphaBridge could not be sure that it came from the click: %s. Visitors do not see it, so you can leave it as it is.', 'alphabridge-mcp' ), $word );
+					break;
 				case 'moved':
 					/* translators: 1: a page or post, by kind and name, e.g. page “Team”, 2: its address now. Undo is a button. */
 					$text = sprintf( __( 'Undo did not bring this back whole: %1$s. It is still on the live site, but its address is now %2$s. If you want the old address, change it there yourself.', 'alphabridge-mcp' ), $word, urldecode( (string) get_permalink( (int) $one['live'] ) ) );
@@ -3462,7 +3509,7 @@ final class AB_MCP_Transfer_View {
 		if ( is_array( $refused['why'] ?? null ) ) {
 			// The contents of one the report locks are not here: its title on this site, else its address, as the list beside it calls it.
 			$name = isset( $refused['live'] ) && is_string( $piece['identity']['post_name'] ?? null ) ? self::title_here( $refused['live'], $piece['identity']['post_name'] ) : self::piece_name( $piece )[1];
-			return AB_MCP_Transfer_Held::text( $refused['why'], $name, 'create' === ( $piece['action'] ?? null ) );
+			return AB_MCP_Transfer_Held::text( $refused['why'], $name, 'create' === ( $piece['action'] ?? null ), (string) ( $piece['kind'] ?? '' ) );
 		}
 		if ( is_array( $refused ) && null !== ( $refused['way'] ?? null ) ) {
 			// A row on both sites after the first CHOSEN (B2 of the Behebung at the end of «Paaren 2»): it waits for a decision above and a new fetch (T1), never a hint to write over the live versions there.
@@ -3651,7 +3698,8 @@ final class AB_MCP_Transfer_View {
 	 * The line above the card while a run is interrupted (decision 18: the
 	 * page shows it first), with the way to its journal; '' otherwise, and
 	 * where the card of the click names the interruption and how to go on
-	 * (broke of AB_MCP_Put_Live::shown()).
+	 * (broke of AB_MCP_Put_Live::shown(); without a connection it has only its
+	 * line with «Undo»).
 	 *
 	 * @param array|null $open The run that is not closed, settled.
 	 * @param array|null $put  AB_MCP_Put_Live::shown() of the page.
@@ -3661,7 +3709,7 @@ final class AB_MCP_Transfer_View {
 		if ( ! is_array( $open ) || 'interrupted' !== $open['state'] ) {
 			return '';
 		}
-		if ( isset( $put['click']['broke'] ) ) {
+		if ( isset( $put['click']['broke'] ) && '' === (string) ( $put['click']['alone'] ?? '' ) ) {
 			return '';
 		}
 		/* translators: %d: run number. */

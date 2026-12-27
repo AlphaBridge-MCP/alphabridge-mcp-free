@@ -335,7 +335,7 @@ final class AB_MCP_Put_Live_Theme {
 			static function () use ( $e, $pairs ) {
 				foreach ( $pairs as $key => $before ) {
 					list( $kind, $ref ) = explode( '|', (string) $key, 2 );
-					$pair               = AB_MCP_Sync_Pairs::find_staging( self::source_id(), $kind, $ref );
+					$pair               = AB_MCP_Sync_Pairs::find_staging( self::source_id( array_keys( $e['pro']['runs'] ) ), $kind, $ref );
 					if ( is_array( $pair ) && $pair['base_staging'] === self::mark( $e, $key ) && 'active' === $pair['state'] && null === $pair['last_run'] ) {
 						$print = AB_MCP_Sync_Pairs::snapshot_hash( AB_MCP_Sync_Pairs::snapshot( (int) $pair['id'] ) );
 						$pair  = null === $before ? AB_MCP_Sync_Pairs::discard( (int) $pair['id'], $print ) : AB_MCP_Sync_Pairs::restore( (int) $pair['id'], $before, $print );
@@ -526,7 +526,7 @@ final class AB_MCP_Put_Live_Theme {
 	private static function left( array $areas, array $made, array $runs ) {
 		foreach ( $areas + $made as $area => $unused ) {
 			$list = $areas[ $area ] ?? array();
-			$pair = ( $made[ $area ] ?? array() ) === $list ? null : AB_MCP_Sync_Pairs::find_live( self::source_id(), 'widget_area', (string) $area );
+			$pair = ( $made[ $area ] ?? array() ) === $list ? null : AB_MCP_Sync_Pairs::find_live( self::source_id( $runs ), 'widget_area', (string) $area );
 			$live = is_array( $pair ) && in_array( $pair['last_run'], $runs, true ) ? ( $pair['base_extra']['instances']['live'] ?? null ) : null;
 			if ( is_array( $live ) ) {
 				$made[ $area ] = array_map( 'strval', $live );
@@ -880,9 +880,16 @@ final class AB_MCP_Put_Live_Theme {
 		return is_array( $source ) && array() !== $source ? $source : null;
 	}
 
-	/** @return string The source of the confirmed key. */
-	private static function source_id() {
+	/**
+	 * The source of the confirmed key; without one, that of the runs of the
+	 * click an Undo takes back.
+	 *
+	 * @param int[] $runs The runs of the click.
+	 * @return string '' for none.
+	 */
+	private static function source_id( array $runs = array() ) {
 		$active = AB_MCP_Sync_Anchor::active();
-		return is_array( $active ) ? (string) $active['source_id'] : '';
+		$run    = is_array( $active ) || array() === $runs ? null : AB_MCP_Sync_Run::get( (int) reset( $runs ) );
+		return (string) ( $active['source_id'] ?? ( is_array( $run ) ? $run['source_id'] : '' ) );
 	}
 }

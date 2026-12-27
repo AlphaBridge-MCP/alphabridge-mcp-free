@@ -91,7 +91,7 @@ final class AB_MCP_Sync_Out {
 	/** The notes WordPress keeps on a post in the trash: the status it had, since when, and its address. */
 	const NOTES = array( '_wp_trash_meta_status', '_wp_trash_meta_time', '_wp_desired_post_slug' );
 
-	/** Seconds after the last sign of life of a run the server ended within which its page may have come into the trash by it (left()). */
+	/** Seconds after the last sign of life of a run the server ended within which its page may have come into the trash by it (left()), or its file been written by it (AB_MCP_Sync_Attachment_Writer::scraps()). */
 	const GRACE = 60;
 
 	/** @var string|null The class of the entrance (admit()), null for none. */
@@ -722,15 +722,146 @@ final class AB_MCP_Sync_Out {
 	}
 
 	/**
+	 * What a step that was making something new left on this site without its
+	 * object as the server ended its request, taken out again, once the click of
+	 * a person closed its run (click in its result): the row of a category, tag
+	 * or menu that is in no taxonomy yet (bare_term()), or the files of an image
+	 * that has no entry (AB_MCP_Sync_Attachment_Writer::scraps()). Only what is
+	 * proven to be of that step goes, everything else stays as it is.
+	 *
+	 * @param array $step The step.
+	 * @return bool|null True where all of it is out, false where some stays or it does not read, null where there is none.
+	 */
+	public static function scraps( array $step ) {
+		$object = (array) ( $step['parts']['object'] ?? array() );
+		$kind   = (string) ( $object['kind'] ?? '' );
+		if ( ! self::made_half( $step ) ) {
+			return null;
+		}
+		if ( in_array( $kind, array( 'term', 'menu' ), true ) ) {
+			return self::bare_term( (array) ( $object['after'] ?? array() ) );
+		}
+		// Where an image came since that may be that of the step, its files may be those of that one.
+		return 'attachment' === $kind && empty( $step['result']['unsure'] ) ? AB_MCP_Sync_Attachment_Writer::scraps( $step['parts'] ) : null;
+	}
+
+	/**
+	 * Whether a step was making something new as the server ended its request,
+	 * without its object noted, and the click of a person closed its run.
+	 *
+	 * @param array $step The step.
+	 * @return bool
+	 */
+	private static function made_half( array $step ) {
+		$object = (array) ( $step['parts']['object'] ?? array() );
+		return 'write' === $step['op'] && 'unclear' === $step['state'] && ! empty( $step['result']['click'] ) && 'create' === ( $object['op'] ?? null ) && ! isset( $object['live_ref'] );
+	}
+
+	/**
+	 * What scraps() left of such a step, as nothing proved it of the click, for
+	 * the page «Takeover» (not_back()): each file no entry of the library names,
+	 * by its path, or the row in no taxonomy, that of the step first, by its
+	 * name. Visitors see none of them; anything they may see is not among them,
+	 * nor what does not read. Reads only.
+	 *
+	 * @param int $run_id The run.
+	 * @return array<string,array{at:string,kind:string,live:string,ref:string,identity:array}> By kind and path or number.
+	 */
+	public static function left_over( $run_id ) {
+		$steps = AB_MCP_Sync_Run::steps( (int) $run_id );
+		$out   = array();
+		foreach ( array_filter( is_array( $steps ) ? $steps : array(), array( self::class, 'made_half' ) ) as $step ) {
+			$object = $step['parts']['object'];
+			$after  = (array) ( $object['after'] ?? array() );
+			$one    = array(
+				'at'       => 'left',
+				'kind'     => (string) $object['kind'],
+				'live'     => '',
+				'ref'      => '',
+				'identity' => array(),
+			);
+			foreach ( 'attachment' === $object['kind'] ? array_diff( AB_MCP_Sync_Attachment_Writer::unnamed( $step['parts'] ), array( 'other', 'unsafe' ) ) : array() as $path => $state ) {
+				$out[ 'upload:' . $path ] = array(
+					'kind' => 'upload',
+					'ref'  => (string) $path,
+				) + $one;
+			}
+			$rows = in_array( $object['kind'], array( 'term', 'menu' ), true ) ? (array) self::bare_rows( $after ) : array();
+			$own  = array_filter( $rows, static fn( array $row ): bool => (string) $after['name'] === $row['name'] && (string) $after['slug'] === $row['slug'] );
+			foreach ( array_slice( array_merge( $own, $rows ), 0, 1 ) as $row ) {
+				$out[ 'row:' . $row['term_id'] ] = array(
+					'identity' => array(
+						'taxonomy' => (string) ( $object['identity']['taxonomy'] ?? '' ),
+						'slug'     => (string) $row['name'],
+					),
+				) + $one;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * scraps() of a category, tag or menu: WordPress makes the row with its name
+	 * and address first and puts it into its taxonomy after that; until then no
+	 * list shows it, and no way back finds it. It goes where it is the only one
+	 * in no taxonomy made since the step began, has the very name and address
+	 * the step was to write, and no meta.
+	 *
+	 * @param array $after The numbers before the step, with that name and address (newest() of the engine).
+	 * @return bool|null As scraps().
+	 */
+	private static function bare_term( array $after ) {
+		global $wpdb;
+		$rows = self::bare_rows( $after );
+		if ( null === $rows ) {
+			return false;
+		}
+		if ( array() === $rows ) {
+			return null;
+		}
+		$id = (int) $rows[0]['term_id'];
+		if ( 1 !== count( $rows ) || (string) $after['name'] !== $rows[0]['name'] || (string) $after['slug'] !== $rows[0]['slug'] || array() !== AB_MCP_Sync_Rows::meta( 'term', $id ) ) {
+			return false;
+		}
+		return 1 === $wpdb->query( $wpdb->prepare( 'DELETE ' . self::bare_sql() . ' AND term_id = %d', (int) $after['terms'], $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- as bare_rows(); wp_delete_term() takes only a term of a taxonomy.
+	}
+
+	/**
+	 * The first two rows in no taxonomy made since a step began.
+	 *
+	 * @param array $after As bare_term().
+	 * @return array[]|null term_id, name and slug of each; none where the step has no such row to look for, null where they do not read.
+	 */
+	private static function bare_rows( array $after ) {
+		global $wpdb;
+		if ( ! isset( $after['terms'], $after['name'], $after['slug'] ) ) {
+			return array();
+		}
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT term_id, name, slug ' . self::bare_sql() . ' ORDER BY term_id LIMIT 2', (int) $after['terms'] ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- tables from $wpdb; a row no function of WordPress reads.
+		return '' !== (string) $wpdb->last_error || ! is_array( $rows ) ? null : $rows;
+	}
+
+	/**
+	 * The rows in no taxonomy past a number (%d), from FROM on.
+	 *
+	 * @return string
+	 */
+	private static function bare_sql() {
+		global $wpdb;
+		return "FROM {$wpdb->terms} WHERE term_id > %d AND NOT EXISTS ( SELECT 1 FROM {$wpdb->term_taxonomy} WHERE {$wpdb->term_taxonomy}.term_id = {$wpdb->terms}.term_id )";
+	}
+
+	/**
 	 * What a run a click closed after the server ended its request was taking
 	 * out of this site, and no way back of it since brought back, with where it
 	 * is now, for the page «Takeover»: a page or post in the trash (trash), or
 	 * public at the address WordPress gives it there (moved); a menu item in no
-	 * menu (loose). Nothing for one that is elsewhere by now, or that no way
-	 * back met. Reads only.
+	 * menu (loose), with what it showed, as WordPress takes its fields away
+	 * before the item itself (shown()). Nothing for one that is elsewhere by now, or
+	 * that no way back met. Reads only.
 	 *
 	 * @param int $run_id The run.
-	 * @return array<string,array{at:string,kind:string,live:int}> By kind and number here.
+	 * @return array<string,array{at:string,kind:string,live:int,is?:array,menu?:int}> By kind and number here.
 	 */
 	public static function not_back( $run_id ) {
 		$steps = AB_MCP_Sync_Run::steps( (int) $run_id );
@@ -765,10 +896,39 @@ final class AB_MCP_Sync_Out {
 					'at'   => $at,
 					'kind' => (string) $object['kind'],
 					'live' => $id,
-				);
+				) + ( 'loose' === $at ? self::shown( (int) $run_id, $step['parts'] ) : array() );
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * What a menu item a step was taking out showed (is: type, object and
+	 * object_id, as WordPress names the fields of an item; as one without a
+	 * target where that is gone), and the menu it was in (menu), both out of
+	 * the backup of the step and of nothing else (not_back()).
+	 *
+	 * @param int   $run_id  The run.
+	 * @param array $journal The journal of the step.
+	 * @return array{is?:array<string,string>,menu?:int} Empty where the backup does not read.
+	 */
+	private static function shown( $run_id, array $journal ) {
+		$was = is_array( $journal['backup'] ?? null ) ? AB_MCP_Sync_Backup::get( (int) $run_id, $journal['backup'] ) : null;
+		if ( ! is_array( $was ) ) {
+			return array();
+		}
+		$meta  = array_column( (array) ( $was['meta'] ?? array() ), 'value', 'key' );
+		$menus = array_filter( (array) ( $was['terms'] ?? array() ), static fn( array $term ): bool => 'nav_menu' === $term['taxonomy'] );
+		$is    = array(
+			'type'      => (string) ( $meta['_menu_item_type'] ?? '' ),
+			'object'    => (string) ( $meta['_menu_item_object'] ?? '' ),
+			'object_id' => (string) ( $meta['_menu_item_object_id'] ?? '' ),
+		);
+		$there = 'taxonomy' === $is['type'] ? get_term( (int) $is['object_id'], $is['object'] ) : ( 'post_type' === $is['type'] ? get_post( (int) $is['object_id'] ) : true );
+		return array(
+			'is'   => '' === $is['type'] || ! $there || is_wp_error( $there ) ? array( 'type' => 'custom' ) : $is,
+			'menu' => 1 === count( $menus ) ? (int) reset( $menus )['term_id'] : 0,
+		);
 	}
 
 	/**
@@ -883,10 +1043,14 @@ final class AB_MCP_Sync_Out {
 	 * @param string        $kind   Pair kind.
 	 * @param array         $backup The backup of the step (current() of its writer).
 	 * @param string[]|null $parts  The parts the step wrote: of a post, only the terms among them count; null for every one.
+	 * @param array         $object The object in the journal of the step, whose pair names the source where no key is confirmed.
 	 * @return string|null
 	 */
-	public static function waits( $kind, array $backup, $parts = null ) {
-		$needs = array();
+	public static function waits( $kind, array $backup, $parts = null, array $object = array() ) {
+		$active = AB_MCP_Sync_Anchor::active();
+		$own    = is_array( $active ) || empty( $object['pair_id'] ) ? null : AB_MCP_Sync_Pairs::get( (int) $object['pair_id'] );
+		$source = (string) ( $active['source_id'] ?? ( is_array( $own ) ? $own['source_id'] : '' ) );
+		$needs  = array();
 		foreach ( 'post' === $kind ? (array) ( $backup['terms'] ?? array() ) : array() as $term ) {
 			if ( self::structure( 'term', $term['taxonomy'] ) && ( null === $parts || in_array( 'terms:' . $term['taxonomy'], $parts, true ) ) ) {
 				$needs[] = array( 'term', (int) $term['term_id'] );
@@ -901,7 +1065,7 @@ final class AB_MCP_Sync_Out {
 		}
 		foreach ( $needs as list( $of, $id ) ) {
 			$there = $id > 0 ? AB_MCP_Sync_Rows::there( 'term' === $of ? 'term' : 'post', array( $id ) ) : null;
-			$pair  = array() === $there ? AB_MCP_Sync_Pairs::find_live( (string) ( AB_MCP_Sync_Anchor::active()['source_id'] ?? '' ), $of, (string) $id ) : null;
+			$pair  = array() === $there ? AB_MCP_Sync_Pairs::find_live( $source, $of, (string) $id ) : null;
 			if ( is_array( $pair ) && self::by_run( $pair, $of, $id ) ) {
 				return self::needs( $of, $id );
 			}
@@ -1089,7 +1253,7 @@ final class AB_MCP_Sync_Out {
 		}
 		if ( empty( $journal['object']['trash'] ) ) {
 			$kind  = (string) ( $journal['object']['kind'] ?? 'post' );
-			$waits = self::waits( $kind, $backup, array_column( $journal['parts'], 'part' ) );
+			$waits = self::waits( $kind, $backup, array_column( $journal['parts'], 'part' ), (array) ( $journal['object'] ?? array() ) );
 			return 'post' === $kind ? self::above( $backup, $id, $journal['parts'] ) ?? $waits ?? self::home( $journal, $id, $backup ) ?? self::taken( $journal, $id, $backup ) : $waits;
 		}
 		$laid = $journal['object']['laid'] ?? null;
@@ -1102,7 +1266,7 @@ final class AB_MCP_Sync_Out {
 			return empty( $journal['object']['left'] ) ? null : self::taken( $journal, $id, $backup );
 		}
 		if ( ! hash_equals( $laid, self::laid( $now ) ) ) {
-			$waits = self::waits( 'post', $backup );
+			$waits = self::waits( 'post', $backup, null, $journal['object'] );
 			if ( null !== $waits ) {
 				return $waits;
 			}
@@ -1428,7 +1592,7 @@ final class AB_MCP_Sync_Out {
 				return false;
 			}
 		}
-		return null !== self::waits( 'post', $backup );
+		return null !== self::waits( 'post', $backup, null, $journal['object'] );
 	}
 
 	/**

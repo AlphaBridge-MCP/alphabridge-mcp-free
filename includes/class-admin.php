@@ -2341,8 +2341,9 @@ class AB_MCP_Admin {
 	 * «Undo» of the newest click of «Put this state live» of the person (P,
 	 * D), and each step the page sends while it goes on, through
 	 * AB_MCP_Put_Live::undo(): only with manage_options, as a POST, with the
-	 * nonce of its form bound to the print of the click, and to that of an
-	 * interruption the card names beside it; no question first.
+	 * nonce of its form bound to the print of the click, to that of an
+	 * interruption the card names beside it, and to that of the site without a
+	 * connection to a staging copy; no question first.
 	 * Back to the card, whose line shows where the Undo stands.
 	 */
 	public function handle_put_live_undo() {
@@ -2352,9 +2353,11 @@ class AB_MCP_Admin {
 		$state = 1 === preg_match( '/^[0-9a-f]{64}\z/', $state ) ? $state : '';
 		$ended = isset( $_POST['ended'] ) ? sanitize_key( wp_unslash( $_POST['ended'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- as state.
 		$ended = 1 === preg_match( '/^[0-9a-f]{64}\z/', $ended ) ? $ended : '';
-		check_admin_referer( 'ab_mcp_put_live_undo_' . $state . ( '' === $ended ? '' : '_' . $ended ) );
+		$alone = isset( $_POST['alone'] ) ? sanitize_key( wp_unslash( $_POST['alone'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- as state.
+		$alone = 1 === preg_match( '/^[0-9a-f]{64}\z/', $alone ) ? $alone : '';
+		check_admin_referer( 'ab_mcp_put_live_undo_' . $state . ( '' === $ended ? '' : '_' . $ended ) . ( '' === $alone ? '' : '_alone_' . $alone ) );
 		AB_MCP_Transfer::load();
-		AB_MCP_Transfer::keep_outcome( AB_MCP_Put_Live::undo( $state, true, $ended ) );
+		AB_MCP_Transfer::keep_outcome( AB_MCP_Put_Live::undo( $state, true, $ended, $alone ) );
 		wp_safe_redirect( add_query_arg( array( 'ab_notice' => 'put_live' ), AB_MCP_Guidance::settings_url( '', 'staging' ) ) . '#ab-ready-title' );
 		exit;
 	}
@@ -4176,7 +4179,8 @@ class AB_MCP_Admin {
 	 * The top of the page «Staging» on the production site: the card «Your
 	 * staging copy is ready» with «Put this state live» (copy_ready_html())
 	 * and where the copy stands (place_html()); without a confirmed key of
-	 * the staging site where the site stands. The form of the fetching
+	 * the staging site the clicks the person can take back
+	 * (undo_alone_html()) and where the site stands. The form of the fetching
 	 * (T5) stands under «More settings» since P (transfer_fetch_html()).
 	 *
 	 * @param array $transfer AB_MCP_Transfer::view() of the page; the answer of a step of «Put this state live» leaves it for the card.
@@ -4188,7 +4192,7 @@ class AB_MCP_Admin {
 			// Without a confirmed key: where the site stands, with its one
 			// next step (part K4a of «Einrichtung»).
 			$lage = self::place_lage();
-			return null === $lage ? '' : $this->place_html( $lage );
+			return $this->undo_alone_html( $transfer ) . ( null === $lage ? '' : $this->place_html( $lage ) );
 		}
 		// Right after the report of a copy the live site says what the copy
 		// says (M1), with the button of a new copy that replaces it (M7),
@@ -4201,11 +4205,8 @@ class AB_MCP_Admin {
 			$lage['state']   = 'replace';
 			$lage['address'] = $pair['partner_url'];
 		}
-		// The answer of a step of «Put this state live» stands in the card (P, E).
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only notice key; no state is changed.
-		$put = isset( $_GET['ab_notice'] ) && 'put_live' === sanitize_key( wp_unslash( $_GET['ab_notice'] ) ) && is_array( $transfer['outcome'] ?? null ) ? $transfer['outcome'] : null;
+		$put = self::put_outcome( $transfer );
 		if ( null !== $put ) {
-			$transfer['outcome'] = null;
 			// Where only the small card says the end of an «Undo», once, no
 			// fetching begins by itself on this page (transfer_fetch_html()).
 			if ( is_array( $transfer['put'] ?? null ) ) {
@@ -4213,6 +4214,41 @@ class AB_MCP_Admin {
 			}
 		}
 		return $this->copy_ready_html( $transfer, $pair, null === $put ? '' : (string) $put['text'], null === $put || ! empty( $put['ok'] ), null !== $put ) . ( null !== $lage && 'none' !== $lage['state'] ? $this->place_html( $lage ) : '' );
+	}
+
+	/**
+	 * The answer of a step of «Put this state live» or of its «Undo», which
+	 * stands in the card (P, E) and not in the section «Takeover»; null for
+	 * none.
+	 *
+	 * @param array $transfer AB_MCP_Transfer::view() of the page; the answer is taken from it.
+	 * @return array|null
+	 */
+	private static function put_outcome( array &$transfer ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only notice key; no state is changed.
+		$put = isset( $_GET['ab_notice'] ) && 'put_live' === sanitize_key( wp_unslash( $_GET['ab_notice'] ) ) && is_array( $transfer['outcome'] ?? null ) ? $transfer['outcome'] : null;
+		if ( null !== $put ) {
+			$transfer['outcome'] = null;
+		}
+		return $put;
+	}
+
+	/**
+	 * The card with the lines of the clicks the person can take back, or whose
+	 * «Undo» goes on, while this live site is connected to no staging copy
+	 * (alone of AB_MCP_Transfer::view()), with the answer of the last step; ''
+	 * for none.
+	 *
+	 * @param array $transfer AB_MCP_Transfer::view() of the page.
+	 * @return string HTML, escaped.
+	 */
+	private function undo_alone_html( array &$transfer ) {
+		if ( '' === (string) ( $transfer['alone'] ?? '' ) ) {
+			return '';
+		}
+		$put  = self::put_outcome( $transfer );
+		$undo = AB_MCP_Transfer_View::put_undo_html( $transfer, null === $put || ! empty( $put['ok'] ), null !== $put, null === $put ? '' : (string) $put['text'] );
+		return '' === $undo ? '' : '<section class="ab-card ab-ready" id="ab-ready-title">' . $undo . '</section>';
 	}
 
 	/**
