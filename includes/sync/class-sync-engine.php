@@ -1450,8 +1450,9 @@ final class AB_MCP_Sync_Engine {
 	private static function boundary( array $run, array $step, array $item, array $ctx ) {
 		$run_id  = (int) $run['run_id'];
 		$seq     = (int) $step['seq'];
-		// The parent step of an attachment the run created (branch 10): an
-		// update of that attachment, the one its step made.
+		// The parent step of an attachment the run created (branch 10), or the
+		// step that sets the positions of its new menu: an update of that
+		// object, the one its step made.
 		if ( 'attach' === $item['op'] ) {
 			$item = self::attach_item( $run, $item );
 			if ( is_wp_error( $item ) ) {
@@ -1555,7 +1556,8 @@ final class AB_MCP_Sync_Engine {
 				/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on this site. */
 				return self::fail_step( $run_id, $seq, 'begun', sprintf( __( 'The %1$s %2$s of this site is no longer there; nothing was written.', 'alphabridge-mcp' ), $item['kind'], $live_id ), $journal );
 			}
-			$hash = $w::live_hash( $live_id, $ctx['source'] );
+			// A menu whose position a step of this run moved is compared as it was before that (its rule planned_hash()).
+			$hash = isset( $item['places'] ) && self::has_rule( $w, 'planned_hash' ) ? $w::planned_hash( $live_id, $item, $ctx['source'] ) : $w::live_hash( $live_id, $ctx['source'] );
 			if ( null === $hash || ! hash_equals( (string) $item['live_hash'], $hash ) ) {
 				/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on this site. */
 				return self::fail_step( $run_id, $seq, 'begun', sprintf( __( 'The %1$s %2$s of this site changed since the plan (or cannot be read whole); nothing was written. Make a new report and plan again.', 'alphabridge-mcp' ), $item['kind'], $live_id ), $journal );
@@ -1771,7 +1773,7 @@ final class AB_MCP_Sync_Engine {
 			$message = sprintf( __( 'The page %1$d of this site now has the address %2$s and is otherwise as it was, so that the page written after it can have the address this one had.', 'alphabridge-mcp' ), $live_id, $item[ AB_MCP_Sync_Post_Writer::ADDRESS ] );
 		} elseif ( ! empty( $prepared['parent_later'] ) ) {
 			$message .= ' ' . __( 'It hangs under no post yet: a step of its own sets its parent once the run has written that post.', 'alphabridge-mcp' );
-		} elseif ( ! empty( $item['attach'] ) ) {
+		} elseif ( ! empty( $item['attach'] ) && 'attachment' === $item['kind'] ) {
 			$message .= ' ' . __( 'Its parent is set.', 'alphabridge-mcp' );
 		}
 		$result = array(
@@ -5492,7 +5494,9 @@ final class AB_MCP_Sync_Engine {
 	 * an update of that attachment: the step that created it is done and
 	 * names it and its pair; the pair is active and of this run; the
 	 * attachment is to hash to that step's target (the attachment
-	 * unattached), as an update compares the target of the plan.
+	 * unattached), as an update compares the target of the plan. The same
+	 * holds of the step that sets the positions of a new menu
+	 * (AB_MCP_Sync_Push::places_last()), made without them.
 	 *
 	 * @param array $run  Run.
 	 * @param array $item The item of the plan (op attach, attach_of).
@@ -5500,12 +5504,17 @@ final class AB_MCP_Sync_Engine {
 	 */
 	private static function attach_item( array $run, array $item ) {
 		$made = AB_MCP_Sync_Run::step( (int) $run['run_id'], isset( $item['attach_of'] ) ? (int) $item['attach_of'] : 0 );
+		$pair = is_array( $made ) && ! empty( $made['result']['pair_id'] ) ? AB_MCP_Sync_Pairs::get( (int) $made['result']['pair_id'] ) : null;
+		$own  = is_array( $pair ) && 'active' === $pair['state'] && (int) $pair['last_run'] === (int) $run['run_id'] && (string) $pair['live_ref'] === (string) ( $made['result']['live_ref'] ?? '' );
+		if ( 'attachment' !== $item['kind'] && ( ! $own || 'done' !== $made['state'] || ! isset( $made['parts']['object']['target'] ) ) ) {
+			/* translators: %d: number of the pair. */
+			return new WP_Error( 'ab_mcp_sync_run_invalid', sprintf( __( 'The pair %d changed since the plan; nothing was written. Make a new report and plan again.', 'alphabridge-mcp' ), (int) ( $made['result']['pair_id'] ?? 0 ) ) );
+		}
 		if ( ! is_array( $made ) || 'done' !== $made['state'] || ! is_array( $made['result'] ) || empty( $made['result']['live_ref'] ) || empty( $made['result']['pair_id'] ) || ! is_array( $made['parts'] ) || ! isset( $made['parts']['object']['target'] ) ) {
 			/* translators: 1: reference of the attachment on the staging site, 2: step number. */
 			return new WP_Error( 'ab_mcp_sync_run_invalid', sprintf( __( 'The attachment %1$s of the staging site was not made by step %2$d of this run, so its parent is not set. It stays unattached: a new report (wp_site_diff) shows it changed on staging, and a run from it sets the parent.', 'alphabridge-mcp' ), (string) $item['staging_ref'], isset( $item['attach_of'] ) ? (int) $item['attach_of'] : 0 ) );
 		}
-		$pair = AB_MCP_Sync_Pairs::get( (int) $made['result']['pair_id'] );
-		if ( ! is_array( $pair ) || 'active' !== $pair['state'] || (int) $pair['last_run'] !== (int) $run['run_id'] || (string) $pair['live_ref'] !== (string) $made['result']['live_ref'] ) {
+		if ( ! $own ) {
 			/* translators: 1: reference of the attachment on the staging site, 2: step number. */
 			return new WP_Error( 'ab_mcp_sync_run_invalid', sprintf( __( 'The pair of the attachment %1$s changed since step %2$d of this run made it, so its parent is not set. Make a new report (wp_site_diff) and plan again.', 'alphabridge-mcp' ), (string) $item['staging_ref'], (int) $item['attach_of'] ) );
 		}
