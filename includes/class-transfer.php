@@ -1320,8 +1320,8 @@ final class AB_MCP_Transfer {
 				if ( $removed || ( is_array( $entry ) && ! $silent && in_array( 'menu:remove_item', array_column( (array) ( $entry['locks'] ?? array() ), 'key' ), true ) ) ) {
 					$menus[ self::name_key( $entry ) ] = $entry;
 				}
-				// A category or tag is none of the contents (AB_MCP_Sync_Start::CONTENTS): its pair says it.
-				if ( ( $removed || ( in_array( $result, self::REMOVED, true ) && 'term' === $entry['kind'] ) ) && self::may_go( $entry ) ) {
+				// A category or tag, and what the site editor keeps, is none of the contents (AB_MCP_Sync_Start::CONTENTS): its pair says it.
+				if ( ( $removed || ( in_array( $result, self::REMOVED, true ) && ( 'term' === $entry['kind'] || AB_MCP_Sync_Out::site( $entry['kind'], $entry['subtype'] ?? null ) ) ) ) && self::may_go( $entry ) ) {
 					$trash[ self::name_key( $entry ) ] = $entry;
 				}
 				if ( 'in_trash' === $result && isset( $entry['trashed'] ) ) {
@@ -1374,21 +1374,22 @@ final class AB_MCP_Transfer {
 
 	/**
 	 * Whether a click could take the object of an entry out of this site: a
-	 * page or post, or a menu item or term where the entrance takes its kind.
+	 * page or post, or a menu item, a term or one of the site editor where the
+	 * entrance takes its kind.
 	 *
 	 * @param array $entry The entry.
 	 * @return bool
 	 */
 	private static function may_go( array $entry ) {
 		$subtype = $entry['subtype'] ?? null;
-		return AB_MCP_Sync_Out::covers( $entry['kind'], $subtype ) || ( AB_MCP_Sync_Out::structure( $entry['kind'], $subtype ) && AB_MCP_Sync_Out::takes( $entry['kind'], $subtype ) );
+		return AB_MCP_Sync_Out::page( $entry['kind'], $subtype ) || ( ( AB_MCP_Sync_Out::structure( $entry['kind'], $subtype ) || AB_MCP_Sync_Out::site( $entry['kind'], $subtype ) ) && AB_MCP_Sync_Out::takes( $entry['kind'], $subtype ) );
 	}
 
 	/**
 	 * put of unpaired() with trash: of each of gone
 	 * whether the click takes it out of this site or why it stays
 	 * (AB_MCP_Sync_Out::each()), by key; its name has why out, and in out that
-	 * reason (rest or other for one that goes: so it stands in the list where a click
+	 * reason (rest, site or other for one that goes: so it stands in the list where a click
 	 * tried it and could not). One that is there no more, or in the
 	 * trash there since the report, counts and stands nowhere.
 	 *
@@ -1406,7 +1407,7 @@ final class AB_MCP_Transfer {
 		foreach ( array_diff( array_intersect_key( $put['trash'], $put['names'] ), array( 'removed' ) ) as $key => $why ) {
 			$put['names'][ $key ] = array(
 				'why' => 'out',
-				'out' => '' !== $why ? $why : ( 'post' === $put['names'][ $key ]['kind'] ? 'rest' : 'other' ),
+				'out' => '' !== $why ? $why : ( AB_MCP_Sync_Out::site( $put['names'][ $key ]['kind'], $put['names'][ $key ]['subtype'] ) ? 'site' : ( 'post' === $put['names'][ $key ]['kind'] ? 'rest' : 'other' ) ),
 			) + $put['names'][ $key ];
 		}
 		return $put;
@@ -1430,7 +1431,7 @@ final class AB_MCP_Transfer {
 		$would = array();
 		$late  = null;
 		foreach ( $removed as $key => $entry ) {
-			if ( ! isset( $entry['trashed'] ) || ! AB_MCP_Sync_Out::covers( $entry['kind'], $entry['subtype'] ?? null ) ) {
+			if ( ! isset( $entry['trashed'] ) || ! AB_MCP_Sync_Out::page( $entry['kind'], $entry['subtype'] ?? null ) ) {
 				continue;
 			}
 			if ( empty( $entry['pair'] ) ) {
@@ -1904,7 +1905,7 @@ final class AB_MCP_Transfer {
 	 * a takeover writes it (new or changed on the copy, a plugin or theme
 	 * switched or removed there, a conflict of a pair, waiting for an object
 	 * of the same takeover); 1 for every other change of the copy (locked, a
-	 * menu item or term removed there, of which AB_MCP_Sync_Out::each() says
+	 * menu item, a term or one of the site editor removed there, of which AB_MCP_Sync_Out::each() says
 	 * whether it goes,
 	 * an unclear pair, new on both sites, a unit that differs without a
 	 * pair, one deleted on one site and changed on the other, of which the
@@ -1940,7 +1941,7 @@ final class AB_MCP_Transfer {
 		if ( 'widget_area' === ( $entry['kind'] ?? null ) && ( ! empty( $entry['other_theme'] ) || self::unseen_area( $entry ) ) ) {
 			return 0;
 		}
-		if ( 'remove' === $action && AB_MCP_Sync_Out::structure( $entry['kind'] ?? null, $unit ) ) {
+		if ( 'remove' === $action && ( AB_MCP_Sync_Out::structure( $entry['kind'] ?? null, $unit ) || AB_MCP_Sync_Out::site( $entry['kind'] ?? null, $unit ) ) ) {
 			return 1;
 		}
 		if ( in_array( $action, array( 'take_over', 'create', 'switch', 'switch_theme', 'remove', 'waits' ), true ) || ( 'choose' === $action && 'conflict' === $result ) ) {

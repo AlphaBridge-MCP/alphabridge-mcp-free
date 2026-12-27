@@ -13335,8 +13335,18 @@ msgstr "plantilla «%s»"
 
 #, php-format
 msgctxt "a change on the copy"
+msgid "template “%s” (reset)"
+msgstr "plantilla «%s» (restablecida)"
+
+#, php-format
+msgctxt "a change on the copy"
 msgid "template part “%s”"
 msgstr "parte de plantilla «%s»"
+
+#, php-format
+msgctxt "a change on the copy"
+msgid "template part “%s” (reset)"
+msgstr "parte de plantilla «%s» (restablecida)"
 
 #, php-format
 msgctxt "a change on the copy"
@@ -13390,6 +13400,15 @@ msgstr "Esto se eliminó en el sitio de producción, por eso el clic no lo recup
 
 msgid "This was removed on the copy. The click leaves it on the live site. If you no longer need it, remove it there yourself."
 msgstr "Esto se quitó en la copia. El clic lo deja en el sitio de producción. Si ya no lo necesitas, quítalo directamente allí."
+
+msgid "Stays on the copy, because another menu on the live site already has this name. Give this menu another name on the copy, then click Put this state live again."
+msgstr "Se queda en la copia, porque otro menú del sitio de producción ya tiene este nombre. Ponle otro nombre a este menú en la copia y luego haz clic de nuevo en Publicar este estado."
+
+msgid "Stays on the live site with this click, because the menu that takes its place does not go live yet and the navigation would be empty there."
+msgstr "Con este clic se queda en el sitio de producción, porque el menú que ocupa su lugar aún no se publica y allí la navegación quedaría vacía."
+
+msgid "Stays on the live site. With this click, a menu from the copy takes its place there. Once that menu is live, delete this one there if you no longer need it."
+msgstr "Se queda en el sitio de producción. Con este clic, un menú de la copia ocupa allí su lugar. Cuando ese menú esté publicado, borra el antiguo allí si ya no lo necesitas."
 
 msgid "This contains something the click cannot check, a script for example, so it stays on the copy. Please make this change directly on the live site."
 msgstr "Esto contiene algo que el clic no puede comprobar, por ejemplo un script, por eso se queda en la copia. Haz este cambio directamente en el sitio de producción, por favor."
@@ -13657,6 +13676,9 @@ msgstr "Se queda en el sitio de producción, porque allí se cambió después de
 msgid "Stays on the live site, because it was saved there after you deleted it on the copy. To remove it, put it in the trash on the live site."
 msgstr "Se queda en el sitio de producción, porque allí se guardó después de que lo eliminaras en la copia. Para quitarlo, ponlo en la papelera en el sitio de producción."
 
+msgid "Stays on the live site, because it was saved there after you deleted it on the copy. If you no longer need it, open Appearance → Editor on the live site and reset or delete it there."
+msgstr "Se queda en el sitio de producción, porque allí se guardó después de que lo eliminaras en la copia. Si ya no lo necesitas, abre Apariencia → Editor en el sitio de producción y restablécelo o elimínalo allí."
+
 msgid "This goes to the trash on the live site with the next click on Put this state live."
 msgstr "Con el próximo clic en «Publicar este estado» irá a la papelera en el sitio de producción."
 
@@ -13721,11 +13743,17 @@ msgstr "Se queda en el sitio de producción, porque allí todavía hay algo por 
 msgid "Stays on the live site, because it was changed there after you made the copy. To remove it, delete it there yourself."
 msgstr "Se queda en el sitio de producción, porque allí se cambió después de que hicieras la copia. Para quitarlo, elimínalo directamente allí."
 
+msgid "Stays on the live site, because it was changed there after you made the copy. If you no longer need it, open Appearance → Editor on the live site and reset or delete it there."
+msgstr "Se queda en el sitio de producción, porque allí se cambió después de que hicieras la copia. Si ya no lo necesitas, abre Apariencia → Editor en el sitio de producción y restablécelo o elimínalo allí."
+
 msgid "Stays on the live site, because Undo brought it back there. To remove it, delete it there yourself."
 msgstr "Se queda en el sitio de producción, porque Deshacer lo recuperó allí. Para quitarlo, elimínalo directamente allí."
 
 msgid "Stays on the live site. To remove it, delete it there yourself."
 msgstr "Se queda en el sitio de producción. Para quitarlo, elimínalo directamente allí."
+
+msgid "Stays on the live site. If you no longer need it, open Appearance → Editor on the live site and reset or delete it there."
+msgstr "Se queda en el sitio de producción. Si ya no lo necesitas, abre Apariencia → Editor en el sitio de producción y restablécelo o elimínalo allí."
 
 msgid "This is removed from the live site with the next click on Put this state live."
 msgstr "Con el próximo clic en «Publicar este estado» se quitará del sitio de producción."

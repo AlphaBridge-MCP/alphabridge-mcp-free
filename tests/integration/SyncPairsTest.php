@@ -514,6 +514,14 @@ final class SyncPairsTest extends TestCase {
 		self::assertError( 'ab_mcp_staging_pair_changed', AB_MCP_Sync_Pairs::renumber( $id, '9', self::h( 'other' ) ) );
 		$post = self::make( array( 'live_ref' => '40', 'staging_ref' => '40', 'base_origin' => 'clone' ) );
 		self::assertError( 'ab_mcp_staging_pair_transition', AB_MCP_Sync_Pairs::renumber( $post['id'], '41', self::now( $post['id'] ) ) );
+		// A page here, and a template: by the type of the row of this site.
+		foreach ( array( 'page' => false, 'wp_template_part' => true, 'wp_navigation' => true ) as $type => $may ) {
+			$here = (int) wp_insert_post( array( 'post_type' => $type, 'post_status' => 'publish', 'post_title' => "Paar $type" ) );
+			$one  = self::make( array( 'live_ref' => (string) $here, 'staging_ref' => (string) $here, 'base_origin' => 'clone' ) );
+			$made = AB_MCP_Sync_Pairs::renumber( $one['id'], '9' . $here, self::now( $one['id'] ) );
+			wp_delete_post( $here, true );
+			self::assertSame( $may ? '9' . $here : 'ab_mcp_staging_pair_transition', $may ? $made['staging_ref'] ?? null : $made->get_error_code(), $type );
+		}
 		$now = AB_MCP_Sync_Pairs::renumber( $id, '9', self::now( $id ) );
 		self::assertSame( array( '9', '2', $menu['base_live'], $menu['base_staging'], 'clone' ), array( $now['staging_ref'], $now['live_ref'], $now['base_live'], $now['base_staging'], $now['base_origin'] ) );
 		foreach ( array( null, array( 'run_id' => 1, 'seq' => 99 ) ) as $step ) {

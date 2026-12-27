@@ -13335,8 +13335,18 @@ msgstr "Template «%s»"
 
 #, php-format
 msgctxt "a change on the copy"
+msgid "template “%s” (reset)"
+msgstr "Template «%s» (zurückgesetzt)"
+
+#, php-format
+msgctxt "a change on the copy"
 msgid "template part “%s”"
 msgstr "Template-Teil «%s»"
+
+#, php-format
+msgctxt "a change on the copy"
+msgid "template part “%s” (reset)"
+msgstr "Template-Teil «%s» (zurückgesetzt)"
 
 #, php-format
 msgctxt "a change on the copy"
@@ -13390,6 +13400,15 @@ msgstr "Das wurde auf der Live-Website gelöscht, darum bringt der Klick es nich
 
 msgid "This was removed on the copy. The click leaves it on the live site. If you no longer need it, remove it there yourself."
 msgstr "Das wurde auf der Kopie entfernt. Der Klick lässt es auf der Live-Website stehen. Brauchen Sie es nicht mehr, entfernen Sie es dort selbst."
+
+msgid "Stays on the copy, because another menu on the live site already has this name. Give this menu another name on the copy, then click Put this state live again."
+msgstr "Bleibt auf der Kopie, weil auf der Live-Website schon ein anderes Menü diesen Namen hat. Geben Sie dem Menü auf der Kopie einen anderen Namen und klicken Sie dann noch einmal «Diesen Stand live stellen»."
+
+msgid "Stays on the live site with this click, because the menu that takes its place does not go live yet and the navigation would be empty there."
+msgstr "Bleibt bei diesem Klick auf der Live-Website, weil das Menü, das seinen Platz einnimmt, noch nicht live geht und die Navigation dort sonst leer wäre."
+
+msgid "Stays on the live site. With this click, a menu from the copy takes its place there. Once that menu is live, delete this one there if you no longer need it."
+msgstr "Bleibt auf der Live-Website. Mit diesem Klick nimmt dort ein Menü der Kopie seinen Platz ein. Ist dieses Menü live, löschen Sie das alte dort, wenn Sie es nicht mehr brauchen."
 
 msgid "This contains something the click cannot check, a script for example, so it stays on the copy. Please make this change directly on the live site."
 msgstr "Das enthält etwas, das der Klick nicht prüfen kann, zum Beispiel ein Skript. Darum bleibt es auf der Kopie. Machen Sie diese Änderung bitte direkt auf der Live-Website."
@@ -13657,6 +13676,9 @@ msgstr "Bleibt auf der Live-Website, weil es dort geändert wurde, nachdem Sie d
 msgid "Stays on the live site, because it was saved there after you deleted it on the copy. To remove it, put it in the trash on the live site."
 msgstr "Bleibt auf der Live-Website, weil es dort gespeichert wurde, nachdem Sie es auf der Kopie gelöscht haben. Um es zu entfernen, legen Sie es auf der Live-Website in den Papierkorb."
 
+msgid "Stays on the live site, because it was saved there after you deleted it on the copy. If you no longer need it, open Appearance → Editor on the live site and reset or delete it there."
+msgstr "Bleibt auf der Live-Website, weil es dort gespeichert wurde, nachdem Sie es auf der Kopie gelöscht haben. Brauchen Sie es nicht mehr, öffnen Sie dort «Design» → «Editor» und setzen Sie es zurück oder löschen Sie es."
+
 msgid "This goes to the trash on the live site with the next click on Put this state live."
 msgstr "Das kommt mit dem nächsten Klick auf «Diesen Stand live stellen» auf der Live-Website in den Papierkorb."
 
@@ -13721,11 +13743,17 @@ msgstr "Bleibt auf der Live-Website, weil dort noch etwas darunter liegt. Um es 
 msgid "Stays on the live site, because it was changed there after you made the copy. To remove it, delete it there yourself."
 msgstr "Bleibt auf der Live-Website, weil es dort geändert wurde, nachdem Sie die Kopie gemacht haben. Um es zu entfernen, löschen Sie es dort selbst."
 
+msgid "Stays on the live site, because it was changed there after you made the copy. If you no longer need it, open Appearance → Editor on the live site and reset or delete it there."
+msgstr "Bleibt auf der Live-Website, weil es dort geändert wurde, nachdem Sie die Kopie gemacht haben. Brauchen Sie es nicht mehr, öffnen Sie dort «Design» → «Editor» und setzen Sie es zurück oder löschen Sie es."
+
 msgid "Stays on the live site, because Undo brought it back there. To remove it, delete it there yourself."
 msgstr "Bleibt auf der Live-Website, weil «Rückgängig» es dort zurückgeholt hat. Um es zu entfernen, löschen Sie es dort selbst."
 
 msgid "Stays on the live site. To remove it, delete it there yourself."
 msgstr "Bleibt auf der Live-Website. Um es zu entfernen, löschen Sie es dort selbst."
+
+msgid "Stays on the live site. If you no longer need it, open Appearance → Editor on the live site and reset or delete it there."
+msgstr "Bleibt auf der Live-Website. Brauchen Sie es nicht mehr, öffnen Sie dort «Design» → «Editor» und setzen Sie es zurück oder löschen Sie es."
 
 msgid "This is removed from the live site with the next click on Put this state live."
 msgstr "Das wird mit dem nächsten Klick auf «Diesen Stand live stellen» von der Live-Website entfernt."

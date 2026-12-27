@@ -20,8 +20,16 @@
  * (take_out() of the writer) and lays the same rows in again (take_in()).
  * What holds one here, holds() says, for the question, the plan and the step.
  *
+ * WHAT THE SITE EDITOR KEEPS (SITE), a template, a template part, a pattern, a
+ * navigation, lies in the trash of this site as a page does, though the editor
+ * deletes it for good there: so it keeps its number and its earlier versions,
+ * and visitors get the file of the theme, as WordPress asks for a template by
+ * its address, which is another one in the trash. Only a template or a template
+ * part goes whose theme runs here and has a file for it (reset()); of any other
+ * nothing says yet what here still shows it, so it stays.
+ *
  * WHAT GOES (AB_MCP_Sync_Decision::table_result()): only a post or a page
- * (TYPES), or one of those, whose line of the copy is there and says trash, unchanged here
+ * (TYPES), one of SITE, or one of those, whose line of the copy is there and says trash, unchanged here
  * since the base of its pair, and that base set by a takeover or by the
  * copy (ORIGINS), never by a confirmed proposal. That an object is missing
  * on the copy never counts.
@@ -54,8 +62,11 @@ final class AB_MCP_Sync_Out {
 	/** What the entrance has. */
 	const SEAM = array( 'takes', 'take_out' );
 
-	/** The post types it is asked for. */
+	/** The post types it is asked for: what a click takes whole or not at all (AB_MCP_Put_Live::trashes()). */
 	const TYPES = array( 'post', 'page' );
+
+	/** The post types of the site editor it is asked for beside them, each by itself: an older entrance takes none. */
+	const SITE = array( 'wp_template', 'wp_template_part', 'wp_block', 'wp_navigation' );
 
 	/**
 	 * What this core asks the entrance for beside posts and pages, by pair
@@ -130,7 +141,46 @@ final class AB_MCP_Sync_Out {
 	 * @return bool
 	 */
 	public static function covers( $kind, $subtype ) {
+		return self::page( $kind, $subtype ) || self::site( $kind, $subtype );
+	}
+
+	/**
+	 * Whether an object is a post or a page.
+	 *
+	 * @param string      $kind    Pair kind.
+	 * @param string|null $subtype Post type.
+	 * @return bool
+	 */
+	public static function page( $kind, $subtype ) {
 		return 'post' === $kind && in_array( $subtype, self::TYPES, true );
+	}
+
+	/**
+	 * Whether an object is one of the site editor (SITE).
+	 *
+	 * @param string      $kind    Pair kind.
+	 * @param string|null $subtype Post type.
+	 * @return bool
+	 */
+	public static function site( $kind, $subtype ) {
+		return 'post' === $kind && in_array( $subtype, self::SITE, true );
+	}
+
+	/**
+	 * Whether visitors of this site get the file of the theme where this template
+	 * or template part is gone: its theme is the one that runs here, and it has a
+	 * file for it.
+	 *
+	 * @param int $live_id The post here.
+	 * @return bool
+	 */
+	public static function reset( $live_id ) {
+		$post   = get_post( (int) $live_id );
+		$themes = $post instanceof WP_Post && in_array( $post->post_type, array( 'wp_template', 'wp_template_part' ), true ) ? get_the_terms( $post, 'wp_theme' ) : null;
+		if ( ! is_array( $themes ) || array( get_stylesheet() ) !== array_column( $themes, 'name' ) ) {
+			return false;
+		}
+		return null !== get_block_file_template( get_stylesheet() . '//' . $post->post_name, $post->post_type );
 	}
 
 	/**
@@ -216,11 +266,12 @@ final class AB_MCP_Sync_Out {
 	 * its backup does not hold or the trash would change besides it. Menus
 	 * and navigations that name it are no reason (WordPress leaves out an
 	 * entry whose page is in the trash, and shows it again after), nor that
-	 * it is sticky (the way back sets it again).
+	 * it is sticky (the way back sets it again). One of SITE has none of these;
+	 * it stays where nothing of the theme takes its place (reset()).
 	 *
 	 * @param int  $live_id The post here.
 	 * @param bool $under   Whether the posts under it are asked; false for the plan, which asks them of all its objects at once.
-	 * @return array{key:string,text:string}|null key: unread, right, trash, comments, front, posts_page or under.
+	 * @return array{key:string,text:string}|null key: unread, right, trash, site, comments, front, posts_page or under.
 	 */
 	public static function stays( $live_id, $under = true ) {
 		$id     = (int) $live_id;
@@ -235,8 +286,13 @@ final class AB_MCP_Sync_Out {
 		if ( ! current_user_can( 'delete_post', $id ) ) {
 			return $answer( 'right', __( 'This account may not delete it (delete_post), so it is not laid into the trash. Ask an account that may delete it to lay it into the trash in wp-admin.', 'alphabridge-mcp' ) );
 		}
-		if ( ! AB_MCP_Sync_Post_Writer::trashes( array( 'kind' => 'post', 'identity' => array( 'post_type' => $row['post_type'] ) ) ) ) {
+		$site = self::site( 'post', $row['post_type'] );
+		// Whether this site keeps a trash is one answer for every type; the writer of pages gives it for its own alone.
+		if ( ! AB_MCP_Sync_Post_Writer::trashes( array( 'kind' => 'post', 'identity' => array( 'post_type' => $site ? 'page' : $row['post_type'] ) ) ) ) {
 			return $answer( 'trash', __( 'This site keeps no trash (EMPTY_TRASH_DAYS is 0), where WordPress would delete it for good, so it is not laid into the trash.', 'alphabridge-mcp' ) );
+		}
+		if ( $site ) {
+			return self::reset( $id ) ? null : $answer( 'site', self::stays_site() );
 		}
 		$comments = AB_MCP_Sync_Rows::comments( $id );
 		$children = $under ? AB_MCP_Sync_Rows::children( array( $id ) ) : array();
@@ -396,7 +452,8 @@ final class AB_MCP_Sync_Out {
 	 * the list a click writes from: '' where it lays it into the trash of this
 	 * site, else the first reason that holds it here: comments, front,
 	 * posts_page or trash (stays()), under (a page under it stays, also one
-	 * of these), changed or saved (of_report()), or rest. One that is no longer here, or in the trash here already, is left out: nothing
+	 * of these), changed or saved (of_report()), or rest; of one of SITE a reason
+	 * of its own (of_site()). One that is no longer here, or in the trash here already, is left out: nothing
 	 * stays of it. The plan and the step ask stays() again. Reads only.
 	 *
 	 * @param array<string,array>           $entries The entries of the report, by key (AB_MCP_Transfer::unpaired()).
@@ -518,6 +575,10 @@ final class AB_MCP_Sync_Out {
 				continue;
 			}
 			$held = self::stays( $id, false );
+			if ( self::site( $entry['kind'], $entry['subtype'] ?? null ) ) {
+				$out[ $key ] = self::of_site( null === $held ? self::of_report( $entry, $row ) : $held['key'] );
+				continue;
+			}
 			if ( null !== $held && ! ( $placed && isset( self::PLACES[ $held['key'] ] ) ) ) {
 				$out[ $key ] = in_array( $held['key'], self::SAID, true ) ? $held['key'] : 'rest';
 				continue;
@@ -538,6 +599,31 @@ final class AB_MCP_Sync_Out {
 			$out[ $key ] = array() === array_diff( $below[ $id ] ?? array(), $goes ) ? $out[ $key ] : 'under';
 		}
 		return $out;
+	}
+
+	/**
+	 * The reason of one of SITE for the page (each()), whose sentences lead to the
+	 * site editor of this site: site_changed, site_saved, site for any other. Where
+	 * no block theme runs here, wp-admin has no such page: site_removed.
+	 *
+	 * @param string $why '', trash, a reason of of_report() or another key of stays().
+	 * @return string '' where it goes; trash as it is.
+	 */
+	private static function of_site( $why ) {
+		if ( in_array( $why, array( '', 'trash' ), true ) ) {
+			return $why;
+		}
+		return ! wp_is_block_theme() ? 'site_removed' : ( in_array( $why, array( 'changed', 'saved' ), true ) ? 'site_' . $why : 'site' );
+	}
+
+	/**
+	 * What the page and the tools say of one of SITE that stays for no reason of
+	 * its own (stays(), of_site()).
+	 *
+	 * @return string
+	 */
+	public static function stays_site() {
+		return __( 'Stays on the live site. If you no longer need it, open Appearance → Editor on the live site and reset or delete it there.', 'alphabridge-mcp' );
 	}
 
 	/**
@@ -1256,8 +1342,10 @@ final class AB_MCP_Sync_Out {
 			$waits = self::waits( $kind, $backup, array_column( $journal['parts'], 'part' ), (array) ( $journal['object'] ?? array() ) );
 			return 'post' === $kind ? self::above( $backup, $id, $journal['parts'] ) ?? $waits ?? self::home( $journal, $id, $backup ) ?? self::taken( $journal, $id, $backup ) : $waits;
 		}
+		// The writer of its type: what it asks of a template is another matter than of a page.
+		$w    = AB_MCP_Sync_Engine::writer_of( $journal ) ?? AB_MCP_Sync_Post_Writer::class;
 		$laid = $journal['object']['laid'] ?? null;
-		$now  = AB_MCP_Sync_Post_Writer::current( $id );
+		$now  = $w::current( $id );
 		if ( is_wp_error( $now ) ) {
 			return $now->get_error_message();
 		}
@@ -1277,8 +1365,8 @@ final class AB_MCP_Sync_Out {
 						'state'        => 'left',
 						/* translators: %s: name of the part, as the tools name it (row, meta:…, terms:…). */
 						'note'         => sprintf( __( 'The part %s was changed since the step wrote it, so it is left as it is.', 'alphabridge-mcp' ), self::changed( $journal, $now, $backup ) ),
-						'value_before' => AB_MCP_Sync_Post_Writer::before_value( 'row', $backup, $now, $id ),
-						'value_rules'  => AB_MCP_Sync_Post_Writer::VALUE_RULES,
+						'value_before' => $w::before_value( 'row', $backup, $now, $id ),
+						'value_rules'  => $w::VALUE_RULES,
 					),
 				),
 				'stays'    => 'changed',
@@ -1288,14 +1376,14 @@ final class AB_MCP_Sync_Out {
 		if ( null !== $above ) {
 			return $above;
 		}
-		$may = AB_MCP_Sync_Post_Writer::restore_right( 'row', $id, $backup, $now );
+		$may = $w::restore_right( 'row', $id, $backup, $now );
 		if ( true !== $may ) {
 			return (string) $may;
 		}
 		$at   = AB_MCP_Sync_Run::now();
-		$held = null === $at ? AB_MCP_Sync_Run::clock_unknown() : AB_MCP_Sync_Post_Writer::row_held( $id, $backup['row'], $now, $at );
+		$held = null === $at ? AB_MCP_Sync_Run::clock_unknown() : $w::row_held( $id, $backup['row'], $now, $at );
 		if ( null === $held ) {
-			$held = AB_MCP_Sync_Post_Writer::slug_refusal(
+			$held = $w::slug_refusal(
 				array(
 					'postarr' => $backup['row'],
 					'status'  => $backup['row']['post_status'],
@@ -1305,10 +1393,10 @@ final class AB_MCP_Sync_Out {
 				$now['row']['post_name']
 			);
 		}
-		$field = null === $held ? AB_MCP_Sync_Post_Writer::row_changes( $backup['row'], $backup['row']['post_type'] ) : null;
+		$field = null === $held ? $w::row_changes( $backup['row'], $backup['row']['post_type'] ) : null;
 		if ( null !== $field ) {
 			/* translators: %s: a column of the table posts. */
-			$held = AB_MCP_Sync_Post_Writer::locked( 'post:sanitizer', sprintf( __( 'Field %s.', 'alphabridge-mcp' ), $field ) );
+			$held = $w::locked( 'post:sanitizer', sprintf( __( 'Field %s.', 'alphabridge-mcp' ), $field ) );
 		}
 		return null === $held ? null : ( is_wp_error( $held ) ? $held->get_error_message() : (string) $held['note'] );
 	}

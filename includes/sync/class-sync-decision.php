@@ -314,6 +314,10 @@ final class AB_MCP_Sync_Decision {
 			'l' => array(),
 		);
 		$ctx['unread'] = self::unread_rows( $staging, $live );
+		if ( array() !== array_filter( AB_MCP_Sync_Out::SITE, static fn( string $type ): bool => AB_MCP_Sync_Out::takes( 'post', $type ) ) ) {
+			require_once __DIR__ . '/class-sync-start.php';
+			$ctx['names'] = AB_MCP_Sync_Start::names_now( $staging );
+		}
 		foreach ( $pairs as $pair ) {
 			if ( ! empty( $pair['kept'] ) ) {
 				// An attachment left to its site (AB_MCP_Sync_Media::leave()).
@@ -463,6 +467,7 @@ final class AB_MCP_Sync_Decision {
 				'live'    => $ls[0],
 			),
 			'b9'      => $b9,
+			'again'   => self::trashed( $s ) && AB_MCP_Sync_Out::site( $pair['kind'], $subtype ) && self::made_again( (array) $l, $subtype, $ctx ),
 		);
 		// Rule 0: a rest keeps its mapping, nothing applies to it. Removed
 		// only where its object is no longer on this site; in the trash here
@@ -581,7 +586,7 @@ final class AB_MCP_Sync_Decision {
 		}
 		$laid = 3 === $row && '3' === $rule ? self::laid_there( $item ) : null;
 		// A page or post carries it without the entrance as well, locked as ever: what a click with AlphaBridge Pro would take is worked out by it (AB_MCP_Transfer::with_pro()).
-		$out += null !== $laid && AB_MCP_Sync_Out::covers( $item['kind'], $item['subtype'] ) ? array( 'trashed' => $laid ) : array();
+		$out += null !== $laid && AB_MCP_Sync_Out::page( $item['kind'], $item['subtype'] ) ? array( 'trashed' => $laid ) : array();
 		if ( null !== $laid && AB_MCP_Sync_Out::takes( $item['kind'], $item['subtype'] ) ) {
 			$out['action']  = 'remove';
 			$out['words']   = AB_MCP_Sync_Out::structure( $item['kind'], $item['subtype'] ) ? self::TO_OUT : self::TO_TRASH;
@@ -602,7 +607,11 @@ final class AB_MCP_Sync_Decision {
 	 * it (AB_MCP_Sync_Out), the entrance aside: the line of the staging site is
 	 * there and says trash, of the same type, and the base of its pair was set
 	 * by a run or by the copy. An object without a line there never goes,
-	 * whatever the inventory holds. Its entry carries what this gives
+	 * whatever the inventory holds. Nor does a template whose name and theme on
+	 * the staging site were not those of the one here
+	 * (AB_MCP_Sync_Start::name_before()): the one place that asks it, with a pair
+	 * of before and without; nor one of the site editor whose place another has
+	 * there now (again: made_again()). Its entry carries what this gives
 	 * (trashed), where the entrance takes its kind, and of a page or post
 	 * always; that it goes says its action alone.
 	 *
@@ -610,11 +619,34 @@ final class AB_MCP_Sync_Decision {
 	 * @return int|null When the staging site laid it there: its last save (0 where the line has no time); null where it may not.
 	 */
 	private static function laid_there( array $item ) {
+		if ( ! empty( $item['again'] ) ) {
+			return null;
+		}
 		if ( ! self::trashed( $item['s'] ) || null === $item['subtype'] || self::subtype( $item['s'] ) !== $item['subtype']
 			|| ! in_array( $item['pair']['base_origin'] ?? null, AB_MCP_Sync_Out::ORIGINS, true ) ) {
 			return null;
 		}
-		return self::laid_at( $item['s'] );
+		require_once __DIR__ . '/class-sync-start.php';
+		$name = AB_MCP_Sync_Start::is( (array) $item['l'] )['name'];
+		return null === $name || AB_MCP_Sync_Start::name_before( $item['s'] ) === $name ? self::laid_at( $item['s'] ) : null;
+	}
+
+	/**
+	 * Whether the staging site may have made another object under the name of one
+	 * of the site editor it deleted, which the pair does not name
+	 * (AB_MCP_Sync_Pickup::anew()): then a person built it anew, and this site
+	 * keeps its own until that one goes live. Also where nobody can tell: it did
+	 * not read every object of the type, or one whose name its line does not say.
+	 *
+	 * @param array  $l       This site's line.
+	 * @param string $subtype Its type.
+	 * @param array  $ctx     context(), with names (report()).
+	 * @return bool
+	 */
+	private static function made_again( array $l, $subtype, array $ctx ) {
+		$name = isset( $ctx['names'] ) ? AB_MCP_Sync_Start::known_as( $l ) : null;
+		$now  = $ctx['names'][ "post\0" . $subtype ] ?? array();
+		return null === $name || true !== call_user_func( $ctx['complete'], 'post', $subtype ) || in_array( null, $now, true ) || in_array( $name, $now, true );
 	}
 
 	/**
@@ -790,7 +822,7 @@ final class AB_MCP_Sync_Decision {
 				'live'    => 'l' === $side ? ( $trash ? 'deleted' : 'not_compared' ) : 'absent',
 			),
 		);
-		$item += $trash && 's' === $side && AB_MCP_Sync_Out::covers( $item['kind'], $item['subtype'] ) ? array( 'trashed' => self::laid_at( $line ) ) : array();
+		$item += $trash && 's' === $side && AB_MCP_Sync_Out::page( $item['kind'], $item['subtype'] ) ? array( 'trashed' => self::laid_at( $line ) ) : array();
 		return $trash
 			? self::result( $item, 'in_trash', '4', null, 'none' )
 			: self::result( $item, 'not_compared', '4', null, 'none', 'An auto-draft WordPress made for the editor (an object nobody saved yet, removed by WordPress after seven days): no content, never taken over.' );

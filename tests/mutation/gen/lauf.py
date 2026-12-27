@@ -941,7 +941,7 @@ e('trash-notes-by-the-status', 'revert_boundary(): what belongs to a post goes b
   "|| ( false && 'unclear' === $state && 'trash' !== (", 'rem', 'testAPostThatComesBackWithAnotherTitleKeepsNoNoteOfTheTrash')
 # What was deleted for good out of the trash of the staging copy (L1).
 e('gone-only-out-of-the-trash', 'deleted(): only what lay in the trash is noted, never what a plugin or an import deletes past it', GN,
-  "\t\t\t\t\t\t'counts' => 'trash' === $post->post_status,",
+  "\t\t\t\t\t\t'counts' => $now || 'trash' === $post->post_status,",
   "\t\t\t\t\t\t'counts' => true,", 'gon', 'testOnlyAPageOrAPostDeletedOutOfTheTrashIsNoted')
 e('gone-of-this-pair', 'copy(): the notes hold for the pair they were made for only', GN,
   "\t\treturn $bind . ':' . ( is_string( $again ) ? $again : '' );",

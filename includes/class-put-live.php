@@ -240,6 +240,17 @@ final class AB_MCP_Put_Live {
 	 */
 	const KEEPS = 'keeps';
 
+	/**
+	 * The key of listed() of the entrance under which it names the menus the
+	 * list has a sentence of its own for, each by its key as in put of
+	 * AB_MCP_Transfer::unpaired(): name, the click would write it, but another
+	 * menu of this site has its name; place, it was deleted on the copy, and the
+	 * menu that takes a position there which it still has here is not there yet;
+	 * so each of its items the list names by itself. In the place of place the
+	 * keys of the menus that take its positions, where each goes with the click.
+	 */
+	const MENUS = 'menus';
+
 	/** The groups of listed() the question names («Also going live: …»). */
 	const GROUPS = array( 'design', 'plugins', 'settings' );
 
@@ -2589,9 +2600,18 @@ final class AB_MCP_Put_Live {
 		// The settings that stay with their page say so, before a click and after it.
 		$held += array_map( static fn( array $one ): array => $one['held'], (array) ( $listed['front'] ?? array() ) );
 		foreach ( array_intersect_key( $held, $names ) as $key => $why ) {
+			if ( 'menu:place' === ( $why['lock'] ?? null ) ) {
+				// Its place is taken with the click, unless one left the menu that takes it. That visitors still need it comes before any other reason.
+				$by                   = array_flip( $why['facts']['by'] );
+				$why['lock']          = array() !== $by && array() === array_intersect_key( $by, $open ) ? 'menu:next' : 'menu:place';
+				$names[ $key ]['why'] = 'removed';
+			}
 			$names[ $key ]['held'] = $why;
 		}
 		foreach ( (array) ( $listed[ self::KEEPS ] ?? array() ) as $key => $why ) {
+			if ( in_array( $names[ $key ]['held']['lock'] ?? null, array( 'menu:place', 'menu:next' ), true ) ) {
+				continue;
+			}
 			$names[ $key ] = ( 'removed' === $why ? array( 'why' => $why ) : array( 'why' => 'out', 'out' => $why ) ) + $names[ $key ];
 		}
 		$going  = self::going( $in, $list );
@@ -3300,7 +3320,8 @@ final class AB_MCP_Put_Live {
 	 * and post that goes into the trash (TRASH), which no entrance adds, groups
 	 * (GROUPS, each 0 or more), new, gone, on, off and theme (names, each a
 	 * text), quiet (QUIET, by key), keeps (KEEPS, why by key), stay (with quiet counted here), front (the
-	 * settings going() takes out of the list, by key);
+	 * settings going() takes out of the list, by key; with them the menus of
+	 * own_menus(), which stay in it: remains() tells of each why it stays);
 	 * null without an entrance or where it lists nothing it reads.
 	 *
 	 * @param array|null $in The entrance of the person.
@@ -3362,8 +3383,36 @@ final class AB_MCP_Put_Live {
 			self::QUIET => (array) $quiet,
 			self::KEEPS => $keeps,
 			'stay'   => max( 0, $stay ),
-			'front'  => $front,
+			'front'  => $front + self::own_menus( (array) ( $said[ self::MENUS ] ?? array() ), (array) ( $put['names'] ?? array() ) ),
 		);
+	}
+
+	/**
+	 * The menus the entrance names with a reason of their own (MENUS), by key,
+	 * each with it as held, as the list reads it
+	 * (AB_MCP_Transfer_View::stays_text()): place only of one removed on the
+	 * copy, name only of any other.
+	 *
+	 * @param array                $said  What the entrance says.
+	 * @param array<string,array> $names names of put.
+	 * @return array<string,array{held:array{lock:string,facts:array{by:string[]}}}> by: the menus that take its place with the click, by key; none where one waits.
+	 */
+	private static function own_menus( array $said, array $names ) {
+		$out = array();
+		foreach ( array_intersect_key( $said, $names ) as $key => $why ) {
+			$one = $names[ $key ];
+			$by  = is_array( $why ) ? $why : array();
+			$why = is_array( $why ) ? 'place' : $why;
+			if ( in_array( $one['why'] ?? '', array( 'removed', 'out' ), true ) ? 'place' === $why && in_array( $one['kind'], array( 'menu', 'menu_item' ), true ) : 'name' === $why && 'menu' === $one['kind'] ) {
+				$out[ $key ] = array(
+					'held' => array(
+						'lock'  => 'menu:' . $why,
+						'facts' => array( 'by' => $by ),
+					),
+				);
+			}
+		}
+		return $out;
 	}
 
 	/**

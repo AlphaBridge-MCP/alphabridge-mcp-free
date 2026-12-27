@@ -161,6 +161,29 @@ final class SyncStartCountsTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: the name an object had before its deletion or its trash, of a
+	 * template by its line there and by the note of the copy, which tell the same
+	 * as the line of the live site; of a menu by its note alone. And the names of
+	 * what the copy has now: one held for a credential is unknown among each type.
+	 * Sonst: another template of the live site goes in its place, or one the
+	 * person built anew is not seen.
+	 */
+	public function testATemplateIsKnownByItsNameBeforeItWasDeleted(): void {
+		$is    = array( 'post_type' => 'wp_template_part', 'post_name' => 'header', 'theme' => 'eins' );
+		$name  = AB_MCP_Sync_Start::is( self::line( 'post', $is ) )['name'];
+		$there = static fn( string $slug, array $over = array() ): ?string => AB_MCP_Sync_Start::name_before( self::line( 'post', array( 'post_name' => $slug ) + $over + $is, 'trash' ) );
+		self::assertSame( array( $name, $name, $name ), array( $there( 'header__trashed' ), $there( 'header__trashed-2' ), $there( "12 $name __trashed" ) ) );
+		self::assertNotSame( $name, $there( 'footer__trashed' ) );
+		self::assertNotSame( $name, $there( 'header__trashed', array( 'theme' => 'zwei' ) ) );
+		$menu = array( 'slug' => 'haupt', 'taxonomy' => 'nav_menu' );
+		self::assertSame( array( null, $name ), array( AB_MCP_Sync_Start::name_before( self::line( 'menu', $menu, 'trash' ) ), AB_MCP_Sync_Start::name_before( self::line( 'menu', array( 'slug' => "5 $name __trashed" ) + $menu, 'trash' ) ) ) );
+		$now = AB_MCP_Sync_Start::names_now( array( array( 'ref' => '3' ) + self::line( 'post', $is ), array( 'ref' => '4' ) + self::line( 'post', $is, 'trash' ), array( 'ref' => '5' ) + self::line( 'menu', $menu ), array( 'ref' => '6' ) + self::line( 'post', array( 'post_type' => 'page' ) + $is ), array( 'kind' => 'post', 'ref_sha256' => 'x', 'held' => 'credential_field' ) ) );
+		self::assertSame( array( 3 => $name, 'sha:x' => null ), $now["post\0wp_template_part"] );
+		self::assertSame( array( array( 'sha:x' => null ), array( 5 => 'haupt' ) ), array( $now["post\0wp_navigation"], $now["menu\0"] ) );
+		self::assertArrayNotHasKey( "post\0page", $now );
+	}
+
+	/**
 	 * What a report says was removed: kind and ref of each.
 	 *
 	 * @param array[]  $was    Lines of the state, or of the bases of the pairs.

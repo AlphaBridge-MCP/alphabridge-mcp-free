@@ -450,8 +450,105 @@ final class AB_MCP_Sync_Start {
 			'kind'     => (string) ( $line['kind'] ?? '' ),
 			'subtype'  => $subtype,
 			'language' => (string) ( $identity['language'] ?? '' ),
-			'name'     => in_array( $subtype, self::NAMED, true ) ? hash( 'sha256', AB_MCP_Sync_Canon::encode( $identity ) ) : null,
+			'name'     => in_array( $subtype, self::NAMED, true ) ? self::name( $identity ) : null,
 		);
+	}
+
+	/**
+	 * The name of a post by its identity, its type, its address, its theme and
+	 * its language, as one hash: the one place that makes it.
+	 *
+	 * @param array $identity The identity of a line.
+	 * @return string SHA-256.
+	 */
+	public static function name( array $identity ) {
+		return hash( 'sha256', AB_MCP_Sync_Canon::encode( $identity ) );
+	}
+
+	/**
+	 * The objects among which the name of one of AB_MCP_Sync_Pairs::RENEWS is its
+	 * own, by kind and, of a post, its type.
+	 *
+	 * @param array $line A line of an inventory.
+	 * @return string kind NUL type; '' for an object of no such kind.
+	 */
+	public static function among( array $line ) {
+		$is = self::is( $line );
+		return AB_MCP_Sync_Pairs::renews( $is['kind'], $is['subtype'] ) ? $is['kind'] . "\0" . ( 'post' === $is['kind'] ? $is['subtype'] : '' ) : '';
+	}
+
+	/**
+	 * The name one of them is known by there: of a menu its slug, of a post
+	 * name().
+	 *
+	 * @param array $line A line of an inventory.
+	 * @return string|null Null where the line does not tell it.
+	 */
+	public static function known_as( array $line ) {
+		$post = 'post' === ( $line['kind'] ?? null );
+		$name = $line['identity'][ $post ? 'post_name' : 'slug' ] ?? null;
+		if ( ! is_string( $name ) || '' === $name || ( $post && ( ! is_string( $line['identity']['theme'] ?? null ) || '?' === ( $line['identity']['language'] ?? '' ) ) ) ) {
+			return null;
+		}
+		return $post ? self::name( $line['identity'] ) : $name;
+	}
+
+	/**
+	 * The names (known_as()) of what a site has now of these, outside its trash,
+	 * by among() and number: whether one of them took the place of another is
+	 * asked of all of them. One held for a credential tells neither its type nor
+	 * its name, so it stands among each type of its kind.
+	 *
+	 * @param array[] $lines The lines of the site.
+	 * @return array<string,array<int|string,string|null>>
+	 */
+	public static function names_now( array $lines ) {
+		$all = array();
+		foreach ( AB_MCP_Sync_Pairs::RENEWS as $kind => $types ) {
+			foreach ( $types ?? array( '' ) as $type ) {
+				$all[ $kind ][] = $kind . "\0" . $type;
+			}
+		}
+		$out = array();
+		foreach ( $lines as $line ) {
+			$held = isset( $line['held'] );
+			foreach ( $held ? $all[ $line['kind'] ?? '' ] ?? array() : array( self::among( $line ) ) as $of ) {
+				if ( '' !== $of && 'trash' !== ( $line['post_status'] ?? '' ) ) {
+					$out[ $of ][ (string) ( $line['ref'] ?? 'sha:' . ( $line['ref_sha256'] ?? '' ) ) ] = $held ? null : self::known_as( $line );
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * The name (name()) a post had before it went into the trash of its site or
+	 * was deleted there: as the note of the copy tells it (AB_MCP_Sync_Gone::
+	 * lines()), of a menu the SHA-256 of its slug; of a post that lies in the
+	 * trash by the address it had, before the ending WordPress gives it there. The
+	 * one place that says it.
+	 *
+	 * @param array $line A line of an inventory.
+	 * @return string|null Null for a menu without its note, and for a term.
+	 */
+	public static function name_before( array $line ) {
+		$identity = is_array( $line['identity'] ?? null ) ? $line['identity'] : array();
+		$says     = $identity['slug'] ?? $identity['post_name'] ?? null;
+		if ( is_string( $says ) && 1 === preg_match( '/^[0-9]+ ([0-9a-f]{64}) __trashed\z/', $says, $was ) ) {
+			return $was[1];
+		}
+		return is_string( $says ) && isset( $identity['post_name'] ) ? self::name( array( 'post_name' => self::address_before( $says ) ) + $identity ) : null;
+	}
+
+	/**
+	 * The address a post had before it went into the trash, without the ending
+	 * WordPress gives it there.
+	 *
+	 * @param string $slug Its address now.
+	 * @return string
+	 */
+	public static function address_before( $slug ) {
+		return (string) preg_replace( '/__trashed(-[0-9]+)?\z/', '', (string) $slug );
 	}
 
 	/**
@@ -742,7 +839,9 @@ final class AB_MCP_Sync_Start {
 	 * the trash, and it is still the same one (is()); on this site it is the
 	 * same too, or gone or in the trash since: then its pair says that it
 	 * was deleted here, and nothing brings it back. A template in the trash
-	 * has another slug, so there its name does not count. A post or page in
+	 * has another slug, so there its name does not count, on neither site; that
+	 * it is the same one on the copy is asked where it is to go out of this site
+	 * (AB_MCP_Sync_Decision::laid_there()). A post, page or template in
 	 * the trash of the copy counts only where the entrance into the trash of
 	 * this site takes its type (AB_MCP_Sync_Out): its pair says then that it
 	 * was deleted there; without the entrance it has none, as before, until
@@ -771,7 +870,8 @@ final class AB_MCP_Sync_Start {
 			return false;
 		}
 		$then = array_intersect_key( $was, array_flip( array( 'kind', 'subtype', 'language', 'name' ) ) );
-		if ( self::is( $copy ) !== $then ) {
+		$less = 'trash' === $status ? array( 'name' => null ) : array();
+		if ( array_replace( self::is( $copy ), $less ) !== array_replace( $then, $less ) ) {
 			return false;
 		}
 		if ( ! is_array( $live ) ) {

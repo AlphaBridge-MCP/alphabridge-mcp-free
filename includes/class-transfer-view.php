@@ -285,6 +285,9 @@ final class AB_MCP_Transfer_View {
 	/** The reasons a page or post deleted on the copy stays on the live site (AB_MCP_Sync_Out::each()), in the order the question names them; then those of a menu item, category or tag, which has no trash. */
 	const OUT = array( 'comments', 'front', 'posts_page', 'under', 'trash', 'changed', 'saved', 'rest', 'used', 'linked', 'default', 'above', 'edited', 'back', 'held_menu', 'held_link', 'empty', 'removed', 'other' );
 
+	/** After OUT those of what the site editor keeps, whose sentences lead there (AB_MCP_Sync_Out::SITE). */
+	const OUT_SITE = array( 'site_changed', 'site_saved', 'site', 'site_removed' );
+
 	/** The page of wp-admin with the field of a setting each website has for itself, as WordPress names it in its menu. */
 	const SETTING_PAGES = array(
 		'locale'                        => 'General',
@@ -1499,7 +1502,7 @@ final class AB_MCP_Transfer_View {
 			/* translators: %d: what was deleted on the copy: pages, posts, menu items, categories, tags. */
 			$html .= '<p>' . esc_html( sprintf( _n( '%d thing you deleted on the copy stays on the live site. The list below says why.', '%d things you deleted on the copy stay on the live site. The list below says why.', count( $left ), 'alphabridge-mcp' ), count( $left ) ) ) . '</p>';
 		}
-		foreach ( self::OUT as $why ) {
+		foreach ( array_merge( self::OUT, self::OUT_SITE ) as $why ) {
 			$of    = array_filter( $left, static fn( array $one ): bool => $why === $one['why'] );
 			$html .= array() === $of ? '' : '<p class="ab-direct__status">' . esc_html( self::out_text( $why ) ) . '</p>' . $list( $of );
 		}
@@ -1509,7 +1512,8 @@ final class AB_MCP_Transfer_View {
 	/**
 	 * What was deleted on the copy, each by its title on the live site,
 	 * by its number there where it has none or where this account may not read
-	 * it, and as the way to it in wp-admin. Where two would read the same, also
+	 * it, and as the way to it in wp-admin; a template or template part whose
+	 * place the file of the theme takes as reset (reset_word()). Where two would read the same, also
 	 * once they are cut, each has its number behind it.
 	 *
 	 * @param array[] $all By key: kind, subtype and live, the number here.
@@ -1522,7 +1526,7 @@ final class AB_MCP_Transfer_View {
 			$kind          = (string) ( $one['kind'] ?? 'post' );
 			$id            = 'widget' === $kind ? (string) $one['live'] : (int) $one['live'];
 			$fresh         = 'post' === $kind && false === wp_cache_get( $id, 'posts' );
-			$words[ $key ] = self::out_word( $kind, (string) $one['subtype'], $id );
+			$words[ $key ] = self::reset_word( $kind, (string) $one['subtype'], $id ) ?? self::out_word( $kind, (string) $one['subtype'], $id );
 			$urls[ $key ]  = self::out_url( $kind, (string) $one['subtype'], $id );
 			if ( $fresh ) {
 				// As stays_items(): only its title was needed.
@@ -1535,6 +1539,29 @@ final class AB_MCP_Transfer_View {
 			$words[ $key ] = '' === $urls[ $key ] ? $word : '<a href="' . esc_url( $urls[ $key ] ) . '">' . $word . '</a>';
 		}
 		return $words;
+	}
+
+	/**
+	 * The name of a template or template part a person deleted or reset on the
+	 * copy, where visitors get the file of the theme then
+	 * (AB_MCP_Sync_Out::reset()).
+	 *
+	 * @param string     $kind    Its kind.
+	 * @param string     $subtype Its type or taxonomy.
+	 * @param int|string $live    Its number here.
+	 * @return string|null Plain text; null for everything else.
+	 */
+	private static function reset_word( $kind, $subtype, $live ) {
+		if ( 'post' !== $kind || ! in_array( $subtype, array( 'wp_template', 'wp_template_part' ), true ) || ! AB_MCP_Sync_Out::reset( (int) $live ) ) {
+			return null;
+		}
+		$name = trim( (string) preg_replace( '/\s+/u', ' ', wp_html_excerpt( self::title_here( (int) $live, '' ), 60, '…' ) ) );
+		$name = '' === $name ? '#' . $live : $name;
+		return 'wp_template' === $subtype
+			/* translators: %s: the name of a template of a block theme that visitors get as the file of the theme again. */
+			? sprintf( _x( 'template “%s” (reset)', 'a change on the copy', 'alphabridge-mcp' ), $name )
+			/* translators: %s: the name of a template part of a block theme that visitors get as the file of the theme again. */
+			: sprintf( _x( 'template part “%s” (reset)', 'a change on the copy', 'alphabridge-mcp' ), $name );
 	}
 
 	/**
@@ -1575,7 +1602,7 @@ final class AB_MCP_Transfer_View {
 	 * sentences, for the question and the list «Stayed on the copy»; there
 	 * also of one the next click takes (AB_MCP_Put_Live::remains()).
 	 *
-	 * @param string $why One of OUT, next or next_out.
+	 * @param string $why One of OUT or OUT_SITE, next or next_out.
 	 * @return string Plain text.
 	 */
 	private static function out_text( $why ) {
@@ -1618,7 +1645,15 @@ final class AB_MCP_Transfer_View {
 			case 'empty':
 				return __( 'Stays on the live site with this click, because the new items of this menu do not go live yet and the menu would be empty there.', 'alphabridge-mcp' );
 			case 'removed':
+			// No block theme runs there: its wp-admin has no Appearance → Editor.
+			case 'site_removed':
 				return self::removed_text();
+			case 'site_changed':
+				return __( 'Stays on the live site, because it was changed there after you made the copy. If you no longer need it, open Appearance → Editor on the live site and reset or delete it there.', 'alphabridge-mcp' );
+			case 'site_saved':
+				return __( 'Stays on the live site, because it was saved there after you deleted it on the copy. If you no longer need it, open Appearance → Editor on the live site and reset or delete it there.', 'alphabridge-mcp' );
+			case 'site':
+				return AB_MCP_Sync_Out::stays_site();
 			case 'other':
 				return __( 'Stays on the live site. To remove it, delete it there yourself.', 'alphabridge-mcp' );
 			case 'next_out':
@@ -1634,6 +1669,38 @@ final class AB_MCP_Transfer_View {
 	 */
 	private static function removed_text() {
 		return __( 'This was removed on the copy. The click leaves it on the live site. If you no longer need it, remove it there yourself.', 'alphabridge-mcp' );
+	}
+
+	/**
+	 * Of a menu deleted on the copy that still has a position here which another
+	 * menu takes there (AB_MCP_Put_Live::MENUS): never to remove it, as visitors
+	 * would find no navigation until that one is live.
+	 *
+	 * @return string Plain text.
+	 */
+	private static function menu_place_text() {
+		return __( 'Stays on the live site with this click, because the menu that takes its place does not go live yet and the navigation would be empty there.', 'alphabridge-mcp' );
+	}
+
+	/**
+	 * Of a menu deleted on the copy whose place here another one takes with the
+	 * click: to delete it only once that one is live, as visitors see it until then.
+	 *
+	 * @return string Plain text.
+	 */
+	private static function menu_next_text() {
+		return __( 'Stays on the live site. With this click, a menu from the copy takes its place there. Once that menu is live, delete this one there if you no longer need it.', 'alphabridge-mcp' );
+	}
+
+	/**
+	 * Of a menu whose name another menu of this site has: WordPress takes no
+	 * second one of that name, so the way is another name on the copy, not the
+	 * same change here.
+	 *
+	 * @return string Plain text.
+	 */
+	private static function menu_name_text() {
+		return __( 'Stays on the copy, because another menu on the live site already has this name. Give this menu another name on the copy, then click Put this state live again.', 'alphabridge-mcp' );
 	}
 
 	/**
@@ -2212,6 +2279,11 @@ final class AB_MCP_Transfer_View {
 				}
 				return __( 'This was deleted on the live site, so the click does not bring it back. If you want it there again, restore it from the trash on the live site or create it there anew.', 'alphabridge-mcp' );
 			case 'removed':
+				$lock = $one['held']['lock'] ?? null;
+				if ( 'menu:place' === $lock || 'menu:next' === $lock ) {
+					$text = 'menu:next' === $lock ? self::menu_next_text() : self::menu_place_text();
+					return 'menu' === $one['kind'] ? $text : self::out_text( 'held_menu' );
+				}
 				return self::removed_text();
 			case 'out':
 				return self::out_text( (string) $one['out'] );
@@ -2281,6 +2353,9 @@ final class AB_MCP_Transfer_View {
 		}
 		if ( isset( $one['held']['name'] ) || in_array( $one['held']['lock'] ?? null, array( AB_MCP_Transfer_Held::NAVIGATION, AB_MCP_Transfer_Held::UNPUBLISHED ), true ) ) {
 			return AB_MCP_Transfer_Held::text( $one['held'], $one['held']['name'] ?? '' );
+		}
+		if ( 'menu:name' === ( $one['held']['lock'] ?? null ) ) {
+			return self::menu_name_text();
 		}
 		if ( isset( AB_MCP_Sync_Pairs::COPY_PARTS[ $one['kind'] ] ) || 'file' === ( $one['why'] ?? null ) ) {
 			// The copy may differ by the tool that made it, or by its theme: no advice without «If».

@@ -2917,7 +2917,7 @@ return array(
 		'id'      => 'lauf/gone-only-out-of-the-trash',
 		'clause'  => 'deleted(): only what lay in the trash is noted, never what a plugin or an import deletes past it',
 		'file'    => $gn,
-		'search'  => "\t\t\t\t\t\t'counts' => 'trash' === \$post->post_status,",
+		'search'  => "\t\t\t\t\t\t'counts' => \$now || 'trash' === \$post->post_status,",
 		'replace' => "\t\t\t\t\t\t'counts' => true,",
 		'run'     => $unit( 'SyncGoneTest', 'testOnlyAPageOrAPostDeletedOutOfTheTrashIsNoted' ),
 		'expect'  => '/testOnlyAPageOrAPostDeletedOutOfTheTrashIsNoted/',

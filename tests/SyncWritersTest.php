@@ -426,6 +426,8 @@ final class SyncWritersTest extends TestCase {
 				array( 'class-sync-engine.php', 'boundary_out', "\$item['subtype']" ),
 				array( 'class-sync-engine.php', 'run_post', '$subtype' ),
 				array( 'class-sync-engine.php', 'pair_for_new', "\$item['subtype']" ),
+				// Whether this site writes the type of a post whose pair may name one made anew.
+				array( 'class-sync-pickup.php', 'renews', '$subtype' ),
 				array( 'class-sync-push.php', 'plan', "\$item['subtype']" ),
 				array( 'class-sync-push.php', 'verdict', "(string)(\$entry['subtype']??'')" ),
 				array( 'class-sync-push.php', 'font_out', "(string)\$entry['subtype']" ),
@@ -437,7 +439,7 @@ final class SyncWritersTest extends TestCase {
 				array( 'class-sync-single.php', 'written', '(string)$subtype' ),
 			),
 			$calls,
-			'the eighteen calls, each in its function with the subtype it asks' . $hint
+			'the nineteen calls, each in its function with the subtype it asks' . $hint
 		);
 		$substitute = array_values( array_filter( $calls, static fn( array $call ): bool => false !== strpos( $call[2], '??' ) || 0 === strpos( $call[2], 'self::subtype_in(' ) ) );
 		self::assertSame( array( 'writer_of', 'check_item', 'planned_parents', 'verdict' ), array_column( $substitute, 1 ), 'four calls give a substitute for a missing subtype' . $hint );
