@@ -4359,9 +4359,10 @@ final class AB_MCP_Sync_Engine {
 		// A post is asked first whether the page above it lies in the trash
 		// and whether it is the front page now, one the step laid there
 		// whether it may come out as it was, and the setting of the front
-		// page whether its page is published (AB_MCP_Sync_Out::back()): where
-		// not, it stays whole and its way back stays open.
-		$held = AB_MCP_Sync_Out::back( $journal, $live_id, $backup );
+		// page whether its page is published (AB_MCP_Sync_Out::back()), a menu
+		// whether the one that gets a position back has its items again
+		// (before_place()): where not, it stays whole and its way back stays open.
+		$held = AB_MCP_Sync_Out::before_place( $run_id, $took, $live_id, $backup ) ?? AB_MCP_Sync_Out::back( $journal, $live_id, $backup );
 		if ( is_string( $held ) ) {
 			return self::fail_step( $run_id, $seq, 'begun', $held, null, true );
 		}
@@ -4451,7 +4452,8 @@ final class AB_MCP_Sync_Engine {
 	 * it that this site still uses (still_used()), also a page above such a
 	 * one, which goes with it; a position of such a menu goes back all the
 	 * same (shared_first()). So is a new menu item whose menu does not have
-	 * back yet what the run took out of it (AB_MCP_Sync_Out::before_new()). The
+	 * back yet what the run took out of it, and a new menu that keeps its
+	 * position for the same reason (AB_MCP_Sync_Out::before_new()). The
 	 * files the run laid stay (decision 26), and the fields of a shared row
 	 * the step set for the object go back where still its own, either way.
 	 *
