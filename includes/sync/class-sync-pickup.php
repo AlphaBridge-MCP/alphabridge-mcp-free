@@ -1284,9 +1284,13 @@ final class AB_MCP_Sync_Pickup {
 		return self::pairs_end( $state );
 	}
 
+	/** Seconds after which units_made() gives no further file of the uploads a pair: a site may have thousands of them, and the next fetching goes on. */
+	const UPLOAD_PAIRS = 5;
+
 	/**
-	 * The plugins and themes of a report the stage pairs has something to do
-	 * for, and the theme that runs: one both sites have, read whole and
+	 * The units of a report the stage pairs has something to do for
+	 * (AB_MCP_Sync_Pairs::COPY_PARTS), the files of the uploads last, those
+	 * that are the same on both sites after the others: one both sites have, read whole and
 	 * without a lock, that has no pair; or one of an earlier fetching
 	 * (AB_MCP_Sync_Pairs::by_copy()) that changed alike on both sites since, or
 	 * is the same there after an «Undo» made its pair unclear.
@@ -1300,7 +1304,7 @@ final class AB_MCP_Sync_Pickup {
 	 * @return array[]|WP_Error The entries.
 	 */
 	private static function units_wait( array $found, $source ) {
-		$out   = array();
+		$out   = array( array(), array(), array() );
 		$began = AB_MCP_Sync_Start::units( $source );
 		if ( is_wp_error( $began ) ) {
 			return $began;
@@ -1316,6 +1320,14 @@ final class AB_MCP_Sync_Pickup {
 					// No pair can hold its name: this one stays without, the others get theirs.
 					continue;
 				}
+				if ( 'upload' === $entry['subtype'] && ! AB_MCP_Sync_Env::noted_upload( $entry['ref'] ) ) {
+					// It stays with its site: no pair names it.
+					continue;
+				}
+				if ( 'font' === $entry['subtype'] && empty( $entry['pair'] ) && ! isset( $began[ "font\0" . $entry['ref'] ] ) && ! AB_MCP_Sync_Start::font_told( $source, $entry['ref'] ) ) {
+					// Its entry in the font library has no base either.
+					continue;
+				}
 				if ( 'only_staging' === $entry['result'] || ! empty( $entry['deleted'] ) ) {
 					// Deleted here since the copy was made, or there: the state says that both had it.
 					$does = empty( $entry['pair'] ) && array() === array_diff( $parts, array_keys( $began[ $entry['subtype'] . "\0" . $entry['ref'] ] ?? array() ) );
@@ -1327,11 +1339,11 @@ final class AB_MCP_Sync_Pickup {
 					$does = is_array( $pair ) && AB_MCP_Sync_Pairs::by_copy( $pair );
 				}
 				if ( $does ) {
-					$out[] = $entry;
+					$out[ 'upload' !== $entry['subtype'] ? 0 : ( 'equal' !== $entry['result'] ? 1 : 2 ) ][] = $entry;
 				}
 			}
 		}
-		return $out;
+		return array_merge( ...$out );
 	}
 
 	/**
@@ -1349,9 +1361,13 @@ final class AB_MCP_Sync_Pickup {
 	 * @return array{made:int}|WP_Error made: also what stood there from this report made once before.
 	 */
 	private static function units_made( array $entries, AB_MCP_Sync_Unit_Proof $proof, array $apart, $source ) {
-		$made = 0;
+		$made  = 0;
+		$until = self::now() + self::UPLOAD_PAIRS;
 		foreach ( $entries as $entry ) {
 			$kind  = (string) $entry['subtype'];
+			if ( 'upload' === $kind && self::now() >= $until ) {
+				break;
+			}
 			$ref   = (string) $entry['ref'];
 			$parts = array();
 			$bases = array();

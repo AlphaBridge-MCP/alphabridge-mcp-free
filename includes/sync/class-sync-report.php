@@ -745,6 +745,8 @@ final class AB_MCP_Sync_Report {
 			'locked'      => $locked,
 			'pairs'       => $report['pairs'],
 			'parts'       => $parts,
+			// The folders of the uploads the copy protects, each by its SHA-256, null where it did not name them all (an older version, or its environment did not come): no list of the pairs names a file in one (AB_MCP_Sync_Pairs::listed()).
+			'protected'   => empty( $environment['guards_known'] ) ? null : array_map( 'strval', array_keys( AB_MCP_Sync_Env::protected_in( $env_side['lines'], $staging['guards'] ) ) ),
 			// What a person removed on the copy (AB_MCP_Sync_Start::removed()). For the page only.
 			'removed'     => $removed,
 			'staging'     => array(

@@ -584,6 +584,8 @@ final class SyncPickupTest extends TestCase {
 		self::assertSame( 'not_compared', self::env_entry( self::report_entries(), 'environment', 'environment' )['result'] ?? null, 'The report says the environment is not compared.' );
 		self::assertStringContainsString( 'herbstfest', (string) wp_json_encode( self::entrance()['pieces'] ), 'The piece as before.' );
 		self::assertSame( array(), AB_MCP_Sync_Pickup::code_of()['packages'] ?? null );
+		$found = \AB_MCP_Staging_Gate::as_person( static fn() => \AB_MCP_Sync_Report::find( (string) get_option( AB_MCP_Sync_Pickup::OPTION )['report_id'], (string) AB_MCP_Sync_Anchor::active()['source_id'] ) );
+		self::assertSame( array( 'protected' => null ), array_intersect_key( $found['index'], array( 'protected' => 0 ) ), 'Nothing tells which folders the copy protects: the lists of the pairs name fewer files.' );
 	}
 
 	/* ------------------------------------------------------------ T5-5 */
