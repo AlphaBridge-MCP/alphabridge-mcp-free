@@ -689,12 +689,13 @@ final class AB_MCP_Sync_Start {
 	 * was deleted there; without the entrance it has none, as before, until
 	 * there is one (late()).
 	 *
-	 * @param array      $was  A line of of().
-	 * @param array|null $copy The line of the copy with its kind and ref.
-	 * @param array|null $live That of this site.
+	 * @param array      $was   A line of of().
+	 * @param array|null $copy  The line of the copy with its kind and ref.
+	 * @param array|null $live  That of this site.
+	 * @param bool|null  $trash Whether one in the trash of the copy counts; null as the entrance takes its type.
 	 * @return bool
 	 */
-	public static function counts( array $was, $copy, $live ) {
+	public static function counts( array $was, $copy, $live, $trash = null ) {
 		if ( null === $was['hash'] || ! AB_MCP_Sync_Pickup::takes( $was['kind'], $was['subtype'], $was['ref'] ) ) {
 			return false;
 		}
@@ -707,7 +708,7 @@ final class AB_MCP_Sync_Start {
 			// The engine first, at which another plugin admits the entrance.
 			require_once __DIR__ . '/class-sync-engine.php';
 		}
-		if ( 'auto-draft' === $status || ( 'trash' === $status && ! AB_MCP_Sync_Out::takes( $was['kind'], $was['subtype'] ) ) ) {
+		if ( 'auto-draft' === $status || ( 'trash' === $status && ! ( $trash ?? AB_MCP_Sync_Out::takes( $was['kind'], $was['subtype'] ) ) ) ) {
 			return false;
 		}
 		$then = array_intersect_key( $was, array_flip( array( 'kind', 'subtype', 'language', 'name' ) ) );
@@ -1218,7 +1219,9 @@ final class AB_MCP_Sync_Start {
 	 * just fetched has it in its trash, it counts (counts()), and on this site
 	 * it is as it was then, by its hash and by the time of its last save. One
 	 * taken out of the trash here since, or saved, has another time, though it
-	 * may read as before: it stays.
+	 * may read as before: it stays. The one rule for the stage pairs, which asks
+	 * it once the entrance is there, and for what the page says of it before
+	 * (AB_MCP_Transfer::with_pro()).
 	 *
 	 * @param array      $was  A line of late().
 	 * @param array|null $copy The line of the copy with its kind and ref.
@@ -1226,7 +1229,7 @@ final class AB_MCP_Sync_Start {
 	 * @return bool
 	 */
 	public static function counts_late( array $was, $copy, $live ) {
-		return 'trash' === ( $copy['post_status'] ?? null ) && self::counts( $was, $copy, $live )
+		return 'trash' === ( $copy['post_status'] ?? null ) && self::counts( $was, $copy, $live, true )
 			&& $was['hash'] === ( $live['hash'] ?? null )
 			&& null !== $was['modified'] && $was['modified'] === ( $live['modified'] ?? null );
 	}

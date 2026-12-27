@@ -2199,6 +2199,61 @@ final class SyncRemoveTest extends TestCase {
 		self::assertSame( array( '' ), self::trash_of( array( $page ) ) );
 	}
 
+	/**
+	 * Prüft: without AlphaBridge Pro «With Pro, …» counts of the pages and
+	 * posts deleted on the copy exactly those the click names once Pro is
+	 * there, whether they were deleted before the first fetching or after it:
+	 * none with a comment, changed or saved on the live site since, as the home
+	 * page, or above a page that stays. With an older Pro, whose click lays
+	 * nothing into the trash, nothing is said of it.
+	 * Sonst: she buys Pro for a number the click does not keep.
+	 */
+	public function testWithoutTheEntranceTheNumberWithProIsThatOfTheClick(): void {
+		$ids = array();
+		foreach ( array( 'vorher', 'vorher-zurueck', 'nachher', 'besprochen', 'team', 'gespeichert', 'start', 'oben' ) as $name ) {
+			$ids[ $name ] = self::on_a( 'page', $name );
+		}
+		$ids['aktion'] = self::on_a( 'post', 'aktion' );
+		$bleibt        = self::on_a( 'page', 'bleibt', array( 'post_parent' => $ids['oben'] ) );
+		update_option( 'show_on_front', 'page' );
+		update_option( 'page_on_front', $ids['start'] );
+		$first = array_intersect_key( $ids, array( 'vorher' => 0, 'vorher-zurueck' => 0 ) );
+		self::deleted_before_the_entrance( $ids + array( 'bleibt' => $bleibt ), $first );
+		self::trashed_on_copy( ...array_values( array_diff_key( $ids, $first ) ) );
+		self::assertInstanceOf( \WP_Post::class, wp_trash_post( $ids['vorher-zurueck'] ) );
+		self::untrashed( $ids['vorher-zurueck'] );
+		self::assertIsInt( wp_insert_comment( array( 'comment_post_ID' => $ids['besprochen'], 'comment_content' => 'Schön.', 'comment_approved' => 1 ) ) );
+		wp_update_post( array( 'ID' => $ids['team'], 'post_content' => 'Auf der Live-Site geändert.' ) );
+		self::saved_at( 'a', $ids['gespeichert'], time() + 60 );
+		// A new page, so that there is a question without Pro as well.
+		self::b( array( array( 'op' => 'insert_post', 'args' => self::args( 'page', 'neu', 'Neu.' ) ) ) );
+
+		$without = self::copy_of( 'asked' );
+		self::assertSame( 'confirm', $without['phase'] ?? null );
+		list( $text ) = self::question();
+		$pros = static function (): array {
+			$of  = array_filter( self::put_now()['names'], static fn( array $one ): bool => 'post' === $one['kind'] && 'pro' === $one['why'] );
+			$ids = array_map( 'intval', array_values( array_column( $of, 'live' ) ) );
+			sort( $ids );
+			return $ids;
+		};
+		$said = $pros();
+		self::with_the_click();
+		self::assertSame( array(), $pros(), 'An older Pro: its click, without the trash.' );
+		\AB_MCP_Put_Live::admit( null );
+		self::assertIsString( \AB_MCP_Put_Live::step( 'cancel', (string) $without['print'], true, new PutLiveCopyFetcher() ) );
+
+		self::with_pro_now();
+		self::assertSame( 'confirm', self::copy_of( 'asked' )['phase'] ?? null );
+		$goes = array_map( static fn( string $key ): int => (int) explode( '|', $key )[1], self::trash_keys() );
+		sort( $goes );
+		$want = array( $ids['vorher'], $ids['nachher'], $ids['aktion'] );
+		sort( $want );
+		self::assertSame( $want, $goes, 'What the click takes.' );
+		self::assertSame( $goes, $said, 'What was counted without Pro.' );
+		self::assertStringContainsString( 'With Pro, 5 of them go live with this button.', $text, 'With the two settings WordPress set back on the copy as its home page went.' );
+	}
+
 	/** The question of the card: its text, and by each name in a list of it the address the name leads to. */
 	private static function question(): array {
 		$html = \AB_MCP_Transfer_View::put_html( AB_MCP_Transfer::view() );

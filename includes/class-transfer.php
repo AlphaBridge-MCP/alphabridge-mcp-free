@@ -941,6 +941,8 @@ final class AB_MCP_Transfer {
 			if ( AB_MCP_Put_Live::trashes() ) {
 				$out['unpaired']['put']['placed'] = AB_MCP_Sync_Out::placed( $gone );
 				$out['unpaired']['put']           = self::taken_out( $out['unpaired']['put'], $gone, AB_MCP_Put_Live::along( $out ) );
+			} elseif ( null === AB_MCP_Put_Live::admitted() ) {
+				$out['unpaired']['put'] = self::with_pro( $out['unpaired']['put'], $gone, $source );
 			}
 			$out                     = null === $leaves ? self::left_rows( $out, $taken ) : $out;
 		}
@@ -1170,7 +1172,9 @@ final class AB_MCP_Transfer {
 	 * its entry) their ids here, by key; and beside
 	 * put gone, the entries a click could take out of this site: each page and
 	 * post removed on the copy, and each menu item and term where the entrance
-	 * takes these (AB_MCP_Sync_Out::takes()).
+	 * takes these (AB_MCP_Sync_Out::takes()); one without a pair with copy, its
+	 * side there in the trash, and trashed, when it was laid there, and hash,
+	 * its version here.
 	 * Which of goal and set a click brings, and what goes live with them, says
 	 * AB_MCP_Put_Live::going(). Reads only.
 	 *
@@ -1202,6 +1206,7 @@ final class AB_MCP_Transfer {
 		$chosen = 0;
 		$menus  = array();
 		$trash  = array();
+		$alone  = array();
 		$gone   = (array) ( $found['index']['removed'] ?? array() );
 		$locked = (array) ( $found['index']['locked'] ?? array() );
 		$began  = (array) ( $found['index']['as_began'] ?? array() );
@@ -1272,6 +1277,9 @@ final class AB_MCP_Transfer {
 				if ( ( $removed || ( in_array( $result, self::REMOVED, true ) && 'term' === $entry['kind'] ) ) && self::may_go( $entry ) ) {
 					$trash[ self::name_key( $entry ) ] = $entry;
 				}
+				if ( 'in_trash' === $result && isset( $entry['trashed'] ) ) {
+					$alone[ (string) $entry['staging']['ref'] ] = $entry;
+				}
 				if ( ( 'keep' === $action && 0 === $stays ) || 'equal' === $why ) {
 					++$out[ 'keep' === $action ? 'live' : 'same' ];
 				} elseif ( in_array( $why, array( 'differs', 'uncertain', 'choose', 'other' ), true ) && ++$out['count'] && count( $out['rows'] ) < self::PIECES && self::placed( $entry, $leaves ) ) {
@@ -1303,6 +1311,17 @@ final class AB_MCP_Transfer {
 		$out['put'] = self::in_menus( $out['put'], $menus );
 		// The items of a menu removed as a whole count with it alone.
 		$out['gone'] = array_intersect_key( $trash, $out['put']['names'] );
+		foreach ( $out['gone'] as $key => $entry ) {
+			// Removed before the first fetching, it has the same number on both sites.
+			$ref = (string) ( $entry['live']['ref'] ?? '' );
+			if ( empty( $entry['pair'] ) && 'post' === $entry['kind'] && isset( $alone[ $ref ] ) ) {
+				$out['gone'][ $key ] += array(
+					'copy'    => array( 'kind' => 'post' ) + $alone[ $ref ]['staging'],
+					'trashed' => $alone[ $ref ]['trashed'],
+					'hash'    => (string) ( $gone[ 'post|' . $ref ] ?? '' ),
+				);
+			}
+		}
 		return $out;
 	}
 
@@ -1342,6 +1361,48 @@ final class AB_MCP_Transfer {
 				'why' => 'out',
 				'out' => '' !== $why ? $why : ( 'post' === $put['names'][ $key ]['kind'] ? 'rest' : 'other' ),
 			) + $put['names'][ $key ];
+		}
+		return $put;
+	}
+
+	/**
+	 * put of unpaired() without AlphaBridge Pro, which lays pages and posts into
+	 * the trash of this site: each of gone its click would take has why pro, so
+	 * the number beside «Get Pro» is that of what the question names then. By
+	 * the rules of that click alone: what the report offers it (trashed), or the
+	 * next fetching pairs (AB_MCP_Sync_Start::counts_late()), and
+	 * AB_MCP_Sync_Out::each() lets go. Menu items, categories and tags keep
+	 * the reason they have. Reads only.
+	 *
+	 * @param array               $put     put of unpaired(), its names with why.
+	 * @param array<string,array> $removed gone of unpaired().
+	 * @param string              $source  The source of the confirmed key.
+	 * @return array
+	 */
+	private static function with_pro( array $put, array $removed, $source ) {
+		$would = array();
+		$late  = null;
+		foreach ( $removed as $key => $entry ) {
+			if ( ! isset( $entry['trashed'] ) || ! AB_MCP_Sync_Out::covers( $entry['kind'], $entry['subtype'] ?? null ) ) {
+				continue;
+			}
+			if ( empty( $entry['pair'] ) ) {
+				$late = $late ?? AB_MCP_Sync_Start::late( $source, 'post' );
+				$was  = $late[ "post\0" . $entry['live']['ref'] ] ?? null;
+				$row  = null === $was ? null : AB_MCP_Sync_Rows::post( (int) $entry['live']['ref'] );
+				$live = array(
+					'kind'     => 'post',
+					'hash'     => $entry['hash'],
+					'modified' => AB_MCP_Sync_Rows::modified_at( $row['post_modified_gmt'] ?? null ),
+				) + $entry['live'];
+				if ( ! is_array( $row ) || ! AB_MCP_Sync_Start::counts_late( $was, $entry['copy'], $live ) ) {
+					continue;
+				}
+			}
+			$would[ $key ] = array( 'action' => 'remove' ) + $entry;
+		}
+		foreach ( array() === $would ? array() : array_keys( AB_MCP_Sync_Out::each( $would ), '', true ) as $key ) {
+			$put['names'][ $key ]['why'] = 'pro';
 		}
 		return $put;
 	}
