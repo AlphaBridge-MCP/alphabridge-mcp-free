@@ -402,10 +402,26 @@ final class AB_MCP_Sync_Order {
 		if ( null === $making ) {
 			return self::refused( 'busy' );
 		}
+		// A request the server ends here (its time or its memory is used up)
+		// runs no finally: the lock goes at the end of PHP then, after every
+		// other function there, and only the row that still holds the value of
+		// this request (as AB_MCP_Transfer_All::under_lock()).
+		$held = true;
+		$free = static function () use ( &$held, $making ): void {
+			if ( $held ) {
+				self::unlock( self::OPTION_MAKING, $making );
+			}
+		};
+		register_shutdown_function(
+			static function () use ( $free ): void {
+				register_shutdown_function( $free );
+			}
+		);
 		try {
 			return self::make( $order, $user_id, $bind, $modified, $widgets );
 		} finally {
 			self::unlock( self::OPTION_MAKING, $making );
+			$held = false;
 		}
 	}
 
