@@ -279,6 +279,9 @@ final class AB_MCP_Transfer_View {
 	/** How many things removed from a menu its sentence names before it counts the rest. */
 	const REMOVED = 3;
 
+	/** How many things that still show what was deleted on the copy its sentence names before it counts the rest. */
+	const USED = 5;
+
 	/** The reasons of the list «Stayed on the copy» (AB_MCP_Transfer::why_stays(), AB_MCP_Sync_Start::locked()) in the order they stand in. */
 	const REASONS = array( 'draft', 'gone', 'removed', 'out', 'part', 'locked', 'password', 'setting', 'switch', 'both', 'differs', 'must_use', 'pro', 'unclear', 'row', '', 'language', 'file', 'protected', 'theme' );
 
@@ -286,7 +289,7 @@ final class AB_MCP_Transfer_View {
 	const OUT = array( 'comments', 'front', 'posts_page', 'under', 'trash', 'changed', 'saved', 'rest', 'used', 'linked', 'default', 'above', 'edited', 'back', 'held_menu', 'held_link', 'empty', 'removed', 'other' );
 
 	/** After OUT those of what the site editor keeps, whose sentences lead there (AB_MCP_Sync_Out::SITE). */
-	const OUT_SITE = array( 'site_changed', 'site_saved', 'site', 'site_removed' );
+	const OUT_SITE = array( 'site_changed', 'site_saved', 'site_used', 'site_fallback', 'site', 'site_removed' );
 
 	/** The page of wp-admin with the field of a setting each website has for itself, as WordPress names it in its menu. */
 	const SETTING_PAGES = array(
@@ -1535,8 +1538,14 @@ final class AB_MCP_Transfer_View {
 			$html .= '<p>' . esc_html( sprintf( _n( '%d thing you deleted on the copy stays on the live site. The list below says why.', '%d things you deleted on the copy stay on the live site. The list below says why.', count( $left ), 'alphabridge-mcp' ), count( $left ) ) ) . '</p>';
 		}
 		foreach ( array_merge( self::OUT, self::OUT_SITE ) as $why ) {
-			$of    = array_filter( $left, static fn( array $one ): bool => $why === $one['why'] );
-			$html .= array() === $of ? '' : '<p class="ab-direct__status">' . esc_html( self::out_text( $why ) ) . '</p>' . $list( $of );
+			// A sentence can name what shows a thing here, so one reason can have several.
+			$texts = array();
+			foreach ( array_filter( $left, static fn( array $one ): bool => $why === $one['why'] ) as $key => $one ) {
+				$texts[ self::out_text( $why, $one['live'] ) ][ $key ] = $one;
+			}
+			foreach ( $texts as $text => $of ) {
+				$html .= '<p class="ab-direct__status">' . esc_html( $text ) . '</p>' . $list( $of );
+			}
 		}
 		return $html;
 	}
@@ -1634,10 +1643,11 @@ final class AB_MCP_Transfer_View {
 	 * sentences, for the question and the list «Stayed on the copy»; there
 	 * also of one the next click takes (AB_MCP_Put_Live::remains()).
 	 *
-	 * @param string $why One of OUT or OUT_SITE, next or next_out.
+	 * @param string     $why  One of OUT or OUT_SITE, next or next_out.
+	 * @param int|string $live Its number here, for what shows it.
 	 * @return string Plain text.
 	 */
-	private static function out_text( $why ) {
+	private static function out_text( $why, $live = 0 ) {
 		switch ( $why ) {
 			case 'comments':
 				return __( 'Stays on the live site, because it has comments there. To remove it, put it in the trash on the live site.', 'alphabridge-mcp' );
@@ -1684,6 +1694,12 @@ final class AB_MCP_Transfer_View {
 				return __( 'Stays on the live site, because it was changed there after you made the copy. If you no longer need it, open Appearance → Editor on the live site and reset or delete it there.', 'alphabridge-mcp' );
 			case 'site_saved':
 				return __( 'Stays on the live site, because it was saved there after you deleted it on the copy. If you no longer need it, open Appearance → Editor on the live site and reset or delete it there.', 'alphabridge-mcp' );
+			case 'site_used':
+				$by = array_values( array_unique( array_filter( array_map( static fn( array $one ): string => self::change_word( $one + array( 'ref' => (string) $one['live'] ) ), (array) ( AB_MCP_Sync_Out::used( (int) $live )['by'] ?? array() ) ) ) ) );
+				/* translators: %s: what shows it on the live site, by kind and name, separated by commas (page “About us”, widget “Text” in “Footer”). */
+				return array() === $by ? AB_MCP_Sync_Out::stays_site() : sprintf( __( 'Stays on the live site, because it is still used there: %s. Take it out of there, then click Put this state live again.', 'alphabridge-mcp' ), self::words_list( array_slice( $by, 0, self::USED ), count( $by ) ) );
+			case 'site_fallback':
+				return AB_MCP_Sync_Out::stays_fallback();
 			case 'site':
 				return AB_MCP_Sync_Out::stays_site();
 			case 'other':
@@ -2318,7 +2334,7 @@ final class AB_MCP_Transfer_View {
 				}
 				return self::removed_text();
 			case 'out':
-				return self::out_text( (string) $one['out'] );
+				return self::out_text( (string) $one['out'], $one['live'] );
 			case 'part':
 				$parts = (array) ( $one['parts'] ?? array() );
 				// Only with an entrance the next click brings the rest of it.

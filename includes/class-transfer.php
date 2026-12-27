@@ -986,7 +986,7 @@ final class AB_MCP_Transfer {
 			}
 			if ( AB_MCP_Put_Live::trashes() ) {
 				$out['unpaired']['put']['placed'] = AB_MCP_Sync_Out::placed( $gone );
-				$out['unpaired']['put']           = self::taken_out( $out['unpaired']['put'], $gone, AB_MCP_Put_Live::along( $out ) );
+				$out['unpaired']['put']           = self::taken_out( $out['unpaired']['put'], $gone, AB_MCP_Put_Live::writes( $out ), $lines );
 			} elseif ( null === AB_MCP_Put_Live::admitted() ) {
 				$out['unpaired']['put'] = self::with_pro( $out['unpaired']['put'], $gone, $source );
 			}
@@ -1396,11 +1396,12 @@ final class AB_MCP_Transfer {
 	 *
 	 * @param array                         $put     put of unpaired(), its names with why.
 	 * @param array<string,array>           $removed The entries of these, by name_key().
-	 * @param array<string,array<int,true>> $with    What the click writes (AB_MCP_Put_Live::along()).
+	 * @param array[]                       $written What the click writes (AB_MCP_Put_Live::writes()).
+	 * @param array                         $lines   fetched().
 	 * @return array
 	 */
-	private static function taken_out( array $put, array $removed, array $with ) {
-		$put['trash'] = AB_MCP_Sync_Out::each( $removed, $with );
+	private static function taken_out( array $put, array $removed, array $written, array $lines ) {
+		$put['trash'] = AB_MCP_Sync_Out::each( $removed, AB_MCP_Put_Live::along( $written ), static fn(): array => AB_MCP_Sync_Out::versions( $written, $lines ) );
 		$none         = array_intersect_key( array_diff_key( $removed, $put['trash'] ), $put['names'] );
 		$put['names'] = array_diff_key( $put['names'], $none );
 		$put['stay'] -= count( $none );

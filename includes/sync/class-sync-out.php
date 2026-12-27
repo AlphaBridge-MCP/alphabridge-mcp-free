@@ -24,9 +24,9 @@
  * navigation, lies in the trash of this site as a page does, though the editor
  * deletes it for good there: so it keeps its number and its earlier versions,
  * and visitors get the file of the theme, as WordPress asks for a template by
- * its address, which is another one in the trash. Only a template or a template
- * part goes whose theme runs here and has a file for it (reset()); of any other
- * nothing says yet what here still shows it, so it stays.
+ * its address, which is another one in the trash. A template or a template
+ * part whose theme runs here and has a file for it goes (reset()); any other
+ * only where nothing of this site shows it once the click is through (used()).
  *
  * WHAT GOES (AB_MCP_Sync_Decision::table_result()): only a post or a page
  * (TYPES), one of SITE, or one of those, whose line of the copy is there and says trash, unchanged here
@@ -101,6 +101,9 @@ final class AB_MCP_Sync_Out {
 
 	/** What a newer entrance has beside SEAM: whether a click may bring back what was deleted on this site (brings()). */
 	const BRINGS = 'brings_back';
+
+	/** What the writer of one of SITE has beside its seam: what of this site shows it (used()). */
+	const USERS = 'users';
 
 	/** How an object a click brings back lies on this site (back of its entry): in the trash, or deleted for good. */
 	const TRASHED = 'trashed';
@@ -182,12 +185,157 @@ final class AB_MCP_Sync_Out {
 	 * @return bool
 	 */
 	public static function reset( $live_id ) {
-		$post   = get_post( (int) $live_id );
-		$themes = $post instanceof WP_Post && in_array( $post->post_type, array( 'wp_template', 'wp_template_part' ), true ) ? get_the_terms( $post, 'wp_theme' ) : null;
-		if ( ! is_array( $themes ) || array( get_stylesheet() ) !== array_column( $themes, 'name' ) ) {
-			return false;
+		$post = get_post( (int) $live_id );
+		return $post instanceof WP_Post && in_array( $post->post_type, array( 'wp_template', 'wp_template_part' ), true ) && self::themed( $post )
+			&& null !== get_block_file_template( get_stylesheet() . '//' . $post->post_name, $post->post_type );
+	}
+
+	/**
+	 * Whether a template or template part is one of the theme that runs here; any
+	 * other of SITE belongs to none.
+	 *
+	 * @param WP_Post $post The post here.
+	 * @return bool
+	 */
+	private static function themed( WP_Post $post ) {
+		if ( ! in_array( $post->post_type, array( 'wp_template', 'wp_template_part' ), true ) ) {
+			return true;
 		}
-		return null !== get_block_file_template( get_stylesheet() . '//' . $post->post_name, $post->post_type );
+		$themes = get_the_terms( $post, 'wp_theme' );
+		return is_array( $themes ) && array( get_stylesheet() ) === array_column( $themes, 'name' );
+	}
+
+	/**
+	 * What of this site still shows one of SITE without a file of the theme in
+	 * its place, once a click is through, or null where nothing does: the one
+	 * place that says it, for the question and the plan (once_gone()) with what the
+	 * click writes and lays into the trash, and for the step (stays()) with
+	 * nothing, once all of that is done. Its writer reads it (USERS); where that
+	 * one cannot, or something does not read, it stays.
+	 *
+	 * @param int    $live_id The post here.
+	 * @param string $there   Its number on the copy, by which the versions of the copy name it.
+	 * @param array  $after   writes, versions() of what the click writes; goes, by number here the posts it lays into the trash. None for this site as it is.
+	 * @return array{key:string,text:string,by:array[]}|null key: unread; used, what by names shows it now and then; fallback, a navigation block without a menu of its own does; site, something will that does not now, or its writer does not say.
+	 */
+	public static function used( $live_id, $there = '', array $after = array() ) {
+		return self::shown_by( self::users( $live_id, $there, $after ) );
+	}
+
+	/**
+	 * What users() says as used() gives it.
+	 *
+	 * @param array|null $read users().
+	 * @return array{key:string,text:string,by:array[]}|null
+	 */
+	private static function shown_by( $read ) {
+		$by = $read['by'] ?? array();
+		if ( array() !== $by ) {
+			$names = array_map( static fn( array $one ): string => 0 === (int) $one['live'] && 'widget' !== $one['kind'] ? $one['subtype'] . ' ' . $one['name'] : $one['kind'] . ' ' . $one['live'], array_slice( $by, 0, 10 ) );
+			return array(
+				'key'  => 'used',
+				/* translators: %s: what stays and shows it, as the tools name it, separated by commas (post 12, widget block-3); at most ten. */
+				'text' => sprintf( __( 'Something that stays on this site still shows it (%s), so it is not laid into the trash.', 'alphabridge-mcp' ), implode( ', ', $names ) ),
+				'by'   => $by,
+			);
+		}
+		if ( null === $read ) {
+			return self::unread() + array( 'by' => array() );
+		}
+		if ( ! empty( $read['fallback'] ) ) {
+			return array( 'key' => 'fallback', 'text' => self::stays_fallback(), 'by' => array() );
+		}
+		return array() === $read || ! empty( $read['later'] ) ? array( 'key' => 'site', 'text' => self::stays_site(), 'by' => array() ) : null;
+	}
+
+	/**
+	 * What the writer of one of SITE says of it (USERS), as used() takes it.
+	 *
+	 * @param int    $live_id The post here.
+	 * @param string $there   Its number on the copy.
+	 * @param array  $after   As used() takes it.
+	 * @return array{by:array[],later:bool,fallback:bool,first:int[]}|array{}|null by: what shows it now and then, each kind, subtype, live and name; later: something shows it only then; fallback: a navigation block without a menu of its own shows it now and then; first: the posts that go too and name it now. Empty where its writer cannot say, null where something does not read.
+	 */
+	private static function users( $live_id, $there, array $after ) {
+		$post = get_post( (int) $live_id );
+		if ( ! $post instanceof WP_Post || ! self::themed( $post ) ) {
+			return array();
+		}
+		$w = AB_MCP_Sync_Engine::writer( 'post', $post->post_type );
+		if ( ! AB_MCP_Sync_Engine::seam( $w, self::USERS ) ) {
+			return array();
+		}
+		$read = call_user_func( array( $w, self::USERS ), (int) $live_id, (string) $there, $after + array( 'writes' => array(), 'goes' => array() ) );
+		return is_array( $read ) ? $read : null;
+	}
+
+	/**
+	 * Of those of SITE a click would lay into the trash which go, in the order
+	 * they can: one only after everything that names it and goes too, so two that
+	 * name each other both stay.
+	 *
+	 * @param array<int|string,array{live:int,there:string}> $of     Each its number here and on the copy.
+	 * @param array<int,true>                                $goes   By number here what goes whatever these do.
+	 * @param array[]                                        $writes versions() of what the click writes.
+	 * @return array{goes:array<int|string,int[]>,stays:array<int|string,array{key:string,text:string,by:array[]}>} By the same key: of one that goes the numbers here of those that go before it, of one that stays used().
+	 */
+	public static function once_gone( array $of, array $goes, array $writes ) {
+		$out = array( 'goes' => array(), 'stays' => array() );
+		do {
+			$was          = count( $out['goes'] );
+			$out['stays'] = array();
+			foreach ( array_diff_key( $of, $out['goes'] ) as $key => $one ) {
+				$read = self::users( $one['live'], $one['there'], array( 'writes' => $writes, 'goes' => $goes ) );
+				$held = self::shown_by( $read );
+				if ( null !== $held ) {
+					$out['stays'][ $key ] = $held;
+					continue;
+				}
+				$out['goes'][ $key ]        = $read['first'];
+				$goes[ (int) $one['live'] ] = true;
+			}
+		} while ( array() !== $out['stays'] && count( $out['goes'] ) > $was );
+		return $out;
+	}
+
+	/**
+	 * What a click writes, as used() asks it: of each object its new version, by
+	 * what that one names on the copy, a number (post:12) as well as a name
+	 * (part:theme//slug, template:slug; AB_MCP_Sync_Post_Writer::order_refs()).
+	 * Only contents and widget areas name one.
+	 *
+	 * @param array[] $written Each kind, subtype, ref (its number on the copy) and live (here, 0 for a new one).
+	 * @param array   $lines   AB_MCP_Sync_Engine::lines().
+	 * @return array[] Each kind, type, op, staging_ref, live_ref, theme, slug, status, content and names; names null where its line is not there.
+	 */
+	public static function versions( array $written, array $lines ) {
+		$out = array();
+		foreach ( $written as $one ) {
+			if ( ! in_array( $one['kind'], array( 'post', 'widget_area' ), true ) ) {
+				continue;
+			}
+			$line  = $lines['lines'][ $one['kind'] . "\0" . $one['ref'] ] ?? null;
+			$names = null;
+			if ( is_array( $line ) ) {
+				$refs  = AB_MCP_Sync_Post_Writer::order_refs( $line );
+				$ids   = array_column( array_filter( (array) ( $line['refs'] ?? array() ), static fn( $ref ): bool => 'post' === ( $ref['space'] ?? null ) ), 'id' );
+				$names = array_values( array_unique( array_merge( preg_filter( '/^/', 'post:', array_map( 'strval', array_merge( $ids, $refs['posts'] ) ) ), $refs['parts'], $refs['templates'] ) ) );
+			}
+			$row   = (array) ( $line['content']['row'] ?? array() );
+			$out[] = array(
+				'kind'        => (string) $one['kind'],
+				'type'        => (string) $one['subtype'],
+				'op'          => (int) $one['live'] > 0 ? 'update' : 'create',
+				'staging_ref' => (string) $one['ref'],
+				'live_ref'    => (int) $one['live'] > 0 ? (int) $one['live'] : null,
+				'theme'       => (string) ( $line['identity']['theme'] ?? '' ),
+				'slug'        => (string) ( $line['identity']['post_name'] ?? '' ),
+				'status'      => AB_MCP_Sync_Post_Writer::bytes( $row['post_status'] ?? '' ),
+				'content'     => AB_MCP_Sync_Post_Writer::bytes( $row['post_content'] ?? '' ),
+				'names'       => $names,
+			);
+		}
+		return $out;
 	}
 
 	/**
@@ -380,11 +528,12 @@ final class AB_MCP_Sync_Out {
 	 * and navigations that name it are no reason (WordPress leaves out an
 	 * entry whose page is in the trash, and shows it again after), nor that
 	 * it is sticky (the way back sets it again). One of SITE has none of these;
-	 * it stays where nothing of the theme takes its place (reset()).
+	 * where nothing of the theme takes its place (reset()), it stays as long as
+	 * something here shows it (used()).
 	 *
 	 * @param int  $live_id The post here.
-	 * @param bool $under   Whether the posts under it are asked; false for the plan, which asks them of all its objects at once.
-	 * @return array{key:string,text:string}|null key: unread, right, trash, site, comments, front, posts_page or under.
+	 * @param bool $under   Whether the posts under it, or what shows it, are asked; false for the question and the plan, which ask them of all their objects at once.
+	 * @return array{key:string,text:string}|null key: unread, right, trash, site, used, fallback, comments, front, posts_page or under.
 	 */
 	public static function stays( $live_id, $under = true ) {
 		$id     = (int) $live_id;
@@ -405,7 +554,11 @@ final class AB_MCP_Sync_Out {
 			return $answer( 'trash', __( 'This site keeps no trash (EMPTY_TRASH_DAYS is 0), where WordPress would delete it for good, so it is not laid into the trash.', 'alphabridge-mcp' ) );
 		}
 		if ( $site ) {
-			return self::reset( $id ) ? null : $answer( 'site', self::stays_site() );
+			$post = self::reset( $id ) ? null : get_post( $id );
+			if ( null !== $post && ! self::themed( $post ) ) {
+				return $answer( 'site', self::stays_site() );
+			}
+			return null !== $post && $under ? self::used( $id ) : null;
 		}
 		$comments = AB_MCP_Sync_Rows::comments( $id );
 		$children = $under ? AB_MCP_Sync_Rows::children( array( $id ) ) : array();
@@ -571,11 +724,12 @@ final class AB_MCP_Sync_Out {
 	 *
 	 * @param array<string,array>           $entries The entries of the report, by key (AB_MCP_Transfer::unpaired()).
 	 * @param array<string,array<int,true>> $with    What else the click writes here, by kind and number (AB_MCP_Put_Live::along()).
+	 * @param callable|null                 $writes  Gives versions() of that; null for none.
 	 * @return array<string,string> By the same key.
 	 */
-	public static function each( array $entries, array $with = array() ) {
+	public static function each( array $entries, array $with = array(), $writes = null ) {
 		$things = array_filter( $entries, static fn( array $entry ): bool => self::structure( $entry['kind'], $entry['subtype'] ?? null ) );
-		$out    = self::into_trash( array_diff_key( $entries, $things ) );
+		$out    = self::once_out( self::into_trash( array_diff_key( $entries, $things ) ), $entries, $writes );
 		foreach ( array_keys( $out, '', true ) as $key ) {
 			$with['post'][ (int) $entries[ $key ]['live']['ref'] ] = true;
 		}
@@ -672,6 +826,43 @@ final class AB_MCP_Sync_Out {
 	}
 
 	/**
+	 * Of into_trash() those of SITE that nothing of the theme takes the place of:
+	 * each goes only where nothing of this site shows it once the click is
+	 * through (once_gone()).
+	 *
+	 * @param array<string,string> $out     into_trash().
+	 * @param array<string,array>  $entries The entries, by key.
+	 * @param callable|null        $writes  As each() takes it.
+	 * @return array<string,string> $out with their reasons.
+	 */
+	private static function once_out( array $out, array $entries, $writes ) {
+		$of   = array();
+		$goes = array();
+		foreach ( array_keys( $out, '', true ) as $key ) {
+			$entry = $entries[ $key ];
+			$id    = (int) $entry['live']['ref'];
+			if ( ! self::site( $entry['kind'], $entry['subtype'] ?? null ) || self::reset( $id ) ) {
+				$goes[ $id ] = true;
+				continue;
+			}
+			$of[ $key ] = array( 'live' => $id, 'there' => self::there( $entry ) );
+		}
+		$held = array() === $of ? array() : self::once_gone( $of, $goes, null === $writes ? array() : $writes() )['stays'];
+		return array_replace( $out, array_map( static fn( array $one ): string => self::of_site( $one['key'] ), $held ) );
+	}
+
+	/**
+	 * The number an object deleted on the copy had there, of an entry of the
+	 * report: that of its pair; before the first fetching it is the one here.
+	 *
+	 * @param array $entry The entry.
+	 * @return string
+	 */
+	public static function there( array $entry ) {
+		return (string) ( $entry['staging']['ref'] ?? $entry['pair']['staging_ref'] ?? $entry['live']['ref'] ?? '' );
+	}
+
+	/**
 	 * Of each() the pages and posts.
 	 *
 	 * @param array<string,array> $entries The entries, by key.
@@ -716,8 +907,9 @@ final class AB_MCP_Sync_Out {
 
 	/**
 	 * The reason of one of SITE for the page (each()), whose sentences lead to the
-	 * site editor of this site: site_changed, site_saved, site for any other. Where
-	 * no block theme runs here, wp-admin has no such page: site_removed.
+	 * site editor of this site: site_changed, site_saved, site_fallback, site for any other. Where
+	 * no block theme runs here, wp-admin has no such page: site_removed. What
+	 * shows it is named in both (site_used).
 	 *
 	 * @param string $why '', trash, a reason of of_report() or another key of stays().
 	 * @return string '' where it goes; trash as it is.
@@ -726,7 +918,17 @@ final class AB_MCP_Sync_Out {
 		if ( in_array( $why, array( '', 'trash' ), true ) ) {
 			return $why;
 		}
-		return ! wp_is_block_theme() ? 'site_removed' : ( in_array( $why, array( 'changed', 'saved' ), true ) ? 'site_' . $why : 'site' );
+		return 'used' === $why ? 'site_used' : ( ! wp_is_block_theme() ? 'site_removed' : ( in_array( $why, array( 'changed', 'saved', 'fallback' ), true ) ? 'site_' . $why : 'site' ) );
+	}
+
+	/**
+	 * What the page and the tools say of a navigation that stays, because a
+	 * navigation block here without a menu of its own shows it (used()).
+	 *
+	 * @return string
+	 */
+	public static function stays_fallback() {
+		return __( 'Stays on the live site, because a Navigation block there has no menu of its own and would show a different one. On the copy, under Appearance → Editor, click that block (often in the header), choose its menu and save, then click Put this state live again.', 'alphabridge-mcp' );
 	}
 
 	/**

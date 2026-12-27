@@ -671,7 +671,7 @@ final class AB_MCP_Sync_Push {
 		}
 		// The order: an object created in the run before the one that refers
 		// to it (decision 16); a cycle is locked (mutual references).
-		$ordered = self::order( $items, $source );
+		$ordered = self::order( $items, $source, $lines );
 		if ( is_wp_error( $ordered ) ) {
 			return $ordered;
 		}
@@ -2152,9 +2152,10 @@ final class AB_MCP_Sync_Push {
 	 *
 	 * @param array  $items  Items by entry number.
 	 * @param string $source The source of the run.
+	 * @param array  $lines  The objects of the staging site (lines_of()), for what the new versions show.
 	 * @return array{items:array,locked:array}|WP_Error
 	 */
-	private static function order( array $items, $source ) {
+	private static function order( array $items, $source, array $lines = array() ) {
 		// The objects the run creates, by the space of their ids: a post in
 		// the space of posts, a term in the space of terms (a new post in a
 		// new category, a new term under a new parent: branch 9).
@@ -2239,6 +2240,8 @@ final class AB_MCP_Sync_Push {
 			$items[ $n ]['depends_on'] = array_values( array_unique( $items[ $n ]['depends_on'] ) );
 		}
 		list( $items, $locked ) = self::children_first( $items );
+		list( $items, $more )   = self::shown_first( $items, $lines );
+		$locked                 = array_merge( $locked, $more );
 		$new                    = self::items_made( $items, $source );
 		if ( is_wp_error( $new ) ) {
 			return $new;
@@ -2429,6 +2432,65 @@ final class AB_MCP_Sync_Push {
 				);
 				unset( $items[ $n ] );
 			}
+		}
+		return array( $items, $locked );
+	}
+
+	/**
+	 * What the site editor keeps and the run lays into the trash, where nothing of
+	 * the theme takes its place, in the order of what shows it (order()), as
+	 * children_first(): it waits for the step of everything that names it and goes
+	 * too (depends_on). Where something of this site shows it once the run is
+	 * through, it is locked (AB_MCP_Sync_Out::once_gone(), which the question asks
+	 * as well).
+	 *
+	 * @param array $items Items by entry number, each with depends_on.
+	 * @param array $lines The objects of the staging site.
+	 * @return array{0:array,1:array} The items that go on, and the entries locked, each with its key (AB_MCP_Sync_Out::used()).
+	 */
+	private static function shown_first( array $items, array $lines ) {
+		$locked  = array();
+		$of      = array();
+		$at      = array();
+		$written = array();
+		foreach ( $items as $n => $item ) {
+			if ( ! AB_MCP_Sync_Out::step( $item ) ) {
+				if ( 'remove' === $item['op'] ) {
+					continue;
+				}
+				$written[] = array(
+					'kind'    => (string) $item['kind'],
+					'subtype' => (string) $item['subtype'],
+					'ref'     => (string) $item['staging_ref'],
+					'live'    => 'create' === $item['op'] ? 0 : (int) ( $item['live_ref'] ?? 0 ),
+				);
+				continue;
+			}
+			$id        = (int) $item['live_ref'];
+			$at[ $id ] = $n;
+			if ( AB_MCP_Sync_Out::site( $item['kind'], $item['subtype'] ) && ! AB_MCP_Sync_Out::reset( $id ) ) {
+				$of[ $n ] = array( 'live' => $id, 'there' => (string) $item['staging_ref'] );
+			}
+		}
+		if ( array() === $of ) {
+			return array( $items, $locked );
+		}
+		$said = AB_MCP_Sync_Out::once_gone( $of, array_fill_keys( array_keys( array_diff( $at, array_keys( $of ) ) ), true ), AB_MCP_Sync_Out::versions( $written, $lines ) );
+		foreach ( $said['goes'] as $n => $first ) {
+			$items[ $n ]['depends_on'] = array_values( array_unique( array_merge( $items[ $n ]['depends_on'], array_values( array_intersect_key( $at, array_flip( $first ) ) ) ) ) );
+		}
+		foreach ( $said['stays'] as $n => $why ) {
+			$locked[] = array(
+				'n'       => (int) $n,
+				'kind'    => $items[ $n ]['kind'],
+				'subtype' => $items[ $n ]['subtype'],
+				'action'  => $items[ $n ]['action'],
+				'result'  => '',
+				'reason'  => $why['text'],
+				'stage'   => null,
+				'key'     => $why['key'],
+			);
+			unset( $items[ $n ] );
 		}
 		return array( $items, $locked );
 	}

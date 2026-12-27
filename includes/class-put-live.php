@@ -3498,21 +3498,40 @@ final class AB_MCP_Put_Live {
 	}
 
 	/**
-	 * What a click writes on this site, by the kind and number it has here, for
-	 * what a menu item or term removed on the copy still holds here
-	 * (AB_MCP_Sync_Out::each()): the pieces that go (going()), and what
+	 * What a click writes on this site: the pieces that go (going()), and what
 	 * AlphaBridge Pro takes of the copy, as the report says it (pro of
 	 * AB_MCP_Transfer::why_stays()). Asked before the entrance lists anything.
 	 *
 	 * @param array $in The entrance of the person, its report done.
-	 * @return array<string,array<int,true>>
+	 * @return array[] Each kind, subtype, ref (its number on the copy) and live (here, 0 for a new one).
 	 */
-	public static function along( array $in ) {
+	public static function writes( array $in ) {
 		$put = (array) $in['unpaired']['put'];
 		$pro = array_filter( (array) $put['names'], static fn( array $one ): bool => 'pro' === $one['why'] );
+		$out = array();
+		foreach ( array_intersect_key( (array) $put['goal'] + array_column( (array) $put['set'], null, 'key' ), self::going( $in, $pro )['goes'] ) + $pro as $key => $one ) {
+			$out[] = array(
+				'kind'    => (string) $one['kind'],
+				'subtype' => (string) ( $one['subtype'] ?? '' ),
+				'ref'     => (string) ( $one['ref'] ?? explode( '|', (string) $key, 2 )[1] ?? '' ),
+				'live'    => (int) $one['live'],
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Of writes() what is here already, by the kind and number it has here, for
+	 * what a menu item or term removed on the copy still holds here
+	 * (AB_MCP_Sync_Out::each()).
+	 *
+	 * @param array[] $written writes().
+	 * @return array<string,array<int,true>>
+	 */
+	public static function along( array $written ) {
 		$of  = array( 'post' => 'post', 'attachment' => 'post', 'menu_item' => 'menu_item', 'term' => 'term' );
 		$out = array();
-		foreach ( array_intersect_key( (array) $put['goal'] + array_column( (array) $put['set'], null, 'key' ), self::going( $in, $pro )['goes'] ) + $pro as $one ) {
+		foreach ( $written as $one ) {
 			if ( isset( $of[ $one['kind'] ] ) && (int) $one['live'] > 0 ) {
 				$out[ $of[ $one['kind'] ] ][ (int) $one['live'] ] = true;
 			}

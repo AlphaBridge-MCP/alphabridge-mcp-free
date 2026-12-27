@@ -13900,3 +13900,12 @@ msgid "%1$d thing that was deleted on the live site comes back, because you chan
 msgid_plural "%1$d things that were deleted on the live site come back, because you changed them on the copy: %2$s."
 msgstr[0] "%1$d élément supprimé sur le site de production revient, car vous l’avez modifié sur la copie : %2$s."
 msgstr[1] "%1$d éléments supprimés sur le site de production reviennent, car vous les avez modifiés sur la copie : %2$s."
+
+msgid "Stays on the live site, because it is still used there: %s. Take it out of there, then click Put this state live again."
+msgstr "Reste sur le site de production, car cet élément y est encore utilisé : %s. Retirez-le de là, puis cliquez de nouveau sur « Mettre cet état en ligne »."
+
+msgid "Stays on the live site, because a Navigation block there has no menu of its own and would show a different one. On the copy, under Appearance → Editor, click that block (often in the header), choose its menu and save, then click Put this state live again."
+msgstr "Reste sur le site de production, car un bloc Navigation de ce site n’a pas de menu à lui et en afficherait un autre. Sur la copie, sous Apparence → Éditeur, cliquez sur ce bloc (souvent dans l’en-tête), choisissez son menu et enregistrez, puis cliquez de nouveau sur « Mettre cet état en ligne »."
+
+msgid "Something that stays on this site still shows it (%s), so it is not laid into the trash."
+msgstr "Quelque chose qui reste sur ce site l’affiche encore (%s), il n’est donc pas mis dans la corbeille."
