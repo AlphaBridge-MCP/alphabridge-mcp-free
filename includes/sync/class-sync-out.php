@@ -99,6 +99,13 @@ final class AB_MCP_Sync_Out {
 		'posts_page' => 'page_for_posts',
 	);
 
+	/** What a newer entrance has beside SEAM: whether a click may bring back what was deleted on this site (brings()). */
+	const BRINGS = 'brings_back';
+
+	/** How an object a click brings back lies on this site (back of its entry): in the trash, or deleted for good. */
+	const TRASHED = 'trashed';
+	const DELETED = 'deleted';
+
 	/** The notes WordPress keeps on a post in the trash: the status it had, since when, and its address. */
 	const NOTES = array( '_wp_trash_meta_status', '_wp_trash_meta_time', '_wp_desired_post_slug' );
 
@@ -227,6 +234,112 @@ final class AB_MCP_Sync_Out {
 	public static function takes( $kind, $subtype ) {
 		$class = self::$entrance;
 		return null !== $class && ( self::covers( $kind, $subtype ) || ( in_array( $kind, self::KINDS, true ) && ( 'term' !== $kind || self::structure( $kind, $subtype ) ) ) ) && true === $class::takes( $kind, $subtype );
+	}
+
+	/**
+	 * Whether a click may bring an object of this kind back that was deleted on
+	 * this site and changed on the copy: only where the entrance says so of its
+	 * type; an older one, without the method, brings nothing back.
+	 *
+	 * @param string      $kind    Pair kind.
+	 * @param string|null $subtype Post type.
+	 * @return bool
+	 */
+	public static function brings( $kind, $subtype ) {
+		$ask = array( self::$entrance, self::BRINGS );
+		return null !== self::$entrance && self::covers( $kind, $subtype ) && is_callable( $ask ) && true === call_user_func( $ask, $kind, $subtype );
+	}
+
+	/**
+	 * How a post that was deleted on this site lies here, by its own row alone:
+	 * that an inventory does not hold it proves nothing.
+	 *
+	 * @param int $live_id The post here.
+	 * @return string|null TRASHED or DELETED; null where it is there, or its row does not read.
+	 */
+	public static function deleted( $live_id ) {
+		$row = AB_MCP_Sync_Rows::post( (int) $live_id );
+		return false === $row ? self::DELETED : ( 'trash' === ( $row['post_status'] ?? null ) ? self::TRASHED : null );
+	}
+
+	/**
+	 * How a post a click could bring back lies here (deleted()), only where no
+	 * other one has its address on this site by now, of a template its name:
+	 * asked as WordPress asks of a published one.
+	 *
+	 * @param int    $live_id Its number here.
+	 * @param string $type    Its type.
+	 * @param string $slug    Its address on the copy.
+	 * @param int    $parent  The page above it here, 0 for none.
+	 * @return string|null deleted(); null also where another one has its place, or that does not read.
+	 */
+	public static function comes_back( $live_id, $type, $slug, $parent ) {
+		$how = self::deleted( $live_id );
+		$at  = array(
+			'slug'   => (string) $slug,
+			'id'     => self::TRASHED === $how ? (int) $live_id : 0,
+			'status' => 'publish',
+			'type'   => (string) $type,
+			'parent' => (int) $parent,
+		);
+		return null !== $how && ( '' === $at['slug'] || true === AB_MCP_Sync_Post_Writer::slug_free( $at ) ) ? $how : null;
+	}
+
+	/**
+	 * The notes of the trash (NOTES) on a post here, each with its values.
+	 *
+	 * @param int $live_id The post here.
+	 * @return array<string,string[]>|null Null where they do not read.
+	 */
+	public static function notes( $live_id ) {
+		$rows = AB_MCP_Sync_Rows::meta( 'post', (int) $live_id );
+		$out  = array();
+		foreach ( (array) $rows as $row ) {
+			if ( in_array( $row['key'], self::NOTES, true ) ) {
+				$out[ $row['key'] ][] = (string) $row['value'];
+			}
+		}
+		return null === $rows ? null : $out;
+	}
+
+	/**
+	 * What belongs to a post beside its rows once a step brought it out of the
+	 * trash: the notes gone, with which WordPress would delete it too early at a
+	 * later stay there, and the comments back that went there with it.
+	 *
+	 * @param int $live_id The post here.
+	 * @return bool Whether none of the notes is left.
+	 */
+	public static function brought( $live_id ) {
+		foreach ( self::NOTES as $key ) {
+			delete_post_meta( (int) $live_id, $key );
+		}
+		wp_untrash_post_comments( (int) $live_id );
+		return array() === self::notes( $live_id );
+	}
+
+	/**
+	 * The same once the way back of such a step laid it into the trash again:
+	 * its notes of before with the time of now, so that WordPress keeps it there
+	 * as long as anything laid there today, and its comments with it.
+	 *
+	 * @param int                    $live_id The post here.
+	 * @param array<string,string[]> $notes   notes() before the step.
+	 * @return bool Whether it has these notes.
+	 */
+	public static function laid_again( $live_id, array $notes ) {
+		$id = (int) $live_id;
+		if ( isset( $notes['_wp_trash_meta_time'] ) ) {
+			$notes['_wp_trash_meta_time'] = array( (string) time() );
+		}
+		foreach ( self::NOTES as $key ) {
+			delete_post_meta( $id, $key );
+			foreach ( $notes[ $key ] ?? array() as $value ) {
+				add_post_meta( $id, $key, wp_slash( $value ) );
+			}
+		}
+		wp_trash_post_comments( $id );
+		return self::notes( $id ) == $notes; // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual -- the keys in any order.
 	}
 
 	/**
@@ -1617,7 +1730,8 @@ final class AB_MCP_Sync_Out {
 	 * @return string|null
 	 */
 	private static function above( array $backup, $live_id, array $parts ) {
-		$parent = (int) ( $backup['row']['post_parent'] ?? 0 );
+		// Into the trash again it goes wherever the page above it is.
+		$parent = 'trash' === ( $backup['row']['post_status'] ?? null ) ? 0 : (int) ( $backup['row']['post_parent'] ?? 0 );
 		$part   = array_column( $parts, null, 'part' )['row'] ?? null;
 		$over   = $parent > 0 && null !== $part ? AB_MCP_Sync_Rows::post( $parent ) : false;
 		if ( false === $over || ( is_array( $over ) && 'trash' !== $over['post_status'] ) ) {

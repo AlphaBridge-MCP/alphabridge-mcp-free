@@ -315,6 +315,48 @@ final class SyncReportTest extends TestCase {
 		self::assertSame( 'Z8d', $entry['locks'][0]['stage'] );
 	}
 
+	/**
+	 * L1-5c, C1 and C7. Prüft: an object deleted on this site and changed on
+	 * staging comes back only where the entrance brings its type back, the base of
+	 * its pair comes from a run or the copy, nothing else locks it, and its own row
+	 * here says so: gone for good it is created, in the trash written over there.
+	 * That this site's inventory does not hold it is no proof.
+	 * Sonst: a page the inventory only did not read is made a second time.
+	 */
+	public function testWhatWasDeletedHereComesBackOnlyByItsOwnRow(): void {
+		$brings = new class() {
+			public static function takes( $kind, $subtype ) {
+				return false;
+			}
+			public static function take_out( $live_id ) {
+				throw new \LogicException( 'A report takes nothing out.' );
+			}
+			public static function brings_back( $kind, $subtype ) {
+				return 'page' === $subtype;
+			}
+		};
+		$says   = static function ( ?string $row, array $live = array(), array $over = array( 'base_origin' => 'push' ), array $line = array() ): array {
+			$entry = self::of( AB_MCP_Sync_Decision::report( array( self::page( '34', 'about', 's1', $line ) ), $live, array( self::pair( 7, 'post', '12', '34', 'active', $over ) ), static fn(): bool => true, array(), array(), null, static fn(): ?string => $row ), 'post', '34' );
+			return array( $entry['action'], $entry['back'] ?? null, self::keys( $entry ) );
+		};
+		$trash  = array( self::page( '12', 'about__trashed', 'l1', array( 'post_status' => 'trash' ) ) );
+		$stays  = array( 'keep', null, array( '*:restore_deleted' ) );
+		self::assertSame( $stays, $says( \AB_MCP_Sync_Out::DELETED ), 'Without an entrance.' );
+		self::with_entrance( array( 'post' ), static fn() => self::assertSame( $stays, $says( \AB_MCP_Sync_Out::DELETED ), 'With one of before.' ) );
+		\AB_MCP_Sync_Out::admit( null );
+		self::assertTrue( \AB_MCP_Sync_Out::admit( get_class( $brings ) ) );
+		try {
+			self::assertSame( array( 'create', 'deleted', array() ), $says( \AB_MCP_Sync_Out::DELETED ) );
+			self::assertSame( array( 'take_over', 'trashed', array() ), $says( \AB_MCP_Sync_Out::TRASHED, $trash ) );
+			self::assertSame( $stays, $says( null ), 'Not in the inventory, and its row is there or does not read.' );
+			self::assertSame( $stays, $says( null, $trash ), 'Another object has its address.' );
+			self::assertSame( $stays, $says( \AB_MCP_Sync_Out::DELETED, array(), array() ), 'A base a person confirmed.' );
+			self::assertSame( array( 'keep', null ), array_slice( $says( \AB_MCP_Sync_Out::DELETED, array(), array( 'base_origin' => 'push' ), array( 'locks' => array( array( 'key' => 'post:x', 'stage' => null, 'reason' => 'x' ) ) ) ), 0, 2 ), 'Locked for another reason.' );
+		} finally {
+			\AB_MCP_Sync_Out::admit( null );
+		}
+	}
+
 	public function testRowTenEndsThePairOnlyWhereBothObjectsAreRemoved(): void {
 		$trash = static fn( string $ref, string $state ): array => self::page( $ref, 'about__trashed', $state, array( 'post_status' => 'trash' ) );
 		$cases = array(

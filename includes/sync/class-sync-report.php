@@ -668,6 +668,11 @@ final class AB_MCP_Sync_Report {
 			static function ( array $names ) use ( $staging, &$here ) {
 				$here = $here ?? AB_MCP_Sync_Elementor::here();
 				return AB_MCP_Sync_Elementor::apart( $names, $staging['builders'], $here );
+			},
+			static function ( array $pair, array $line, $over ) {
+				$above = null === $over ? null : AB_MCP_Sync_Pairs::get( (int) $over );
+				$is    = (array) ( $line['identity'] ?? array() );
+				return AB_MCP_Sync_Out::comes_back( (int) $pair['live_ref'], (string) ( $is['post_type'] ?? '' ), (string) ( $is['post_name'] ?? '' ), (int) ( $above['live_ref'] ?? 0 ) );
 			}
 		);
 		$removed = AB_MCP_Sync_Start::removed( AB_MCP_Sync_Start::had( $head['source_id'], $pairs ), $staging, $live['lines'] );

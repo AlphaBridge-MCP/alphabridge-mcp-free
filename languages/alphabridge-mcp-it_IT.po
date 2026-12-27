@@ -13892,3 +13892,8 @@ msgstr "Questo file non va online con il clic, perché sul sito di produzione c�
 
 msgid "This file does not go live with the click. Please upload it on the live site yourself and use it there where you need it."
 msgstr "Questo file non va online con il clic. Caricalo tu sul sito di produzione e usalo lì dove ti serve."
+
+msgid "%1$d thing that was deleted on the live site comes back, because you changed it on the copy: %2$s."
+msgid_plural "%1$d things that were deleted on the live site come back, because you changed them on the copy: %2$s."
+msgstr[0] "%1$d elemento eliminato sul sito di produzione torna, perché lo hai modificato sulla copia: %2$s."
+msgstr[1] "%1$d elementi eliminati sul sito di produzione tornano, perché li hai modificati sulla copia: %2$s."

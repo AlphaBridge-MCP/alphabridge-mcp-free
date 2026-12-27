@@ -926,6 +926,14 @@ final class AB_MCP_Sync_Push {
 	private static function pairs_of( array &$items, array $live, array $compared, $existing ) {
 		$pairs = array();
 		foreach ( $items as $n => $item ) {
+			if ( isset( $item['back_pair'] ) ) {
+				$print = AB_MCP_Sync_Pairs::snapshot( $item['back_pair'] );
+				if ( is_wp_error( $print ) ) {
+					return $print;
+				}
+				$items[ $n ]['pair_hash']    = AB_MCP_Sync_Pairs::snapshot_hash( $print );
+				$pairs[ $item['back_pair'] ] = $items[ $n ]['pair_hash'];
+			}
 			if ( ! in_array( $item['op'], array( 'update', 'remove' ), true ) ) {
 				continue;
 			}
@@ -1482,6 +1490,11 @@ final class AB_MCP_Sync_Push {
 			/* translators: %s: the action of the entry, as the report names it (keep, …). */
 			return $lock( sprintf( __( 'The report says %s for this entry: a takeover writes nothing for it.', 'alphabridge-mcp' ), $action ) );
 		}
+		// What was deleted on this site comes back only where a person chose it: its number, as whatever is taken out here.
+		$back = $entry['back'] ?? null;
+		if ( null !== $back && ( ! $named || $all || ! isset( $entry['pair']['id'], $entry['live']['ref'] ) ) ) {
+			return $lock( AB_MCP_Sync_Said::text( AB_MCP_Sync_Kinds::LOCKS['*:restore_deleted']['reason'] ), AB_MCP_Sync_Kinds::LOCKS['*:restore_deleted']['stage'] );
+		}
 		if ( null === $w ) {
 			/* translators: %s: kind of the object, as the tools name it. */
 			return $lock( sprintf( __( 'The kind %s is not written by a run of this version.', 'alphabridge-mcp' ), (string) $entry['kind'] ), 'Z8d' );
@@ -1512,7 +1525,9 @@ final class AB_MCP_Sync_Push {
 				'as_draft'    => (bool) $as_draft,
 				'choice'      => $choice,
 				'action'      => $action,
-			) + ( isset( $one['lists'] ) ? array( 'single' => $one['lists'] ) : array() ) + ( empty( $entry['gone'] ) ? array() : array( 'gone' => $entry['gone'] ) ),
+			) + ( isset( $one['lists'] ) ? array( 'single' => $one['lists'] ) : array() ) + ( empty( $entry['gone'] ) ? array() : array( 'gone' => $entry['gone'] ) )
+				// Made anew, it keeps its pair, which the step binds (AB_MCP_Sync_Engine::pair_waits()).
+				+ ( null === $back ? array() : array( 'back' => $back ) + ( 'create' === $op ? array( 'back_pair' => (int) $entry['pair']['id'] ) : array() ) ),
 		);
 	}
 
@@ -3407,7 +3422,7 @@ final class AB_MCP_Sync_Push {
 			if ( is_wp_error( $pair ) ) {
 				return $pair;
 			}
-			if ( null !== $pair ) {
+			if ( null !== $pair && ! AB_MCP_Sync_Engine::pair_waits( $item, $pair ) ) {
 				/* translators: 1: entry number of the report, 2: kind of the object, as the tools name it (post, term, …), 3: its reference on the staging site, 4: number of the pair. */
 				return new WP_Error( 'ab_mcp_sync_push_pair', sprintf( __( 'The takeover of entry %1$d does not begin: the %2$s %3$s of the staging site, which it creates here, has a pair here since the report (pair %4$d), so it is not created anew. Nothing was written. Make a new report (wp_site_diff), which compares it with its pair, and look at the entry once more.', 'alphabridge-mcp' ), (int) $n, $item['kind'], $item['staging_ref'], (int) ( $pair['id'] ?? 0 ) ) );
 			}

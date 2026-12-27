@@ -844,6 +844,67 @@ final class AB_MCP_Sync_Pairs {
 	}
 
 	/**
+	 * The pair of a post that was deleted for good on this site names the one a
+	 * step made in its place, with the bases that step gives it: one write, once
+	 * the new one is there, so that whatever ends before leaves the pair as it
+	 * was. Only of a post, an active pair of a run or of the copy, whose own
+	 * object is proven to be gone here.
+	 *
+	 * @param int    $id       Pair id.
+	 * @param array  $pair     The fields of create().
+	 * @param string $expected Snapshot hash of the pair as the step read it.
+	 * @return array|WP_Error The pair as stored.
+	 */
+	public static function made_again( $id, array $pair, $expected ) {
+		$raw = self::read_expected( $id, $expected );
+		if ( ! is_array( $raw ) ) {
+			return $raw;
+		}
+		require_once __DIR__ . '/class-sync-rows.php';
+		$same = array_intersect_key( $raw, $pair, array_flip( array( 'source_id', 'kind', 'staging_ref' ) ) );
+		if ( 'post' !== $raw['kind'] || 'active' !== $raw['state'] || ! in_array( $raw['base_origin'], array( 'push', 'clone' ), true ) || 3 !== count( $same ) || array() !== array_diff_assoc( $same, $pair ) || false !== AB_MCP_Sync_Rows::post( (int) $raw['live_ref'] ) ) {
+			return self::transition_refused( $raw['state'], 'renumber' );
+		}
+		$row = self::encode(
+			$pair + array(
+				'state'      => 'active',
+				'override'   => null,
+				'base_extra' => null,
+				'base_time'  => time(),
+				'last_run'   => null,
+			)
+		);
+		if ( is_wp_error( $row ) ) {
+			return $row;
+		}
+		return self::conflict( $row, array( 'live_ref' ) ) ?? self::swap( $raw, $row );
+	}
+
+	/**
+	 * The way back of made_again(), once the object that step made is out of
+	 * this site again: the pair names the one that was deleted before, with its
+	 * bases, whatever state the step left it in. Only to the state the journal of
+	 * that very step names (step_before()).
+	 *
+	 * @param int    $id       Pair id.
+	 * @param string $before   Snapshot taken before the step.
+	 * @param string $expected Snapshot hash of the pair now.
+	 * @param array  $step     run_id and seq of the step.
+	 * @return array|WP_Error The pair as stored.
+	 */
+	public static function gone_again( $id, $before, $expected, array $step ) {
+		$raw = self::read_expected( $id, $expected );
+		$set = is_array( $raw ) ? self::parse_snapshot( $before ) : $raw;
+		if ( ! is_array( $set ) ) {
+			return $set;
+		}
+		if ( ! self::step_before( (int) $id, (string) $raw['source_id'], (string) $before, $step ) ) {
+			return self::transition_refused( $raw['state'], 'restore' );
+		}
+		return self::swap( $raw, $set );
+	}
+
+	/**
 	 * Whether the pair of an object of this kind may name one made anew: the
 	 * one place that says it.
 	 *

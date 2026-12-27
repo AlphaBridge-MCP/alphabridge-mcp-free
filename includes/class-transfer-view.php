@@ -566,6 +566,34 @@ final class AB_MCP_Transfer_View {
 	}
 
 	/**
+	 * The words of a line that names every one, each with its number on the copy
+	 * where two would read the same.
+	 *
+	 * @param array[] $names What they are (change_word()).
+	 * @return string[]
+	 */
+	public static function all_words( array $names ) {
+		$words = array_map( array( self::class, 'change_word' ), $names );
+		$times = array_count_values( $words );
+		foreach ( $words as $key => $word ) {
+			$words[ $key ] = '' === $word || $times[ $word ] > 1 ? trim( $word . ' (#' . $names[ $key ]['ref'] . ')' ) : $word;
+		}
+		return array_values( $words );
+	}
+
+	/**
+	 * Sentence S8 of L1-5: what was deleted on this site and comes back.
+	 *
+	 * @param string[] $words Each of them (all_words()).
+	 * @return string Plain text.
+	 */
+	private static function back_text( array $words ) {
+		$n = count( $words );
+		/* translators: 1: how many, 2: what comes back on the live site, by kind and name, e.g. page “Prices”, template part “Header”. */
+		return sprintf( _n( '%1$d thing that was deleted on the live site comes back, because you changed it on the copy: %2$s.', '%1$d things that were deleted on the live site come back, because you changed them on the copy: %2$s.', $n, 'alphabridge-mcp' ), $n, implode( ', ', $words ) );
+	}
+
+	/**
 	 * Words in one line, with how many more there are.
 	 *
 	 * @param string[] $words words_of().
@@ -1354,7 +1382,11 @@ final class AB_MCP_Transfer_View {
 		}
 		$lines = array();
 		$line  = static fn( string $of, int $n ): string => array() === (array) ( $click['lines'][ $of ]['words'] ?? array() ) ? '' : self::words_list( $click['lines'][ $of ]['words'], $n );
-		$new   = $line( 'new', (int) ( $click['lines']['new']['n'] ?? 0 ) );
+		$back  = (array) ( $click['lines']['back']['words'] ?? array() );
+		if ( array() !== $back ) {
+			$lines[] = self::back_text( $back );
+		}
+		$new = $line( 'new', (int) ( $click['lines']['new']['n'] ?? 0 ) );
 		if ( '' !== $new ) {
 			/* translators: %s: what the click makes on the live site, by kind and name, e.g. page “Prices”, image “team.jpg” and 2 more. */
 			$lines[] = sprintf( __( 'New on your live site: %s.', 'alphabridge-mcp' ), $new );
@@ -3253,7 +3285,7 @@ final class AB_MCP_Transfer_View {
 	 */
 	private static function piece_row( array $piece, $run, array $notes ) {
 		list( $type, $name ) = self::piece_name( $piece );
-		$html  = '<li class="ab-staging-transfer__piece" data-entry="' . esc_attr( (string) (int) $piece['n'] ) . '"><p><strong>' . esc_html( $name ) . '</strong> <span class="ab-note">' . esc_html( $type . ' · ' . ( 'create' === $piece['action'] ? _x( 'new', 'a piece on staging', 'alphabridge-mcp' ) : _x( 'changed', 'a piece on staging', 'alphabridge-mcp' ) ) ) . '</span></p>';
+		$html  = '<li class="ab-staging-transfer__piece" data-entry="' . esc_attr( (string) (int) $piece['n'] ) . '"><p><strong>' . esc_html( $name ) . '</strong> <span class="ab-note">' . esc_html( $type . ' · ' . ( 'create' === $piece['action'] && ! isset( $piece['back'] ) ? _x( 'new', 'a piece on staging', 'alphabridge-mcp' ) : _x( 'changed', 'a piece on staging', 'alphabridge-mcp' ) ) ) . '</span></p>';
 		if ( is_array( $run ) && (int) $run['entry'] === (int) $piece['n'] && (string) $run['report_id'] === (string) $piece['report_id'] ) {
 			return $html . self::run_line( $run ) . '</li>';
 		}
@@ -3474,7 +3506,7 @@ final class AB_MCP_Transfer_View {
 			'replaces' => false,
 			'retires'  => false,
 		);
-		$lines  = array();
+		$lines  = isset( $piece['back'] ) ? array( self::back_text( self::all_words( array( $piece['back'] ) ) ) ) : array();
 		$status = (string) ( $piece['status'] ?? '' );
 		if ( 'publish' === $status ) {
 			$lines[] = __( 'Your visitors see it at once.', 'alphabridge-mcp' );

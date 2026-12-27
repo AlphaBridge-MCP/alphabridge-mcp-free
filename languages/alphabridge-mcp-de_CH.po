@@ -13892,3 +13892,8 @@ msgstr "Diese Datei geht mit dem Klick nicht live, weil auf der Live-Website sch
 
 msgid "This file does not go live with the click. Please upload it on the live site yourself and use it there where you need it."
 msgstr "Diese Datei geht mit dem Klick nicht live. Laden Sie sie bitte selbst auf der Live-Website hoch und verwenden Sie sie dort, wo Sie sie brauchen."
+
+msgid "%1$d thing that was deleted on the live site comes back, because you changed it on the copy: %2$s."
+msgid_plural "%1$d things that were deleted on the live site come back, because you changed them on the copy: %2$s."
+msgstr[0] "%1$d Sache, die auf der Live-Website gelöscht wurde, kommt zurück, weil Sie sie auf der Kopie geändert haben: %2$s."
+msgstr[1] "%1$d Dinge, die auf der Live-Website gelöscht wurden, kommen zurück, weil Sie sie auf der Kopie geändert haben: %2$s."

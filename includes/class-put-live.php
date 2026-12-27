@@ -3606,10 +3606,13 @@ final class AB_MCP_Put_Live {
 		$out   = array(
 			'new'  => array_filter( array_diff_key( array_intersect_key( (array) $put['goal'], $going['goes'] ), $both ), static fn( array $one ): bool => 0 === (int) $one['live'] ),
 			'both' => array_intersect_key( $both, $going['goes'] ),
+			'back' => array_intersect_key( (array) $put['goal'], $going['goes'] ),
 		);
+		$back  = array_filter( $names, static fn( array $one ): bool => ! empty( $one['back'] ) );
 		$out   = array_map( static fn( array $all ): array => array_replace( $all, array_intersect_key( $names, $all ) ), $out );
 		foreach ( array_keys( $going['brought'] ) as $key ) {
-			$out['new'] += '0' === $names[ $key ]['live'] ? array( $key => $names[ $key ] ) : array();
+			$out['new']  += '0' === $names[ $key ]['live'] ? array( $key => $names[ $key ] ) : array();
+			$out['back'] += array( $key => $names[ $key ] );
 		}
 		foreach ( $list as $key => $one ) {
 			$line = $one[ self::LINE ] ?? null;
@@ -3622,6 +3625,13 @@ final class AB_MCP_Put_Live {
 					'name'    => '',
 				) );
 			}
+			$out['back'] += array( $key => $names[ $key ] ?? array() );
+		}
+		// What was deleted here and comes back is named as that alone.
+		$out['new']  = array_diff_key( $out['new'], $back );
+		$out['back'] = array_intersect_key( $out['back'], $back );
+		if ( array() === $out['back'] ) {
+			unset( $out['back'] );
 		}
 		return array_map( static fn( array $all ): array => array_filter( $all, static fn( array $one ): bool => 'post' === $one['kind'] ) + $all, $out );
 	}
@@ -3696,6 +3706,10 @@ final class AB_MCP_Put_Live {
 		// What it makes and what it replaces there, by name: the words of the page are those of the question, and the print binds every one.
 		$lines        = self::lines( $put, $going, $list );
 		$out['lines'] = array_map( static fn( array $all ): array => array( 'n' => count( $all ), 'words' => AB_MCP_Transfer_View::first_words( $all ) ), $lines );
+		if ( isset( $lines['back'] ) ) {
+			// Each of them, for nothing deleted here comes back unnamed.
+			$out['lines']['back']['words'] = AB_MCP_Transfer_View::all_words( $lines['back'] );
+		}
 		$keys         = array();
 		foreach ( $lines as $line => $all ) {
 			foreach ( $all as $key => $one ) {
@@ -4200,6 +4214,8 @@ final class AB_MCP_Put_Live {
 		// None here is none, also of a kind whose objects have names («0» would be one).
 		$ref = 0 === ( $one['live'] ?? 0 ) ? 0 : AB_MCP_Sync_Engine::live_of( AB_MCP_Sync_Engine::writer( (string) ( $one['kind'] ?? '' ), (string) ( $one['subtype'] ?? '' ) ), $one['live'] );
 		$ref = AB_MCP_Sync_Engine::is_ref( $ref ) ? $ref : 0;
+		// Deleted here for good, by its own row, it is none here either: a click may make it anew.
+		$ref = 0 !== $ref && 'post' === ( $one['kind'] ?? '' ) && AB_MCP_Sync_Out::DELETED === AB_MCP_Sync_Out::deleted( $ref ) ? 0 : $ref;
 		return array(
 			'staging' => (string) ( $one['staging'] ?? '' ),
 			'with'    => array_map( 'strval', (array) ( $one['with'] ?? array() ) ),

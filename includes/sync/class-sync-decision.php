@@ -55,7 +55,8 @@
  * mod, roles, a changeset, the credential check) and those of what it would
  * do: a deletion (*:delete; nothing is deleted in Z8, an object deleted on
  * staging shows as «deleted on staging – taken over from Z8d»), bringing back
- * a deleted object (*:restore_deleted), creating Additional CSS
+ * a deleted object (*:restore_deleted; not one of row 9 the entrance brings
+ * back, comes_back()), creating Additional CSS
  * (custom_css:create), creating a term with meta (term:create_with_meta), a
  * menu with an item removed on staging (menu:remove_item, the menu with all
  * its items), a widget area with an instance removed on staging
@@ -300,10 +301,14 @@ final class AB_MCP_Sync_Decision {
 	 * @param callable|null $apart function( string[] $names ): string, why a page
 	 *                           of Elementor with these elements would look otherwise
 	 *                           here (AB_MCP_Sync_Elementor::apart()); null: not asked.
+	 * @param callable|null $here function( array $pair, array $line, ?string $over ): ?string,
+	 *                           how the object of a pair lies on this site that was deleted
+	 *                           here and changed on staging, where nothing took its place
+	 *                           (AB_MCP_Sync_Out::comes_back()); null: not asked, and none comes back.
 	 * @return array entries (numbered), counts, blocked, pairs.
 	 */
-	public static function report( array $staging, array $live, array $pairs, callable $complete, array $b9 = array(), $guarded = array(), $apart = null ) {
-		$ctx   = self::context( $complete, $b9, $pairs );
+	public static function report( array $staging, array $live, array $pairs, callable $complete, array $b9 = array(), $guarded = array(), $apart = null, $here = null ) {
+		$ctx   = self::context( $complete, $b9, $pairs ) + array( 'here' => $here );
 		$by    = array(
 			's' => self::index( $staging ),
 			'l' => self::index( $live ),
@@ -527,7 +532,35 @@ final class AB_MCP_Sync_Decision {
 				return self::result( $item, 'not_compared', '3', null, 'none', $state[1] );
 			}
 		}
-		return self::table_result( $item, '3', self::row( $ss[0], $ls[0], 'changed' === $ss[0] && 'changed' === $ls[0] && AB_MCP_Sync_Proposal::mapped_same( $s, $l ) && self::refs_agree( $s, $l, $ctx ) ), null );
+		$row = self::row( $ss[0], $ls[0], 'changed' === $ss[0] && 'changed' === $ls[0] && AB_MCP_Sync_Proposal::mapped_same( $s, $l ) && self::refs_agree( $s, $l, $ctx ) );
+		if ( 9 === $row ) {
+			$item['back'] = self::comes_back( $pair, $s, $l, $ctx );
+		}
+		return self::table_result( $item, '3', $row, null );
+	}
+
+	/**
+	 * How the object of row 9 lies on this site, where a takeover may bring it
+	 * back: the entrance brings its type back (AB_MCP_Sync_Out::brings()), the
+	 * base of its pair was set by a run or by the copy, so that the change there
+	 * is one of a person, its own row here says that it was deleted, and no other
+	 * object has its place by now.
+	 *
+	 * @param array      $pair Pair.
+	 * @param array      $s    The staging line.
+	 * @param array|null $l    This site's line, of one in the trash.
+	 * @param array      $ctx  context(), with here (report()).
+	 * @return string|null AB_MCP_Sync_Out::TRASHED or DELETED; null where it stays deleted.
+	 */
+	private static function comes_back( array $pair, array $s, $l, array $ctx ) {
+		$subtype = self::subtype( $s );
+		if ( ! isset( $ctx['here'] ) || ! AB_MCP_Sync_Out::brings( $pair['kind'], $subtype ) || ! in_array( $pair['base_origin'] ?? null, AB_MCP_Sync_Out::ORIGINS, true ) || ( null !== $l && self::subtype( $l ) !== $subtype ) ) {
+			return null;
+		}
+		$above = array_column( array_filter( (array) ( $s['refs'] ?? array() ), static fn( $ref ): bool => 'post_parent' === ( $ref['at'] ?? null ) ), 'id' );
+		$over  = array() === $above ? null : ( $ctx['paired']['s']['post'][ (string) reset( $above ) ] ?? null );
+		$how   = call_user_func( $ctx['here'], $pair, $s, $over ); // $over, the pair of the page above it.
+		return ( null === $l ? AB_MCP_Sync_Out::DELETED : AB_MCP_Sync_Out::TRASHED ) === $how ? $how : null;
 	}
 
 	/**
@@ -596,7 +629,10 @@ final class AB_MCP_Sync_Decision {
 		if ( 3 === $row || 7 === $row ) {
 			$out['locks'][] = self::lock( '*:delete' );
 		}
-		if ( 9 === $row ) {
+		if ( 9 === $row && isset( $item['back'] ) ) {
+			// In the trash it is written over there, under its number; deleted for good it is made anew.
+			$out['action'] = AB_MCP_Sync_Out::DELETED === $item['back'] ? 'create' : 'take_over';
+		} elseif ( 9 === $row ) {
 			$out['locks'][] = self::lock( '*:restore_deleted' );
 		}
 		return $out;
@@ -1316,6 +1352,10 @@ final class AB_MCP_Sync_Decision {
 				return array( 3, sprintf( 'Its target, the %1$s of its pair %2$d, is not in the inventory of the staging site (deleted there, or not read).', $what, (int) $p['id'] ) );
 			}
 			if ( 'deleted' === ( $items[ $j ]['sides']['live'] ?? null ) ) {
+				if ( isset( $items[ $j ]['back'] ) && AB_MCP_Sync_Single::written( $items[ $j ]['kind'], $items[ $j ]['subtype'] ) ) {
+					// It comes back with the same run: as one that is created there.
+					return array( 0, 'edge' );
+				}
 				return array( 4, sprintf( 'Its target, the %1$s of the staging site, is gone on this site (pair %2$d).', $what, (int) $p['id'] ) );
 			}
 			if ( 'deleted' === ( $items[ $j ]['sides']['staging'] ?? null ) ) {
@@ -1509,7 +1549,14 @@ final class AB_MCP_Sync_Decision {
 	 * @return array
 	 */
 	private static function entry( array $item ) {
-		$locks  = self::locks_of( $item );
+		$locks = self::locks_of( $item );
+		if ( isset( $item['back'] ) && array() !== $locks ) {
+			// Held for another reason: it stays deleted here, as without an entrance that brings it back.
+			$item['locks'][] = self::lock( '*:restore_deleted' );
+			$item['action']  = self::TABLE[9][3];
+			$locks           = self::locks_of( $item );
+			unset( $item['back'], $item['single'] );
+		}
 		$action = $item['action'];
 		if ( 'theme_mod' === $item['kind'] && array() !== $locks && in_array( $item['result'], array( 'only_staging', 'only_live' ), true ) ) {
 			$item['words'] = self::UNIT_WORDS[ $item['result'] ]; // Where it is, and no more: it is not created.
@@ -1570,7 +1617,7 @@ final class AB_MCP_Sync_Decision {
 		if ( isset( $item['single'] ) ) {
 			$out['single'] = $item['single'];
 		}
-		foreach ( array( 'trashed', 'gone', 'anew' ) as $field ) {
+		foreach ( array( 'trashed', 'gone', 'anew', 'back' ) as $field ) {
 			if ( isset( $item[ $field ] ) ) {
 				$out[ $field ] = $item[ $field ];
 			}
