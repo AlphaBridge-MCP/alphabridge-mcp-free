@@ -455,6 +455,19 @@ final class AB_MCP_Sync_Start {
 	}
 
 	/**
+	 * What the line of a note of the copy (AB_MCP_Sync_Gone::lines()) tells of
+	 * the name its object had: the SHA-256 of the slug of a menu, of a template
+	 * the name of is().
+	 *
+	 * @param array $line The line.
+	 * @return string|null Null for a line that is no such note.
+	 */
+	public static function noted_name( array $line ) {
+		$says = $line['identity']['slug'] ?? $line['identity']['post_name'] ?? null;
+		return is_string( $says ) && 1 === preg_match( '/^[0-9]+ ([0-9a-f]{64}) __trashed\z/', $says, $was ) ? $was[1] : null;
+	}
+
+	/**
 	 * Where the noting of this person stands at this address; null for none,
 	 * for one of another person or of another address (a copy carries the row
 	 * along), and for one whose group is past its day.

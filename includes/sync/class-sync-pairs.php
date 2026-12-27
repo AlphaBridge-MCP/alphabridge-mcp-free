@@ -492,8 +492,11 @@ final class AB_MCP_Sync_Pairs {
 		'theme_choice' => array( 'activation' ),
 	);
 
-	/** The kinds whose pair may name an object made anew on the staging site under the name of the one deleted there (renumber()). */
-	const RENEWS = array( 'menu' );
+	/** The kinds whose pair may name an object made anew on the staging site under the name of the one deleted there (renumber()), each with its subtypes (null: every one): a menu, and what WordPress finds by its name alone, a template or a template part of a theme. */
+	const RENEWS = array(
+		'menu' => null,
+		'post' => array( 'wp_template', 'wp_template_part' ),
+	);
 
 	/* ------------------------------------------------------------ read */
 
@@ -815,7 +818,7 @@ final class AB_MCP_Sync_Pairs {
 	 * site from now on: the one a person made anew there under the same name,
 	 * after deleting the one it named (AB_MCP_Sync_Pickup::anew(), which says
 	 * so). Only that number changes, the bases stay: what is different there
-	 * is a change of the staging site. Only a kind of RENEWS, only an active
+	 * is a change of the staging site. Only a kind of RENEWS (renewed()), only an active
 	 * pair of a run or of the copy, and never beside a second pair of that
 	 * object, as create() refuses one.
 	 *
@@ -829,7 +832,7 @@ final class AB_MCP_Sync_Pairs {
 		if ( ! is_array( $raw ) ) {
 			return $raw;
 		}
-		if ( ! in_array( $raw['kind'], self::RENEWS, true ) || 'active' !== $raw['state'] || ! in_array( $raw['base_origin'], array( 'push', 'clone' ), true ) ) {
+		if ( ! self::renewed( $raw ) || 'active' !== $raw['state'] || ! in_array( $raw['base_origin'], array( 'push', 'clone' ), true ) ) {
 			return self::transition_refused( $raw['state'], 'renumber' );
 		}
 		$bad = self::check_fields( array( 'kind' => $raw['kind'], 'staging_ref' => $staging_ref ) );
@@ -838,6 +841,34 @@ final class AB_MCP_Sync_Pairs {
 		}
 		$conflict = self::conflict( array( 'staging_ref' => (string) $staging_ref ) + $raw, array( 'staging_ref' ) );
 		return $conflict ?? self::swap( $raw, array( 'staging_ref' => (string) $staging_ref ) );
+	}
+
+	/**
+	 * Whether the pair of an object of this kind may name one made anew: the
+	 * one place that says it.
+	 *
+	 * @param string      $kind    Pair kind.
+	 * @param string|null $subtype Post type, or taxonomy.
+	 * @return bool
+	 */
+	public static function renews( $kind, $subtype ) {
+		return array_key_exists( $kind, self::RENEWS ) && ( null === self::RENEWS[ $kind ] || in_array( $subtype, self::RENEWS[ $kind ], true ) );
+	}
+
+	/**
+	 * renews() of a pair, whose row does not hold the type of a post: as the
+	 * row of its object of this site says; no where that does not read.
+	 *
+	 * @param array $raw The row of the pair.
+	 * @return bool
+	 */
+	private static function renewed( array $raw ) {
+		if ( 'post' !== $raw['kind'] ) {
+			return self::renews( $raw['kind'], null );
+		}
+		require_once __DIR__ . '/class-sync-rows.php';
+		$row = AB_MCP_Sync_Rows::post( (int) $raw['live_ref'] );
+		return is_array( $row ) && self::renews( 'post', $row['post_type'] );
 	}
 
 	/**
@@ -1553,7 +1584,7 @@ final class AB_MCP_Sync_Pairs {
 		if ( is_wp_error( $set ) ) {
 			return $set;
 		}
-		if ( $set['staging_ref'] !== $raw['staging_ref'] && in_array( $raw['kind'], self::RENEWS, true ) && self::step_before( (int) $id, (string) $raw['source_id'], (string) $before, $step ) ) {
+		if ( $set['staging_ref'] !== $raw['staging_ref'] && self::renewed( $raw ) && self::step_before( (int) $id, (string) $raw['source_id'], (string) $before, $step ) ) {
 			$set['staging_ref'] = $raw['staging_ref'];
 		}
 		foreach ( array( 'source_id', 'kind', 'live_ref', 'staging_ref' ) as $column ) {
