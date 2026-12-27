@@ -2729,6 +2729,11 @@ final class SyncEnvTest extends TestCase {
 		$e = self::judged( $more, $same )['upload_folder:gallery'];
 		self::assertSame( array( 'differs', 'locked', 'files:protected_folder', 1 ), array( $e['result'], $e['action'], $e['locks'][0]['key'], \AB_MCP_Transfer::stayed( $e ) ) );
 		self::assertSame( array( null, null ), array( $e['staging'], $e['live'] ) );
+		// What people sent, in a folder of its own below a protected one, is no file of the look there.
+		foreach ( array( 'elementor/index.html', 'elementor/icons/a.svg', 'elementor/forms/cv.jpg' ) as $path ) {
+			$this->file( $path, 'xy' );
+		}
+		self::assertSame( 1, $this->chosen_here()[1]['elementor']['files'] );
 	}
 
 	/**

@@ -2096,7 +2096,8 @@ final class AB_MCP_Sync_Env {
 	 * What of a protected folder of the uploads belongs to the look of a site
 	 * (look()): the size of each such file by its path, for the count and the
 	 * sum of its line. No file is opened. A file of an attachment does not
-	 * count: it goes with its entry (AB_MCP_Sync_Media::leave()).
+	 * count: it goes with its entry (AB_MCP_Sync_Media::leave()); nor does one
+	 * in a private folder below it (kept_entry()).
 	 *
 	 * @param string             $dir      The folder of the uploads.
 	 * @param string             $name     The protected folder, below it.
@@ -2116,7 +2117,7 @@ final class AB_MCP_Sync_Env {
 			static function ( $in, $file, $rel = '' ) use ( &$sizes, $name, $attached ) {
 				$path = $name . '/' . ( '' === $rel ? '' : $rel . '/' ) . $file;
 				$full = $in . '/' . $file;
-				if ( self::look( $path ) && ! isset( $attached[ $path ] ) && ! self::cache_way( $path, false ) && ! is_link( $full ) && is_file( $full ) ) {
+				if ( self::look( $path ) && ! isset( $attached[ $path ] ) && ! self::kept_entry( $path ) && ! is_link( $full ) && is_file( $full ) ) {
 					$sizes[ $path ] = (int) @filesize( $full ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a file gone in between has no size.
 				}
 				return false;
