@@ -338,6 +338,7 @@ final class SyncSafeCallsTest extends TestCase {
 			'_x' => array( 8, 'kind(): the word of a kind of an object in a note of the journal, as the page «Staging» says it; the locale of the site and its bundled translation are read, no value the takeover compares or hashes (branch 13 text/z8, Codex round 2, B1).' ),
 		),
 		'class-sync-resources.php' => array(
+			'wp_raise_memory_limit' => array( 1, 'raise(): the memory of this request, as WordPress asks for it on every page of wp-admin (G-5-52); no stored value.' ),
 			'__' => array( 6, 'the refusals and errors the tools wp_site_* pass on, in the language of the site as they are made; the locale of the site and its bundled translation are read, no value the takeover compares or hashes; checked_before() alone reads a placeholder of a value not shown, and a credential it finds there hides that value in the answer, never a write (branch 13 text/z8, Codex rounds 1 and 2).' ),
 			'AB_MCP_Protected_Store::root' => array( 1, 'measure(): the folder of the store, for the free space and the tempo of a write there (15.11).' ),
 			'AB_MCP_Protected_Store::temp_file'   => array( 1, 'measure(): a temp file of the store in its area tmp/ for the tempo of a write (Z8b branch 3, Z37); a file, no stored value.' ),
@@ -574,6 +575,7 @@ final class SyncSafeCallsTest extends TestCase {
 			'wp_date'                         => array( 3, 'outcome(): the end of the preparation; line(): the last try of a copy and the end of its mark; in the time zone of the site, for the sentence on the page; no value the copy compares.' ),
 		),
 		'class-sync-order.php' => array(
+			'wp_raise_memory_limit'                => array( 1, 'fulfil(): the memory of a confirmed order, as WordPress asks for it on every page of wp-admin (G-5-52); no stored value.' ),
 			'AB_MCP_Auth::connection_state'        => array( 1, 'status(): the answer to the question of the production site whether an AI is connected here (V): the stored connections as verify_token() would let them in, three values; nothing of it is compared, hashed or written.' ),
 			'->get_header'                         => array( 3, 'proven(): the secret of the order in its header, compared with the sheet of the production site; accepts(): the announcement in its header after proven(), checked against ACCEPTED; respond(): the one of WIDGETS, compared with 1; request values, no stored value.' ),
 			'AB_MCP_Copy_Board::act'               => array( 1, 'board(): the one step the order of the production site names, of the sharing (R1) or of a restore point (R3a), done as by the buttons of the cards on this copy, after the one check of cleared(); no value of the takeover.' ),

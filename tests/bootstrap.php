@@ -2299,8 +2299,10 @@ function check_admin_referer( $action = -1, $query_arg = '_wpnonce' ) {
 	return $result;
 }
 
-/** Like WordPress where the limit stays as it is: false. That the forms raise it: tests/integration/SyncCopyBoardTest.php. */
+/** Like WordPress where the limit stays as it is: false; each asking is noted. That it is raised over HTTP: tests/integration/SyncCopyBoardTest.php. */
+$GLOBALS['ab_test_memory_asked'] = array();
 function wp_raise_memory_limit( $context = 'admin' ) {
+	$GLOBALS['ab_test_memory_asked'][] = $context;
 	return false;
 }
 
