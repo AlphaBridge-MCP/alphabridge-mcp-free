@@ -841,6 +841,7 @@ final class AB_MCP_Transfer {
 			'chain'    => AB_MCP_Transfer_All::shown(),
 			'put'      => $anchored ? AB_MCP_Put_Live::shown( $entrance ) : null,
 			'uses'     => $anchored ? AB_MCP_Put_Live::uses() : array(),
+			'not_back' => $anchored ? AB_MCP_Put_Live::not_back() : array(),
 		);
 	}
 

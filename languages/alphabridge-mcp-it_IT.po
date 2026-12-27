@@ -13119,6 +13119,18 @@ msgid "Still on the live site: %1$s. It is still used here: %2$s."
 msgstr "Ancora sul sito di produzione: %1$s. È ancora in uso qui: %2$s."
 
 #, php-format
+msgid "Undo did not bring this back: %s. It is in the trash of the live site now. If you want it there again, restore it from the trash."
+msgstr "Ripristina non ha riportato indietro questo elemento: %s. Ora è nel cestino del sito di produzione. Se lo vuoi di nuovo lì, ripristinalo dal cestino."
+
+#, php-format
+msgid "Undo did not bring this back whole: %1$s. It is still on the live site, but its address is now %2$s. If you want the old address, change it there yourself."
+msgstr "Ripristina non ha riportato indietro del tutto questo elemento: %1$s. È ancora sul sito di produzione, ma il suo indirizzo ora è %2$s. Se vuoi il vecchio indirizzo, cambialo lì tu stesso."
+
+#, php-format
+msgid "Undo did not bring this back: %s. It is in no menu of the live site now. If you still need it, add it to the menu there again."
+msgstr "Ripristina non ha riportato indietro questo elemento: %s. Ora non è in nessun menu del sito di produzione. Se ti serve ancora, aggiungilo di nuovo al menu lì."
+
+#, php-format
 msgid "Still on the live site: %1$s. It may still be used here: %2$s. If you no longer need it, delete it under Media."
 msgstr "Ancora sul sito di produzione: %1$s. Forse è ancora in uso qui: %2$s. Se non ti serve più, eliminala in Media."
 

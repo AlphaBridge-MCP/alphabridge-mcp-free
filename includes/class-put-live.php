@@ -760,9 +760,11 @@ final class AB_MCP_Put_Live {
 	 * (AB_MCP_Sync_Push::STAGING_COUNTS, as for the choice of a person): the
 	 * next report takes the version of the copy again, whole. A new object that
 	 * step made here (its number noted at the close) gets its pair so, or the
-	 * click would make it a second time. Not the pair of a unit of code (the
-	 * entrance), nor of an object that goes out of this site or that does not
-	 * read here.
+	 * click would make it a second time. What that step was taking out of this
+	 * site keeps its pair: where it was only half out it is whole again first
+	 * (AB_MCP_Sync_Engine::out_anew()), so that the click takes it out from
+	 * there and its «Undo» finds it as it was. Not the pair of a unit of code
+	 * (the entrance), nor of an object that does not read here.
 	 *
 	 * @param int $run_id The run, closed as checked.
 	 */
@@ -773,7 +775,11 @@ final class AB_MCP_Put_Live {
 		$of    = is_array( $run ) ? array_column( (array) ( $run['plan']['objects'] ?? array() ), null, 'seq' ) : array();
 		foreach ( is_array( $steps ) ? $steps : array() as $step ) {
 			$one = $of[ (int) $step['seq'] ] ?? null;
-			if ( null === $one || 'unclear' !== $step['state'] || ! isset( $step['result']['closed_checked_by'] ) || 'remove' === ( $one['op'] ?? null ) ) {
+			if ( null === $one || 'unclear' !== $step['state'] || ! isset( $step['result']['closed_checked_by'] ) ) {
+				continue;
+			}
+			if ( 'remove' === ( $one['op'] ?? null ) ) {
+				AB_MCP_Sync_Engine::out_anew( $run, $step );
 				continue;
 			}
 			$pair = isset( $step['pair_id'] ) ? AB_MCP_Sync_Pairs::get( (int) $step['pair_id'] ) : null;
@@ -905,7 +911,8 @@ final class AB_MCP_Put_Live {
 	 * way back, not the proof of its files, says what of it is here) and takes
 	 * it back as the youngest of the click; only for the very interruption the
 	 * card showed ($ended, kept as back for the steps after it), never one of
-	 * a card from before it.
+	 * a card from before it, nor once the click went past that interruption: a
+	 * form left in another tab takes nothing back that went live since.
 	 *
 	 * @param string $print The print of the click.
 	 * @param string $ended As undo().
@@ -929,7 +936,8 @@ final class AB_MCP_Put_Live {
 			return '';
 		}
 		$broke = self::broke( $e );
-		if ( null !== $broke && ! hash_equals( $broke['print'], '' === $ended ? (string) $e['back'] : $ended ) ) {
+		if ( null !== $broke ? ! hash_equals( $broke['print'], '' === $ended ? (string) $e['back'] : $ended ) : '' !== $ended && ! hash_equals( (string) $e['back'], $ended ) ) {
+			// Also where the click went past the interruption of the form since.
 			return self::stale();
 		}
 		if ( 'undone' !== $e['phase'] || ( null !== $broke && $broke['print'] !== $e['back'] ) ) {
@@ -2171,11 +2179,33 @@ final class AB_MCP_Put_Live {
 	 * @return array<string,array{state:string,places:array[],kind:string,live:int}>
 	 */
 	public static function uses() {
+		return self::after_undo( static fn( array $runs ): array => AB_MCP_Transfer_All::uses_of( $runs ) );
+	}
+
+	/**
+	 * What an Undo of the person did not bring back of what a request the server
+	 * ended was taking out, and where it is now (AB_MCP_Sync_Out::not_back()),
+	 * for the page «Takeover». Reads only.
+	 *
+	 * @return array<string,array{at:string,kind:string,live:int}>
+	 */
+	public static function not_back() {
+		return self::after_undo( static fn( array $runs ): array => array_merge( array(), ...array_map( array( 'AB_MCP_Sync_Out', 'not_back' ), $runs ) ) );
+	}
+
+	/**
+	 * What $of says of the runs of the entrance of each click of the person
+	 * whose Undo began and does not go on.
+	 *
+	 * @param callable $of Of runs, by key.
+	 * @return array
+	 */
+	private static function after_undo( callable $of ) {
 		$me  = (int) get_current_user_id();
 		$out = array();
 		foreach ( self::entries() as $one ) {
 			if ( $me === (int) $one['user'] && is_array( $one['undo'] ) && ! self::runs( $one ) ) {
-				$out += AB_MCP_Transfer_All::uses_of( self::pro_runs( $one ) );
+				$out += $of( self::pro_runs( $one ) );
 			}
 		}
 		return $out;

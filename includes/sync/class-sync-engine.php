@@ -1993,12 +1993,14 @@ final class AB_MCP_Sync_Engine {
 				'own_target' => null,
 			),
 		);
-		$ahead = AB_MCP_Sync_Run::update_step( $run_id, $seq, array( 'parts' => $journal ), 'begun' );
+		// By the clock WordPress dates its note of the trash with (AB_MCP_Sync_Out::left()).
+		$since                      = time();
+		$journal['object']['since'] = $since;
+		$ahead                      = AB_MCP_Sync_Run::update_step( $run_id, $seq, array( 'parts' => $journal ), 'begun' );
 		if ( is_wp_error( $ahead ) ) {
 			/* translators: %s: the error of the database (one or more whole sentences). */
 			return self::fail_step( $run_id, $seq, 'begun', sprintf( __( 'The journal of the step could not be written ahead of its first part, so nothing of the object was written (%s)', 'alphabridge-mcp' ), $ahead->get_error_message() ) );
 		}
-		$since = time();
 		// Laying it there saves it: no revision of it is deleted by that.
 		$w::keeping_revisions( $live_id, static fn() => AB_MCP_Sync_Out::take_out( $live_id ) );
 		// Saving it, WordPress stores default for a template the active theme
@@ -4374,7 +4376,7 @@ final class AB_MCP_Sync_Engine {
 		}
 		$all_back = $put['all_back'];
 		$state    = empty( $object['trash'] ) ? null : ( $put['parts'][0]['state'] ?? null );
-		$untrash  = 'restored' === $state || ( 'unclear' === $state && 'trash' !== ( AB_MCP_Sync_Rows::post( (int) $live_id )['post_status'] ?? 'trash' ) );
+		$untrash  = 'restored' === $state || ( 'unchanged' === $state && ! empty( $object['left'] ) ) || ( 'unclear' === $state && 'trash' !== ( AB_MCP_Sync_Rows::post( (int) $live_id )['post_status'] ?? 'trash' ) );
 		if ( $untrash ) {
 			// Out of the trash by this step, also where its row then reads other
 			// than the backup: what belongs to it beside its row.
@@ -4763,11 +4765,12 @@ final class AB_MCP_Sync_Engine {
 
 	/**
 	 * The new object of a step whose request ended before it noted its number:
-	 * the one of its type made after the step wrote its journal (newest()),
-	 * a post also by this person, whose first part reads as the step was to
-	 * write it. 0 where none was made, or the journal does not say where to
-	 * look; -1 where there is one of its type since, but none, or more than
-	 * one, reads so: whether it is that of the step is not known. Reads only.
+	 * the one of its type made after the step wrote its journal (newest())
+	 * whose first part reads as the step was to write it, whoever it belongs to:
+	 * a page keeps the person who wrote it on the copy, and that first part
+	 * holds its author. 0 where none was made, or the journal does not say
+	 * where to look; -1 where there is one of its type since, but none, or more
+	 * than one, reads so: whether it is that of the step is not known. Reads only.
 	 *
 	 * @param array $step The step.
 	 * @return int
@@ -4783,7 +4786,7 @@ final class AB_MCP_Sync_Engine {
 		}
 		$type = (string) $w::subtype_of( $object );
 		if ( ! in_array( $object['kind'] ?? null, array( 'term', 'menu' ), true ) ) {
-			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE ID > %d AND post_type = %s AND post_author = %d AND post_status NOT IN ( 'auto-draft', 'trash' ) ORDER BY ID LIMIT 50", (int) $object['after']['posts'], $type, (int) get_current_user_id() ) );
+			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE ID > %d AND post_type = %s AND post_status NOT IN ( 'auto-draft', 'trash' ) ORDER BY ID LIMIT 50", (int) $object['after']['posts'], $type ) );
 		} else {
 			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT term_id FROM {$wpdb->term_taxonomy} WHERE term_id > %d AND taxonomy = %s ORDER BY term_id LIMIT 50", (int) $object['after']['terms'], $type ) );
 		}
@@ -4798,6 +4801,30 @@ final class AB_MCP_Sync_Engine {
 	}
 
 	/**
+	 * The pair a step made of its new object right before its request ended, so
+	 * that its number is not in the step: the one of both numbers, that of the
+	 * object here and that on the copy, made by this very run. With it the way
+	 * back of the step takes the pair out as well, or the next click would take
+	 * the object for one deleted here. Reads only.
+	 *
+	 * @param int   $run_id The run.
+	 * @param array $step   The step, with the number of its object where it is known.
+	 * @return int|null|WP_Error Null where there is none.
+	 */
+	public static function pair_of( $run_id, array $step ) {
+		$object = (array) ( $step['parts']['object'] ?? array() );
+		if ( 'create' !== ( $object['op'] ?? null ) || ! isset( $object['kind'], $object['live_ref'], $object['staging_ref'] ) ) {
+			return null;
+		}
+		$run  = AB_MCP_Sync_Run::get( (int) $run_id );
+		$pair = is_array( $run ) ? AB_MCP_Sync_Pairs::find_live( (string) $run['source_id'], (string) $object['kind'], (string) $object['live_ref'] ) : $run;
+		if ( ! is_array( $pair ) ) {
+			return $pair;
+		}
+		return 'push' === $pair['base_origin'] && (int) $pair['last_run'] === (int) $run_id && (string) $pair['staging_ref'] === (string) $object['staging_ref'] ? (int) $pair['id'] : null;
+	}
+
+	/**
 	 * A write step whose request the server ended, and whose run the click of
 	 * a person closed (AB_MCP_Sync_Run::close_checked(), click in its result),
 	 * with its journal as that request left it, for its way back: a part it
@@ -4806,15 +4833,17 @@ final class AB_MCP_Sync_Engine {
 	 * there before it. A part that reads otherwise stays as decide() leaves it.
 	 * A new object found (its number noted at the close, made_of()) counts as
 	 * made where its first part still reads as the step wrote it: every other
-	 * part of it as it is now, for nothing of it was there before. Any other
-	 * step, and one whose object deviated within it, unchanged. Reads only.
+	 * part of it as it is now, for nothing of it was there before. Of a step
+	 * that was taking an object out of this site AB_MCP_Sync_Out::left() says
+	 * what of that it did. Any other step, and one whose object deviated within
+	 * it, unchanged. Reads only.
 	 *
 	 * @param array $step The step.
 	 * @return array
 	 */
 	public static function as_left( array $step ) {
 		$journal = $step['parts'] ?? null;
-		if ( 'unclear' !== $step['state'] || empty( $step['result']['click'] ) || ! is_array( $journal['object'] ?? null ) || ! isset( $journal['object']['live_ref'] ) || 'remove' === ( $journal['object']['op'] ?? null ) || ! array_key_exists( 'deviated', $journal['object'] ) || ! empty( $journal['object']['deviated'] ) || self::marked_foreign( $journal ) ) {
+		if ( 'unclear' !== $step['state'] || empty( $step['result']['click'] ) || ! is_array( $journal['object'] ?? null ) || ! isset( $journal['object']['live_ref'] ) || ! array_key_exists( 'deviated', $journal['object'] ) || ! empty( $journal['object']['deviated'] ) || self::marked_foreign( $journal ) ) {
 			return $step;
 		}
 		$w    = self::writer_of( $journal );
@@ -4822,6 +4851,10 @@ final class AB_MCP_Sync_Engine {
 		$now  = null === $live ? null : $w::current( $live );
 		if ( ! is_array( $now ) ) {
 			return $step;
+		}
+		if ( 'remove' === $journal['object']['op'] || ! empty( $journal['object']['trash'] ) ) {
+			$left = AB_MCP_Sync_Out::left( (int) $step['run_id'], $journal, $w, $now );
+			return ( null === $left ? array() : array( 'parts' => $left ) ) + $step;
 		}
 		$new = 'create' === $journal['object']['op'];
 		foreach ( $journal['parts'] as $i => $part ) {
@@ -4847,6 +4880,60 @@ final class AB_MCP_Sync_Engine {
 		}
 		$step['parts'] = $journal;
 		return $step;
+	}
+
+	/**
+	 * What a step that was taking an object out of this site left of it as the
+	 * server ended its request, for the click of the person that goes on past
+	 * it (AB_MCP_Put_Live::aligned()), its run closed: one only half out goes
+	 * back whole first, as the way back of that step takes it back
+	 * (AB_MCP_Sync_Out::left(), put_back()), and the click takes it out anew.
+	 * One that is out keeps the number of the run at its pair, as after a step
+	 * that ended (ran()). What does not go back stays as it is, and the next
+	 * report names it. Where this request ends as well, the next one does what
+	 * is left.
+	 *
+	 * @param array $run  The run, closed as checked.
+	 * @param array $step The step.
+	 */
+	public static function out_anew( array $run, array $step ) {
+		$run_id  = (int) $run['run_id'];
+		$journal = self::as_left( $step )['parts'] ?? array();
+		$object  = (array) ( $journal['object'] ?? array() );
+		$w       = self::writer_of( $journal );
+		$live_id = null === $w || ! isset( $object['live_ref'] ) ? null : self::live_of( $w, $object['live_ref'] );
+		$now     = null === $live_id ? false : $w::current( $live_id );
+		if ( null === $now || 'trash' === ( $now['row']['post_status'] ?? '' ) ) {
+			$pair = isset( $object['pair_id'] ) ? AB_MCP_Sync_Pairs::snapshot( (int) $object['pair_id'] ) : null;
+			if ( is_string( $pair ) ) {
+				self::ran( $run_id, (int) $object['pair_id'], $pair );
+			}
+			return;
+		}
+		if ( ! is_array( $now ) || 'remove' === $object['op'] || ( ! empty( $object['trash'] ) && empty( $object['left'] ) ) ) {
+			return;
+		}
+		AB_MCP_Sync_Run::under_lock(
+			static function () use ( $run, $run_id, $step, $journal, $object, $w, $live_id ) {
+				$ctx    = self::context( $run );
+				$backup = AB_MCP_Sync_Backup::get( $run_id, $journal['backup'] );
+				$covers = $w::guard_of( $live_id, $w::subtype_of( $object ) );
+				$guard  = is_wp_error( $ctx ) || is_wp_error( $backup ) ? null : AB_MCP_Sync_Guard::begin( $run_id, (int) $step['seq'], $covers['posts'], $covers['taxonomies'], isset( $covers['options'] ) ? $covers['options'] : array(), $covers['terms'] );
+				try {
+					if ( true === $guard && null === AB_MCP_Sync_Out::back( $journal, $live_id, $backup ) ) {
+						$back = static fn() => self::put_back( $journal, $live_id, $backup );
+						$put  = isset( $object['times'] ) ? $w::address_back( $live_id, $backup, $object['times'], $back ) : $back();
+						if ( ! empty( $object['trash'] ) && $put['all_back'] ) {
+							AB_MCP_Sync_Out::returned( $object, $live_id, $ctx['source'] );
+						}
+						self::emptied( $w, $live_id, $journal );
+					}
+				} finally {
+					AB_MCP_Sync_Guard::end( $run_id, (int) $step['seq'] );
+				}
+			},
+			''
+		);
 	}
 
 	/**

@@ -13119,6 +13119,18 @@ msgid "Still on the live site: %1$s. It is still used here: %2$s."
 msgstr "Ainda no site de produção: %1$s. Continua em uso aqui: %2$s."
 
 #, php-format
+msgid "Undo did not bring this back: %s. It is in the trash of the live site now. If you want it there again, restore it from the trash."
+msgstr "Anular não trouxe isto de volta: %s. Está agora no lixo do site de produção. Se o quiser aí de novo, restaure-o a partir do lixo."
+
+#, php-format
+msgid "Undo did not bring this back whole: %1$s. It is still on the live site, but its address is now %2$s. If you want the old address, change it there yourself."
+msgstr "Anular não trouxe isto totalmente de volta: %1$s. Ainda está no site de produção, mas o seu endereço é agora %2$s. Se quiser o endereço antigo, altere-o aí por si."
+
+#, php-format
+msgid "Undo did not bring this back: %s. It is in no menu of the live site now. If you still need it, add it to the menu there again."
+msgstr "Anular não trouxe isto de volta: %s. Não está agora em nenhum menu do site de produção. Se ainda precisar dele, adicione-o de novo ao menu aí."
+
+#, php-format
 msgid "Still on the live site: %1$s. It may still be used here: %2$s. If you no longer need it, delete it under Media."
 msgstr "Ainda no site de produção: %1$s. Talvez ainda seja usada aqui: %2$s. Se já não precisar dela, elimine-a em Multimédia."
 
