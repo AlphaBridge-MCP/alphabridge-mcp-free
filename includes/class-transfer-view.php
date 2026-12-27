@@ -192,12 +192,18 @@ final class AB_MCP_Transfer_View {
 
 	/**
 	 * The names WordPress gives the settings of EVERYDAY and FIELDS
-	 * (AB_MCP_Sync_Option_Schema) on its own pages, in its own words
+	 * (AB_MCP_Sync_Option_Schema), and those of a theme that name an image
+	 * (use_word()), on its own pages, in its own words
 	 * (translated by WordPress, option_word()); one without a word here stands
 	 * by its option.
 	 */
 	const OPTION_WORDS = array(
 		'site_icon'                    => 'Site Icon',
+		'site_logo'                    => 'Logo',
+		'custom_logo'                  => 'Logo',
+		'header_image'                 => 'Header Image',
+		'header_image_data'            => 'Header Image',
+		'background_image'             => 'Background Image',
 		'date_format'                  => 'Date Format',
 		'time_format'                  => 'Time Format',
 		'start_of_week'                => 'Week Starts On',
@@ -693,6 +699,7 @@ final class AB_MCP_Transfer_View {
 			$html .= self::interrupted_html( $view['interrupted'], (int) ( $view['run']['run']['run_id'] ?? 0 ) );
 		}
 		$html .= null === $in ? '' : self::pieces_html( $view, $in, $chain[0], $chain[1] );
+		$html .= self::uses_html( (array) ( $view['uses'] ?? array() ) );
 		$store = null !== $active || 'production' === $view['side'] ? self::store_html( $view['store'] ) : '';
 		if ( null !== $active && ! $view['status']['tables'] ) {
 			return $html . '<p class="ab-direct__status">' . esc_html( $view['status']['next'] ) . '</p>' . self::technical_html( $view, $store ) . '</section>';
@@ -1796,10 +1803,13 @@ final class AB_MCP_Transfer_View {
 	 * not held and it came to its end (undone: one whose first request ended
 	 * before it kept its plan has every number 0 as well, and nothing went
 	 * back; «Undo» goes on); else a sentence for each: 15 (changed and later), 23
-	 * (gone), 25 (rest), 26 (unread, findings, and the runs a held Undo did
-	 * not take back), and sentence 22 where another run of the site held it,
-	 * or that AlphaBridge was still busy on the site: then nothing failed, and
-	 * the runs left are not said as such.
+	 * (gone), 25 (rest), that of new images their staging copy did not say
+	 * it has (copy), 26 (unread, findings, used, and the runs a held Undo did not
+	 * take back), and sentence 22 where another run of the site held it, or
+	 * that AlphaBridge was still busy on the site: then nothing failed, and
+	 * the runs left are not said as such. Where used is all that is left, not
+	 * 26 but that it is still there for its use, and that Undo takes it back
+	 * once nothing uses it.
 	 *
 	 * @param array $undo AB_MCP_Put_Live::shown() undo.
 	 * @return string HTML, escaped.
@@ -1813,7 +1823,12 @@ final class AB_MCP_Transfer_View {
 			return '';
 		}
 		$changed = (int) $undo['changed'] + (int) $undo['later'];
-		$partly  = (int) $undo['unread'] + (int) $undo['findings'] + ( $held && ! $open && ! $busy ? (int) $undo['pending'] : 0 );
+		$used    = (int) ( $undo['used'] ?? 0 );
+		$copy    = (int) ( $undo['copy'] ?? 0 );
+		$partly  = (int) $undo['unread'] + (int) $undo['findings'];
+		// Only its use here holds every one that is left: one more Undo is enough.
+		$again   = $used > 0 && ! $held && 0 === $changed + (int) $undo['gone'] + (int) $undo['rest'] + $copy + $partly;
+		$partly += ( $again ? 0 : $used ) + ( $held && ! $open && ! $busy ? (int) $undo['pending'] : 0 );
 		$said    = array();
 		if ( $held && $open ) {
 			$said[] = __( 'Undo is on hold: another takeover is still open on this site. Go on with it or abort it under More settings → Takeover. Then click Undo again.', 'alphabridge-mcp' );
@@ -1838,6 +1853,13 @@ final class AB_MCP_Transfer_View {
 					: _n( '%d new image stays on the live site. Before you delete it under Media, check whether you still need it.', '%d new images stay on the live site. Before you delete them under Media, check whether you still need them.', (int) $undo['rest'], 'alphabridge-mcp' ),
 				(int) $undo['rest']
 			);
+		}
+		if ( $copy > 0 ) {
+			$said[] = AB_MCP_Sync_Out::stays_copy();
+		}
+		if ( $again ) {
+			/* translators: %d: changes that stay because the live site uses them now. Undo is a button. */
+			$said[] = sprintf( _n( '%d change is still there because your live site uses it now. More settings → Takeover shows where. Once nothing uses it, click Undo again.', '%d changes are still there because your live site uses them now. More settings → Takeover shows where. Once nothing uses them, click Undo again.', $used, 'alphabridge-mcp' ), $used );
 		}
 		if ( $partly > 0 ) {
 			/* translators: %d: changes not undone in full. */
@@ -2537,6 +2559,10 @@ final class AB_MCP_Transfer_View {
 			if ( $said['rest'] > 0 ) {
 				$lines[] = self::rest_text( $said['rest'] );
 			}
+			if ( array() !== (array) ( $said['alone'] ?? array() ) && empty( $said['beside'] ) ) {
+				// Else each by its name (uses_html()).
+				$lines[] = AB_MCP_Sync_Out::stays_copy();
+			}
 			if ( $said['stays'] > 0 ) {
 				/* translators: %d: how many. */
 				$lines[] = sprintf( _n( '%d new page or post stays on the live site. Before you delete it, check whether you still need it.', '%d new pages and posts stay on the live site. Before you delete them, check whether you still need them.', $said['stays'], 'alphabridge-mcp' ), $said['stays'] );
@@ -2584,7 +2610,141 @@ final class AB_MCP_Transfer_View {
 		foreach ( $lines as $line ) {
 			$html .= '<p class="ab-note">' . esc_html( $line ) . '</p>';
 		}
-		return $html . $form;
+		return $html . $form . self::uses_html( (array) ( $back['uses'] ?? array() ) );
+	}
+
+	/**
+	 * Why one new image stays whose staging copy did not say it has it, by its
+	 * name: said beside another that stays for what needs it, so that nothing
+	 * leads to deleting that one (AB_MCP_Sync_Out::stays_copy() says it of all).
+	 *
+	 * @param int $id The image here.
+	 * @return string Plain text.
+	 */
+	private static function alone_text( $id ) {
+		$word = self::object_word(
+			array(
+				'kind'     => 'attachment',
+				'live_ref' => (string) $id,
+			)
+		);
+		/* translators: %s: a new image, by kind and name, e.g. image “team.jpg”. The sentence why it stays follows. */
+		return sprintf( __( 'Still on the live site: %s.', 'alphabridge-mcp' ), $word ) . ' ' . AB_MCP_Sync_Out::stays_alone();
+	}
+
+	/**
+	 * What an Undo left new on the live site for what uses it, a line each:
+	 * where it is used, by name (use_word()); of an image nothing is sure of
+	 * that, where it may be, and what else to do; beside these an image whose
+	 * staging copy did not say it has it (alone_text()). None for what is gone
+	 * or in the trash, nor where all that used it is. A menu has one line for
+	 * itself and its items, which stay with it, and an item of its own is what
+	 * uses it only where nothing else does.
+	 *
+	 * @param array<string,array{state:string,places:array[],kind:string,live:int}> $uses By kind and number here.
+	 * @return string HTML, escaped.
+	 */
+	private static function uses_html( array $uses ) {
+		$html = '';
+		foreach ( $uses as $use ) {
+			$id     = (int) $use['live'];
+			$kind   = (string) $use['kind'];
+			$here   = in_array( $kind, array( 'term', 'menu' ), true ) ? get_term( $id ) : get_post( $id );
+			$menus  = 'menu_item' === $kind ? wp_get_object_terms( $id, 'nav_menu', array( 'fields' => 'ids' ) ) : array();
+			$items  = 'menu' === $kind ? array_map( 'intval', (array) get_objects_in_term( $id, 'nav_menu' ) ) : array();
+			$others = array_filter( (array) $use['places'], static fn( array $place ): bool => 'post' !== $place['in'] || ! in_array( (int) $place['id'], $items, true ) );
+			$places = array_unique( array_filter( array_map( array( self::class, 'use_word' ), array() === $others ? (array) $use['places'] : $others ) ) );
+			$listed = array_filter( is_array( $menus ) ? $menus : array(), static fn( $menu ): bool => isset( $uses[ 'menu:' . (int) $menu ] ) );
+			if ( ( array() === $places && 'alone' !== $use['state'] ) || array() !== $listed || ! ( $here instanceof WP_Term || ( $here instanceof WP_Post && 'trash' !== $here->post_status ) ) ) {
+				continue;
+			}
+			if ( 'alone' === $use['state'] ) {
+				$html .= '<p class="ab-note">' . esc_html( self::alone_text( $id ) ) . '</p>';
+				continue;
+			}
+			$word  = self::object_word(
+				array(
+					'kind'     => $kind,
+					'live_ref' => (string) $id,
+				)
+			);
+			$html .= '<p class="ab-note">' . esc_html(
+				sprintf(
+					'used' === $use['state']
+						/* translators: 1: something new, by kind and name, e.g. image “team.jpg”, menu “Footer”, 2: what uses it, by kind and name, separated by commas, e.g. page “About us”, setting “Site Icon”. */
+						? __( 'Still on the live site: %1$s. It is still used here: %2$s.', 'alphabridge-mcp' )
+						/* translators: 1: a new image, by kind and name, e.g. image “team.jpg”, 2: what may use it, by kind and name, separated by commas, e.g. page “About us”. */
+						: __( 'Still on the live site: %1$s. It may still be used here: %2$s. If you no longer need it, delete it under Media.', 'alphabridge-mcp' ),
+					$word,
+					implode( ', ', $places )
+				)
+			) . '</p>';
+		}
+		return $html;
+	}
+
+	/**
+	 * A place that uses something new (AB_MCP_Sync_Media_Use::uses(),
+	 * AB_MCP_Sync_Out::named_in()) as a person knows it: the page, post, menu
+	 * item or category by its title, whatever field of it names the image; a
+	 * widget with its area; a setting as WordPress calls it, of a theme not
+	 * active the theme; else the name of the option or of the table. '' for
+	 * one that is gone, a widget or a setting of a theme from its row, or in
+	 * the trash.
+	 *
+	 * @param array{in:string,id:int|string,at:string} $place The place.
+	 * @return string Plain text.
+	 */
+	private static function use_word( array $place ) {
+		$in  = (string) $place['in'];
+		$id  = (string) $place['id'];
+		$at  = (string) $place['at'];
+		$key = '';
+		$one = array(
+			'kind'    => $in,
+			'subtype' => '',
+			'live'    => $id,
+			'ref'     => $id,
+			'name'    => '',
+		);
+		if ( 'post' === $in ) {
+			$one['subtype'] = 'trash' === get_post_status( (int) $id ) ? '' : (string) get_post_type( (int) $id );
+			$one['kind']    = array(
+				'attachment'    => 'attachment',
+				'nav_menu_item' => 'menu_item',
+			)[ $one['subtype'] ] ?? 'post';
+		} elseif ( 'term' === $in ) {
+			$term           = get_term( (int) $id );
+			$one['subtype'] = $term instanceof WP_Term ? $term->taxonomy : '';
+			$one['kind']    = 'nav_menu' === $one['subtype'] ? 'menu' : 'term';
+		} elseif ( 'user' === $in ) {
+			$user = get_userdata( (int) $id );
+			/* translators: 1: what it is, as WordPress or a plugin names it (Tag, Product, …), 2: its name. */ // phpcs:ignore WordPress.WP.I18n -- a text of WordPress itself, in its own text domain.
+			return $user ? sprintf( _x( '%1$s “%2$s”', 'a change on the copy', 'alphabridge-mcp' ), translate( 'User', 'default' ), $user->display_name ) : '';
+		} elseif ( 'option' !== $in ) {
+			return $in;
+		} elseif ( 0 === strpos( $id, 'widget_' ) && 0 === strpos( $at, substr( $id, 7 ) . '-' ) ) {
+			$key   = substr( $at, strlen( $id ) - 6 );
+			$areas = array_filter( array_intersect_key( (array) get_option( 'sidebars_widgets' ), (array) $GLOBALS['wp_registered_sidebars'] ), static fn( $ids ): bool => in_array( $at, (array) $ids, true ) );
+			$one   = array(
+				'kind'    => 'widget',
+				'ref'     => $at,
+				// phpcs:ignore WordPress.WP.I18n -- a text of WordPress itself, in its own text domain.
+				'subtype' => (string) ( array_key_first( $areas ) ?? translate( 'Inactive Widgets', 'default' ) ),
+			) + $one;
+		} elseif ( 0 === strpos( $id, 'theme_mods_' ) ) {
+			$key  = $at;
+			$here = 'theme_mods_' . get_option( 'stylesheet' ) === $id;
+			$one  = array(
+				'kind' => $here ? 'option' : 'theme',
+				'ref'  => ! $here ? substr( $id, 11 ) : ( '' === $at ? $id : $at ),
+			) + $one;
+		}
+		if ( ( '' === $one['subtype'] && in_array( $in, array( 'post', 'term' ), true ) ) || ( '' !== $key && ! isset( ( (array) get_option( $id ) )[ $key ] ) ) ) {
+			return '';
+		}
+		$word = self::change_word( $one );
+		return '' !== $word ? $word : $one['subtype'] . ' ' . $id;
 	}
 
 	/**
@@ -3098,15 +3258,18 @@ final class AB_MCP_Transfer_View {
 			/* translators: %s: the objects that stay on the live site as a rest, by name, separated by commas. */
 			$lines[] = sprintf( __( 'New on the live site and still there: %s. Before you delete it, check whether you still need it.', 'alphabridge-mcp' ), implode( ', ', $result['rest'] ) );
 		}
+		if ( array() !== (array) ( $result['alone'] ?? array() ) ) {
+			$lines = array_merge( $lines, empty( $result['beside'] ) ? array( AB_MCP_Sync_Out::stays_copy() ) : array_map( array( self::class, 'alone_text' ), array_filter( $result['alone'], 'get_post' ) ) );
+		}
 		if ( 'done' !== $result['state'] && empty( $result['own_rest'] ) ) {
 			$lines[] = __( 'To put it live again, click Put this state live above.', 'alphabridge-mcp' );
 		}
 		$links = null !== $result['link'] && 'back' !== $result['state'] ? array( '<a href="' . esc_url( $result['link'] ) . '">' . esc_html__( 'See it on the live site', 'alphabridge-mcp' ) . '</a>' ) : array();
 		if ( $result['way_back'] ) {
-			// What its button takes back, one pair, and what stays: the
+			// What its button takes back, one pair, and what becomes of the
 			// images it made new (Behebung L11, K4).
 			/* translators: %s: what the takeover wrote, by name, separated by commas. */
-			$each = sprintf( __( 'With Undo you take back each of these on its own: %s. New images stay on the live site.', 'alphabridge-mcp' ), implode( ', ', $result['written'] ) );
+			$each = sprintf( __( 'With Undo you take back each of these on its own: %s. New images are removed from the live site, unless something there still uses them or the copy no longer has them.', 'alphabridge-mcp' ), implode( ', ', $result['written'] ) );
 			// Not where a step ended halfway: what it wrote is in no name here, its button is in the details.
 			$lines   = empty( $result['unsure'] ) ? array_merge( $lines, array( $each ) ) : $lines;
 			$links[] = '<a href="' . esc_url( self::url( array( 'run' => (int) $result['run_id'] ), AB_MCP_Transfer::ANCHOR_RUN ) ) . '">' . esc_html( _x( 'Undo', 'button that takes a put-live back', 'alphabridge-mcp' ) ) . '</a>';
@@ -3220,7 +3383,9 @@ final class AB_MCP_Transfer_View {
 	 * post or image of this list: that goes live first, or, where that waits
 	 * for this one in turn, the way out at one of the two; an image whose pair is unclear:
 	 * decide it first, in its row under «Different on the copy and on the live
-	 * site», then fetch again, M4 of «Paaren»; anything else: by hand); a lock; any other refusal of its
+	 * site», then fetch again, M4 of «Paaren»; an image or a file nobody
+	 * names, shows_media(): another one in its place on the copy; anything
+	 * else: by hand); a lock; any other refusal of its
 	 * plan.
 	 *
 	 * @param array $piece The piece.
@@ -3301,12 +3466,30 @@ final class AB_MCP_Transfer_View {
 				$piece['mutual']['name']
 			);
 		}
+		if ( array() === array_filter( (array) $piece['held'], static fn( $site ): bool => ! self::shows_media( (array) $site ) ) ) {
+			// The page goes on naming a number that has nothing behind it on the copy: only another image or file there helps.
+			return __( 'This shows an image or a file that the click does not put live. On the copy, take it out or put another one in its place, then click Put this state live again.', 'alphabridge-mcp' );
+		}
 		$names = array_values( array_unique( $names ) );
 		return $pieces
 			/* translators: %s: the pages, posts or images it needs first, by kind and name, separated by commas, e.g. page “Team”. */
 			? sprintf( _n( 'This waits for %s, which has to go live first. Once that is done, click Put this state live again.', 'This waits for %s, which have to go live first. Once that is done, click Put this state live again.', count( $names ), 'alphabridge-mcp' ), implode( ', ', $names ) )
 			/* translators: %s: what it needs first, by kind and name, separated by commas, e.g. category “News”. */
 			: sprintf( __( 'This needs %s, which the click does not put live. If it is not on the live site yet, create it there yourself. Then click Put this state live again.', 'alphabridge-mcp' ), implode( ', ', $names ) );
+	}
+
+	/**
+	 * Whether what holds a piece back is an image or a file nobody names: the
+	 * featured image, or the one a block of the core shows
+	 * (AB_MCP_Sync_Refs::BLOCKS and HTML), where the copy gives no object
+	 * for its number.
+	 *
+	 * @param array $site The place that holds it back.
+	 * @return bool
+	 */
+	private static function shows_media( array $site ) {
+		return ! isset( $site['kind'] ) && '' === (string) ( $site['name'] ?? '' )
+			&& 1 === preg_match( '~^(?:meta:_thumbnail_id|post_content:core/(?:(?:image|cover|file|video|audio)\.id|media-text\.mediaId|gallery\.ids\.\d+|(?:image|gallery|cover|media-text):html:(?:class|data_id)))$~D', (string) ( $site['at'] ?? '' ) );
 	}
 
 	/**
@@ -3563,7 +3746,7 @@ final class AB_MCP_Transfer_View {
 		if ( array() !== $run['pairs'] ) {
 			$html .= '<h4>' . esc_html__( 'Undo single changes', 'alphabridge-mcp' ) . '</h4>';
 			// How to undo one only where a row below has its button.
-			$html .= array() === array_filter( array_column( $run['pairs'], 'plan_state' ) ) ? '' : '<p class="ab-note">' . esc_html__( 'You can undo each change on its own. The table says what happens to it. What was changed on the live site since then stays as it is.', 'alphabridge-mcp' ) . ' ' . esc_html__( 'New pages and posts go to the trash if nothing depends on them; you can restore them from there. New images stay on the live site.', 'alphabridge-mcp' ) . '</p>';
+			$html .= array() === array_filter( array_column( $run['pairs'], 'plan_state' ) ) ? '' : '<p class="ab-note">' . esc_html__( 'You can undo each change on its own. The table says what happens to it. What was changed on the live site since then stays as it is.', 'alphabridge-mcp' ) . ' ' . esc_html__( 'New pages and posts go to the trash if nothing depends on them; you can restore them from there. New images are removed from the live site, unless something there still uses them or the copy no longer has them.', 'alphabridge-mcp' ) . '</p>';
 			$html .= '<div class="ab-table-wrap"><table class="ab-table ab-staging-transfer__back"><thead><tr><th scope="col">' . esc_html__( 'Step', 'alphabridge-mcp' ) . '</th><th scope="col">' . esc_html__( 'Change', 'alphabridge-mcp' ) . '</th><th scope="col">' . esc_html__( 'What Undo does', 'alphabridge-mcp' ) . '</th><th scope="col"><span class="screen-reader-text">' . esc_html__( 'Actions', 'alphabridge-mcp' ) . '</span></th></tr></thead><tbody>';
 			$will  = array(
 				'back'                => __( 'goes back to the version before', 'alphabridge-mcp' ),

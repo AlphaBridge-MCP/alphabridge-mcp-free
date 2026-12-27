@@ -56,11 +56,13 @@
             <file>WporgStandInTest.php</file>
             <file>TestFetcherIsolationTest.php</file>
             <file>SiteAddressJournalCloseTest.php</file>
+            <file>SyncMediaUseTest.php</file>
         </testsuite>
         <testsuite name="click">
             <file>PutLiveTest.php</file>
             <file>PutLiveNewPostTest.php</file>
             <file>PutLiveCopyTest.php</file>
+            <file>PutLiveUndoImagesTest.php</file>
             <file>PutLiveFieldsTest.php</file>
             <file>PutLiveAcfTest.php</file>
             <file>PutLiveElementorTest.php</file>

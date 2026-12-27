@@ -534,8 +534,8 @@ return array(
 		'file'    => $en,
 		'search'  => "\t\t\t\$result = self::with_files( \$result, \$journal, \$made_by );",
 		'replace' => "/* removed */",
-		'run'     => $it( 'SyncMediaTest', 'testANewImageWithItsSizesAndANewPdfInANewPageGoOverAndTheWayBackLeavesThemWithTheirFiles' ),
-		'expect'  => '/testANewImageWithItsSizesAndANewPdfInANewPageGoOverAndTheWayBackLeavesThemWithTheirFiles/',
+		'run'     => $it( 'SyncMediaTest', 'testAWebpSizeAndAnImportOfOldWithAbsolutePathsLockNoAttachmentBesideThem' ),
+		'expect'  => '/testAWebpSizeAndAnImportOfOldWithAbsolutePathsLockNoAttachmentBesideThem/',
 	),
 	array(
 		'id'      => 'medien/engine-revert-files',

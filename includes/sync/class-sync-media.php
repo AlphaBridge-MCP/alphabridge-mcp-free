@@ -991,7 +991,8 @@ final class AB_MCP_Sync_Media {
 	}
 
 	/**
-	 * The columns of text of every table of this site (named_in_rows()):
+	 * The columns of text of every table of this site (named_in_rows(),
+	 * AB_MCP_Sync_Media_Use):
 	 * the tables whose name begins with the prefix of the site, without the
 	 * tables of the takeover (AB_MCP_Sync_Schema::TABLES), each with its
 	 * columns of type char, varchar, text of any size and json (MySQL; in
@@ -999,7 +1000,7 @@ final class AB_MCP_Sync_Media {
 	 *
 	 * @return array<string,string[]>|null By table; null where the schema does not read.
 	 */
-	private static function text_columns() {
+	public static function text_columns() {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the schema of this database, read each search.
 		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT TABLE_NAME AS t, COLUMN_NAME AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE %s AND DATA_TYPE IN ( 'char', 'varchar', 'tinytext', 'text', 'mediumtext', 'longtext', 'json' ) ORDER BY TABLE_NAME, ORDINAL_POSITION", $wpdb->esc_like( (string) $wpdb->prefix ) . '%' ), ARRAY_A );
@@ -1083,7 +1084,7 @@ final class AB_MCP_Sync_Media {
 	 * @param int $id Attachment.
 	 * @return array{files:array,problems:array}|null Null where a row cannot be read or the list not whole.
 	 */
-	private static function list_here( $id ) {
+	public static function list_here( $id ) {
 		$raw = array();
 		foreach ( self::META_KEYS as $key ) {
 			$values = AB_MCP_Sync_Rows::meta_values( 'post', (int) $id, $key );

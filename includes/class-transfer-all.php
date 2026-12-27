@@ -1365,6 +1365,9 @@ final class AB_MCP_Transfer_All {
 	 * $keep keeps the way back each time ((1), (3)); where it gives a
 	 * WP_Error back (the Undo, whose click this site did not keep; A2 after
 	 * Codex at the end of P), nothing goes on and that is the answer.
+	 * there, kept with it, is what the staging copy was asked once for the
+	 * new images of all its runs (AB_MCP_Sync_Attachment_Writer::
+	 * asked_once()); the next click of the person asks anew.
 	 *
 	 * @param array    $back The way back of the chain.
 	 * @param callable $keep Keeps the way back: function ( array $back ), a WP_Error where it was not kept.
@@ -1408,8 +1411,10 @@ final class AB_MCP_Transfer_All {
 				}
 			}
 			$before        = self::steps_left( $way );
-			$answer        = AB_MCP_Transfer::go_on( $way );
-			$back['moved'] = time();
+			// The staging copy is asked once for the images of all its runs (there).
+			list( $answer, $there ) = AB_MCP_Sync_Attachment_Writer::asked_once( $back['there'] ?? null, array_column( $back['runs'], 'run' ), static fn() => AB_MCP_Transfer::go_on( $way ) );
+			$back                   = ( null === $there ? array() : array( 'there' => $there ) ) + $back;
+			$back['moved']          = time();
 			$closed        = AB_MCP_Sync_Run::get( $way );
 			if ( is_array( $closed ) && in_array( (string) $closed['state'], AB_MCP_Sync_Schema::CLOSED, true ) ) {
 				$back['runs'][ $k ]['is'] = 'closed_reverted' === $closed['state'] ? 'back' : 'findings';
@@ -1535,7 +1540,7 @@ final class AB_MCP_Transfer_All {
 		// The page sends only an open Undo by itself; any other step is a click.
 		$click = ! self::back_open( $back );
 		$since = $click ? 0 : (int) ( $back['busy'] ?? 0 );
-		$back  = is_array( $back ) ? array_diff_key( $back, array( 'busy' => true ) + ( $click ? array( 'twice' => true ) : array() ) ) : null;
+		$back  = is_array( $back ) ? array_diff_key( $back, array( 'busy' => true ) + ( $click ? array( 'twice' => true, 'there' => true ) : array() ) ) : null;
 		$step  = self::undo_step( $put, $user, $seed, $back, $keep, $more, $accept, $changed, $click, $busy );
 		if ( in_array( $step[0]['code'] ?? '', self::LOCKED, true ) ) {
 			$since = $since > 0 ? $since : time();
@@ -1870,7 +1875,10 @@ final class AB_MCP_Transfer_All {
 	 * back did not close as taken back where nothing of that explains it;
 	 * unread, beside the runs whose plan did not read, each run whose result
 	 * does not read now: what stayed of it is not known, so the Undo is not
-	 * said as whole (sentence 14).
+	 * said as whole (sentence 14); used and copy, what its step left open and
+	 * why (AB_MCP_Transfer::WAITS): this site uses it now, or it is a new image
+	 * whose staging copy did not say it has it, this too only where all else
+	 * went back, as rest.
 	 * A run of the code (its units under code.units, objects empty) counts
 	 * each unit by its name as an object (AB_MCP_Transfer::result_of(), by
 	 * its steps that write on this site): a plugin its way back left out (a
@@ -1900,6 +1908,8 @@ final class AB_MCP_Transfer_All {
 			'files'    => 0,
 			'unread'   => 0,
 			'findings' => 0,
+			'used'     => 0,
+			'copy'     => 0,
 			'moved'    => 0,
 		);
 		if ( ! is_array( $back ) ) {
@@ -1919,7 +1929,7 @@ final class AB_MCP_Transfer_All {
 			$rest    = is_array( $result ) ? (int) ( $result['images'] ?? 0 ) : 0;
 			$other   = is_array( $result ) ? max( 0, count( (array) ( $result['rest'] ?? array() ) ) - $rest ) : 0;
 			foreach ( $stays as $key => $why ) {
-				$left[ $key ] = 'changed' === ( $left[ $key ] ?? 'changed' ) ? $why : $left[ $key ];
+				$left[ $key ] = AB_MCP_Transfer::weightier( $left[ $key ] ?? 'changed', $why );
 			}
 
 			$own              = count( $stays ) + $rest + $other;
@@ -1931,13 +1941,17 @@ final class AB_MCP_Transfer_All {
 			$out['unread']   += '' !== $is && null === $result ? 1 : 0;
 			$out['findings'] += $other + ( 'findings' === $is && null !== $result && 0 === $own ? 1 : 0 );
 		}
-		if ( $out['rest'] > 0 && ! self::all_else_back( (array) ( $back['ids'] ?? array_column( (array) ( $back['runs'] ?? array() ), 'run' ) ) ) ) {
+		if ( $out['rest'] + count( array_keys( $left, 'copy', true ) ) > 0 && ! self::all_else_back( (array) ( $back['ids'] ?? array_column( (array) ( $back['runs'] ?? array() ), 'run' ) ) ) ) {
 			$out['findings'] += $out['rest'];
 			$out['rest']      = 0;
+			// Their sentence leads to deleting them as well (AB_MCP_Sync_Out::stays_copy()).
+			$left = array_map( static fn( $why ) => 'copy' === $why ? 'failed' : $why, $left );
 		}
 		$later            = $back['later'] ?? 0;
 		$out['changed']   = count( array_keys( $left, 'changed', true ) );
-		$out['findings'] += count( $left ) - $out['changed'];
+		$out['used']      = count( array_keys( $left, 'used', true ) );
+		$out['copy']      = count( array_keys( $left, 'copy', true ) );
+		$out['findings'] += count( $left ) - $out['changed'] - $out['used'] - $out['copy'];
 		$out['later']     = is_array( $later ) ? count( array_diff_key( array_fill_keys( $later, true ), $left ) ) : (int) $later;
 		// Held before it read its runs: every run of the click is left.
 		$out['pending'] += array() === (array) ( $back['runs'] ?? array() ) ? (int) ( $back['left'] ?? 0 ) : 0;
@@ -1962,7 +1976,7 @@ final class AB_MCP_Transfer_All {
 		foreach ( $ids as $id ) {
 			$result = self::undo_result( (int) $id, array() );
 			$backs  = null === $result ? null : AB_MCP_Sync_Run::reverts_of( (int) $id );
-			if ( ! is_array( $backs ) || count( (array) $result['left'] ) + count( (array) $result['rest'] ) > (int) $result['images'] ) {
+			if ( ! is_array( $backs ) || count( array_diff( (array) $result['left'], array( 'copy' ) ) ) + count( (array) $result['rest'] ) > (int) $result['images'] ) {
 				return false;
 			}
 			foreach ( array_merge( array( array( 'run_id' => $id ) ), $backs ) as $i => $way ) {
@@ -2147,11 +2161,16 @@ final class AB_MCP_Transfer_All {
 				continue;
 			}
 			$objects = array();
+			$last    = array();
 			$each    = array(
 				'changed' => 0,
 				'rest'    => 0,
 				'later'   => array(),
 			);
+			$of      = static fn( array $item ): string => (int) ( $item['pair_id'] ?? 0 ) > 0 ? 'pair:' . (int) $item['pair_id'] : 'seq:' . (int) $item['seq'];
+			foreach ( (array) $plan['shown'] as $item ) {
+				$last[ $of( $item ) ] = max( $last[ $of( $item ) ] ?? 0, (int) $item['seq'] );
+			}
 			foreach ( (array) $plan['shown'] as $item ) {
 				if ( isset( $later[ (int) $item['seq'] ] ) ) {
 					$key                   = $as( (int) $item['seq'], (int) ( $item['pair_id'] ?? 0 ) );
@@ -2159,8 +2178,8 @@ final class AB_MCP_Transfer_All {
 					$each['later'][ $key ] = true;
 					continue;
 				}
-				$key             = (int) ( $item['pair_id'] ?? 0 ) > 0 ? 'pair:' . (int) $item['pair_id'] : 'seq:' . (int) $item['seq'];
-				$objects[ $key ] = max( $objects[ $key ] ?? 0, self::goes( $run, $item, $source ) );
+				$key             = $of( $item );
+				$objects[ $key ] = max( $objects[ $key ] ?? 0, self::goes( $run, array( 'last' => $last[ $key ] ) + $item, $source ) );
 			}
 			foreach ( $objects as $goes ) {
 				$out['whole']    += $goes < 2 ? 1 : 0;
@@ -2188,11 +2207,10 @@ final class AB_MCP_Transfer_All {
 	 * whole into the trash, 2 changed since, 3 a new object that stays (a
 	 * rest). The steps of one object count once, as the highest of them
 	 * (back_of()): a new image its run made and hung under its post in two
-	 * steps stays, so it does not count as going back whole as well (free#195
-	 * P2-2).
+	 * steps is one object (free#195 P2-2), here as the last of them left it.
 	 *
 	 * @param array      $run    The run.
-	 * @param array      $item   A step as the plan shows it.
+	 * @param array      $item   A step as the plan shows it, and last, the last step of the plan that wrote its object.
 	 * @param array|null $source The source of this site (as_written()).
 	 * @return int
 	 */
@@ -2443,20 +2461,21 @@ final class AB_MCP_Transfer_All {
 	/**
 	 * Whether the object of a step of a plan of the way back is on this
 	 * site as $run wrote it: the hash of the live object now is the target
-	 * of the step (its parts.object.target), what the engine compares
-	 * before it takes a new object out (take_out()). A pair discarded since
+	 * of the last step that wrote it (its parts.object.target), what the
+	 * engine compares before it takes a new object out (take_out()), the
+	 * later steps taken back by then. A pair discarded since
 	 * is no reason against it, as the engine takes the object out without
 	 * it (Beh-A A1); one a later run wrote is left out before (later_of()).
 	 * Where one does not read (the step, the pair, the live object): false.
 	 *
 	 * @param array      $run    The run.
-	 * @param array      $item   A step as the plan shows it.
+	 * @param array      $item   A step as goes() takes it.
 	 * @param array|null $source The source of this site (AB_MCP_Sync_Inventory::source()), read once.
 	 * @return bool
 	 */
 	private static function as_written( array $run, array $item, &$source ) {
 		$pair   = (int) ( $item['pair_id'] ?? 0 ) > 0 ? AB_MCP_Sync_Pairs::get( (int) $item['pair_id'] ) : null;
-		$step   = AB_MCP_Sync_Run::step( (int) $run['run_id'], (int) ( $item['seq'] ?? 0 ) );
+		$step   = AB_MCP_Sync_Run::step( (int) $run['run_id'], (int) ( $item['last'] ?? $item['seq'] ?? 0 ) );
 		$target = is_array( $step ) ? (string) ( $step['parts']['object']['target'] ?? '' ) : '';
 		if ( is_wp_error( $pair ) || '' === $target || ! AB_MCP_Sync_Engine::is_ref( $item['live_ref'] ?? null ) ) {
 			return false;
@@ -2478,20 +2497,26 @@ final class AB_MCP_Transfer_All {
 	 * new images that stay; not, runs not taken back; done, runs whose way
 	 * back ended; of, its runs; stays, the other rests, new pages and posts
 	 * that stay (changed on the live site since), never said as images
-	 * (Beh-A A3).
+	 * (Beh-A A3); alone, new images that stay as their staging copy did
+	 * not say it has them, by their number here, and beside, whether another
+	 * new one stays for another reason: a run with nothing else left counts as
+	 * neither whole nor part, nor does one with only something new left for what
+	 * uses it.
 	 *
 	 * @param array $back The way back of a chain.
-	 * @return array{whole:int,part:int,rest:int,not:int,done:int,of:int,stays:int}
+	 * @return array{whole:int,part:int,rest:int,not:int,done:int,of:int,stays:int,alone:int[],beside:bool}
 	 */
 	private static function back_said( array $back ) {
 		$out = array(
-			'whole' => 0,
-			'part'  => 0,
-			'rest'  => 0,
-			'not'   => 0,
-			'done'  => 0,
-			'of'    => count( (array) $back['runs'] ),
-			'stays' => 0,
+			'whole'  => 0,
+			'part'   => 0,
+			'rest'   => 0,
+			'not'    => 0,
+			'done'   => 0,
+			'of'     => count( (array) $back['runs'] ),
+			'stays'  => 0,
+			'alone'  => array(),
+			'beside' => false,
 		);
 		foreach ( (array) $back['runs'] as $one ) {
 			$out['done'] += '' === (string) $one['is'] ? 0 : 1;
@@ -2499,7 +2524,13 @@ final class AB_MCP_Transfer_All {
 			$result       = is_array( $run ) ? AB_MCP_Transfer::result( $run + array( 'kept' => true ) ) : array( 'state' => 'unread' );
 			$rest         = (array) ( $result['rest'] ?? array() );
 			$out['whole'] += 'back' === $result['state'] && array() === $rest ? 1 : 0;
-			$out['part']  += 'partly' === $result['state'] ? 1 : 0;
+			$left          = (array) ( $result['left'] ?? array() );
+			$copy          = count( array_keys( $left, 'copy', true ) );
+			$out['alone']  = array_merge( $out['alone'], (array) ( $result['alone'] ?? array() ) );
+			$out['beside'] = $out['beside'] || ! empty( $result['beside'] );
+			// Beside those, what is left for what uses it has its own line as well (uses_of()).
+			$own           = $copy + count( (array) ( $result['uses'] ?? array() ) );
+			$out['part']  += 'partly' === $result['state'] && ( 0 === $own || count( $left ) > $own ) ? 1 : 0;
 			$out['not']   += in_array( $result['state'], array( 'back', 'partly' ), true ) ? 0 : 1;
 			$images        = (int) ( $result['images'] ?? 0 );
 			$out['rest']  += $images;
@@ -2514,8 +2545,9 @@ final class AB_MCP_Transfer_All {
 	 * print, moved); held and said (back_said()) of one that ended; and,
 	 * for the person whose chain it is and while none is open, preview,
 	 * what a click takes back now (back_of()), or ask where the page shows
-	 * its button without numbers (older()). Null for a chain without a
-	 * run.
+	 * its button without numbers (older()); uses, the new objects a way back
+	 * of its runs left for what uses them (uses_of()). Null for a chain
+	 * without a run.
 	 *
 	 * @param array $chain   The chain, settled and ended.
 	 * @param bool  $mine    Whether it is the chain of the person who reads.
@@ -2535,9 +2567,42 @@ final class AB_MCP_Transfer_All {
 			'said'    => null === $back ? null : self::back_said( $back ),
 			'preview' => null,
 			'ask'     => false,
+			'uses'    => $mine && ! self::back_open( $back ) ? self::uses_of( self::ran( $chain ) ) : array(),
 		);
 		$out['ask']     = $mine && ! $out['open'] && ! $preview;
 		$out['preview'] = $mine && ! $out['open'] && $preview ? self::back_of( $chain ) : null;
+		return $out;
+	}
+
+	/**
+	 * What uses the new objects the ways back of these runs left for that, by
+	 * their kind and number here (AB_MCP_Transfer::result(), uses); where a new
+	 * image is among what stays for another reason than its staging copy, also
+	 * each of those that stay for that one (state alone). Reads only.
+	 *
+	 * @param int[] $runs The runs.
+	 * @return array<string,array{state:string,places:array[],kind:string,live:int}>
+	 */
+	public static function uses_of( array $runs ) {
+		$out    = array();
+		$alone  = array();
+		$beside = false;
+		foreach ( $runs as $id ) {
+			$ways   = AB_MCP_Sync_Run::reverts_of( $id );
+			$run    = is_array( $ways ) && array() !== $ways ? AB_MCP_Sync_Run::get( $id ) : null;
+			$result = is_array( $run ) ? AB_MCP_Transfer::result( $run + array( 'kept' => true ) ) : array();
+			$out   += (array) ( $result['uses'] ?? array() );
+			$alone  = array_merge( $alone, (array) ( $result['alone'] ?? array() ) );
+			$beside = $beside || ! empty( $result['beside'] );
+		}
+		foreach ( $beside ? $alone : array() as $live ) {
+			$out[ 'attachment:' . $live ] = array(
+				'state'  => 'alone',
+				'places' => array(),
+				'kind'   => 'attachment',
+				'live'   => $live,
+			);
+		}
 		return $out;
 	}
 

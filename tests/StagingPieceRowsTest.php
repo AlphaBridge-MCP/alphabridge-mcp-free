@@ -729,7 +729,7 @@ final class StagingPieceRowsTest extends TestCase {
 		self::assertArrayHasKey( 'See it on the live site', $links, implode( ', ', array_keys( $links ) ) );
 		self::assertStringEndsWith( 'run=7#' . AB_MCP_Transfer::ANCHOR_RUN, $links['Undo'] ?? '', 'The way back of its run, where its buttons stand, while its backups are kept.' );
 		self::assertStringContainsString( 'With Undo you take back each of these on its own: ', $row, 'What its button takes back (Behebung K4).' );
-		self::assertStringContainsString( 'New images stay on the live site.', $row, 'And what stays.' );
+		self::assertStringContainsString( 'New images are removed from the live site, unless something there still uses them or the copy no longer has them.', $row, 'And what becomes of the images.' );
 
 		list( $run, $steps ) = self::taken( 'closed_findings' );
 		$piece               = self::piece( 4, array( 'title' => 'About us', 'result' => AB_MCP_Transfer::result_of( $run, $steps, array(), true ) ) );
@@ -1410,18 +1410,23 @@ final class StagingPieceRowsTest extends TestCase {
 		$steps[2]['state'] = 'skipped';
 		self::assertStringContainsString( 'This stopped before the end. Nothing changed on the live site.', $row( $run, $steps ) );
 
-		// The new image alone is there: it stays either way.
+		// A new object alone is there that no way back takes out (a page, on a site without a trash): it stays either way.
 		list( $run, $steps ) = self::taken( 'closed_findings' );
-		$new                 = array( 'object' => array( 'kind' => 'attachment', 'op' => 'create', 'identity' => array( 'file' => '2026/10/team.jpg' ) ) );
+		$new                 = array( 'object' => array( 'kind' => 'post', 'op' => 'create', 'identity' => array( 'post_type' => 'page', 'post_name' => 'team-neu' ) ) );
 		self::assertSame( 'done', $steps[1]['state'] );
 		self::assertTrue( AB_MCP_Transfer::result_of( $run, $steps, array(), true )['way_back'] );
 		$steps[1]['parts'] = $new;
 		$steps[2]['state'] = 'skipped';
 		self::assertFalse( AB_MCP_Transfer::result_of( $run, $steps, array(), true )['way_back'] );
-		self::assertStringContainsString( 'team.jpg', $row( $run, $steps ) );
+		self::assertStringContainsString( 'team-neu', $row( $run, $steps ) );
 		self::assertStringNotContainsString( 'With Undo you take back', $row( $run, $steps ) );
+		// A new image alone goes, so it has its way back.
+		$image    = $steps;
+		$image[1] = array( 'parts' => array( 'object' => array( 'kind' => 'attachment', 'op' => 'create', 'identity' => array( 'file' => '2026/10/team.jpg' ) ) ) ) + $image[1];
+		self::assertTrue( AB_MCP_Transfer::result_of( $run, $image, array(), true )['way_back'] );
+		self::assertStringContainsString( 'With Undo you take back each of these on its own: team.jpg.', $row( $run, $image ) );
 
-		// Beside it the page whose step ended halfway: its backup is there, so the way to it stays, without a list that names the image alone.
+		// Beside it the page whose step ended halfway: its backup is there, so the way to it stays, without a list that names the new one alone.
 		$steps[2]['state']           = 'unclear';
 		$steps[2]['result']          = array( 'closed_checked_by' => 3 );
 		$steps[2]['parts']['backup'] = array( 'ref' => 'x' );
@@ -1646,6 +1651,28 @@ final class StagingPieceRowsTest extends TestCase {
 		$gone = $row( $page( 30, 4 ) );
 		self::assertStringNotContainsString( 'has to go live first', $gone );
 		self::assertStringContainsString( 'Please add or change this page directly on the live site.', $gone );
+	}
+
+	/**
+	 * Prüft: a piece that waits only for places without a name, each of an
+	 * image or a file (a block of the core that shows one, the featured
+	 * image), says so in words; one place of anything else beside it, or one
+	 * with a name, and the sentence that names them all stays.
+	 * Sonst: red at a72b5563, the row names post_content:core/image.id.
+	 */
+	public function testAPieceThatShowsAnImageOrAFileNobodyNamesSaysWhatToDo(): void {
+		$held = static fn( string $at, array $more = array() ): array => $more + array( 'at' => $at, 'space' => 'post', 'id' => 7, 'class' => 'I', 'name' => null, 'case' => 0, 'verdict' => 'locked', 'why' => 'x' );
+		$row  = static fn( array ...$held ): string => self::row( AB_MCP_Transfer_View::html( self::view( self::entrance( array( self::piece( 4, array( 'verdict' => 'locked', 'held' => $held ) ) ) ) ) ), 4 );
+		$new  = 'This shows an image or a file that the click does not put live. On the copy, take it out or put another one in its place, then click Put this state live again.';
+		foreach ( array( 'core/image.id', 'core/image:html:class', 'core/gallery.ids.0', 'core/gallery.ids.12', 'core/gallery:html:data_id', 'core/cover.id', 'core/cover:html:class', 'core/media-text.mediaId', 'core/media-text:html:class', 'core/file.id', 'core/video.id', 'core/audio.id' ) as $at ) {
+			self::assertStringContainsString( $new, $row( $held( 'post_content:' . $at ), $held( 'meta:_thumbnail_id' ) ), $at );
+		}
+		$term = array( 'at' => 'term:category', 'space' => 'term', 'kind' => 'term', 'subtype' => 'category', 'name' => 'category frisch' );
+		foreach ( array( $held( 'post_content:core/block.ref' ), $held( 'post_content:core/navigation-link.id' ), $held( 'post_content:core/image:html:href?page_id' ), $held( 'post_content:acme/image.id' ), $held( 'meta:rubrik' ), $held( '', $term ) ) as $other ) {
+			$said = $row( $held( 'post_content:core/image.id' ), $other );
+			self::assertStringNotContainsString( $new, $said, $other['at'] );
+			self::assertStringContainsString( ', which the click does not put live. If it is not on the live site yet, create it there yourself. Then click Put this state live again.', $said, $other['at'] );
+		}
 	}
 
 	/**

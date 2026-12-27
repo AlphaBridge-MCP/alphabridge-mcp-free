@@ -4445,8 +4445,9 @@ final class AB_MCP_Sync_Engine {
 		}
 		if ( is_string( $out ) && self::still_used( $step, $took, $live_id, $made_by, $ctx['source'] ) ) {
 			// As its step left it, and only its use here holds it: open until nothing uses it.
+			$for = self::stays_for( $step, $object, $live_id, $made_by, $out );
 			self::shared_first( $run_id, $seq, $took, $live_id, $made_by, $ctx['source'] );
-			return self::fail_step( $run_id, $seq, 'begun', $out . ' ' . AB_MCP_Sync_Out::stays_used(), null, true );
+			return self::fail_step( $run_id, $seq, 'begun', in_array( $for, array( 'copy', 'plugin' ), true ) ? $out : $out . ' ' . AB_MCP_Sync_Out::stays_used(), null, true, null, $for, self::stays_at( $for, $step, $live_id, $made_by, $out ) );
 		}
 		$unclear = is_array( $out ) && isset( $out['unclear'] );
 		$state   = $unclear ? 'unclear' : 'done';
@@ -4545,6 +4546,59 @@ final class AB_MCP_Sync_Engine {
 	}
 
 	/**
+	 * Why a new object whose way back stays open (still_used()) is still here,
+	 * for the person: used, this site uses it; copy, its staging copy did
+	 * not say it has it; plugin, another plugin keeps it (the three
+	 * AB_MCP_Sync_Attachment_Writer::stays_for()); '' for a reason of its
+	 * own, such as a right this account lacks.
+	 *
+	 * @param array      $step    This step: its entry in parts (out or trash).
+	 * @param array      $object  The object of the journal.
+	 * @param int|string $live_id The object here.
+	 * @param string     $w       The writer of its kind.
+	 * @param string     $said    Why it stays, as out_of() answered.
+	 * @return string
+	 */
+	private static function stays_for( array $step, array $object, $live_id, $w, $said ) {
+		if ( empty( $step['parts']['trash'] ) && self::seam( $w, 'stays_for' ) ) {
+			return $w::stays_for( $said );
+		}
+		$kind = (string) $object['kind'];
+		$sub  = $w::subtype_of( $object );
+		$held = AB_MCP_Sync_Out::structure( $kind, $sub ) ? AB_MCP_Sync_Out::holds( $kind, $sub, (int) $live_id ) : null;
+		return in_array( $held['key'] ?? '', array( 'unread', 'right', 'default', 'language' ), true ) ? '' : 'used';
+	}
+
+	/**
+	 * What uses a new object that is still here for that (stays_for()): of a
+	 * post or page what hangs on it (AB_MCP_Sync_Post_Writer::used()), of a
+	 * file as its writer says it (AB_MCP_Sync_Attachment_Writer::stays_at()),
+	 * of any other kind as the sentence of its writer names it
+	 * (AB_MCP_Sync_Out::named_in()).
+	 *
+	 * @param string     $for     What it waits for (stays_for()).
+	 * @param array      $step    This step: its entry in parts (out or trash).
+	 * @param int|string $live_id The object here.
+	 * @param string     $w       The writer of its kind.
+	 * @param string     $said    Why it stays, as out_of() answered.
+	 * @return array{state:string,places:array[]}|array{} None where nothing names it.
+	 */
+	private static function stays_at( $for, array $step, $live_id, $w, $said ) {
+		if ( 'used' !== $for ) {
+			return array();
+		}
+		if ( empty( $step['parts']['trash'] ) && self::seam( $w, 'stays_at' ) ) {
+			return $w::stays_at( $said );
+		}
+		$on     = empty( $step['parts']['trash'] ) ? null : AB_MCP_Sync_Rows::hanging( (int) $live_id );
+		$places = AB_MCP_Sync_Out::named_in( null === $on ? $said : '(' . implode( ', ', preg_filter( '/^/', 'post ', array_merge( $on['items'], $on['navigations'], $on['under'] ) ) ) . ')' );
+		return array() === $places ? array() : array(
+			'state'  => 'used',
+			'places' => $places,
+		);
+	}
+
+	/**
 	 * The fields of a shared row go back at once where the new object they
 	 * were set for stays for its use here (revert_new(); the position of a new
 	 * menu, shared_back()): visitors see what stood there before. What went
@@ -4592,6 +4646,11 @@ final class AB_MCP_Sync_Engine {
 		}
 		if ( is_array( $out ) && ! empty( $out['trash'] ) ) {
 			return self::trash_said( $object, $live_id, $discarded );
+		}
+		if ( is_array( $out ) && $discarded && 'attachment' === $object['kind'] ) {
+			// Its files are in no backup (AB_MCP_Sync_Attachment_Writer::take_out()).
+			/* translators: %s: id of the attachment on this site. */
+			return sprintf( __( 'The attachment %s was made by the run and is taken out by the way back with its files: it was as its step left it, and its pair is discarded, as before the run. The backup of this step (backup) holds its entry, not its files: those are on the staging site, and the next run brings them again.', 'alphabridge-mcp' ), $live_id );
 		}
 		if ( is_array( $out ) ) {
 			return $discarded
@@ -5812,14 +5871,19 @@ final class AB_MCP_Sync_Engine {
 	 * @param array|null $left    Where a rule of the object itself refused it
 	 *                            and nothing else hangs on it, finding(), so
 	 *                            that only its piece stays behind.
+	 * @param string     $for     Of one marked again, what it waits for
+	 *                            (stays_for()), '' for nothing a person is
+	 *                            told by its name.
+	 * @param array      $uses    Of one that waits for its uses, what uses it
+	 *                            (stays_at()).
 	 * @return array|WP_Error
 	 */
-	private static function fail_step( $run_id, $seq, $from, $message, $journal = null, $again = false, $left = null ) {
+	private static function fail_step( $run_id, $seq, $from, $message, $journal = null, $again = false, $left = null, $for = '', array $uses = array() ) {
 		/* translators: %s: why, one or more whole sentences. */
 		$why = sprintf( __( 'Not written: %s', 'alphabridge-mcp' ), $message );
 		$set = array(
 			'state'  => 'failed',
-			'result' => array( 'message' => AB_MCP_Sync_Post_Writer::stored( $why ) ) + ( $again ? array( 'again' => true ) : array() ) + ( null === $left ? array() : array( 'left' => $left ) ),
+			'result' => array( 'message' => AB_MCP_Sync_Post_Writer::stored( $why ) ) + ( $again ? array( 'again' => true ) : array() ) + ( '' === $for ? array() : array( 'for' => $for ) ) + ( array() === $uses ? array() : array( 'uses' => $uses ) ) + ( null === $left ? array() : array( 'left' => $left ) ),
 		);
 		if ( null !== $journal ) {
 			$set['parts'] = $journal;

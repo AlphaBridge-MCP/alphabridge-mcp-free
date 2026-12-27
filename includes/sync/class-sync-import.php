@@ -507,6 +507,55 @@ final class AB_MCP_Sync_Import {
 	}
 
 	/**
+	 * The lines of a package the staging site just made for an order of this
+	 * site, read as it arrives: the signed manifest checked for what it was
+	 * ordered for, each chunk fetched against its hash in it and inflated no
+	 * further than it declares, as of a package taken over (call(),
+	 * taken()), but nothing of it is kept here. For a question whose answer
+	 * is used at once; nothing is written from such lines.
+	 *
+	 * @param array  $package The answer to the order: package_id, manifest, fetch.
+	 * @param array  $expect  purpose and, where it is for a report, report_hash.
+	 * @param object $fetcher An object with get( $url, $args ), as AB_MCP_Sync_Fetcher.
+	 * @return array[]|null The objects, in order; null where any of it does not arrive or does not hold.
+	 */
+	public static function passing( array $package, array $expect, $fetcher ) {
+		$checked = AB_MCP_Sync_Manifest::verify( $package['manifest'], $expect + array( 'package_id' => $package['package_id'] ) );
+		$partner = AB_MCP_Sync_Anchor::partner();
+		if ( is_wp_error( $checked ) || is_wp_error( $partner ) || ! self::grants_shaped( $package['fetch'] ) ) {
+			return null;
+		}
+		$manifest = $checked['manifest'];
+		$grants   = array_column( $package['fetch'], null, 'chunk' );
+		$lines    = array();
+		$left     = $manifest['unpacked'];
+		foreach ( $manifest['chunks'] as $i => $chunk ) {
+			$answer = ! isset( $grants[ $i ] ) ? null : $fetcher->get(
+				self::url( $partner, $manifest['package_id'], $i, $grants[ $i ]['expires'], $grants[ $i ]['signature'] ),
+				array(
+					'timeout'             => self::TIMEOUT,
+					'limit_response_size' => $chunk['bytes'] + 1,
+					'headers'             => array( 'Accept' => 'application/octet-stream' ),
+				)
+			);
+			$data   = is_array( $answer ) ? (string) wp_remote_retrieve_body( $answer ) : null;
+			$text   = true === AB_MCP_Sync_Manifest::chunk( $manifest, $i, $data ) ? self::inflate( $data, min( $left, AB_MCP_Store_Budget::UNPACK['object_bytes'] ) ) : null;
+			if ( ! is_string( $text ) ) {
+				return null;
+			}
+			$left -= strlen( $text );
+			foreach ( '' === $text ? array() : explode( "\n", rtrim( $text, "\n" ) ) as $line ) {
+				$object = json_decode( $line, true, AB_MCP_Store_Budget::UNPACK['depth'] );
+				if ( ! is_array( $object ) ) {
+					return null;
+				}
+				$lines[] = $object;
+			}
+		}
+		return $lines;
+	}
+
+	/**
 	 * The purpose a package this account took over over this connection was
 	 * begun for (the run routes its packages by it: objects, or media;
 	 * branch 10), or null where this site holds no such package.

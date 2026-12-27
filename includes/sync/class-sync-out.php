@@ -933,6 +933,62 @@ final class AB_MCP_Sync_Out {
 	}
 
 	/**
+	 * What the sentence of a writer on something new that stays names as what
+	 * uses it, in the names of the tools, whatever language it is in:
+	 * «(post 12, menu_item 7, term 4, widget nav_menu-2, option x)». As places
+	 * (AB_MCP_Sync_Media_Use::uses()); what is none a person can look up (a
+	 * comment, an object that is not there) is left out.
+	 *
+	 * @param string $said The sentence.
+	 * @return array<int,array{in:string,id:int|string,at:string}>
+	 */
+	public static function named_in( $said ) {
+		$out = array();
+		$one = '[a-z_]+ [^\s,()]+';
+		foreach ( 1 === preg_match( "/\\(($one(?:, $one)*)\\)/", (string) $said, $m ) ? explode( ', ', $m[1] ) : array() as $name ) {
+			list( $kind, $ref ) = explode( ' ', $name );
+			$in                 = array(
+				'post'      => 'post',
+				'menu_item' => 'post',
+				'term'      => 'term',
+				'menu'      => 'term',
+				'widget'    => 'option',
+				'option'    => 'option',
+			)[ $kind ] ?? '';
+			if ( '' !== $in ) {
+				$out[] = array(
+					'in' => $in,
+					'id' => 'widget' === $kind ? 'widget_' . preg_replace( '/-[0-9]+\z/', '', $ref ) : ( 'option' === $in ? $ref : (int) $ref ),
+					'at' => 'widget' === $kind ? $ref : '',
+				);
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Why new images stay, for the person as well: the staging copy, which
+	 * brings them again, did not say that it still has them. Only where that
+	 * holds for every new image that stays, as it leads to deleting them all;
+	 * else stays_alone(), by the name of each.
+	 *
+	 * @return string
+	 */
+	public static function stays_copy() {
+		return __( 'The new images stay on the live site, because its staging copy no longer has them or could not be reached. They may be the only copies left. If you no longer need them, delete them under Media.', 'alphabridge-mcp' );
+	}
+
+	/**
+	 * Why one new image stays that nothing here uses, as stays_copy() says it
+	 * of all (AB_MCP_Sync_Attachment_Writer::take_out()).
+	 *
+	 * @return string
+	 */
+	public static function stays_alone() {
+		return __( 'The staging copy no longer has it or could not be reached. It may be the only copy left. If you no longer need it, delete it under Media.', 'alphabridge-mcp' );
+	}
+
+	/**
 	 * Whether a setting of PLACES these runs wrote can go back now: it is as
 	 * its step left it, and the page it named is published. After an Undo has
 	 * asked each run that means the page came back only behind it, by an older

@@ -1775,6 +1775,24 @@ final class AB_MCP_Put_Live {
 	}
 
 	/**
+	 * What uses the new objects an Undo of the person left of the runs of the
+	 * entrance (AB_MCP_Transfer_All::uses_of()), for the page «Takeover»: such
+	 * a run stands in no chain, whose «Undo all» shows its own. Reads only.
+	 *
+	 * @return array<string,array{state:string,places:array[],kind:string,live:int}>
+	 */
+	public static function uses() {
+		$me  = (int) get_current_user_id();
+		$out = array();
+		foreach ( self::entries() as $one ) {
+			if ( $me === (int) $one['user'] && is_array( $one['undo'] ) && ! self::runs( $one ) ) {
+				$out += AB_MCP_Transfer_All::uses_of( self::pro_runs( $one ) );
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Whether a run of the entrance of a click can still go back, by the
 	 * rule by which AB_MCP_Transfer_All::kept_runs() keeps a chain: one the
 	 * Undo of the click did not take back whole whose backups are not gone

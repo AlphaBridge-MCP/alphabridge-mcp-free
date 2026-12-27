@@ -1530,7 +1530,8 @@ final class PutLiveTest extends TestCase {
 	 * changes it; in round 2 it does not go again, and the line says
 	 * sentence 17; «Undo» brings the live site back to the state before the
 	 * click: the pages in the trash, the image unused with the version of
-	 * round 1, written once; sentence 25, not sentence 14.
+	 * round 1, written once; it stays, as this copy, without https, cannot say
+	 * that it has it, with that sentence, not sentence 14.
 	 * Sonst: red at f2095abd (no Undo); without the rule the image is
 	 * written twice and its way back leaves the version of round 1.
 	 */
@@ -1566,19 +1567,22 @@ final class PutLiveTest extends TestCase {
 		self::assertSame( 'Bild', get_post( $live[0]->ID )->post_title );
 		self::assertSame( 0, (int) get_post( $live[0]->ID )->post_parent );
 		$text = self::card();
-		self::assertStringContainsString( '1 new image stays on the live site. Before you delete it under Media, check whether you still need it.', $text );
+		self::assertStringContainsString( self::COPY_GONE, $text );
 		self::assertStringNotContainsString( 'Undone. Your live site is as it was before.', $text );
 	}
 
+	/** Of new images whose staging copy does not say that it has them, as one without https. */
+	private const COPY_GONE = 'The new images stay on the live site, because its staging copy no longer has them or could not be reached. They may be the only copies left. If you no longer need them, delete them under Media.';
+
 	/**
-	 * «klick-saetze», Punkt 10. Prüft, a new PDF of the copy put live and
-	 * taken back, alone and beside a new image: the sentence speaks of files
-	 * as soon as one of those that stay is no image, and counts them once.
-	 * Sonst: red at 83410229, a PDF reads «1 new image stays».
+	 * Prüft, a new PDF of the copy put live and taken back, alone and beside
+	 * a new image: they stay, as this copy, without https, cannot say that it
+	 * has them. The card says so once for all of them, and neither counts them
+	 * as well nor says that a change could not be undone.
 	 */
-	#[TestWith( array( false, '1 new file stays on the live site. Before you delete it under Media, check whether you still need it.' ) )]
-	#[TestWith( array( true, '2 new files stay on the live site. Before you delete them under Media, check whether you still need them.' ) )]
-	public function testAFileThatStaysAfterUndoIsNoImage( bool $beside, string $says ): void {
+	#[TestWith( array( false ) )]
+	#[TestWith( array( true ) )]
+	public function testNewFilesOfACopyWithoutHttpsStayWithOneSentence( bool $beside ): void {
 		self::pair();
 		AB_MCP_Transfer::load();
 		self::fetch();
@@ -1591,8 +1595,10 @@ final class PutLiveTest extends TestCase {
 		self::assertCount( 1, get_posts( array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'title' => 'Plan' ) ), (string) wp_json_encode( self::click_now() ) );
 		self::undo_all( (string) $click['print'] );
 		$text = self::card();
-		self::assertStringContainsString( $says, $text );
-		self::assertStringNotContainsString( 'new image', $text );
+		self::assertSame( 1, substr_count( $text, self::COPY_GONE ), $text );
+		self::assertStringNotContainsString( '1 new ', $text );
+		self::assertStringNotContainsString( '2 new ', $text );
+		self::assertStringNotContainsString( 'could not be fully undone', $text );
 	}
 
 	/* ----------------------------- after Codex at the end of P (19.12.2026) */
@@ -4400,7 +4406,7 @@ final class PutLiveTest extends TestCase {
 			self::assertSame( 0, (int) self::click_now()['undone'] );
 			self::assertSame( array( 'neu1' ), self::published(), 'Published still: a menu item points to it.' );
 			$text = self::card();
-			self::assertStringContainsString( '1 change could not be fully undone. More settings → Takeover shows which one and what to do.', $text );
+			self::assertStringContainsString( '1 change is still there because your live site uses it now. More settings → Takeover shows where. Once nothing uses it, click Undo again.', $text );
 			self::assertStringNotContainsString( 'Your live site is as it was before.', $text );
 
 			self::assertInstanceOf( \WP_Post::class, wp_delete_post( $item, true ) );
