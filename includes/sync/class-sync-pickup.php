@@ -2205,8 +2205,10 @@ final class AB_MCP_Sync_Pickup {
 	 * this unit alone stays out, noted in short (code_of()). So does, before
 	 * any package of it is taken over, a unit whose files left out do not fit
 	 * on the sheet of the next order, each named there by its path: the
-	 * staging site refuses a longer one. A packer that cannot say what it is
-	 * short of (an older version) reads no such note, and the unit is ordered.
+	 * staging site refuses a longer one. Not where this site has all of those
+	 * already (here_too()): the first package is enough then. A packer that
+	 * cannot say what it is short of (an older version) reads no such note,
+	 * and the unit is ordered.
 	 *
 	 * @param array  $state   State (changed).
 	 * @param object $fetcher Fetcher.
@@ -2264,7 +2266,7 @@ final class AB_MCP_Sync_Pickup {
 					'ref'   => (string) $refs[0]['ref'],
 					'files' => (int) ( $says['objects'] ?? 0 ),
 					'bytes' => intdiv( 3 * (int) ( $says['unpacked'] ?? 0 ), 4 ),
-					'many'  => strlen( (string) wp_json_encode( $left ) ) > AB_MCP_Sync_Order::MAX_BYTES - self::SHEET_REST && is_callable( array( AB_MCP_Sync_Packers::of( 'code' ), 'short_of' ) ),
+					'many'  => strlen( (string) wp_json_encode( $left ) ) > AB_MCP_Sync_Order::MAX_BYTES - self::SHEET_REST && is_callable( array( AB_MCP_Sync_Packers::of( 'code' ), 'short_of' ) ) && ! self::here_too( $state['report_id'], $left[0] ),
 				),
 			);
 			$args             = array(
@@ -2311,6 +2313,36 @@ final class AB_MCP_Sync_Pickup {
 			return self::said( 'too_much' );
 		}
 		return null;
+	}
+
+	/**
+	 * Whether this site has files of a unit already as the staging site has
+	 * them, by the paths the report found to differ: the run of the code takes
+	 * those from here. False where the report compared no files of the unit
+	 * (new here), or does not read.
+	 *
+	 * @param string $report_id The report of the person, done.
+	 * @param array  $unit      The unit with the paths of the files: kind, ref, paths.
+	 * @return bool
+	 */
+	private static function here_too( $report_id, array $unit ) {
+		$found  = AB_MCP_Sync_Report::find( (string) $report_id, self::source() );
+		$differ = null;
+		foreach ( is_array( $found ) ? (array) ( $found['index']['parts'] ?? array() ) : array() as $part ) {
+			$list = AB_MCP_Sync_Proposal::read_part( $found['gid'], $part, AB_MCP_Sync_Report::concurrent() );
+			if ( is_wp_error( $list ) ) {
+				return false;
+			}
+			foreach ( $list as $entry ) {
+				if ( 'environment' !== ( $entry['kind'] ?? null ) || $unit['kind'] !== ( $entry['subtype'] ?? null ) || $unit['ref'] !== ( $entry['ref'] ?? null ) || ! isset( $entry['paths'] ) ) {
+					continue;
+				}
+				// The first paths of each list, or in an entry of its own the next ones of one list (AB_MCP_Sync_Decision::paged()).
+				$lists  = isset( $entry['paths']['list'] ) ? array( $entry['paths']['list'] => $entry['paths']['paths'] ) : $entry['paths'];
+				$differ = ( $differ ?? array() ) + array_fill_keys( array_merge( $lists['differs'] ?? array(), $lists['only_staging'] ?? array() ), true );
+			}
+		}
+		return null !== $differ && array() === array_intersect_key( array_fill_keys( $unit['paths'], true ), $differ );
 	}
 
 	/**

@@ -630,21 +630,26 @@ final class SyncPickupTest extends TestCase {
 	 * Prüft: a unit of 6,200 files, whose first package leaves out more of them
 	 * than the sheet of the next order can name by their paths, stays out alone,
 	 * before that package is taken over: code_of() names it with the limit 0,
-	 * and the other unit comes. A packer of an older version knows no such note:
-	 * with it the unit is ordered as before, and what is left of it does not come.
+	 * and the other unit comes. Where this site has the files left out already,
+	 * the unit comes with its first package, as before; and a packer of an older
+	 * version knows no such note, with it the unit is ordered as before.
 	 * Sonst: the staging site refuses the next order, and nobody learns that
-	 * the number of the files is the reason.
+	 * the number of the files is the reason; or a unit stays that lacks nothing.
 	 */
-	#[\PHPUnit\Framework\Attributes\TestWith( array( \AlphaBridge\Tests\CodePackerSpy::class, 1, true ) )]
-	#[\PHPUnit\Framework\Attributes\TestWith( array( \AlphaBridge\Tests\CodePackerOlder::class, 2, false ) )]
-	public function testAUnitWithMoreFilesThanAnOrderCanNameStaysOutAlone( string $packer, int $packages, bool $noted ): void {
+	#[\PHPUnit\Framework\Attributes\TestWith( array( \AlphaBridge\Tests\CodePackerSpy::class, false, true ) )]
+	#[\PHPUnit\Framework\Attributes\TestWith( array( \AlphaBridge\Tests\CodePackerSpy::class, true, false ) )]
+	#[\PHPUnit\Framework\Attributes\TestWith( array( \AlphaBridge\Tests\CodePackerOlder::class, false, false ) )]
+	public function testAUnitWithMoreFilesThanAnOrderCanNameStaysOutAlone( string $packer, bool $here, bool $noted ): void {
 		self::pair();
 		self::herbstfest();
 		self::unit_apart();
-		$folder = \AB_MCP_IT_Code::put( 'b', 'plugin', 'ab-it-aktiv', '2.0.0' ) . '/' . str_repeat( 'a', 120 ) . '/' . str_repeat( 'b', 120 );
-		self::assertTrue( mkdir( $folder, 0755, true ) );
-		for ( $i = 0; $i < 6200; $i++ ) {
-			file_put_contents( "$folder/$i.txt", (string) $i );
+		foreach ( array( 'a' => '1.0.0', 'b' => '2.0.0' ) as $site => $version ) {
+			// After the files of the plugin itself in their order, so that those are in the first package.
+			$folder = \AB_MCP_IT_Code::put( $site, 'plugin', 'ab-it-aktiv', $version ) . '/' . str_repeat( 'y', 120 ) . '/' . str_repeat( 'z', 120 );
+			self::assertTrue( mkdir( $folder, 0755, true ) );
+			for ( $i = 0; $i < ( $here || 'b' === $site ? 6200 : 0 ); $i++ ) {
+				file_put_contents( "$folder/$i.txt", (string) $i );
+			}
 		}
 		\AB_MCP_Sync_Packers::register( 'code', $packer );
 		try {
@@ -668,7 +673,7 @@ final class SyncPickupTest extends TestCase {
 			$came = array_map( static fn( string $id ): string => (string) ( (array) \AB_MCP_Staging_Gate::as_person( static fn() => \AB_MCP_Sync_Import::taken( $id, 'code' ) )['manifest'] )['kinds'][0]['subtype'], $code['packages'] );
 			self::assertSame(
 				array(
-					array_slice( array( 'ab-it-aktiv', 'ab-it-inaktiv' ), -$packages ),
+					$noted ? array( 'ab-it-inaktiv' ) : array( 'ab-it-aktiv', 'ab-it-inaktiv' ),
 					$noted ? array(
 						array(
 							'kind'  => 'plugin',
