@@ -1403,7 +1403,7 @@ return array(
 		'id'      => 'lauf/engine-pair-restore',
 		'clause'  => 'pair_back(): the pair goes back to its snapshot before the step (decision 10)',
 		'file'    => $en,
-		'search'  => "\t\t\$restored = self::pair_again( \$pair_id, (string) \$forward['pair_before'], 'revert' === \$pair['base_origin'] );",
+		'search'  => "\t\t\$restored = self::pair_again( \$pair_id, (string) \$forward['pair_before'], 'revert' === \$pair['base_origin'], array( 'run_id' => (int) \$forward['run_id'], 'seq' => (int) \$forward['seq'] ) );",
 		'replace' => "\t\t\$restored = true;",
 		'run'     => $it( 'SyncRunTest', 'testARunWritesAChangedPageAndANewPageAndTheWayBackLeavesTheNewOneAsARest' ),
 		'expect'  => '/testARunWritesAChangedPageAndANewPageAndTheWayBackLeavesTheNewOneAsARest/',

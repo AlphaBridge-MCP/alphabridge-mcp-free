@@ -423,7 +423,7 @@ e('engine-rest-residual', 'revert_new(): a new object stays as a rest, its pair 
   "\t\t\t\t$kept = is_array( $pair ) && 'residual' !== $pair['state'] ? AB_MCP_Sync_Pairs::set_state(",
   "\t\t\t\t$kept = false ? AB_MCP_Sync_Pairs::set_state(", 'ssp', 'testWithoutATrashAtTheStepThePostStaysPublishedAsARest')
 e('engine-pair-restore', 'pair_back(): the pair goes back to its snapshot before the step (decision 10)', EN,
-  "\t\t$restored = self::pair_again( $pair_id, (string) $forward['pair_before'], 'revert' === $pair['base_origin'] );", "\t\t$restored = true;", 'it', E2E)
+  "\t\t$restored = self::pair_again( $pair_id, (string) $forward['pair_before'], 'revert' === $pair['base_origin'], array( 'run_id' => (int) $forward['run_id'], 'seq' => (int) $forward['seq'] ) );", "\t\t$restored = true;", 'it', E2E)
 # The pre-check of Z8b branch 5, V12 (it meets the ordinary case: a takeover,
 # its pair discarded, the way back): the pair is read and its snapshot checked
 # before it is hashed; a pair that is gone is a state, one that cannot be read
