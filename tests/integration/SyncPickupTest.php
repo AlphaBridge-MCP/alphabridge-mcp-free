@@ -729,7 +729,7 @@ final class SyncPickupTest extends TestCase {
 	#[\PHPUnit\Framework\Attributes\TestWith( array( 0 ) )]
 	public function testAUnitTheServerOfTheCopyFailsAtStaysOutAlone( int $status ): void {
 		$json   = self::files( 1, 'json' );
-		$pdf    = self::files( 2, 'pdf' );
+		$jpg    = self::files( 2, 'jpg' );
 		$answer = 0 === $status ? new \WP_Error( 'http_request_failed', 'cURL error 28 (test).' ) : array(
 			'response' => array(
 				'code'    => $status,
@@ -742,9 +742,9 @@ final class SyncPickupTest extends TestCase {
 		self::assertSame(
 			array(
 				'orders' => array( 1, 2 ),
-				'came'   => array( $pdf ),
+				'came'   => array( $jpg ),
 			),
-			self::files_fetched( array( 'language' => $json, 'upload' => $pdf ), static fn( array $refs ) => $json === $refs ? $answer : null )
+			self::files_fetched( array( 'language' => $json, 'upload' => $jpg ), static fn( array $refs ) => $json === $refs ? $answer : null )
 		);
 	}
 
