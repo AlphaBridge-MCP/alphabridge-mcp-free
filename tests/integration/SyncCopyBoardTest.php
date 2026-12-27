@@ -845,4 +845,38 @@ final class SyncCopyBoardTest extends TestCase {
 		$fetches();
 		self::assertSame( array( 'ab_mcp_transfer_pickup enough', 'order enough' ), self::memory_noted() );
 	}
+
+	/**
+	 * Prüft: the memory of PHP is used up on the copy while it makes a package
+	 * (error 500). Its lock goes with that request, and the next fetching goes
+	 * through at once.
+	 * Sonst: for two minutes the copy says that it is already making one, and a
+	 * click that goes on over the next report stops there.
+	 */
+	public function testAnOrderTheServerOfTheCopyEndsGivesItsLockBack(): void {
+		self::pair();
+		self::on_b( self::args( 'post', 'herbst', '<p>Neu.</p>' ) );
+		self::public_names();
+		$ends  = AB_MCP_IT_Sites::docroot( 'b' ) . '/wp-content/mu-plugins/ab-it-ends.php';
+		$note  = AB_MCP_IT_Sites::docroot( 'b' ) . '/wp-content/ab-it-ends.txt';
+		$fetch = static function ( bool $on ): string {
+			self::goes( '//form[contains(@class, "ab-staging-pickup")]', $on ? '//form[contains(@class, "ab-staging-pickup") and @data-ab-auto]' : '//none' );
+			wp_cache_flush();
+			$state = (array) get_option( \AB_MCP_Sync_Pickup::OPTION );
+			return ( $state['stage'] ?? '' ) . ' ' . ( $state['code'] ?? '' ) . ' ' . ( $state['http'] ?? '' );
+		};
+		// The first query after the lock is taken finds no memory left; with a limit of its own, as PHP without one ends the whole server.
+		file_put_contents( $ends, '<?php add_filter( "query", static function ( $q ) { static $held = false; if ( $held ) { $held = false; file_put_contents( ' . var_export( $note, true ) . ', "x", FILE_APPEND ); ini_set( "memory_limit", "512M" ); str_repeat( "x", 1 << 30 ); } $held = 0 === strpos( $q, "INSERT" ) && false !== strpos( $q, "ab_mcp_sync_order_making" ); return $q; } );' );
+		try {
+			self::assertSame( 'inventory ab_mcp_sync_pickup_copy_failed 500', $fetch( false ) );
+			self::assertFileExists( $note, 'It ended there.' );
+			self::assertNull( AB_MCP_IT_Sites::option_row( 'b', 'ab_mcp_sync_order_making' ), 'The lock went with the request.' );
+		} finally {
+			unlink( $ends );
+			if ( is_file( $note ) ) {
+				unlink( $note );
+			}
+		}
+		self::assertSame( 'done  0', $fetch( true ) );
+	}
 }

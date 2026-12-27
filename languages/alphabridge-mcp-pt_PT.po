@@ -11816,6 +11816,9 @@ msgstr "Em pausa: a obtenção aguarda até clicar em Continuar a obtenção."
 msgid "This page goes on by itself."
 msgstr "Esta página continua sozinha."
 
+msgid "Keep this page open until it is done. If you close it, open it again. If it does not go on by itself then, click Put this state live again."
+msgstr "Mantenha esta página aberta até terminar. Se a fechar, abra-a de novo. Se então não continuar sozinha, clique de novo em «Publicar este estado»."
+
 msgid "This takes longer than usual. Go on when you are ready."
 msgstr "Isto está a demorar mais do que o habitual. Continue quando estiver pronto."
 

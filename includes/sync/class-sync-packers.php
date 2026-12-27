@@ -31,6 +31,11 @@
  *   contract before it is used. An answer outside it is the refusal
  *   ab_mcp_sync_packer_answer, never an error of PHP; a WP_Error of the
  *   packer goes on unchanged where the contract allows one.
+ * - short_of( $purpose, $files, $bytes ): what the packer says of the memory
+ *   a package needs here, where it has a public static method short_of( $files,
+ *   $bytes ) beside the contract: the limit of PHP in MB where too little of
+ *   it is left to take the package over, else null. A packer without it holds
+ *   nothing back.
  * - Codes of a refusal of register(): ab_mcp_sync_packer_purpose (a purpose
  *   this version does not know), ab_mcp_sync_packer_class (no class loaded),
  *   ab_mcp_sync_packer_contract (a term missing, named), and
@@ -158,6 +163,21 @@ final class AB_MCP_Sync_Packers {
 			return $got;
 		}
 		return self::outside( $purpose, $operation );
+	}
+
+	/**
+	 * Whether this request has too little memory left to take over a package
+	 * of a purpose, as its packer counts (the contract).
+	 *
+	 * @param string $purpose Purpose.
+	 * @param int    $files   The files of the package.
+	 * @param int    $bytes   Their bytes.
+	 * @return int|null The limit of PHP in MB where it does not reach; else null.
+	 */
+	public static function short_of( $purpose, $files, $bytes ) {
+		$packer = self::of( $purpose );
+		$got    = null !== $packer && is_callable( array( $packer, 'short_of' ) ) ? call_user_func( array( $packer, 'short_of' ), $files, $bytes ) : null;
+		return is_int( $got ) && $got > 0 ? $got : null;
 	}
 
 	/**
