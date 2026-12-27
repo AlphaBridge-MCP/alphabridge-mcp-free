@@ -1409,7 +1409,7 @@ final class AB_MCP_Transfer {
 		foreach ( array_diff( array_intersect_key( $put['trash'], $put['names'] ), array( 'removed' ) ) as $key => $why ) {
 			$put['names'][ $key ] = array(
 				'why' => 'out',
-				'out' => '' !== $why ? $why : ( AB_MCP_Sync_Out::site( $put['names'][ $key ]['kind'], $put['names'][ $key ]['subtype'] ) ? 'site' : ( 'post' === $put['names'][ $key ]['kind'] ? 'rest' : 'other' ) ),
+				'out' => '' !== $why ? $why : ( AB_MCP_Sync_Out::site( $put['names'][ $key ]['kind'], $put['names'][ $key ]['subtype'] ) ? AB_MCP_Sync_Out::site_left() : ( 'post' === $put['names'][ $key ]['kind'] ? 'rest' : 'other' ) ),
 			) + $put['names'][ $key ];
 		}
 		return $put;

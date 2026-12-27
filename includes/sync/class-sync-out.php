@@ -922,6 +922,16 @@ final class AB_MCP_Sync_Out {
 	}
 
 	/**
+	 * The reason of one of SITE that nothing holds here and that is still there
+	 * (of_site()): a click tried it and could not, or what showed it went.
+	 *
+	 * @return string
+	 */
+	public static function site_left() {
+		return self::of_site( 'site' );
+	}
+
+	/**
 	 * What the page and the tools say of a navigation that stays, because a
 	 * navigation block here without a menu of its own shows it (used()).
 	 *
