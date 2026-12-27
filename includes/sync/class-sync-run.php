@@ -1499,9 +1499,10 @@ final class AB_MCP_Sync_Run {
 	 * @param int         $user_id   The person.
 	 * @param bool        $confirmed True only after a nonce of a person in wp-admin was checked.
 	 * @param string|null $expected  The print of the interruption the person read; null for none.
+	 * @param string      $click     For a click of «Put this state live» (AB_MCP_Put_Live): on, it goes on after it; back, its «Undo» takes the run back next, so the files of a step of the code need no proof: its way back proves them; '' for the close by hand. Noted in the result of each step left begun (AB_MCP_Sync_Engine::as_left()), with the number of a new object it made, or that it may have made one (unsure; made_of()).
 	 * @return array|WP_Error The run as stored.
 	 */
-	public static function close_checked( $run_id, $user_id, $confirmed, $expected = null ) {
+	public static function close_checked( $run_id, $user_id, $confirmed, $expected = null, $click = '' ) {
 		if ( true !== $confirmed ) {
 			return new WP_Error( 'ab_mcp_sync_run_unconfirmed', __( 'Closing an interrupted run as checked takes a person in wp-admin (page AlphaBridge → Staging): pass true only for a request whose nonce was checked there.', 'alphabridge-mcp' ) );
 		}
@@ -1523,8 +1524,8 @@ final class AB_MCP_Sync_Run {
 				return self::interruption_print( $read['run'], $read['steps'] );
 			},
 			null === $expected ? null : (string) $expected,
-			static function ( array $read ) use ( $user_id ) {
-				return self::close_checked_on( $read['run'], $read['steps'], (int) $user_id, $read['admin'] );
+			static function ( array $read ) use ( $user_id, $click ) {
+				return self::close_checked_on( $read['run'], $read['steps'], (int) $user_id, $read['admin'], (string) $click );
 			},
 			static function ( array $read ) {
 				/* translators: %d: run number. */
@@ -1616,9 +1617,10 @@ final class AB_MCP_Sync_Run {
 	 * @param array[]     $steps   Its steps as read.
 	 * @param int         $user_id The person.
 	 * @param string|null $admin   z1, z2, z3 or null (admin_close(), stands_still() on the reading).
+	 * @param string      $click   As close_checked(): with back the entrance is not asked.
 	 * @return array|WP_Error The run as stored; administratively with admin (z1, z2).
 	 */
-	private static function close_checked_on( array $run, array $steps, $user_id, $admin = null ) {
+	private static function close_checked_on( array $run, array $steps, $user_id, $admin = null, $click = '' ) {
 		$run_id = (int) $run['run_id'];
 		$pairs  = array();
 		if ( 'z2' === $admin || 'z3' === $admin ) {
@@ -1629,7 +1631,7 @@ final class AB_MCP_Sync_Run {
 			// Asked again where a former close wrote the step unclear and did
 			// not close the run (B1 A3): its mark, or its result not read back.
 			$open = 'begun' === $step['state'] || ( 'unclear' === $step['state'] && ( isset( $step['result']['closed_checked_by'] ) || in_array( 'result', $step['unread'] ?? array(), true ) ) );
-			$code = $open && null === $admin && in_array( $step['op'], array( 'write', 'revert' ), true ) ? AB_MCP_Sync_Revert::code( 'checked', $run, $step ) : null;
+			$code = $open && null === $admin && 'back' !== $click && in_array( $step['op'], array( 'write', 'revert' ), true ) ? AB_MCP_Sync_Revert::code( 'checked', $run, $step ) : null;
 			// The pair: the step's own, or, for a step of the way back (which
 			// gets its pair_id only as it ends), the pair of the step it was
 			// taking back (a run of the way back closed as checked, GitHub Codex
@@ -1648,8 +1650,8 @@ final class AB_MCP_Sync_Run {
 			$moved = self::closing(
 				$run_id,
 				$steps,
-				static function () use ( $run_id, $steps, $pairs, $user_id ) {
-					$moved = self::unclear_begun( $run_id, $steps, $pairs, (int) $user_id );
+				static function () use ( $run_id, $steps, $pairs, $user_id, $click ) {
+					$moved = self::unclear_begun( $run_id, $steps, $pairs, (int) $user_id, $click );
 					return true === $moved ? self::set_state( $run_id, 'interrupted', 'closed_checked', false, true ) : $moved;
 				}
 			);
@@ -1668,7 +1670,10 @@ final class AB_MCP_Sync_Run {
 	 * begun), its parts as the journal has them (a part written but not
 	 * read back is unclear), and the pair of each, where it is active,
 	 * unclear (close_checked_on()). The first write that fails, or a pair
-	 * that does not read, is the answer, and nothing after it is written:
+	 * that does not read, is the answer, and nothing after it is written.
+	 * Before an «Undo» of a click ($click back) no pair changes: the way back
+	 * that follows puts it back to its state before the step, or makes it
+	 * unclear where not all went back:
 	 * a run is never closed as checked after a write of its close failed
 	 * (Codex on 5.2, MITTEL).
 	 *
@@ -1676,18 +1681,31 @@ final class AB_MCP_Sync_Run {
 	 * @param array[] $steps   Its steps as read.
 	 * @param array   $pairs   The pair of each step by its number (null for none), read before.
 	 * @param int     $user_id The person.
+	 * @param string  $click   As close_checked().
 	 * @return true|WP_Error
 	 */
-	private static function unclear_begun( $run_id, array $steps, array $pairs, $user_id ) {
+	private static function unclear_begun( $run_id, array $steps, array $pairs, $user_id, $click = '' ) {
 		foreach ( $steps as $step ) {
 			if ( 'begun' !== $step['state'] ) {
 				continue;
 			}
-			$done = self::update_step( $run_id, (int) $step['seq'], array( 'state' => 'unclear', 'result' => array( 'closed_checked_by' => (int) $user_id ) ), 'begun' );
+			$set  = array( 'state' => 'unclear', 'result' => array( 'closed_checked_by' => (int) $user_id ) );
+			$made = '' === $click ? 0 : AB_MCP_Sync_Engine::made_of( $step );
+			if ( '' !== $click ) {
+				$set['result']['click'] = $click;
+			}
+			if ( $made < 0 ) {
+				$set['result']['unsure'] = true;
+			}
+			if ( $made > 0 ) {
+				$set['parts']                       = $step['parts'];
+				$set['parts']['object']['live_ref'] = (string) $made;
+			}
+			$done = self::update_step( $run_id, (int) $step['seq'], $set, 'begun' );
 			if ( is_wp_error( $done ) ) {
 				return $done;
 			}
-			$pair = null === $pairs[ (int) $step['seq'] ] ? null : AB_MCP_Sync_Pairs::get( $pairs[ (int) $step['seq'] ] );
+			$pair = 'back' === $click || null === $pairs[ (int) $step['seq'] ] ? null : AB_MCP_Sync_Pairs::get( $pairs[ (int) $step['seq'] ] );
 			if ( is_array( $pair ) && 'active' === $pair['state'] ) {
 				$snapshot = AB_MCP_Sync_Pairs::snapshot( (int) $pair['id'] );
 				$pair     = is_wp_error( $snapshot ) ? $snapshot : AB_MCP_Sync_Pairs::set_state( (int) $pair['id'], 'unclear', AB_MCP_Sync_Pairs::snapshot_hash( $snapshot ), self::$token );

@@ -3518,11 +3518,12 @@ final class AB_MCP_Transfer {
 	 * @param int    $run_id    Run.
 	 * @param string $print     The print of the interruption the page showed.
 	 * @param bool   $confirmed True only after the nonce of the form was checked.
+	 * @param string $click     As AB_MCP_Sync_Run::close_checked() ('' for the form of the run).
 	 * @return string|WP_Error
 	 */
-	public static function close_checked( $run_id, $print, $confirmed ) {
+	public static function close_checked( $run_id, $print, $confirmed, $click = '' ) {
 		self::load();
-		$closed = AB_MCP_Sync_Run::close_checked( (int) $run_id, get_current_user_id(), $confirmed, (string) $print );
+		$closed = AB_MCP_Sync_Run::close_checked( (int) $run_id, get_current_user_id(), $confirmed, (string) $print, (string) $click );
 		if ( is_wp_error( $closed ) ) {
 			return $closed;
 		}

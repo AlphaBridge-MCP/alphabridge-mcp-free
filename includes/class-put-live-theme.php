@@ -363,7 +363,9 @@ final class AB_MCP_Put_Live_Theme {
 	 * switch back can move on this site now (back), and whether the widgets of
 	 * each area (areas) and the menu positions (menus; also those the settings
 	 * of the old theme hold) are as the click left them (whole), but for a
-	 * widget someone added. The last one before the switch back counts. A click
+	 * widget someone added, or as they were before it: where the server ended
+	 * the request in the middle of the switch, WordPress moved nothing. The
+	 * last one before the switch back counts. A click
 	 * kept without the old theme (from) has nothing to put back. Where someone
 	 * changed the widgets since, the settings of the old theme forget those
 	 * that are not where the click left them: WordPress would put one that was
@@ -383,8 +385,8 @@ final class AB_MCP_Put_Live_Theme {
 		if ( null !== $now ) {
 			$left         = self::left( $now['areas'], $made['areas'], array_keys( $e['pro']['runs'] ) );
 			$now['whole'] = array(
-				'areas' => self::same( self::seen( $left ), self::seen( $now['areas'], array_merge( self::ids( $was['areas'] ), self::ids( $left ) ) ) ),
-				'menus' => self::same( $now['old'], $made['positions'] ) && self::same( $now['new'], $was['old'] ),
+				'areas' => self::same( self::seen( $now['areas'] ), self::seen( $was['areas'] ) ) || self::same( self::seen( $left ), self::seen( $now['areas'], array_merge( self::ids( $was['areas'] ), self::ids( $left ) ) ) ),
+				'menus' => self::same( $now['new'], $was['old'] ) && ( self::same( $now['old'], $made['positions'] ) || self::same( $now['old'], $was['new'] ) ),
 			);
 			$known = $now['mod']['data'] ?? null;
 			if ( ! $now['whole']['areas'] && is_array( $known ) ) {

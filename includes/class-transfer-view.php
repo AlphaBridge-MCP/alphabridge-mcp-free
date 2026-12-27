@@ -1793,23 +1793,29 @@ final class AB_MCP_Transfer_View {
 	/**
 	 * «Undo» of a click (sentence 11; D): one form, its nonce bound to the
 	 * print of the click, no question first; with the mark while the Undo
-	 * goes on (its stand moves with each run taken back).
+	 * goes on (its stand moves with each run taken back). Where the server
+	 * ended a request of it in the middle of a change, also to the print of
+	 * that interruption (ended, AB_MCP_Put_Live::undo()), and never with the
+	 * mark: the person clicks it.
 	 *
 	 * @param array $click AB_MCP_Put_Live::shown() click or line.
 	 * @param bool  $marks Whether the form carries the mark.
 	 * @return string HTML, escaped; '' where the click offers no Undo.
 	 */
 	private static function undo_form( array $click, $marks ) {
-		$undo = is_array( $click['undo'] ?? null ) ? $click['undo'] : null;
+		$undo  = is_array( $click['undo'] ?? null ) ? $click['undo'] : null;
+		$marks = $marks && '' === (string) ( $click['ends'] ?? '' );
 		if ( null === $undo || ! ( $undo['can'] || $marks ) ) {
 			return '';
 		}
 		$print = (string) $click['print'];
+		$ends  = (string) ( $click['ends'] ?? '' );
 		$html  = '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="ab-ready__undo" data-ab-auto-key="' . esc_attr( 'undo' . self::auto_key( 'undo|' . $print ) ) . '"';
 		if ( $marks ) {
 			$html .= self::auto_attrs( 'undo' . substr( (string) $click['id'], 0, 8 ) . ':' . (int) $undo['done'] . ':' . (int) $undo['moved'], self::AUTO_FRESH - ( time() - (int) $undo['moved'] ), true );
 		}
-		$html .= '>' . wp_nonce_field( 'ab_mcp_put_live_undo_' . $print, '_wpnonce', true, false ) . '<input type="hidden" name="action" value="ab_mcp_put_live_undo"><input type="hidden" name="state" value="' . esc_attr( $print ) . '">';
+		$html .= '>' . wp_nonce_field( 'ab_mcp_put_live_undo_' . $print . ( '' === $ends ? '' : '_' . $ends ), '_wpnonce', true, false ) . '<input type="hidden" name="action" value="ab_mcp_put_live_undo"><input type="hidden" name="state" value="' . esc_attr( $print ) . '">';
+		$html .= '' === $ends ? '' : '<input type="hidden" name="ended" value="' . esc_attr( $ends ) . '">';
 		$html .= '<button class="ab-btn ab-btn--ghost ab-btn--sm" name="undo" value="go_on">' . esc_html( _x( 'Undo', 'button that takes a put-live back', 'alphabridge-mcp' ) ) . '</button>';
 		if ( $marks ) {
 			$html .= self::auto_line( '' );

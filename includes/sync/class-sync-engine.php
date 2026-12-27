@@ -1602,6 +1602,9 @@ final class AB_MCP_Sync_Engine {
 		// ownership write_parts() sets: pre and post, the hashes read right
 		// before and right after a call of the step's own; own, own_after and
 		// own_target where that call changed the part (the ownership rule).
+		if ( null === $current ) {
+			$journal['object']['after'] = self::newest();
+		}
 		$parts = array();
 		foreach ( $w::journal_parts( $prepared, $current ) as $one ) {
 			$parts[] = array(
@@ -4253,8 +4256,10 @@ final class AB_MCP_Sync_Engine {
 		if ( ! is_array( $forward ) || ! isset( $forward['parts']['object'] ) ) {
 			return is_wp_error( $took ) && ! in_array( $took->get_error_code(), array( 'ab_mcp_sync_run_unread', 'ab_mcp_sync_revert_unread' ), true ) ? $took : self::fail_step( $run_id, $seq, 'planned', is_wp_error( $took ) ? $took->get_error_message() : __( 'The step of the way back names no written step with a journal; nothing is put back.', 'alphabridge-mcp' ) );
 		}
-		$journal = $forward['parts'];
-		$object  = $journal['object'];
+		$forward        = self::as_left( $forward );
+		$took['record'] = $forward;
+		$journal        = $forward['parts'];
+		$object         = $journal['object'];
 		// A step no writer of this installation writes (skipped_of()): closed
 		// from planned as skipped, before begun and before the branch create,
 		// nothing read or written, its kind and subtype marked in its result,
@@ -4709,6 +4714,106 @@ final class AB_MCP_Sync_Engine {
 	}
 
 	/**
+	 * The highest numbers of a post and of a term on this site right before a
+	 * step makes a new object: after them its own stands (made_of()).
+	 *
+	 * @return array{posts:int,terms:int}|array Empty where they do not read.
+	 */
+	private static function newest() {
+		global $wpdb;
+		$row = $wpdb->get_row( "SELECT ( SELECT MAX(ID) FROM {$wpdb->posts} ) AS posts, ( SELECT MAX(term_id) FROM {$wpdb->terms} ) AS terms", ARRAY_A );
+		return is_array( $row ) ? array_map( 'intval', $row ) : array();
+	}
+
+	/**
+	 * The new object of a step whose request ended before it noted its number:
+	 * the one of its type made after the step wrote its journal (newest()),
+	 * a post also by this person, whose first part reads as the step was to
+	 * write it. 0 where none was made, or the journal does not say where to
+	 * look; -1 where there is one of its type since, but none, or more than
+	 * one, reads so: whether it is that of the step is not known. Reads only.
+	 *
+	 * @param array $step The step.
+	 * @return int
+	 */
+	public static function made_of( array $step ) {
+		global $wpdb;
+		$journal = is_array( $step['parts'] ?? null ) ? $step['parts'] : array();
+		$object  = (array) ( $journal['object'] ?? array() );
+		$first   = $journal['parts'][0] ?? null;
+		$w       = self::writer_of( $journal );
+		if ( null === $w || 'create' !== ( $object['op'] ?? null ) || isset( $object['live_ref'] ) || ! is_array( $journal['backup'] ?? null ) || ! is_string( $first['target'] ?? null ) || ! isset( $object['after']['posts'], $object['after']['terms'] ) ) {
+			return 0;
+		}
+		$type = (string) $w::subtype_of( $object );
+		if ( ! in_array( $object['kind'] ?? null, array( 'term', 'menu' ), true ) ) {
+			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE ID > %d AND post_type = %s AND post_author = %d AND post_status NOT IN ( 'auto-draft', 'trash' ) ORDER BY ID LIMIT 50", (int) $object['after']['posts'], $type, (int) get_current_user_id() ) );
+		} else {
+			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT term_id FROM {$wpdb->term_taxonomy} WHERE term_id > %d AND taxonomy = %s ORDER BY term_id LIMIT 50", (int) $object['after']['terms'], $type ) );
+		}
+		$made = array();
+		foreach ( (array) $ids as $id ) {
+			$now = $w::current( (int) $id );
+			if ( is_array( $now ) && hash_equals( $first['target'], (string) $w::part_hash( $now, (string) $first['part'] ) ) ) {
+				$made[] = (int) $id;
+			}
+		}
+		return 1 === count( $made ) ? $made[0] : ( array() === (array) $ids ? 0 : -1 );
+	}
+
+	/**
+	 * A write step whose request the server ended, and whose run the click of
+	 * a person closed (AB_MCP_Sync_Run::close_checked(), click in its result),
+	 * with its journal as that request left it, for its way back: a part it
+	 * never read back that reads as its target now is the step's own, for the
+	 * click was writing that very value there, and the person wants what stood
+	 * there before it. A part that reads otherwise stays as decide() leaves it.
+	 * A new object found (its number noted at the close, made_of()) counts as
+	 * made where its first part still reads as the step wrote it: every other
+	 * part of it as it is now, for nothing of it was there before. Any other
+	 * step, and one whose object deviated within it, unchanged. Reads only.
+	 *
+	 * @param array $step The step.
+	 * @return array
+	 */
+	public static function as_left( array $step ) {
+		$journal = $step['parts'] ?? null;
+		if ( 'unclear' !== $step['state'] || empty( $step['result']['click'] ) || ! is_array( $journal['object'] ?? null ) || ! isset( $journal['object']['live_ref'] ) || 'remove' === ( $journal['object']['op'] ?? null ) || ! array_key_exists( 'deviated', $journal['object'] ) || ! empty( $journal['object']['deviated'] ) || self::marked_foreign( $journal ) ) {
+			return $step;
+		}
+		$w    = self::writer_of( $journal );
+		$live = null === $w ? null : self::live_of( $w, $journal['object']['live_ref'] );
+		$now  = null === $live ? null : $w::current( $live );
+		if ( ! is_array( $now ) ) {
+			return $step;
+		}
+		$new = 'create' === $journal['object']['op'];
+		foreach ( $journal['parts'] as $i => $part ) {
+			$hash = (string) $w::part_hash( $now, (string) $part['part'] );
+			$own  = hash_equals( (string) $part['target'], $hash );
+			if ( $new && 0 === $i && ! $own ) {
+				return $step;
+			}
+			if ( ! $new && ( null !== $part['post'] || ! $own ) ) {
+				continue;
+			}
+			$journal['parts'][ $i ] = array(
+				'post'       => $hash,
+				'after'      => $hash,
+				'own'        => $own,
+				'own_after'  => $own ? $hash : null,
+				'own_target' => $own ? $hash : null,
+			) + $part;
+		}
+		if ( $new ) {
+			$journal['object']['left'] = true;
+			$step['state']             = 'done';
+		}
+		$step['parts'] = $journal;
+		return $step;
+	}
+
+	/**
 	 * The seam «take a new object out» (Z8b limit 15; the steering 14.12.
 	 * 08:36: it lies in this plugin, the writers of Pro plug in their kind;
 	 * a new post or page goes into the trash on the same
@@ -4795,7 +4900,8 @@ final class AB_MCP_Sync_Engine {
 		if ( is_wp_error( $backup ) ) {
 			return $backup->get_error_message();
 		}
-		$hash = $w::live_hash( $live_id, AB_MCP_Sync_Acf::source( $source, $object ) );
+		// One a request that ended left half made (as_left()) is no target: its parts were read just now.
+		$hash = empty( $object['left'] ) ? $w::live_hash( $live_id, AB_MCP_Sync_Acf::source( $source, $object ) ) : (string) ( $object['target'] ?? '' );
 		if ( null === $hash || ! isset( $object['target'] ) || ! hash_equals( (string) $object['target'], $hash ) ) {
 			/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on this site, 3: step number. */
 			return sprintf( __( 'The %1$s %2$s no longer hashes to the target of step %3$d (changed since it was written, or not readable whole).', 'alphabridge-mcp' ), $object['kind'], $live_id, (int) $took['record']['seq'] );

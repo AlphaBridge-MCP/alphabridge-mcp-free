@@ -50,7 +50,10 @@
  * tags it was to take out of it, the same, by key), behind (each widget area and menu
  * its theme switch left behind: kind, name), ended; past (the print of the
  * interruption the person went past last, past()), half (that of one that
- * could not be closed, as files are only half here) and redo (by key what
+ * could not be closed, as files are only half here), passes (the run the
+ * person goes past and that print, while its close is not noted), back (the
+ * print of the interruption its Undo began from), orphans (the runs that may
+ * have left a new object nobody proves, orphans()) and redo (by key what
  * a request the server ended was writing then, whether the click bound it
  * anew since, redone()); undo (its
  * Undo as AB_MCP_Transfer_All::put_back() keeps it, null before) and
@@ -421,10 +424,11 @@ final class AB_MCP_Put_Live {
 	 *
 	 * @param string $print     The print of the click the line showed.
 	 * @param bool   $confirmed True only after the nonce of the form was checked.
+	 * @param string $ended     The print of the interruption the card named beside it, '' for none.
 	 * @return string|WP_Error What the card says once ('' where its line says it).
 	 */
-	public static function undo( $print, $confirmed ) {
-		return self::gated( $confirmed, static fn() => self::undo_locked( (string) $print ) );
+	public static function undo( $print, $confirmed, $ended = '' ) {
+		return self::gated( $confirmed, static fn() => self::undo_locked( (string) $print, (string) $ended ) );
 	}
 
 	/**
@@ -556,6 +560,14 @@ final class AB_MCP_Put_Live {
 			// no new click begins (H1), also that of an older click (undo_at()).
 			return '';
 		}
+		if ( null !== $e && ! empty( $e['passes'] ) ) {
+			// The request that closed a run for the person ended as well (past()).
+			$e              = self::went_past( $e );
+			$entries[ $at ] = $e;
+			if ( ! self::save( $entries ) ) {
+				return self::unkept();
+			}
+		}
 		if ( 'checked' === $do ) {
 			$past = self::past( $entries, $at, $print );
 			if ( true !== $past ) {
@@ -595,7 +607,7 @@ final class AB_MCP_Put_Live {
 	 * @return array{run:int,print:string,key:string,half:bool}|null
 	 */
 	private static function broke( array $e ) {
-		if ( 'take' !== $e['phase'] || ( null !== self::$entrance && ! is_callable( array( self::$entrance, 'mend' ) ) ) ) {
+		if ( ( 'take' !== $e['phase'] && ( 'undone' !== $e['phase'] || (int) $e['undone'] > 0 ) ) || ( null !== self::$entrance && ! is_callable( array( self::$entrance, 'mend' ) ) ) ) {
 			return null;
 		}
 		$run = AB_MCP_Sync_Run::open_run();
@@ -630,7 +642,9 @@ final class AB_MCP_Put_Live {
 	 * only half here (half). What that step was writing is kept before (redo):
 	 * the click binds it anew over its next report (redone()), and its pair, left
 	 * unclear, is aligned to what is here now, so that the copy counts
-	 * (aligned(); of a unit of code by the entrance, mend).
+	 * (went_past()). That the click goes past this run is kept before the close
+	 * as well (passes): where the server ends this request too, the next one
+	 * does what is left.
 	 *
 	 * @param array[]  $entries The entries (changed).
 	 * @param int|null $at      The newest entry of the person.
@@ -655,38 +669,86 @@ final class AB_MCP_Put_Live {
 		}
 		// The click goes on as one that stopped, over a fresh fetching.
 		$e['stop']      = true;
+		$e['passes']    = array( $broke['run'], $print );
 		$entries[ $at ] = $e;
 		if ( ! self::save( $entries ) ) {
 			return self::unkept();
 		}
-		$closed = AB_MCP_Transfer::close_checked( $broke['run'], $print, true );
-		$code   = is_wp_error( $closed ) ? (string) $closed->get_error_code() : '';
-		if ( 'code:checked' === $code ) {
+		$closed         = AB_MCP_Transfer::close_checked( $broke['run'], $print, true, 'on' );
+		$entries[ $at ] = self::went_past( $e );
+		if ( is_wp_error( $closed ) && 'code:checked' === $closed->get_error_code() ) {
 			$entries[ $at ]['half'] = $print;
 			return self::save( $entries ) ? '' : self::unkept();
 		}
-		if ( is_wp_error( $closed ) ) {
-			return in_array( $code, AB_MCP_Transfer_All::LOCKED, true ) ? self::busy() : ( 'ab_mcp_sync_run_changed' === $code ? self::stale() : $closed );
+		$kept = self::save( $entries );
+		return is_wp_error( $closed ) ? self::not_closed( $closed ) : ( $kept ? true : self::unkept() );
+	}
+
+	/**
+	 * @param WP_Error $why Why a run was not closed for the person (past(), undo_locked()).
+	 * @return WP_Error What the card says of it.
+	 */
+	private static function not_closed( WP_Error $why ) {
+		$code = (string) $why->get_error_code();
+		return in_array( $code, AB_MCP_Transfer_All::LOCKED, true ) ? self::busy() : ( 'ab_mcp_sync_run_changed' === $code ? self::stale() : $why );
+	}
+
+	/**
+	 * The entry with a run closed for its person noted (orphans) where a step of
+	 * it may have left a new object on the live site that nothing proves as its
+	 * own (AB_MCP_Sync_Engine::made_of()): the «Undo» leaves it there and counts
+	 * it (undo_said()).
+	 *
+	 * @param array $e      The entry.
+	 * @param int   $run_id The run.
+	 * @return array
+	 */
+	private static function orphans( array $e, $run_id ) {
+		$steps = AB_MCP_Sync_Run::steps( (int) $run_id );
+		foreach ( is_array( $steps ) ? $steps : array() as $step ) {
+			if ( ! empty( $step['result']['unsure'] ) ) {
+				$e['orphans'][ (int) $run_id ] = true;
+			}
 		}
-		self::aligned( $broke['run'] );
-		$e['past'] = $print;
+		return $e;
+	}
+
+	/**
+	 * The entry once the run its person goes past (passes, kept by past()) is
+	 * closed as checked: its objects aligned (aligned()), its units of code to
+	 * be paired anew by the entrance (mend), and past the print of it, so that
+	 * the same click does nothing twice. Where the run was not closed, nothing
+	 * but that note goes: the card names the interruption again.
+	 *
+	 * @param array $e The entry.
+	 * @return array
+	 */
+	private static function went_past( array $e ) {
+		list( $run_id, $print ) = $e['passes'];
+		$run                    = AB_MCP_Sync_Run::get( (int) $run_id );
+		$e['passes']            = null;
+		if ( ! is_array( $run ) || 'closed_checked' !== $run['state'] ) {
+			return $e;
+		}
+		self::aligned( (int) $run_id );
+		$e         = self::orphans( $e, (int) $run_id );
+		$e['past'] = (string) $print;
 		$e['half'] = '';
 		if ( ! is_array( $e['pro'] ) ) {
 			// Its round broke off: it counts no more, as one whose chain never began (take()).
 			array_pop( $e['rounds'] );
-		} elseif ( isset( $e['pro']['runs'][ $broke['run'] ] ) ) {
-			$e['pro']['mend'] = $broke['run'];
+		} elseif ( isset( $e['pro']['runs'][ (int) $run_id ] ) ) {
+			$e['pro']['mend'] = (int) $run_id;
 		}
-		$entries[ $at ] = $e;
-		return self::save( $entries ) ? true : self::unkept();
+		return $e;
 	}
 
 	/**
 	 * The pairs of objects a close as checked left unclear (past()), aligned to
 	 * their version here now, with the copy as the side that counts
 	 * (AB_MCP_Sync_Push::STAGING_COUNTS, as for the choice of a person): the
-	 * next report takes the version of the copy again, whole. The draft of a
-	 * new page or post that step made here (draft_of()) gets its pair so, or the
+	 * next report takes the version of the copy again, whole. A new object that
+	 * step made here (its number noted at the close) gets its pair so, or the
 	 * click would make it a second time. Not the pair of a unit of code (the
 	 * entrance), nor of an object that goes out of this site or that does not
 	 * read here.
@@ -704,8 +766,8 @@ final class AB_MCP_Put_Live {
 				continue;
 			}
 			$pair = isset( $step['pair_id'] ) ? AB_MCP_Sync_Pairs::get( (int) $step['pair_id'] ) : null;
-			$made = null === $pair ? self::draft_of( $step ) : 0;
-			$live = is_array( $pair ) && 'unclear' === $pair['state'] ? (string) $pair['live_ref'] : ( $made > 0 ? (string) $made : '' );
+			$made = null === $pair && 'create' === ( $step['parts']['object']['op'] ?? null ) ? (string) ( $step['parts']['object']['live_ref'] ?? '' ) : '';
+			$live = is_array( $pair ) && 'unclear' === $pair['state'] ? (string) $pair['live_ref'] : $made;
 			$kind = (string) ( $one['kind'] ?? '' );
 			$now  = '' === $live || AB_MCP_Sync_Pairs::is_unit( $kind ) ? null : AB_MCP_Sync_Proposal::live_lines_now( array( array( 'kind' => $kind, 'ref' => $live ) ) );
 			$hash = is_array( $now ) ? $now[ $kind . "\0" . $live ]['hash'] ?? null : null;
@@ -718,7 +780,11 @@ final class AB_MCP_Put_Live {
 				'base_staging' => AB_MCP_Sync_Push::STAGING_COUNTS,
 			);
 			if ( null === $pair ) {
-				AB_MCP_Sync_Pairs::create( array( 'source_id' => (string) $run['source_id'], 'kind' => $kind, 'live_ref' => $live, 'staging_ref' => (string) $one['staging_ref'], 'base_origin' => 'push', 'state' => 'active' ) + $bases );
+				$pair = AB_MCP_Sync_Pairs::create( array( 'source_id' => (string) $run['source_id'], 'kind' => $kind, 'live_ref' => $live, 'staging_ref' => (string) $one['staging_ref'], 'base_origin' => 'push', 'state' => 'active' ) + $bases );
+				if ( is_array( $pair ) ) {
+					// With it the way back of that step takes the pair out as well.
+					AB_MCP_Sync_Run::update_step( (int) $run_id, (int) $step['seq'], array( 'pair_id' => (int) $pair['id'] ), 'unclear' );
+				}
 				continue;
 			}
 			$snapshot = AB_MCP_Sync_Pairs::snapshot( (int) $pair['id'] );
@@ -726,35 +792,6 @@ final class AB_MCP_Put_Live {
 				AB_MCP_Sync_Pairs::realign( (int) $pair['id'], $bases, AB_MCP_Sync_Pairs::snapshot_hash( $snapshot ), true );
 			}
 		}
-	}
-
-	/**
-	 * The draft of a new page or post a step made that ended before it noted
-	 * its number: the one unpublished post here of the type and address of its
-	 * journal, by the person of the click; 0 for none, or more than one. Its
-	 * step was one that makes a new one, so the report and the check before
-	 * the first write found none here. Reads only.
-	 *
-	 * @param array $step The step.
-	 * @return int
-	 */
-	private static function draft_of( array $step ) {
-		$object = (array) ( $step['parts']['object'] ?? array() );
-		$name   = (string) ( $object['identity']['post_name'] ?? '' );
-		if ( 'post' !== ( $object['kind'] ?? null ) || 'create' !== ( $object['op'] ?? null ) || '' === $name ) {
-			return 0;
-		}
-		$found = get_posts(
-			array(
-				'post_type'        => (string) ( $object['identity']['post_type'] ?? '' ),
-				'post_status'      => 'draft',
-				'name'             => $name,
-				'author'           => (int) get_current_user_id(),
-				'numberposts'      => 2,
-				'suppress_filters' => true,
-			)
-		);
-		return 1 === count( $found ) ? (int) $found[0]->ID : 0;
 	}
 
 	/**
@@ -850,10 +887,18 @@ final class AB_MCP_Put_Live {
 	 * step for another click or state says so (stale()), and one this site
 	 * did not keep (unkept()) takes nothing back.
 	 *
+	 * Where the server ended a request of the click in the middle of a change,
+	 * the «Undo» beside the sentence that names it closes that run first (the
+	 * way back, not the proof of its files, says what of it is here) and takes
+	 * it back as the youngest of the click; only for the very interruption the
+	 * card showed ($ended, kept as back for the steps after it), never one of
+	 * a card from before it.
+	 *
 	 * @param string $print The print of the click.
+	 * @param string $ended As undo().
 	 * @return string|WP_Error
 	 */
-	private static function undo_locked( $print ) {
+	private static function undo_locked( $print, $ended = '' ) {
 		$entries = self::entries();
 		$at      = self::undo_at( $entries, (int) get_current_user_id(), $print );
 		$e       = null === $at ? null : $entries[ $at ];
@@ -870,10 +915,15 @@ final class AB_MCP_Put_Live {
 			// Undone whole already: nothing twice.
 			return '';
 		}
-		if ( 'undone' !== $e['phase'] ) {
+		$broke = self::broke( $e );
+		if ( null !== $broke && ! hash_equals( $broke['print'], '' === $ended ? (string) $e['back'] : $ended ) ) {
+			return self::stale();
+		}
+		if ( 'undone' !== $e['phase'] || ( null !== $broke && $broke['print'] !== $e['back'] ) ) {
 			// The newest report does not know what goes back now (remains()).
 			$last      = AB_MCP_Sync_Report::mine();
 			$e['read'] = is_string( $last ) ? array( $last, 0, 0 ) : $e['read'];
+			$e['back'] = null === $broke ? '' : $broke['print'];
 			// After this no round of the click begins (H1).
 			$e['phase']     = 'undone';
 			$e['fetch']     = false;
@@ -883,6 +933,14 @@ final class AB_MCP_Put_Live {
 				// Not kept: nothing is taken back (A2 after Codex).
 				return self::unkept();
 			}
+		}
+		if ( null !== $broke ) {
+			$closed = AB_MCP_Transfer::close_checked( $broke['run'], $broke['print'], true, 'back' );
+			if ( is_wp_error( $closed ) ) {
+				return self::not_closed( $closed );
+			}
+			$e              = self::orphans( $e, $broke['run'] );
+			$entries[ $at ] = $e;
 		}
 		$busy = '';
 		foreach ( $entries as $i => $one ) {
@@ -4210,7 +4268,10 @@ final class AB_MCP_Put_Live {
 			'behind'    => array(),
 			'ended'     => 0,
 			'past'      => '',
+			'passes'    => null,
 			'half'      => '',
+			'back'      => '',
+			'orphans'   => array(),
 			'redo'      => array(),
 			'undo'      => null,
 			'undone'    => 0,
@@ -4455,7 +4516,9 @@ final class AB_MCP_Put_Live {
 			'stop'   => $stopped,
 			// That the copy is not connected, only while it is so: with it connected again nothing holds the click.
 			'held'   => '' === AB_MCP_Sync_Pickup::lost() && AB_MCP_Sync_Pickup::said( 'key' )->get_error_message() === $e['held'] ? '' : (string) $e['held'],
-			'broke'  => null === $broke ? null : array(
+			// What the «Undo» beside it is bound to (undo_locked()).
+			'ends'   => null === $broke ? '' : $broke['print'],
+			'broke'  => null === $broke || 'take' !== $e['phase'] ? null : array(
 				'print' => $broke['print'],
 				'half'  => $broke['half'],
 				'what'  => '' === $broke['key'] ? null : self::thing( $e, $broke['key'], $in ),
@@ -4543,7 +4606,8 @@ final class AB_MCP_Put_Live {
 	 * AB_MCP_Transfer_All::undo_said() of the Undo of a click: open also while
 	 * the widgets and menus of its theme switch are due, and with those that
 	 * stay among the changed, and those the database did not take among the
-	 * findings (AB_MCP_Put_Live_Theme::returned()).
+	 * findings (AB_MCP_Put_Live_Theme::returned()), as is what a run may have
+	 * left (orphans()).
 	 *
 	 * @param array $e The entry.
 	 * @return array
@@ -4552,7 +4616,7 @@ final class AB_MCP_Put_Live {
 		$said             = AB_MCP_Transfer_All::undo_said( $e['undo'] );
 		$said['open']     = $said['open'] || ( ! $said['held'] && ! self::rests( $e ) && AB_MCP_Put_Live_Theme::returning( $e ) );
 		$said['changed']  += (int) ( $e['pro']['moved']['left'] ?? 0 );
-		$said['findings'] += (int) ( $e['pro']['moved']['failed'] ?? 0 );
+		$said['findings'] += (int) ( $e['pro']['moved']['failed'] ?? 0 ) + count( $e['orphans'] );
 		return $said;
 	}
 

@@ -1170,6 +1170,21 @@ Ablehnung entsteht, nennt sie den Weg.
   dieser Zeit genau dieses Stück auf der Live-Site, geht diese Änderung
   verloren; bei Seiten und Beiträgen liegt sie noch in den Revisionen. Nach
   diesem Bericht zählt eine Änderung wieder als die einer Person.
+- «Undo» neben dem Satz, der den Abbruch nennt (`undo_locked()`), schliesst
+  genau die gezeigte Unterbrechung ohne die Prüfung der Dateien ab
+  (`close_checked()` mit `back`) und nimmt den Lauf dann als jüngsten des
+  Klicks über den gewöhnlichen Rückweg zurück; dieser prüft die Dateien
+  selbst. Nur dort und nach dem zweiten Klick der Person gilt ein Teil, den
+  der abgebrochene Schritt nie zurücklas, als seiner, wenn er jetzt genau
+  sein Soll hält (`AB_MCP_Sync_Engine::as_left()`); hält er etwas anderes,
+  bleibt er und wird genannt. Ein neues Objekt, dessen Nummer der Schritt
+  nicht mehr vermerkte, findet `made_of()` nur, wenn es das einzige seiner
+  Art und Person ist, das nach dem Beginn des Schritts entstand und dessen
+  erster Teil dem Soll gleicht; sonst bleibt es liegen, und die Karte zählt
+  es als nicht ganz zurückgenommen (auch dann, wenn die Person selbst seither
+  eines derselben Art anlegte). Dateien, die weder die alte noch die neue Fassung ganz sind,
+  bleiben, wie sie sind; einen leeren Platz füllt nur eine Sicherung, die
+  belegt ganz ist.
 - «Put this state live» mit Theme-Wechsel: Ändert jemand auf der Live-Site
   zwischen der Rückfrage und dem Wechsel die Reihenfolge der Widgets eines
   Bereichs zurück auf die, die das Paar als Grundlage hält, gilt der Bereich
