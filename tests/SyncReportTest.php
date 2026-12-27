@@ -348,6 +348,9 @@ final class SyncReportTest extends TestCase {
 		try {
 			self::assertSame( array( 'create', 'deleted', array() ), $says( \AB_MCP_Sync_Out::DELETED ) );
 			self::assertSame( array( 'take_over', 'trashed', array() ), $says( \AB_MCP_Sync_Out::TRASHED, $trash ) );
+			$itself = array( 'refs' => array( self::ref( 'post', 34, 'post_content:html:a' ) ) );
+			self::assertSame( array( 'take_over', 'trashed', array() ), $says( \AB_MCP_Sync_Out::TRASHED, $trash, array( 'base_origin' => 'push' ), $itself ), 'It names itself, and its number stays.' );
+			self::assertSame( array( 'keep', null, array( '*:mutual_references', '*:restore_deleted' ) ), $says( \AB_MCP_Sync_Out::DELETED, array(), array( 'base_origin' => 'push' ), $itself ), 'Made anew it would name a number it does not have yet, as any new page.' );
 			self::assertSame( $stays, $says( null ), 'Not in the inventory, and its row is there or does not read.' );
 			self::assertSame( $stays, $says( null, $trash ), 'Another object has its address.' );
 			self::assertSame( $stays, $says( \AB_MCP_Sync_Out::DELETED, array(), array() ), 'A base a person confirmed.' );
