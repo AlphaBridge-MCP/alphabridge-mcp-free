@@ -315,6 +315,10 @@ final class AB_MCP_Sync_Decision {
 		);
 		$ctx['unread'] = self::unread_rows( $staging, $live );
 		foreach ( $pairs as $pair ) {
+			if ( ! empty( $pair['kept'] ) ) {
+				// An attachment left to its site (AB_MCP_Sync_Media::leave()).
+				continue;
+			}
 			// A pair of a unit is decided with the environment only
 			// (unit_item()), never as an object: no second entry, no choice
 			// of an object, no name of it a line of the environment holds

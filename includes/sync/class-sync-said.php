@@ -579,6 +579,8 @@ final class AB_MCP_Sync_Said {
 	 */
 	private static function forms() {
 		return array(
+			/* translators: %s: a folder of the website, e.g. uploads/my-gallery. */
+			'Files in this folder stay on the copy, because the folder is protected: %s. If they belong to the look of your site, bring them to the live site yourself, in the plugin that uses them.' => __( 'Files in this folder stay on the copy, because the folder is protected: %s. If they belong to the look of your site, bring them to the live site yourself, in the plugin that uses them.', 'alphabridge-mcp' ),
 			// The whys of the units and of the core files (Z8b branch 2).
 			/* translators: 1: the staging site, or this site, 2: why, a part of a sentence. */
 			'It could not be read whole on %1$s (%2$s).' => __( 'It could not be read whole on %1$s (%2$s).', 'alphabridge-mcp' ),

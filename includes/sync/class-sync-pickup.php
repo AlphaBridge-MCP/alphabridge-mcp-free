@@ -666,6 +666,8 @@ final class AB_MCP_Sync_Pickup {
 			'packages'  => array(),
 			'report_id' => null,
 			'code'      => '',
+			// The status of the server of the staging site beside the code copy_failed.
+			'http'      => 0,
 			'hash'      => null,
 			'objects'   => array(),
 			'media'     => array(),
@@ -784,6 +786,7 @@ final class AB_MCP_Sync_Pickup {
 				}
 				$step          = is_wp_error( $step ) ? self::plain( $step, $stage ) : $step;
 				$state['code'] = is_wp_error( $step ) ? (string) $step->get_error_code() : '';
+				$state['http'] = is_wp_error( $step ) ? (int) ( ( (array) $step->get_error_data() )['http'] ?? 0 ) : 0;
 				self::keep( $state );
 				if ( is_wp_error( $step ) ) {
 					return $step;
@@ -1992,8 +1995,10 @@ final class AB_MCP_Sync_Pickup {
 	 * An order of several units without a package is asked again in parts:
 	 * one by one where the staging site does not know such an order; with
 	 * half of them, for the rest of this fetching too, where it did not
-	 * answer in time; with half of them where it could not pack them, then
-	 * with more again, so that a file it cannot pack stays out alone. While
+	 * answer in time, or its server answered with an error; with half of them
+	 * where it could not pack them, then with more again, so that a file it
+	 * cannot pack stays out alone. A single unit it fails at either way stays
+	 * out, and the stage goes on with the next ones. While
 	 * it still works on an order it did not answer in time it is busy: the
 	 * step waits and asks again.
 	 *
@@ -2023,7 +2028,7 @@ final class AB_MCP_Sync_Pickup {
 			}
 			// An order after a split names more units again.
 			$state['next'] = min( max( self::FILE_UNITS ), 2 * (int) ( $state['next'] ?? 0 ) );
-			if ( null === $package || isset( $why['code_none'] ) || 'time' === ( $why['late'] ?? null ) || ( $failed && isset( self::FILE_UNITS[ $refs[0]['kind'] ] ) ) ) {
+			if ( null === $package || isset( $why['code_none'] ) || $late || ( $failed && isset( self::FILE_UNITS[ $refs[0]['kind'] ] ) ) ) {
 				$state['units'] = array_slice( $state['units'], count( $refs ) );
 				$state['stage'] = array() === $state['units'] ? 'done' : 'units';
 				return null;
@@ -2228,10 +2233,11 @@ final class AB_MCP_Sync_Pickup {
 	 * environment) not in time, after it took the order sheet: a staging
 	 * site of an older version does so for a purpose it does not know, and
 	 * one whose reading takes longer than the wait (F1 of «Pro-Klick»);
-	 * fetching goes on without it. An order of code not answered in time is
-	 * not_taken with late as data for the stage of code (units_step()): time
-	 * where no answer came, server where the server of the staging site
-	 * answered in its place (5xx).
+	 * fetching goes on without it. Where the server of the staging site
+	 * answered with an error in its place (5xx), that is said, whether it
+	 * took the sheet or not (copy_failed). An order of code not answered in
+	 * time is not_taken, and one answered with an error copy_failed, with
+	 * late as data for the stage of code (units_step()).
 	 *
 	 * @param mixed     $answer  The answer of the fetcher.
 	 * @param string    $purpose The purpose ordered.
@@ -2266,8 +2272,8 @@ final class AB_MCP_Sync_Pickup {
 			self::keep_lost( '' );
 			return $data;
 		}
-		if ( $status >= 500 && $given && 'code' === $purpose ) {
-			return self::marked( 'not_taken', array( 'late' => 'server' ) );
+		if ( $status >= 500 ) {
+			return self::marked( 'copy_failed', array( 'http' => $status ) + ( $given && 'code' === $purpose ? array( 'late' => 'server' ) : array() ) );
 		}
 		return self::said( $given ? 'not_taken' : 'not_confirmed' );
 	}
@@ -2339,7 +2345,7 @@ final class AB_MCP_Sync_Pickup {
 	 * @return WP_Error
 	 */
 	private static function marked( $code, array $data ) {
-		$said = self::said( $code );
+		$said = self::said( $code, (int) ( $data['http'] ?? 0 ) );
 		return new WP_Error( $said->get_error_code(), $said->get_error_message(), $data );
 	}
 
@@ -2989,7 +2995,7 @@ final class AB_MCP_Sync_Pickup {
 			'stage'    => $state['stage'],
 			'packages' => $state['packages'],
 			'code'     => $state['code'],
-			'way'      => '' !== $state['code'] ? self::way_of( $state['code'] ) : ( 'done' === $state['stage'] ? null : self::goes_on( $state['packages'] ) ),
+			'way'      => '' !== $state['code'] ? self::way_of( $state['code'], (int) ( self::mine()['http'] ?? 0 ) ) : ( 'done' === $state['stage'] ? null : self::goes_on( $state['packages'] ) ),
 			'notes'    => array_map( static fn( $code ) => self::said( $code )->get_error_message(), $state['notes'] ),
 			'same'     => $state['same'],
 			'open'     => $state['open'],
@@ -3027,15 +3033,17 @@ final class AB_MCP_Sync_Pickup {
 
 	/**
 	 * The sentence of the code a step of the pickup ended with: its own,
-	 * the own one of the fetcher for a fetcher code (H1), else failed.
+	 * the own one of the fetcher for a fetcher code (H1), else failed. It
+	 * stands in the form of the fetching, whose button goes on with it.
 	 *
 	 * @param string $code The code.
+	 * @param int    $http The status beside it (said()).
 	 * @return string
 	 */
-	private static function way_of( $code ) {
+	private static function way_of( $code, $http ) {
 		$prefix = 'ab_mcp_sync_pickup_';
 		if ( 0 === strpos( $code, $prefix ) ) {
-			return self::said( substr( $code, strlen( $prefix ) ) )->get_error_message();
+			return self::said( substr( $code, strlen( $prefix ) ), $http, __( 'Continue fetching', 'alphabridge-mcp' ) )->get_error_message();
 		}
 		return in_array( $code, self::FETCHER_SAID, true ) ? AB_MCP_Sync_Fetcher::refusal( $code, '' )->get_error_message() : self::said( 'failed' )->get_error_message();
 	}
@@ -3046,10 +3054,12 @@ final class AB_MCP_Sync_Pickup {
 	 * The refusal of a case of the pickup, in this site's words, each with
 	 * its way (plan-t5 §3 and the decisions after it).
 	 *
-	 * @param string $code The case.
+	 * @param string      $code   The case.
+	 * @param int         $http   The status the server of the staging site answered with (copy_failed).
+	 * @param string|null $button The button beside the sentence (copy_failed): null for the one of the card, «Put this state live».
 	 * @return WP_Error
 	 */
-	public static function said( $code ) {
+	public static function said( $code, $http = 500, $button = null ) {
 		switch ( $code ) {
 			case 'no_connection':
 				$text = __( 'The staging site did not answer in time, or it sent this site elsewhere: check its address and https on the page AlphaBridge → Staging, then try again.', 'alphabridge-mcp' );
@@ -3059,6 +3069,10 @@ final class AB_MCP_Sync_Pickup {
 				break;
 			case 'not_taken':
 				$text = __( 'The staging site did not take the confirmed order (the secret did not arrive, the address does not match, or the clocks of both sites differ): try again; if it stays so, check the time of both sites and that the server of the staging site passes on its own request headers.', 'alphabridge-mcp' );
+				break;
+			case 'copy_failed':
+				/* translators: 1: the number of the error of the server, e.g. 500; 2: the button that stands there, «Put this state live» or «Continue fetching», in the language of the site. */
+				$text = sprintf( __( 'Your copy answered with an error (HTTP %1$d), so this site could not get your changes. Open the copy. If it shows an error, take back what you changed there last, for example deactivate the plugin you added last, then click %2$s again. If the copy works and this happens again, wait a few minutes and try again.', 'alphabridge-mcp' ), $http, $button ?? __( 'Put this state live', 'alphabridge-mcp' ) );
 				break;
 			case 'no_permit':
 				/* translators: %s: the page AlphaBridge → Staging of the staging site. */

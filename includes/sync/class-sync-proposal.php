@@ -1241,6 +1241,7 @@ final class AB_MCP_Sync_Proposal {
 			}
 			$pairs = self::objects( $all );
 		}
+		AB_MCP_Sync_Media::leave( $staging['lines'], $live['lines'], $pairs, $env_side['lines'] ?? array(), $staging['guards'] );
 		$units  = null === $env_side ? array(
 			'entries' => array(),
 			'paired'  => 0,
@@ -1527,6 +1528,10 @@ final class AB_MCP_Sync_Proposal {
 		$entries = array();
 		$paired  = 0;
 		foreach ( $pairs as $pair ) {
+			if ( ! empty( $pair['kept'] ) ) {
+				// An attachment left to its site (AB_MCP_Sync_Media::leave()).
+				continue;
+			}
 			$si = self::lookup( $by['s'], $pair['kind'], $pair['staging_ref'] );
 			$li = self::lookup( $by['l'], $pair['kind'], $pair['live_ref'] );
 			if ( null !== $si ) {

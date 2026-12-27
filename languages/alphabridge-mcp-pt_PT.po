@@ -11471,6 +11471,10 @@ msgid "The staging site did not take the confirmed order (the secret did not arr
 msgstr "O site de staging não aceitou a encomenda confirmada (o segredo não chegou, o endereço não corresponde ou os relógios dos dois sites divergem): tente novamente; se continuar assim, verifique a hora dos dois sites e se o servidor do site de staging transmite os seus próprios cabeçalhos de pedido."
 
 #, php-format
+msgid "Your copy answered with an error (HTTP %1$d), so this site could not get your changes. Open the copy. If it shows an error, take back what you changed there last, for example deactivate the plugin you added last, then click %2$s again. If the copy works and this happens again, wait a few minutes and try again."
+msgstr "A sua cópia respondeu com um erro (HTTP %1$d), por isso este site não conseguiu obter as suas alterações. Abra a cópia. Se ela mostrar um erro, desfaça aí a última alteração que fez, por exemplo desative o plugin que adicionou por último, e depois clique de novo em %2$s. Se a cópia funcionar e isto voltar a acontecer, aguarde alguns minutos e tente novamente."
+
+#, php-format
 msgid "Fetching is switched off on the staging site: switch it on again on its page AlphaBridge → Staging (%s), then try again."
 msgstr "A obtenção está desativada no site de staging: ative-a novamente na página AlphaBridge → Staging desse site (%s) e tente novamente."
 
@@ -13365,6 +13369,10 @@ msgstr "O AlphaBridge Pro publica estas alterações com o mesmo clique. Sem o P
 
 msgid "This is different on the copy and on the live site, and nothing shows where it was changed. If the version on the copy is the right one, make the change directly on the live site."
 msgstr "Isto é diferente na cópia e no site de produção, e nada indica onde foi alterado. Se a versão da cópia for a certa, faça a alteração diretamente no site de produção."
+
+#, php-format
+msgid "Files in this folder stay on the copy, because the folder is protected: %s. If they belong to the look of your site, bring them to the live site yourself, in the plugin that uses them."
+msgstr "Os ficheiros desta pasta ficam na cópia, porque a pasta está protegida: %s. Se fazem parte do aspeto do seu site, adicione-os no site de produção, no plugin que os utiliza."
 
 msgid "The click does not take over the settings of your theme. If you changed one on the copy, set it on the live site yourself, under Appearance → Customize."
 msgstr "O clique não assume as definições do seu tema. Se alterou alguma na cópia, defina-a no site de produção, em Apresentação → Personalizar."

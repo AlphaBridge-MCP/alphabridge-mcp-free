@@ -643,6 +643,7 @@ final class AB_MCP_Sync_Report {
 		if ( is_wp_error( $pairs ) ) {
 			return $pairs;
 		}
+		AB_MCP_Sync_Media::leave( $staging['lines'], $live['lines'], $pairs, $env_side['lines'], $staging['guards'] );
 		// The units with their pairs (Z8b, E2).
 		$environment = array() === $ids ? AB_MCP_Sync_Env::without() : AB_MCP_Sync_Env::compare( $env_side['lines'], $env, $pairs, $env_side['gone'], AB_MCP_Sync_Gone::units_here( (string) $head['source_id'] ) );
 		// The folders no file of an attachment is laid in: of the environment

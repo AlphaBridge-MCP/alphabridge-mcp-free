@@ -11471,6 +11471,10 @@ msgid "The staging site did not take the confirmed order (the secret did not arr
 msgstr "Die Staging-Website hat die bestätigte Bestellung nicht angenommen (das Geheimnis kam nicht an, die Adresse stimmt nicht oder die Uhren beider Websites gehen auseinander): erneut versuchen; bleibt es so, die Uhrzeit beider Websites prüfen und ob der Server der Staging-Website eigene Kopfzeilen der Anfrage weitergibt."
 
 #, php-format
+msgid "Your copy answered with an error (HTTP %1$d), so this site could not get your changes. Open the copy. If it shows an error, take back what you changed there last, for example deactivate the plugin you added last, then click %2$s again. If the copy works and this happens again, wait a few minutes and try again."
+msgstr "Ihre Kopie hat mit einem Fehler geantwortet (HTTP %1$d), darum konnte diese Website Ihre Änderungen nicht holen. Öffnen Sie die Kopie. Zeigt sie einen Fehler, nehmen Sie dort zurück, was Sie zuletzt geändert haben, deaktivieren Sie zum Beispiel das Plugin, das Sie zuletzt hinzugefügt haben, und klicken Sie dann nochmals auf «%2$s». Funktioniert die Kopie und kommt das wieder, warten Sie ein paar Minuten und versuchen Sie es nochmals."
+
+#, php-format
 msgid "Fetching is switched off on the staging site: switch it on again on its page AlphaBridge → Staging (%s), then try again."
 msgstr "Das Abholen ist auf der Staging-Website ausgeschaltet: dort auf der Seite AlphaBridge → Staging (%s) wieder einschalten, dann erneut versuchen."
 
@@ -13365,6 +13369,10 @@ msgstr "Mit AlphaBridge Pro gehen diese Änderungen mit demselben Klick live. Oh
 
 msgid "This is different on the copy and on the live site, and nothing shows where it was changed. If the version on the copy is the right one, make the change directly on the live site."
 msgstr "Das ist auf der Kopie und auf der Live-Website verschieden, und es ist nicht zu erkennen, wo es geändert wurde. Ist die Fassung der Kopie die richtige, machen Sie die Änderung direkt auf der Live-Website."
+
+#, php-format
+msgid "Files in this folder stay on the copy, because the folder is protected: %s. If they belong to the look of your site, bring them to the live site yourself, in the plugin that uses them."
+msgstr "Dateien in diesem Ordner bleiben auf der Kopie, weil der Ordner geschützt ist: %s. Gehören sie zum Aussehen Ihrer Website, bringen Sie sie auf der Live-Website selbst ein, in dem Plugin, das sie verwendet."
 
 msgid "The click does not take over the settings of your theme. If you changed one on the copy, set it on the live site yourself, under Appearance → Customize."
 msgstr "Einstellungen Ihres Themes übernimmt der Klick nicht. Haben Sie auf der Kopie eine geändert, stellen Sie sie auf der Live-Website selbst ein, unter «Design» → «Customizer»."
