@@ -820,7 +820,8 @@ final class AB_MCP_Put_Live {
 	 * The entry with what a request the server ended was writing (redo) as the
 	 * first report after it finds it, once: a thing that is the same on both
 	 * sites went live and counts as taken, and so does a unit of code the click
-	 * made with the files of the copy (the next round switches it on); of any
+	 * made with the files of the copy (the next round switches it on), and one
+	 * the copy no longer had at the question that is gone here now; of any
 	 * other the version here now is the one the click replaces, for the question
 	 * bound the one before that request. A change here after that report counts
 	 * as one of a person again.
@@ -846,6 +847,9 @@ final class AB_MCP_Put_Live {
 				$was = (array) ( $one['bound'] ?? array() );
 				$now = self::pro_bound( $key, $one, $in, $source );
 				if ( ! is_array( $now ) || '' === $now['ref'] ) {
+					if ( is_array( $now ) && '' !== (string) ( $was['ref'] ?? '' ) && array() === ( $was['staging'] ?? null ) ) {
+						$e['pro']['took'][ $key ] = true;
+					}
 					continue;
 				}
 				$files = '' === (string) ( $was['ref'] ?? '' ) && '' !== (string) ( $now['live']['files'] ?? '' ) && ( $was['staging']['files'] ?? null ) === $now['live']['files'];

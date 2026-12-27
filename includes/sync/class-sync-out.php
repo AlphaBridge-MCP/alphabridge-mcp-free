@@ -780,11 +780,12 @@ final class AB_MCP_Sync_Out {
 	 * out of this site, and no way back of it since brought back, with where it
 	 * is now, for the page «Takeover»: a page or post in the trash (trash), or
 	 * public at the address WordPress gives it there (moved); a menu item in no
-	 * menu (loose). Nothing for one that is elsewhere by now, or that no way
-	 * back met. Reads only.
+	 * menu (loose), with what it showed, as WordPress takes its fields away
+	 * before the item itself (shown()). Nothing for one that is elsewhere by now, or
+	 * that no way back met. Reads only.
 	 *
 	 * @param int $run_id The run.
-	 * @return array<string,array{at:string,kind:string,live:int}> By kind and number here.
+	 * @return array<string,array{at:string,kind:string,live:int,is?:array,menu?:int}> By kind and number here.
 	 */
 	public static function not_back( $run_id ) {
 		$steps = AB_MCP_Sync_Run::steps( (int) $run_id );
@@ -819,10 +820,39 @@ final class AB_MCP_Sync_Out {
 					'at'   => $at,
 					'kind' => (string) $object['kind'],
 					'live' => $id,
-				);
+				) + ( 'loose' === $at ? self::shown( (int) $run_id, $step['parts'] ) : array() );
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * What a menu item a step was taking out showed (is: type, object and
+	 * object_id, as WordPress names the fields of an item; as one without a
+	 * target where that is gone), and the menu it was in (menu), both out of
+	 * the backup of the step and of nothing else (not_back()).
+	 *
+	 * @param int   $run_id  The run.
+	 * @param array $journal The journal of the step.
+	 * @return array{is?:array<string,string>,menu?:int} Empty where the backup does not read.
+	 */
+	private static function shown( $run_id, array $journal ) {
+		$was = is_array( $journal['backup'] ?? null ) ? AB_MCP_Sync_Backup::get( (int) $run_id, $journal['backup'] ) : null;
+		if ( ! is_array( $was ) ) {
+			return array();
+		}
+		$meta  = array_column( (array) ( $was['meta'] ?? array() ), 'value', 'key' );
+		$menus = array_filter( (array) ( $was['terms'] ?? array() ), static fn( array $term ): bool => 'nav_menu' === $term['taxonomy'] );
+		$is    = array(
+			'type'      => (string) ( $meta['_menu_item_type'] ?? '' ),
+			'object'    => (string) ( $meta['_menu_item_object'] ?? '' ),
+			'object_id' => (string) ( $meta['_menu_item_object_id'] ?? '' ),
+		);
+		$there = 'taxonomy' === $is['type'] ? get_term( (int) $is['object_id'], $is['object'] ) : ( 'post_type' === $is['type'] ? get_post( (int) $is['object_id'] ) : true );
+		return array(
+			'is'   => '' === $is['type'] || ! $there || is_wp_error( $there ) ? array( 'type' => 'custom' ) : $is,
+			'menu' => 1 === count( $menus ) ? (int) reset( $menus )['term_id'] : 0,
+		);
 	}
 
 	/**

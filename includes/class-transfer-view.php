@@ -306,7 +306,7 @@ final class AB_MCP_Transfer_View {
 	 * may read it, else what the report calls it). '' for what has no word here (a table, the server): the
 	 * sentence counts it only.
 	 *
-	 * @param array $one kind, subtype, live, ref and name (put names of AB_MCP_Transfer::unpaired()); of a widget its area as subtype.
+	 * @param array $one kind, subtype, live, ref and name (put names of AB_MCP_Transfer::unpaired()); of a widget its area as subtype; of a menu item that lost its fields what it showed as is (AB_MCP_Sync_Out::not_back()).
 	 * @return string Plain text.
 	 */
 	public static function change_word( array $one ) {
@@ -326,7 +326,11 @@ final class AB_MCP_Transfer_View {
 			$name = $term instanceof WP_Term ? (string) $term->name : $name;
 		} elseif ( 'menu_item' === $kind ) {
 			$post = $live > 0 ? get_post( $live ) : null;
-			$item = $post instanceof WP_Post ? wp_setup_nav_menu_item( clone $post ) : null;
+			$item = $post instanceof WP_Post ? clone $post : null;
+			foreach ( null === $item ? array() : (array) ( $one['is'] ?? array() ) as $field => $value ) {
+				$item->$field = $value;
+			}
+			$item = null === $item ? null : wp_setup_nav_menu_item( $item );
 			$name = is_object( $item ) ? (string) $item->title : $name;
 		} elseif ( 'widget_area' === $kind ) {
 			$name = (string) ( $GLOBALS['wp_registered_sidebars'][ (string) $one['ref'] ]['name'] ?? '' );
@@ -471,6 +475,7 @@ final class AB_MCP_Transfer_View {
 				'live'    => $live,
 				'ref'     => $ref,
 				'name'    => $name,
+				'is'      => $object['is'] ?? array(),
 			)
 		);
 		return '' !== $word ? $word : trim( self::kind( $kind ) . ' ' . $ref );
@@ -2719,7 +2724,7 @@ final class AB_MCP_Transfer_View {
 	 * taking it out (AB_MCP_Sync_Out::not_back()): by its name, where it is now
 	 * and what the person can do.
 	 *
-	 * @param array $left By kind and number here: at, kind, live.
+	 * @param array $left By kind and number here: at, kind, live, and is and menu of a menu item (AB_MCP_Sync_Out::shown()).
 	 * @return string HTML, escaped.
 	 */
 	private static function not_back_html( array $left ) {
@@ -2729,8 +2734,14 @@ final class AB_MCP_Transfer_View {
 				array(
 					'kind'     => $one['kind'],
 					'live_ref' => (string) $one['live'],
+					'is'       => $one['is'] ?? array(),
 				)
 			);
+			$menu = self::kind( 'menu_item' ) === $word && ! empty( $one['menu'] ) ? get_term( (int) $one['menu'], 'nav_menu' ) : null;
+			if ( $menu instanceof WP_Term && '' !== trim( (string) $menu->name ) ) {
+				/* translators: %s: the name of a menu. Names a menu item whose own name is not known any more. */
+				$word = sprintf( _x( 'menu item from the menu “%s”', 'a change on the copy', 'alphabridge-mcp' ), $menu->name );
+			}
 			switch ( $one['at'] ) {
 				case 'moved':
 					/* translators: 1: a page or post, by kind and name, e.g. page “Team”, 2: its address now. Undo is a button. */

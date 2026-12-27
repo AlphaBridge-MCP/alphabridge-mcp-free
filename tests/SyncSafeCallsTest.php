@@ -525,6 +525,8 @@ final class SyncSafeCallsTest extends TestCase {
 			'get_option'        => array( 1, 'places(): the front page and the page of posts, and whether the front page shows a page at all, as WordPress reads them in this request, beside their rows; no value the takeover compares (L1-1, L1).' ),
 			'$class::takes'     => array( 1, 'takes(): the entrance another plugin admitted (admit()) says whether it takes a kind and type; it is given names, no stored value (L1-1).' ),
 			'$class::take_out'  => array( 1, 'take_out(): the entrance lays the post into the trash of this site, under the lock of the step and with its backup; its answer does not count, the step reads the post back from its rows (L1-1).' ),
+			'get_post'          => array( 1, 'shown(): whether the page or post a menu item showed, by the backup of the step, is still there, for its name on the page; no value the takeover compares.' ),
+			'get_term'          => array( 1, 'shown(): the same of a category or tag a menu item showed.' ),
 			'_truncate_post_slug' => array( 1, 'left_page(): the address WordPress gives a post it lays into the trash, worked out as WordPress shortens it, from the address in the backup; a text function, no stored value.' ),
 			'stick_post'        => array( 1, 'returned(): a post that was sticky before the step is so again once the way back took it out of the trash; read back from the row of the option (L1-1).' ),
 			'delete_post_meta'  => array( 2, 'dated() and returned(): the notes WordPress keeps on a post in the trash, a time of an earlier stay there and, once it came out, all of them; no value the takeover compares (L1-1).' ),

@@ -13299,6 +13299,11 @@ msgstr "élément de menu « %s »"
 
 #, php-format
 msgctxt "a change on the copy"
+msgid "menu item from the menu “%s”"
+msgstr "élément du menu « %s »"
+
+#, php-format
+msgctxt "a change on the copy"
 msgid "widgets in “%s”"
 msgstr "widgets dans « %s »"
 
