@@ -6091,6 +6091,9 @@ msgstr "Hier steht noch nichts: Diese Website ist mit keiner Staging-Kopie verbu
 msgid "The connection to the copy is not confirmed at the moment, so you see only what went live before. To undo something, confirm the connection first."
 msgstr "Die Verbindung zur Kopie ist zurzeit nicht bestätigt, darum siehst du nur, was früher live ging. Willst du etwas rückgängig machen, bestätige zuerst die Verbindung."
 
+msgid "This site is not connected to a staging copy at the moment, so you see only what went live before."
+msgstr "Diese Website ist gerade mit keiner Staging-Kopie verbunden, darum siehst du nur, was früher live ging."
+
 msgid "Technical details"
 msgstr "Technische Angaben"
 

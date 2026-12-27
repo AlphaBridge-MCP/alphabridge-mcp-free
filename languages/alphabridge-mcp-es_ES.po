@@ -6091,6 +6091,9 @@ msgstr "Aquí todavía no hay nada: este sitio no está conectado a ninguna copi
 msgid "The connection to the copy is not confirmed at the moment, so you see only what went live before. To undo something, confirm the connection first."
 msgstr "La conexión con la copia no está confirmada por ahora, así que solo ves lo que se publicó antes. Para deshacer algo, confirma primero la conexión."
 
+msgid "This site is not connected to a staging copy at the moment, so you see only what went live before."
+msgstr "Este sitio no está conectado ahora mismo a ninguna copia de staging, así que solo ves lo que se publicó antes."
+
 msgid "Technical details"
 msgstr "Detalles técnicos"
 
