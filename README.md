@@ -1,5 +1,9 @@
 # AlphaBridge MCP — free plugin
 
+> **This README describes the next major version, which is still being built.** The plugin you can install today is
+> AlphaBridge MCP 4.10.3, with 82 free tools. See what it does on
+> [WordPress.org](https://wordpress.org/plugins/alphabridge-mcp/).
+
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/alphabridge-mcp-com)
 
 **Your WordPress site, managed in conversation.** AlphaBridge MCP turns a WordPress site into a
