@@ -1587,7 +1587,9 @@ final class AB_MCP_Sync_Push {
 	 * remove besides only where the object is as the base of its pair here
 	 * (base_live): a report older than the last alignment of the pair could
 	 * have compared it in a state the pair no longer holds as its base, and
-	 * taking it out would lose that difference (Codex on F6/F7, 3). A post or
+	 * taking it out would lose that difference (Codex on F6/F7, 3); of a menu
+	 * but for the positions the menus have still that the report names (given).
+	 * A post or
 	 * page for the trash besides only where that base is still one a run or
 	 * the copy set (AB_MCP_Sync_Out::ORIGINS), never one a person confirmed.
 	 *
@@ -1624,7 +1626,7 @@ final class AB_MCP_Sync_Push {
 		}
 		$based = ! ( AB_MCP_Sync_Out::step( $item ) || AB_MCP_Sync_Out::removes( $item ) ) || in_array( $pair['base_origin'] ?? null, AB_MCP_Sync_Out::ORIGINS, true );
 		if ( 'remove' === $item['op'] && ! hash_equals( (string) $pair['base_live'], (string) $hash ) ) {
-			$based = false;
+			$based = $based && isset( $item['given'] ) && null !== AB_MCP_Sync_Proposal::given( $item['live_ref'], $hash, $pair['base_live'], (array) $item['given'] );
 		}
 		if ( ! $based ) {
 			/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on this site, 3: entry number of the report, 4: pair number. */
@@ -1771,7 +1773,7 @@ final class AB_MCP_Sync_Push {
 				'choice'      => null,
 				'action'      => 'remove',
 				'identity'    => is_array( $entry['live']['identity'] ?? null ) ? $entry['live']['identity'] : array(),
-			) + ( 'menu' === $entry['kind'] ? array( 'with' => array_values( (array) ( $entry['with'] ?? array() ) ) ) : array() ),
+			) + ( 'menu' === $entry['kind'] ? array( 'with' => array_values( (array) ( $entry['with'] ?? array() ) ) ) + array_intersect_key( $entry, array( 'given' => true ) ) : array() ),
 		);
 	}
 

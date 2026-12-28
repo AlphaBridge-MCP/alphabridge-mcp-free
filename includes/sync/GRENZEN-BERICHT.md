@@ -502,6 +502,16 @@ Weg.
   (Regel 0). Nimmt der Eingang Menüpunkte (L1-3, `AB_MCP_Sync_Out::takes()`),
   fällt diese Sperre: Der entfernte Eintrag geht mit seinem Vermerk oder bleibt
   allein, die übrigen Änderungen am Menü gehen.
+- Ein auf der Kopie gelöschtes Menü gilt hier als unverändert, wenn ihm gegen die
+  Live-Basis seines Paars nur Positionen fehlen, an denen jetzt ein Menü steht,
+  das auch die Kopie dort hat (`given_places()`, `AB_MCP_Sync_Proposal::given()`):
+  Der Klick nahm sie ihm. Gerechnet wird mit der gelesenen Form, ergänzt um
+  Positionen dieser Menüs; das Paar bleibt, wie es ist. «Auch dort» heisst: Beide
+  Seiten lesen gleich, oder das Menü ist hier, wie der letzte Klick es liess, auch
+  wenn die Kopie es seither änderte, denn die Zeile der Kopie nennt keine
+  Positionen. Der Eintrag nennt diese Menüs (`given`), und der Plan rechnet
+  nochmals (`bound()`). Grenzen: nur bei einem auf der Kopie gelöschten Menü, und
+  höchstens zehn Positionen (`PLACES`), sonst zählt es wie bisher als geändert.
 - Ein Widget-Bereich: entfernt heisst, eine Instanz seiner Basis fehlt auf
   Staging. Die Instanzen der Basis hält das Paar seit diesem Teil in
   `base_extra` (`instances`: `live`, `staging`), geschrieben von

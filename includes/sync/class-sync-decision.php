@@ -308,9 +308,12 @@ final class AB_MCP_Sync_Decision {
 	 *                           how the object of a pair lies on this site that was deleted
 	 *                           here and changed on staging, where nothing took its place
 	 *                           (AB_MCP_Sync_Out::comes_back()); null: not asked, and none comes back.
+	 * @param callable|null $given function( string $ref, string $hash, string $base, string[] $menus ): ?string[],
+	 *                           which of these menus here have the positions this one lacks against the
+	 *                           base of its pair (AB_MCP_Sync_Proposal::given()); null: not asked.
 	 * @return array entries (numbered), counts, blocked, pairs.
 	 */
-	public static function report( array $staging, array $live, array $pairs, callable $complete, array $b9 = array(), $guarded = array(), $apart = null, $here = null ) {
+	public static function report( array $staging, array $live, array $pairs, callable $complete, array $b9 = array(), $guarded = array(), $apart = null, $here = null, $given = null ) {
 		$ctx   = self::context( $complete, $b9, $pairs );
 		$by    = array(
 			's' => self::index( $staging ),
@@ -387,6 +390,7 @@ final class AB_MCP_Sync_Decision {
 			}
 			$items[] = self::match_item( $entry, $lines, $ctx['unread'] );
 		}
+		self::given_places( $items, $given );
 		self::operation_locks( $items, $complete );
 		self::guard_locks( $items, $guarded );
 		self::builder_locks( $items, $apart );
@@ -964,6 +968,39 @@ final class AB_MCP_Sync_Decision {
 			}
 			if ( $hit ) {
 				$items[ $i ]['locks'][] = self::lock( 'menu:remove_item' );
+			}
+		}
+	}
+
+	/**
+	 * A menu deleted on the staging site is as the base of its pair here, though it
+	 * lacks a position it had, where a menu has that position now which the staging
+	 * site has there as well: a click set that one in its place, and nobody changed
+	 * this one. Such a menu reads alike on both sites, or is here as the last click
+	 * left it. The entry names those that took a position (given), so that the plan
+	 * asks the same again. Any other difference counts as a change of this site.
+	 *
+	 * @param array[]       $items Items (changed in place).
+	 * @param callable|null $given See report().
+	 */
+	private static function given_places( array &$items, $given ) {
+		$menus = array_filter( $items, static fn( array $item ): bool => 'menu' === $item['kind'] && null !== $item['pair'] );
+		$gone  = null === $given ? array() : array_filter( $menus, static fn( array $item ): bool => 'deleted_against_changed_live' === $item['result'] );
+		if ( array() === $gone ) {
+			return;
+		}
+		$there = array();
+		foreach ( $menus as $item ) {
+			$as_left = 'unchanged' === ( $item['sides']['live'] ?? null ) && 'push' === ( $item['pair']['base_origin'] ?? null );
+			if ( 'active' === $item['pair']['state'] && in_array( $item['sides']['staging'] ?? null, array( 'unchanged', 'changed' ), true ) && is_array( $item['l'] ) && ( $as_left || AB_MCP_Sync_Proposal::mapped_same( $item['s'], $item['l'] ) ) ) {
+				$there[] = (string) $item['l']['ref'];
+			}
+		}
+		foreach ( $gone as $i => $item ) {
+			$by = array() === $there ? null : call_user_func( $given, (string) $item['l']['ref'], (string) $item['l']['hash'], (string) $item['pair']['base_live'], $there );
+			if ( null !== $by ) {
+				$item        = array_replace( $item, array( 'sides' => array_replace( $item['sides'], array( 'live' => 'unchanged' ) ), 'locks' => array() ) );
+				$items[ $i ] = self::table_result( $item, '3', 3, null ) + array( 'given' => $by );
 			}
 		}
 	}
@@ -1664,7 +1701,7 @@ final class AB_MCP_Sync_Decision {
 		if ( isset( $item['single'] ) ) {
 			$out['single'] = $item['single'];
 		}
-		foreach ( array( 'trashed', 'gone', 'anew', 'back', 'with', 'mixed' ) as $field ) {
+		foreach ( array( 'trashed', 'gone', 'anew', 'back', 'with', 'mixed', 'given' ) as $field ) {
 			if ( isset( $item[ $field ] ) ) {
 				$out[ $field ] = $item[ $field ];
 			}

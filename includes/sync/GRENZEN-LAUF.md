@@ -1178,6 +1178,9 @@ Ablehnung entsteht, nennt sie den Weg.
   nicht fest, und der Menü-Schreiber liest ihn erst, wenn er beginnt. Das gilt
   auch ohne Theme-Wechsel. Der Rückweg des Laufs gibt die Position dem
   verdrängten Menü zurück.
+  Bricht der Klick ab, nachdem ein Menü die Position eines auf der Kopie
+  gelöschten nahm und bevor dieses geht, gilt das gelöschte beim Weitermachen
+  noch als so, wie die Rückfrage es band (`AB_MCP_Put_Live_Theme::given_up()`).
 - «Put this state live» nach einem Abbruch mitten in einer Änderung (der
   Server beendet die Anfrage): Zwischen dem Abbruch und dem ersten Bericht
   nach dem Klick der Person zählt für das abgebrochene Stück die Kopie
