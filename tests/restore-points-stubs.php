@@ -85,6 +85,9 @@ final class AbTestRestoreCalls {
 	/** @var bool Whether the site keeps a trash (EMPTY_TRASH_DAYS not 0). */
 	public $trash = true;
 
+	/** @var int How often going back to a point began its transaction, which there is none of here: it ends as not finished. */
+	public $began = 0;
+
 	public function lock( $name, $seconds ) {
 		$point = 'point' === $name;
 		if ( $point && $this->busy ) {
@@ -137,6 +140,11 @@ final class AbTestRestoreCalls {
 	}
 
 	public function in_transaction() {
+		return false;
+	}
+
+	public function begin() {
+		++$this->began;
 		return false;
 	}
 

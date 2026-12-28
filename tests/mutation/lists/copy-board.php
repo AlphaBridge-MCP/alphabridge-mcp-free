@@ -9,7 +9,9 @@
  * forms only with their nonce, and only on a live site with its copy. The
  * restore points of the copy from there (AB_MCP_Copy_Board::point_step(),
  * AB_MCP_Restore_Points::remove_shown()): only on the list the person saw,
- * and only the very point she saw. And the card that leads back to a copy that is not connected any more
+ * and only the very point she saw; and back to one (back_step()): only with
+ * the field of the question, only while it is still the one she confirmed,
+ * and never beside a click of «Put this state live». And the card that leads back to a copy that is not connected any more
  * (AB_MCP_Sync_Pickup::lost(), silent(), AB_MCP_Sync_Anchor::key_there()):
  * only where that is sure.
  *
@@ -169,7 +171,7 @@ return array(
 		'id'      => 'copy-board/question-says-why',
 		'clause'  => 'share_end(): a question of the card «Restore points» whose end is not known says there why, as every other fault',
 		'file'    => 'includes/class-admin.php',
-		'search'  => "( '' === \$do || 'unclear' !== \$end['outcome'] )",
+		'search'  => "( AB_MCP_Copy_Board::reads( \$do ) || 'unclear' !== \$end['outcome'] )",
 		'replace' => "'unclear' !== \$end['outcome']",
 		'run'     => $board( 'testOneQuestionBringsBothCards' ),
 		'expect'  => '/testOneQuestionBringsBothCards/',
@@ -290,5 +292,32 @@ return array(
 		'replace' => "'staging_copy',",
 		'run'     => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]StagingPageTest::testACopyWithANewKeyShowsItsPairingCodeOnTopNotThatItIsConnected( |$|#|")/' ),
 		'expect'  => '/testACopyWithANewKeyShowsItsPairingCodeOnTopNotThatItIsConnected/',
+	),
+	array(
+		'id'      => 'copy-board/back-print',
+		'clause'  => 'back_step(): the copy goes back only while the question is the one that was confirmed',
+		'file'    => 'includes/class-copy-board.php',
+		'search'  => "if ( ! hash_equals( \$now['shown'], \$shown ) ) {",
+		'replace' => "if ( false && ! hash_equals( \$now['shown'], \$shown ) ) {",
+		'run'     => $board( 'testAYesForAnotherQuestionTakesNothingBack' ),
+		'expect'  => '/testAYesForAnotherQuestionTakesNothingBack.*it went back, and the work is new/',
+	),
+	array(
+		'id'      => 'copy-board/back-beside-click',
+		'clause'  => 'ask_board(): the copy does not go back while a click goes on here or waits for its answer',
+		'file'    => 'includes/sync/class-sync-pickup.php',
+		'search'  => 'if ( null === $found || AB_MCP_Put_Live::goes_on() ) {',
+		'replace' => 'if ( null === $found ) {',
+		'run'     => $board( 'testWhileAClickGoesOnTheCopyDoesNotGoBack' ),
+		'expect'  => '/testWhileAClickGoesOnTheCopyDoesNotGoBack.*its question waits/',
+	),
+	array(
+		'id'      => 'copy-board/back-confirm',
+		'clause'  => 'handle_copy_board(): the copy goes back only with the field of the question',
+		'file'    => 'includes/class-admin.php',
+		'search'  => "if ( 'point_ask' !== \$do && '1' !== (",
+		'replace' => "if ( 'point_remove' === \$do && '1' !== (",
+		'run'     => $board( 'testOnTheLiveSiteTheCardAsksAndTheCopyGoesBack' ),
+		'expect'  => '/testOnTheLiveSiteTheCardAsksAndTheCopyGoesBack/',
 	),
 );

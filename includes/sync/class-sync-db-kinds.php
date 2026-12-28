@@ -2273,9 +2273,9 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 
 	/**
 	 * Whether a value holds a text that may be an address
-	 * (AB_MCP_Sync_Refs::upload_file()),
-	 * also one packed in a text (structure() unpacks it): for every other one
-	 * nobody asks where the uploads are.
+	 * (AB_MCP_Sync_Refs::upload_file()), a full one or one from the root of the
+	 * site, also one packed in a text (structure() unpacks it): for every other
+	 * one nobody asks where the uploads are.
 	 *
 	 * @param mixed $value A setting.
 	 * @return bool
@@ -2286,7 +2286,7 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 				return true;
 			}
 		}
-		return is_string( $value ) && false !== stripos( $value, 'http' );
+		return is_string( $value ) && false !== strpos( $value, '/' );
 	}
 
 	/**

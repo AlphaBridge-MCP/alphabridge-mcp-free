@@ -11,7 +11,8 @@
  * of A, its forms, the copied link and password in the browser of a visitor
  * of B, and private again; both sites under a public https name
  * (support/https-names.php), with the fetcher of the shipped code. The same
- * way the person sets a restore point on B and removes it (R3a).
+ * way the person sets a restore point on B and removes it (R3a), and has B
+ * go back to one (R3b).
  *
  * No assertion hands a password to PHPUnit: a failure would print it.
  *
@@ -56,7 +57,7 @@ final class SyncCopyBoardTest extends TestCase {
 				unlink( self::names_file( $site ) );
 			}
 		}
-		foreach ( array_merge( self::folder_files(), self::memory_files() ) as $file ) {
+		foreach ( array_merge( self::folder_files(), self::memory_files(), array( self::late_file( 'a' ), self::late_file( 'b' ) ) ) as $file ) {
 			if ( is_file( $file ) || is_link( $file ) ) {
 				unlink( $file );
 			}
@@ -501,6 +502,156 @@ final class SyncCopyBoardTest extends TestCase {
 		self::assertSame( array( array( $first ), array( '1' ) ), array( self::points( $card ), self::points( $copy ) ) );
 		self::assertSame( array( null, null ), $none() );
 		self::assertSame( array( 200, 200, 200 ), self::sees( 'a' ) );
+	}
+
+	/** The contents of a site as its tables hold them; the rows of the plugin itself, of its cron and of what a login leaves are none. */
+	private static function contents( string $site ): array {
+		global $wpdb;
+		$prefix = AB_MCP_IT_Sites::prefix( $site );
+		$out    = array();
+		foreach ( array( 'posts' => 'ID', 'postmeta' => 'meta_id', 'terms' => 'term_id', 'term_taxonomy' => 'term_taxonomy_id', 'term_relationships' => 'object_id', 'termmeta' => 'meta_id', 'comments' => 'comment_ID' ) as $table => $key ) {
+			$out[ $table ] = $wpdb->get_results( "SELECT * FROM `{$prefix}$table` ORDER BY `$key`", ARRAY_A ); // phpcs:ignore WordPress.DB
+			self::assertIsArray( $out[ $table ] );
+		}
+		$out['options'] = $wpdb->get_results( "SELECT option_name, option_value FROM `{$prefix}options` WHERE option_name NOT LIKE 'ab\\_mcp%' AND option_name NOT LIKE '%transient\\_%' AND option_name <> 'cron' ORDER BY option_name", ARRAY_A ); // phpcs:ignore WordPress.DB
+		return $out;
+	}
+
+	/** Pages of B by their name: status and contents. */
+	private static function pages_there(): array {
+		$out = array();
+		foreach ( self::contents( 'b' )['posts'] as $row ) {
+			if ( 'page' === $row['post_type'] && 0 === strpos( $row['post_title'], 'Zurück ' ) ) {
+				$out[ $row['post_title'] ] = $row['post_status'] . ': ' . $row['post_content'];
+			}
+		}
+		ksort( $out );
+		return $out;
+	}
+
+	/** The must-use plugin that makes the answer of B to «Back to» come too late (late()). */
+	private static function late_file( string $site ): string {
+		return AB_MCP_IT_Sites::docroot( $site ) . '/wp-content/mu-plugins/ab-it-late.php';
+	}
+
+	/** A waits four seconds for an order from now on, and B answers eight seconds after it went back. */
+	private static function late(): void {
+		file_put_contents( self::late_file( 'a' ), '<?php add_filter( "http_request_args", static function ( $args, $url ) { if ( false !== strpos( $url, "/staging-order" ) ) { $args["timeout"] = 4; } return $args; }, 10, 2 );' );
+		file_put_contents( self::late_file( 'b' ), '<?php add_action( "ab_mcp_restore_point_applied", static function () { sleep( 8 ); } );' );
+	}
+
+	/** «Back to» the point with this id, clicked on the card of A: the card that asks, with the state of B as it is. */
+	private static function asks_back( string $id ): DOMXPath {
+		$card = self::live_card( null, 'ab-restore-points' );
+		$form = $card->query( '//form[contains(@class, "ab-rp__back")][input[@name="point" and @value="' . $id . '"]]' );
+		self::assertSame( 1, $form->length );
+		$sent = array();
+		foreach ( $card->query( './/input', $form->item( 0 ) ) as $in ) {
+			$sent[ $in->getAttribute( 'name' ) ] = $in->getAttribute( 'value' );
+		}
+		self::sent( $sent, '&ab_rp_back=' . $id . '#ab-restore-points' );
+		list( $status, , $html ) = self::admin_asks( '/wp-admin/admin.php?page=alphabridge-staging&ab_rp_back=' . $id );
+		self::assertSame( 200, $status );
+		return self::live_card( $html, 'ab-restore-points' );
+	}
+
+	/** What «Yes, go back» of the question that shows sends, the field of the question with it. */
+	private static function yes_back( DOMXPath $card ): array {
+		$yes = $card->query( '//div[contains(@class, "ab-rp__ask") and not(@hidden)]//button[normalize-space(.)="Yes, go back"]' );
+		self::assertSame( 1, $yes->length );
+		$sent = array( $yes->item( 0 )->getAttribute( 'name' ) => $yes->item( 0 )->getAttribute( 'value' ) );
+		foreach ( $card->query( '//form[@id="' . $yes->item( 0 )->getAttribute( 'form' ) . '"]//input' ) as $in ) {
+			$sent[ $in->getAttribute( 'name' ) ] = $in->getAttribute( 'value' );
+		}
+		return $sent;
+	}
+
+	/**
+	 * Prüft: a person on A goes back to a restore point of B without opening
+	 * B: «Back to» asks with the numbers B has at that moment, without «Yes,
+	 * go back» nothing changes; with it B is at the point, the card says so,
+	 * and not one row of the contents of A changed. The same «Yes» a second
+	 * time, from another window, takes nothing back that was made on B since:
+	 * it asks anew.
+	 * Sonst: she logs in to the copy and looks for the point again; or her
+	 * live site goes back too; or work of after the first click is lost.
+	 */
+	public function testFromTheLiveSiteTheCopyGoesBackToARestorePointAndTheLiveSiteStaysAsItIs(): void {
+		self::pair();
+		self::public_names();
+		$page = self::b( array( array( 'op' => 'insert_post', 'args' => array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Zurück eins', 'post_content' => 'Wie am Punkt.' ), 'as' => 'id' ) ) )['id'];
+		self::sent( self::fields( self::live_card( null, 'ab-restore-points' ), 'Check again' ), '#ab-restore-points' );
+		$id    = self::points( self::live_card( null, 'ab-restore-points' ) )[0];
+		$write = static fn( string $text ): array => self::b( array( array( 'op' => 'update_post', 'args' => array( 'ID' => $page, 'post_content' => $text ) ) ) );
+		$write( 'Danach geändert.' );
+		self::b( array( array( 'op' => 'insert_post', 'args' => array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Zurück zwei', 'post_content' => 'Danach gemacht.' ) ) ) );
+		$live  = self::contents( 'a' );
+		$after = array( 'Zurück eins' => 'publish: Danach geändert.', 'Zurück zwei' => 'publish: Danach gemacht.' );
+
+		$card = self::asks_back( $id );
+		self::assertStringContainsString( '2 changes made on the copy after ', $card->document->textContent );
+		self::assertSame( $after, self::pages_there(), 'Nothing without «Yes, go back».' );
+		$yes = self::yes_back( $card );
+		self::sent( array_diff_key( $yes, array( 'confirm' => 1 ) ), '&ab_rp_back=' . $id . '#ab-restore-points' );
+		self::assertSame( $after, self::pages_there(), 'Nothing without the field of the question.' );
+
+		self::sent( $yes, '#ab-restore-points' );
+		$back = array( 'Zurück eins' => 'publish: Wie am Punkt.', 'Zurück zwei' => 'trash: Danach gemacht.' );
+		self::assertSame( $back, self::pages_there() );
+		self::assertMatchesRegularExpression( '/Done: the copy is back at .+\. Put back: 1\. Moved to the trash: 1\./', self::live_card( null, 'ab-restore-points' )->document->textContent );
+		self::assertSame( $live, self::contents( 'a' ), 'Not one row of the live site.' );
+		self::assertNull( AB_MCP_IT_Sites::option_row( 'a', Points::OPTION ) );
+
+		$write( 'Neue Arbeit.' );
+		// Each page of admin_asks() is a session of its own, so the window of before takes the nonce of this one.
+		$nonce = self::fields( self::live_card( null, 'ab-restore-points' ), 'Check again' )['_wpnonce'];
+		self::sent( array( '_wpnonce' => $nonce ) + $yes, '&ab_notice=points_stale&ab_rp_back=' . $id . '#ab-restore-points' );
+		self::assertSame( array( 'Zurück eins' => 'publish: Neue Arbeit.' ) + $back, self::pages_there(), 'The same «Yes» holds once.' );
+		self::assertSame( array( 200, 200, 200 ), self::sees( 'a' ) );
+	}
+
+	/**
+	 * Prüft: B went back, and its answer comes too late for A: the card of A
+	 * says that the end is not known, not that nothing changed; the question
+	 * its page asks by itself brings what came of it. The «Yes» of before,
+	 * clicked again after more work on B, takes nothing of that back. Not one
+	 * row of the contents of A changes.
+	 * Sonst: the person believes nothing happened, clicks again, and loses
+	 * the work of after the first click.
+	 */
+	public function testAnAnswerThatComesTooLateIsNotKnownFirstAndThenSaid(): void {
+		self::pair();
+		self::public_names();
+		$page = self::b( array( array( 'op' => 'insert_post', 'args' => array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Zurück eins', 'post_content' => 'Wie am Punkt.' ), 'as' => 'id' ) ) )['id'];
+		self::sent( self::fields( self::live_card( null, 'ab-restore-points' ), 'Check again' ), '#ab-restore-points' );
+		$id    = self::points( self::live_card( null, 'ab-restore-points' ) )[0];
+		$write = static fn( string $text ): array => self::b( array( array( 'op' => 'update_post', 'args' => array( 'ID' => $page, 'post_content' => $text ) ) ) );
+		$write( 'Danach geändert.' );
+		$live = self::contents( 'a' );
+		$yes  = self::yes_back( self::asks_back( $id ) );
+
+		self::late();
+		self::sent( $yes, '#ab-restore-points' );
+		unlink( self::late_file( 'a' ) );
+		unlink( self::late_file( 'b' ) );
+		self::assertSame( array( 'Zurück eins' => 'publish: Wie am Punkt.' ), self::pages_there(), 'B went back all the same.' );
+		list( , , $html ) = self::admin_asks( '/wp-admin/admin.php?page=alphabridge-staging' );
+		$card             = self::live_card( $html, 'ab-restore-points' );
+		self::assertSame( 'The copy did not answer in time. Click «Check again» to see whether it worked.', trim( $card->query( '//div[contains(@class, "notice")]' )->item( 0 )->textContent ) );
+		self::assertStringNotContainsString( 'Done: ', $card->document->textContent );
+		$share = self::live_card( $html );
+		self::assertSame( 1, $share->query( '//section[@data-ab-share-due]' )->length, 'The page asks by itself.' );
+		list( $status, , $json ) = self::admin_asks( '/wp-admin/admin-post.php', self::fields( $share, 'Check again' ) + array( 'reply' => 'json', 'due' => '1' ) );
+		self::assertSame( 200, $status );
+		$card = self::live_card( json_decode( $json, true )['points'], 'ab-restore-points' );
+		self::assertMatchesRegularExpression( '/Done: the copy is back at .+\. Put back: 1\. Moved to the trash: 0\./', $card->document->textContent );
+		self::assertSame( 0, $card->query( '//div[contains(@class, "notice")]' )->length );
+
+		$write( 'Neue Arbeit.' );
+		$nonce = self::fields( self::live_card( null, 'ab-restore-points' ), 'Check again' )['_wpnonce'];
+		self::sent( array( '_wpnonce' => $nonce ) + $yes, '&ab_notice=points_stale&ab_rp_back=' . $id . '#ab-restore-points' );
+		self::assertSame( array( 'Zurück eins' => 'publish: Neue Arbeit.' ), self::pages_there() );
+		self::assertSame( $live, self::contents( 'a' ) );
 	}
 
 	/**

@@ -561,7 +561,45 @@ final class AB_MCP_Put_Live {
 	}
 
 	/**
-	 * The step of step(), the lock held, for the person.
+	 * Does a click go on, or its question wait for the answer, of whoever it
+	 * is (runs())? The copy does not go back to a restore point then
+	 * (AB_MCP_Sync_Pickup::ask_board()). An Undo is none: it takes nothing
+	 * of the copy. Reads only.
+	 *
+	 * @return bool
+	 */
+	public static function goes_on() {
+		foreach ( self::entries() as $one ) {
+			if ( 'undone' !== $one['phase'] && self::runs( $one ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The refusal of a click that would begin, or go on after a stop or a
+	 * rest, while the copy goes back to a restore point (going) or gives no
+	 * word whether it did (unclear): what the click takes over would change
+	 * under it. Nothing was fetched and nothing changed.
+	 *
+	 * @param string $how AB_MCP_Sync_Pickup::copy_goes_back().
+	 * @return WP_Error
+	 */
+	private static function goes_back( $how ) {
+		return new WP_Error(
+			'ab_mcp_put_live_goes_back',
+			'going' === $how
+				? __( 'Your staging copy is going back to a restore point right now. Nothing was changed on your live site. Wait a minute, then click “Put this state live” again.', 'alphabridge-mcp' )
+				: __( 'Your staging copy has not confirmed your last step on its restore points yet. Nothing was changed on your live site. Wait a minute, then click “Put this state live” again.', 'alphabridge-mcp' )
+		);
+	}
+
+	/**
+	 * The step of step(), the lock held, for the person. While the copy goes
+	 * back to a restore point no click begins, and none that stopped or rests
+	 * goes on (goes_back()); one that goes on holds the going back up itself
+	 * (goes_on()).
 	 *
 	 * @param string      $do      '', go, cancel or checked.
 	 * @param string      $print   The print the form carried.
@@ -592,6 +630,10 @@ final class AB_MCP_Put_Live {
 			unset( $entries[ $at ] );
 			self::save( $entries );
 			return '';
+		}
+		$goes = $undos || ( null !== $e && self::runs( $e ) ) ? '' : AB_MCP_Sync_Pickup::copy_goes_back( $fetcher );
+		if ( '' !== $goes ) {
+			return self::goes_back( $goes );
 		}
 		if ( 'go' === $do ) {
 			return self::yes( $entries, $at, $print, $undos ? null : static fn( array $entries, array $late ) => self::anew( $entries, $fetcher, $late ) );
