@@ -1,0 +1,276 @@
+<?php
+/**
+ * A setting of a theme on its way from the staging copy to the live site
+ * (AB_MCP_Sync_Refs::rewrite_theme()): its addresses, its images and the
+ * numbers of its pages and menus are those of the live site, or the answer
+ * names what has no counterpart there. The rows are a stand-in that answers
+ * the few questions asked; what their SQL does, tests/integration shows.
+ *
+ * @package AlphaBridge_MCP
+ */
+
+declare( strict_types = 1 );
+
+namespace AlphaBridge\Tests;
+
+use AB_MCP_Sync_Field_Refs;
+use AB_MCP_Sync_Refs;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+require_once __DIR__ . '/../includes/sync/class-sync-refs.php';
+require_once __DIR__ . '/../includes/sync/class-sync-field-refs.php';
+
+/**
+ * The rows of the live site: its options, its posts (type, status, file) and
+ * its menus.
+ */
+final class SyncThemeRefsRows {
+	public $posts         = 'wp_posts';
+	public $postmeta      = 'wp_postmeta';
+	public $terms         = 'wp_terms';
+	public $term_taxonomy = 'wp_term_taxonomy';
+	public $options       = 'wp_options';
+	public $last_error    = '';
+	public $last_result   = array();
+	/** @var array<string,string> */
+	public $option = array( 'siteurl' => 'https://www.live.test' );
+	/** @var array<int,array{0:string,1:string,2:string}> id => type, status, file. */
+	public $post = array();
+	/** @var int[] */
+	public $menus = array();
+	/** @var string A part of a query that is not answered. */
+	public $fails = '';
+
+	public function prepare( $query, ...$args ) {
+		$args = isset( $args[0] ) && is_array( $args[0] ) ? $args[0] : $args;
+		return vsprintf( str_replace( '%s', "'%s'", $query ), $args );
+	}
+
+	public function query( $query ) {
+		$this->last_result = array();
+		if ( '' !== $this->fails && false !== strpos( $query, $this->fails ) ) {
+			return false;
+		}
+		$rows = array();
+		if ( preg_match( "/FROM wp_options WHERE option_name = '([^']*)'/", $query, $m ) ) {
+			$rows = isset( $this->option[ $m[1] ] ) ? array( array( 'option_name' => $m[1], 'option_value' => $this->option[ $m[1] ], 'autoload' => 'yes' ) ) : array();
+		} elseif ( preg_match( "/_wp_attached_file' AND m\.meta_value = (?:BINARY )?'([^']*)'/", $query, $m ) ) {
+			foreach ( $this->post as $id => $post ) {
+				if ( 'attachment' === $post[0] && $m[1] === $post[2] ) {
+					$rows[] = array( 'post_id' => $id );
+				}
+			}
+		} elseif ( preg_match( '/FROM wp_posts WHERE ID IN \( ([\d, ]+) \)/', $query, $m ) ) {
+			foreach ( array_map( 'intval', explode( ',', $m[1] ) ) as $id ) {
+				if ( isset( $this->post[ $id ] ) ) {
+					$rows[] = array( 'id' => $id, 'post_type' => $this->post[ $id ][0], 'post_status' => $this->post[ $id ][1] );
+				}
+			}
+		} elseif ( 1 === preg_match( '/FROM wp_posts WHERE ID = (\d+)/', $query, $m ) && ! isset( $this->post[ (int) $m[1] ] ) ) {
+			$rows = array();
+		} elseif ( preg_match( "/WHERE t\.term_id = (\d+) AND tt\.taxonomy = BINARY 'nav_menu'/", $query, $m ) ) {
+			$rows = in_array( (int) $m[1], $this->menus, true ) ? array( array( 'term_id' => $m[1], 'taxonomy' => 'nav_menu' ) ) : array();
+		} elseif ( preg_match( '/FROM wp_term_taxonomy WHERE term_id IN \( ([\d, ]+) \)/', $query, $m ) ) {
+			foreach ( array_intersect( array_map( 'intval', explode( ',', $m[1] ) ), $this->menus ) as $id ) {
+				$rows[] = array( 'id' => $id );
+			}
+		} else {
+			throw new \LogicException( 'A question the stand-in does not know: ' . $query );
+		}
+		$this->last_result = array_map( static fn( $row ) => (object) $row, $rows );
+		return count( $rows );
+	}
+}
+
+final class SyncThemeRefsTest extends TestCase {
+
+	/** @var mixed */
+	private $saved;
+
+	protected function setUp(): void {
+		$this->saved           = $GLOBALS['wpdb'] ?? null;
+		$GLOBALS['wpdb']       = new SyncThemeRefsRows();
+		$GLOBALS['wpdb']->post = array(
+			120 => array( 'attachment', 'inherit', '2026/12/kopf.jpg' ),
+			130 => array( 'attachment', 'inherit', '2026/12/anderes.jpg' ),
+			200 => array( 'page', 'publish', '' ),
+			210 => array( 'oceanwp_library', 'publish', '' ),
+			220 => array( 'page', 'trash', '' ),
+		);
+		$GLOBALS['wpdb']->menus = array( 50 );
+	}
+
+	protected function tearDown(): void {
+		$GLOBALS['wpdb'] = $this->saved;
+	}
+
+	private const ADDRESSES = array( 'https://staging.test' => 'https://www.live.test' );
+
+	private static function plan( array $addresses = self::ADDRESSES ): array {
+		return AB_MCP_Sync_Refs::plan(
+			array(
+				'post' => array( 12 => 120, 13 => 130, 20 => 200, 21 => 210, 22 => 220 ),
+				'term' => array( 5 => 50 ),
+			),
+			$addresses,
+			array( 'rules' => array(), 'verbose' => false, 'index' => false, 'pages' => static fn() => false )
+		);
+	}
+
+	/** The image a place names on the copy, as the line of the package has it. */
+	private static function image( string $at, int $id ): array {
+		return array( 'space' => 'post', 'id' => $id, 'at' => 'theme_mod:' . $at, 'strength' => 'strong' );
+	}
+
+	/** What the numbers of a setting name on the copy: nothing, of a list that is whole. */
+	private const NOTHING = array( 'whole' => true, 'at' => array() );
+
+	/** @return mixed The value, or the missing where there is one. */
+	private static function written( string $key, $value, array $refs = array(), array $hits = self::NOTHING, ?array $plan = null, string $row = 'theme_mods_ocean' ) {
+		$out = AB_MCP_Sync_Refs::rewrite_theme( $row, $key, $value, $refs, $hits, $plan ?? self::plan() );
+		self::assertSame( array() === $out['missing'] && $value !== $out['value'], array() === $out['missing'] && $out['changed'], 'changed says whether the value is another.' );
+		return array() === $out['missing'] ? $out['value'] : $out['missing'];
+	}
+
+	/* --------------------------------------------- addresses and images */
+
+	public function testASettingIsWrittenWithTheAddressesAndImagesOfThisSite(): void {
+		self::assertSame( '#ff0000', self::written( 'background_color', '#ff0000' ) );
+		self::assertSame( 'https://www.live.test/kontakt/', self::written( 'button_url', 'https://staging.test/kontakt/' ) );
+		self::assertSame( 'https://www.live.test/?page_id=200', self::written( 'button_url', 'https://staging.test/?page_id=20' ) );
+		self::assertSame( '/?page_id=200', self::written( 'button_url', '/?page_id=20' ), 'An address from the root as well.' );
+		self::assertSame( array( 'desktop' => array( 'url' => 'https://www.live.test/a/', 'an' => true, 'x' => 1.5 ) ), self::written( 'button', array( 'desktop' => array( 'url' => 'https://staging.test/a/', 'an' => true, 'x' => 1.5 ) ) ) );
+		// Packed once more, as some themes keep it.
+		self::assertSame( serialize( array( 'url' => 'https://www.live.test/a/' ) ), self::written( 'button', serialize( array( 'url' => 'https://staging.test/a/' ) ) ) );
+		self::assertSame( '{"url":"https:\/\/www.live.test\/a\/"}', self::written( 'button', '{"url":"https:\/\/staging.test\/a\/"}' ) );
+		// An image by its number, by its address, and by both.
+		self::assertSame( 120, self::written( 'header_sticky_logo', 12, array( self::image( 'header_sticky_logo', 12 ) ) ) );
+		self::assertSame( '120', self::written( 'header_sticky_logo', '12', array( self::image( 'header_sticky_logo', 12 ) ) ) );
+		self::assertSame( 'https://www.live.test/wp-content/uploads/2026/12/kopf.jpg', self::written( 'background_image', 'https://staging.test/wp-content/uploads/2026/12/kopf.jpg', array( self::image( 'background_image', 12 ) ) ) );
+		self::assertSame( 'https://www.live.test/wp-content/uploads/2026/12/kopf.jpg?v=2#oben', self::written( 'background_image', 'https://staging.test/wp-content/uploads/2026/12/kopf.jpg?v=2#oben', array( self::image( 'background_image', 12 ) ) ) );
+		self::assertSame(
+			array( 'background-image' => 'https://www.live.test/wp-content/uploads/2026/12/kopf.jpg', 'background-media' => 120 ),
+			self::written( 'bg', array( 'background-image' => 'https://staging.test/wp-content/uploads/2026/12/kopf.jpg', 'background-media' => 12 ), array( self::image( 'bg.background-image', 12 ), self::image( 'bg.background-media', 12 ) ), self::NOTHING, null, 'astra-settings' )
+		);
+		self::assertSame( 'a{background:url(https://www.live.test/wp-content/uploads/2026/12/kopf.jpg)}', self::written( 'css', 'a{background:url(https://staging.test/wp-content/uploads/2026/12/kopf.jpg)}' ), 'An image in a text, by its file here.' );
+		self::assertSame( 0, self::written( 'header_sticky_logo', 0 ) );
+		self::assertSame( '', self::written( 'header_sticky_logo', '' ) );
+		$out = AB_MCP_Sync_Refs::rewrite_theme( 'theme_mods_ocean', 'header_sticky_logo', 12, array( self::image( 'header_sticky_logo', 12 ) ), self::NOTHING, self::plan() );
+		self::assertSame( array( 12 => 120 ), $out['images'], 'The images it names, by their pairs.' );
+	}
+
+	public function testWhatHasNoCounterpartHereIsNamed(): void {
+		$file = 'https://staging.test/wp-content/uploads/2026/12/';
+		// The image has no pair yet: named by its number, which the same click may still bring.
+		self::assertSame( array( array( 'space' => 'post', 'id' => 77 ) ), self::written( 'header_sticky_logo', 77, array( self::image( 'header_sticky_logo', 77 ) ) ) );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 77 ) ), self::written( 'background_image', $file . 'neu.jpg', array( self::image( 'background_image', 77 ) ) ) );
+		// Deleted on the copy: no reference stands in the line, whatever its old pair says.
+		self::assertSame( array( array( 'space' => 'post', 'id' => 12 ) ), self::written( 'header_sticky_logo', 12 ) );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 0 ) ), self::written( 'background_image', $file . 'kopf.jpg' ) );
+		// The pair names another file here, or its counterpart is no image any more.
+		self::assertSame( array( array( 'space' => 'post', 'id' => 13 ) ), self::written( 'background_image', $file . 'kopf.jpg', array( self::image( 'background_image', 13 ) ) ) );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 20 ) ), self::written( 'header_sticky_logo', 20, array( self::image( 'header_sticky_logo', 20 ) ) ) );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 0 ) ), self::written( 'css', 'a{background:url(' . $file . 'neu.jpg)}' ) );
+		self::assertSame( array( array( 'space' => 'spelling', 'id' => 0 ) ), self::written( 'header_sticky_logo', '012' ) );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 77 ) ), self::written( 'button_url', 'https://staging.test/?page_id=77' ) );
+		// The uploads of this site have another address: the file would not be there.
+		$GLOBALS['wpdb']->option['upload_url_path'] = 'https://bilder.live.test';
+		self::assertSame( array( array( 'space' => 'post', 'id' => 12 ) ), self::written( 'background_image', $file . 'kopf.jpg', array( self::image( 'background_image', 12 ) ) ) );
+		self::assertSame( 'https://www.live.test/?page_id=200', self::written( 'button_url', 'https://staging.test/?page_id=20', array( self::image( 'button_url', 20 ) ) ), 'A page is no file.' );
+		// Uploads both sites share: nothing to rewrite, and the image needs its pair all the same.
+		self::assertSame( 'https://bilder.live.test/2026/12/kopf.jpg', self::written( 'background_image', 'https://bilder.live.test/2026/12/kopf.jpg', array( self::image( 'background_image', 12 ) ) ) );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 77 ) ), self::written( 'background_image', 'https://bilder.live.test/2026/12/neu.jpg', array( self::image( 'background_image', 77 ) ) ) );
+	}
+
+	public function testARowThatIsNotReadIsNotTakenForNothing(): void {
+		$GLOBALS['wpdb']->fails = 'wp_options';
+		self::assertSame( array( array( 'space' => 'unread', 'id' => 0 ) ), self::written( 'background_image', 'https://staging.test/wp-content/uploads/2026/12/kopf.jpg', array( self::image( 'background_image', 12 ) ) ) );
+		$GLOBALS['wpdb']->fails = 'wp_posts';
+		self::assertSame( array( array( 'space' => 'unread', 'id' => 0 ) ), self::written( 'header_sticky_logo', 12, array( self::image( 'header_sticky_logo', 12 ) ) ) );
+	}
+
+	/** A text with a tag, a block or a shortcode, as the content of a text widget. */
+	public function testATextWithATagOrAShortcodeIsWrittenAsTheContentOfAWidget(): void {
+		self::assertSame( '<p>[gallery ids="120,130"]</p>', self::written( 'footer_text', '<p>[gallery ids="12,13"]</p>' ) );
+		self::assertSame( '<!-- wp:image {"id":120} --><figure><img/></figure><!-- /wp:image -->[gallery ids="130"] https://www.live.test/a/', self::written( 'footer_text', '<!-- wp:image {"id":12} --><figure><img/></figure><!-- /wp:image -->[gallery ids="13"] https://staging.test/a/' ) );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 77 ) ), self::written( 'footer_text', '[gallery ids="77"]' ) );
+		// A number nobody knows in a shortcode: the lock of the content, by what it names on the copy.
+		self::assertSame( '[acme box="7"]', self::written( 'footer_text', '[acme box="7"]' ) );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 12 ) ), self::written( 'footer_text', '[acme box="12"]' ) );
+		$new = array( 'whole' => true, 'at' => array( 'post' => array( 7 => array( 'type' => 'page', 'name' => 'neu' ) ) ) );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 7 ) ), self::written( 'footer_text', '[acme box="7"]', array(), $new ) );
+		self::assertSame( array( 7 ), AB_MCP_Sync_Refs::theme_numbers( array( 'a' => '[acme box="7"]', 'b' => '9' ) ), 'What the plan asks the copy for beside the numbers of the fields.' );
+		// Two references in a spelling that is not rewritten as the core reads it.
+		self::assertContains( array( 'space' => 'spelling', 'id' => 0 ), self::written( 'footer_text', '[gallery ids="012"]' ) );
+	}
+
+	public function testTheAddressOfAFileIsReadWithoutItsQuery(): void {
+		$uploads = 'https://staging.test/wp-content/uploads';
+		foreach ( array( '', '?v=2', '#oben', '?a=1#b' ) as $behind ) {
+			self::assertSame( '2026/12/a b.jpg', AB_MCP_Sync_Refs::upload_file( 'http://staging.test/wp-content/uploads/2026/12/a b.jpg' . $behind, $uploads ) );
+		}
+		foreach ( array( 'https://staging.test/wp-content/uploads-2/a.jpg', 'Bild: ' . $uploads . '/a.jpg', 'https://staging.test/?x=' . $uploads . '/a.jpg', 12, null ) as $value ) {
+			self::assertSame( '', AB_MCP_Sync_Refs::upload_file( $value, $uploads ) );
+		}
+		self::assertSame( '', AB_MCP_Sync_Refs::upload_file( $uploads . '/a.jpg', null ), 'Where the uploads are is not known.' );
+	}
+
+	/* ------------------------------------------------- the last barrier */
+
+	/** @return array<string,array{0:array<string,string>,1:mixed,2:bool}> */
+	public static function copies(): array {
+		$host   = array( 'https://staging.test' => 'https://www.live.test' );
+		$port   = array( 'http://localhost:8881' => 'http://localhost:8882' );
+		$folder = array( 'https://kopie.test/probe' => 'https://www.live.test' );
+		$same   = array( 'https://www.live.test/kopie' => 'https://www.live.test' );
+		$both   = array( 'https://staging.test' => 'https://www.live.test', 'https://staging.test/wp' => 'https://www.live.test/wp' );
+		$longer = array( 'https://live.test' => 'https://www.live.test' );
+		return array(
+			'the host alone'               => array( $host, 'Siehe staging.test.', true ),
+			'in capital letters'           => array( $host, 'HTTPS://Staging.TEST/x', true ),
+			'with slashes of JSON'         => array( $host, 'x https:\\/\\/staging.test\\/x', true ),
+			'percent-encoded'              => array( $host, 'https%3A%2F%2Fstaging%2Etest%2Fx', true ),
+			'encoded twice'                => array( $host, 'https%253A%252F%252Fstaging.test%252Fx', true ),
+			'as an entity'                 => array( $host, 'https:&#47;&#47;staging&#46;test/x', true ),
+			'escaped by its code'          => array( $host, 'https:\\u002f\\u002fstaging\\u002etest', true ),
+			'with the port of its scheme'  => array( $host, 'https://staging.test:443/x', true ),
+			'a mail address'               => array( $host, 'info@staging.test', true ),
+			'in a key'                     => array( $host, array( 'https://staging.test/a' => 1 ), true ),
+			'in a packed text'             => array( $host, array( 'a' => serialize( array( 'b' => 'staging.test' ) ) ), true ),
+			'another host'                 => array( $host, 'https://x.staging.test.example/ mystaging.test staging.testing', false ),
+			'another port'                 => array( $host, 'https://staging.test:8443/', false ),
+			'the live site'                => array( $host, array( 'https://www.live.test/a', 50, true, null, 1.5, 'https%3A%2F%2Fwww.live.test' ), false ),
+			'a port of its own'            => array( $port, 'localhost:8881/x', true ),
+			'a port, encoded'              => array( $port, 'localhost%3A8881', true ),
+			'the port of the live site'    => array( $port, 'http://localhost:8882/x localhost localhost:88811', false ),
+			'the folder'                   => array( $folder, '/probe/bild.jpg', true ),
+			'the folder in CSS'            => array( $folder, 'a{background:url(/probe/bild.jpg)}', true ),
+			'the folder, slashes of JSON'  => array( $folder, '{"a":"\\/probe\\/bild.jpg"}', true ),
+			'the folder, encoded'          => array( $folder, '%2Fprobe%2Fbild.jpg', true ),
+			'the folder as the whole path' => array( $folder, '/probe', true ),
+			'the folder inside a path'     => array( $folder, array( '/a/probe/b', '/proben/', 'https://www.live.test/probe/a', 'https:\\/\\/www.live.test\\/probe\\/a', 'eine/probe/' ), false ),
+			'one host, its folder'         => array( $same, 'www.live.test/kopie/x', true ),
+			'one host, encoded'            => array( $same, 'https%3A%2F%2Fwww.live.test%2Fkopie', true ),
+			'one host, the path'           => array( $same, '/kopie/x', true ),
+			'one host, never it alone'     => array( $same, array( 'https://www.live.test/', 'www.live.test', 'https://www.live.test/kopieren/', '/kopieren' ), false ),
+			'a folder both have'           => array( $both, '/wp/wp-content/a.jpg', false ),
+			'a host inside the live one'   => array( $longer, 'https://www.live.test/a', false ),
+			'the shorter host'             => array( $longer, 'https://live.test/a', true ),
+		);
+	}
+
+	#[DataProvider( 'copies' )]
+	public function testAValueThatStillNamesTheCopyIsSeen( array $addresses, $value, bool $names ): void {
+		self::assertSame( $names, AB_MCP_Sync_Refs::names_copy( $value, self::plan( $addresses ) ), (string) json_encode( $value ) );
+	}
+
+	public function testWhatStillNamesTheCopyAfterTheRewriteDoesNotGo(): void {
+		$copy = array( array( 'space' => 'address', 'id' => 0 ) );
+		self::assertSame( $copy, self::written( 'footer_note', 'Siehe STAGING.test' ) );
+		self::assertSame( $copy, self::written( 'share', 'https://teilen.test/?u=x%2Fstaging.test%2Fa' ) );
+		self::assertSame( $copy, self::written( 'links', array( 'staging.test' => 'rot' ) ) );
+		self::assertSame( $copy, self::written( 'footer_text', '<p>Siehe staging.test</p>' ) );
+		self::assertSame( $copy, self::written( 'bild', '/probe/a.jpg', array(), self::NOTHING, self::plan( array( 'https://kopie.test/probe' => 'https://www.live.test' ) ) ) );
+	}
+}
