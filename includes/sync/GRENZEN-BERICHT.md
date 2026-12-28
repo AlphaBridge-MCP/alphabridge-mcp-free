@@ -550,9 +550,10 @@ Weg.
   ein Name keine Zeile als Zugangsangabe hält); sie geht mit der Ankündigung
   `WIDGETS`. Ist im Bereich sonst alles gleich, nennt ihn die Liste und keine Zahl
   zählt ihn; sonst zählt er und wartet, bis das Widget auf der Kopie zurück ist.
-  Grenzen: Die Arten von WordPress zählen nie dazu. Ein Plugin-Widget, das eine
-  Person im Customizer mit Blöcken herausnimmt, bleibt hier bis zum nächsten
-  Besuch der Widget-Seite. War AlphaBridge beim Streichen auf der Kopie aus und
+  Ein nicht gemerktes in keiner Liste zählt nur, solange seine Art nicht
+  angemeldet ist: Nimmt eine Person es im Customizer mit Blöcken heraus, steht es
+  auch in keiner Liste, ist aber angemeldet und gilt als entfernt.
+  Grenzen: Die Arten von WordPress zählen nie dazu. War AlphaBridge beim Streichen auf der Kopie aus und
   liegt das Widget seither unter «Inactive widgets», gilt es als entfernt. Löscht
   jemand das Plugin auf der Kopie und dieses seine Einstellungen mit, ebenso.
   Änderte auch diese Website den Bereich, sagt der Bericht nur, dass er bleibt.

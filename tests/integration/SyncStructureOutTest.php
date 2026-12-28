@@ -1820,6 +1820,28 @@ final class SyncStructureOutTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: a person takes the widget of a plugin that is active there out of
+	 * its area in the Customizer with blocks, which leaves it in no list: it
+	 * goes here as well, and the question names it.
+	 * Sonst: it stays here, and the list says that WordPress took it out.
+	 */
+	public function testAWidgetOfAPluginThatIsOnTakenOutInTheCustomizerGoesHereAsWell(): void {
+		self::with_the_widget_of_a_plugin();
+		$plugin = \AB_MCP_IT_Sites::docroot( 'b' ) . '/wp-content/mu-plugins/ab-it-acme.php';
+		try {
+			wp_mkdir_p( dirname( $plugin ) );
+			file_put_contents( $plugin, '<?php require_once ' . var_export( __DIR__ . '/support/widget-ways.php', true ) . "; add_action( 'widgets_init', 'ab_it_widget_plugin' );" ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export -- code for the copy.
+			self::assertSame( 'nowhere', self::widgets_b( 'ab_it_widget_deleted', 'customizer-blocks', 'sidebar-1', 'acme-2' ) );
+			$asked = self::asked_of_widgets();
+			self::assertSame( array( array( 'widget “Kontaktformular” in “Fussbereich”' ), true, array() ), array( $asked['names'], $asked['goes'], $asked['said'] ) );
+		} finally {
+			unlink( $plugin );
+			unregister_sidebar( 'sidebar-1' );
+			delete_option( 'widget_acme' );
+		}
+	}
+
+	/**
 	 * Prüft: the same on the classic widgets screen, where WordPress drops the
 	 * widget only as a person moves another one, and lays it with the inactive
 	 * ones only where the theme was switched before: opened once the plugin is

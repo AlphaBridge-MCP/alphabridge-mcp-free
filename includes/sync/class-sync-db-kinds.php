@@ -1607,8 +1607,10 @@ class AB_MCP_Sync_Kind_Widget_Area extends AB_MCP_Sync_Db_Kind {
 	/**
 	 * The widgets of plugins and themes WordPress took out of their areas and
 	 * whose settings are there: those noted (AB_MCP_Sync_Widget_Struck) that
-	 * are in no area again, also with the inactive ones, and those in no list
-	 * at all, noted or not: AlphaBridge may have been off as well.
+	 * are in no area again, also with the inactive ones, and, noted or not
+	 * (AlphaBridge may have been off as well), those in no list at all whose
+	 * type is not registered: one a person takes out in the Customizer with
+	 * blocks is in no list either, but its type is.
 	 *
 	 * @param array $areas sidebars_widgets.
 	 * @return string[] Their ids.
@@ -1619,9 +1621,10 @@ class AB_MCP_Sync_Kind_Widget_Area extends AB_MCP_Sync_Db_Kind {
 		$shown  = AB_MCP_Sync_Widget_Struck::listed( $areas, true );
 		$listed = AB_MCP_Sync_Widget_Struck::listed( $areas, false );
 		foreach ( (array) AB_MCP_Sync_Rows::widget_rows() as $name => $value ) {
-			foreach ( (array) AB_MCP_Sync_Canon::unserialized( $value )['value'] as $n => $settings ) {
+			// The rows of WordPress itself, the long ones among them, are not unpacked.
+			foreach ( AB_MCP_Sync_Widget_Struck::foreign( substr( $name, 7 ) . '-1' ) ? (array) AB_MCP_Sync_Canon::unserialized( $value )['value'] : array() as $n => $settings ) {
 				$id = substr( $name, 7 ) . '-' . $n;
-				if ( is_array( $settings ) && AB_MCP_Sync_Widget_Struck::foreign( $id ) && ! in_array( $id, in_array( $id, $noted, true ) ? $shown : $listed, true ) ) {
+				if ( is_array( $settings ) && is_int( $n ) && ( in_array( $id, $noted, true ) ? ! in_array( $id, $shown, true ) : ! in_array( $id, $listed, true ) && ! isset( $GLOBALS['wp_registered_widgets'][ $id ] ) ) ) {
 					$out[] = $id;
 				}
 			}
