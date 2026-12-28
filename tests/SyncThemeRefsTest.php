@@ -233,6 +233,17 @@ final class SyncThemeRefsTest extends TestCase {
 		self::assertContains( array( 'space' => 'spelling', 'id' => 0 ), self::written( 'footer_text', '[gallery ids="012"]' ) );
 	}
 
+	/** An image a content names by its address alone needs its counterpart at that address, as one in a rule of CSS does. */
+	public function testAnImageAContentNamesByItsAddressNeedsItsCounterpartThere(): void {
+		$text = static fn( string $site, string $file ): string => '[acme box="7"] ' . $site . '/wp-content/uploads/2026/12/' . $file . ' Wir';
+		self::assertSame( $text( 'https://www.live.test', 'kopf.jpg' ), self::written( 'footer_text', $text( 'https://staging.test', 'kopf.jpg' ) ) );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 0 ) ), self::written( 'footer_text', $text( 'https://staging.test', 'neu.jpg' ) ), 'No image is there.' );
+		$GLOBALS['wpdb']->post[140] = array( 'attachment', 'inherit', '2026/12/fremd.jpg' );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 0 ) ), self::written( 'footer_text', $text( 'https://staging.test', 'fremd.jpg' ) ), 'One the copy does not have.' );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 0 ) ), self::written( 'footer_text', $text( '', 'neu.jpg' ) ), 'From the root of the site.' );
+		self::assertSame( '[acme box="7"] https://www.live.test/kontakt/', self::written( 'footer_text', '[acme box="7"] https://staging.test/kontakt/' ), 'A page is no file.' );
+	}
+
 	/** In a text of JSON only addresses are written: what its place asks for beyond that stays with its whole setting. */
 	public function testWhatATextOfJsonHoldsBeyondAddressesStays(): void {
 		$stays = array( array( 'space' => 'value', 'id' => 0 ) );
