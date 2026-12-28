@@ -222,7 +222,7 @@ AlphaBridge MCP sends no telemetry and calls no outside service on its own. Thre
 == Changelog ==
 
 = 4.10.3 =
-* **New: one button from the installed plugin to Claude.** After you activate the plugin, the Dashboard and the Plugins screen show the one step left, with the button "Connect Claude". It checks your site and remembers its address, so you do not have to type it; the settings page has the same button.
+* **New: one button from the installed plugin to Claude.** After you activate the plugin, the Dashboard and the Plugins screen show what comes next, with the button "Connect Claude". It checks your site and remembers its address, so you do not have to type it; the settings page has the same button.
 * **New: the login page says why you are there.** When connecting an assistant takes you to your site's login first, a sentence above the form says what the sign-in is for and what comes next.
 * **New: once your assistant has worked on your site for the first time, three examples of what to ask**, and, while write access is off, the way to the switch. You can dismiss each of these notices.
 
