@@ -725,9 +725,8 @@ msgstr "Aide"
 msgid "Holds a PHP object of a class that is not loaded in this request; WordPress cannot store such a value through its meta functions. The plugin that owns the key can set it on the copy."
 msgstr "Contient un objet PHP d'une classe qui n'est pas chargée dans cette requête ; WordPress ne peut pas enregistrer une telle valeur via ses fonctions de métadonnées. L'extension à laquelle appartient la clé peut la définir sur la copie."
 
-#, php-format
-msgid "If the account \"%s\" should be allowed to do this, an administrator can give it a role that allows it under Users."
-msgstr "Si le compte « %s » doit pouvoir le faire, un administrateur peut lui attribuer, sous Comptes, un rôle qui le permet."
+msgid "If the account of this connection should be allowed to do this, an administrator can give it a role that allows it under Users."
+msgstr "Si le compte de cette connexion doit pouvoir le faire, un administrateur peut lui attribuer, sous Comptes, un rôle qui le permet."
 
 msgid "Inactive widgets"
 msgstr "Widgets inactifs"
@@ -1635,8 +1634,8 @@ msgid "To allow it, an administrator switches \"%s\" on under Settings → Alpha
 msgstr "Pour l'autoriser, un administrateur active « %s » dans Réglages → AlphaBridge MCP → Réglage fin et enregistre les modifications."
 
 #, php-format
-msgid "To allow it, ask an administrator to give the account \"%1$s\" a role with the capability \"%2$s\" under Users, or connect the app again with an account that has it, such as an administrator."
-msgstr "Pour l'autoriser, demandez à un administrateur d'attribuer au compte « %1$s », sous Comptes, un rôle disposant de la permission « %2$s », ou reconnectez l'application avec un compte qui l'a, par exemple un administrateur."
+msgid "To allow it, ask an administrator to give the account of this connection a role with the capability \"%s\" under Users, or connect the app again with an account that has it, such as an administrator."
+msgstr "Pour l'autoriser, demandez à un administrateur d'attribuer au compte de cette connexion, sous Comptes, un rôle disposant de la permission « %s », ou reconnectez l'application avec un compte qui l'a, par exemple un administrateur."
 
 #, php-format
 msgid "To allow it, connect the app again and choose the access level \"%s\" on the consent screen, or have an administrator create a connection with that access level under Settings → AlphaBridge MCP."

@@ -225,6 +225,7 @@ AlphaBridge MCP sends no telemetry and calls no outside service on its own. Thre
 * **New: one button from the installed plugin to Claude.** After you activate the plugin, the Dashboard and the Plugins screen show what comes next, with the button "Connect Claude". It checks your site and remembers its address, so you do not have to type it; the settings page has the same button.
 * **New: the login page says why you are there.** When connecting an assistant takes you to your site's login first, a sentence above the form says what the sign-in is for and what comes next.
 * **New: once your assistant has worked on your site for the first time, three examples of what to ask**, and, while write access is off, the way to the switch. You can dismiss each of these notices.
+* **Email addresses, usernames and billing names only on request.** `wp_get_site_settings`, `wp_list_users`, `wp_get_user`, `wp_wc_list_orders`, `wp_wc_get_order` and `wp_wc_list_customers` leave them out unless your assistant asks for them because your question needs them. If a script or automation of yours reads these fields, have it set `include_admin_email`, `include_email`, `include_login` or `include_customer_name` to true.
 
 = 4.10.2 =
 * Fix: on sites with Rank Math set up, `wp_seo_set` refused every account, administrators included. It now sets the SEO title, description and focus keyword for accounts that Rank Math allows to edit them. AlphaBridge MCP Pro has its own copy of this tool and follows with its next release.
