@@ -8413,9 +8413,9 @@ final class PutLiveTest extends TestCase {
 	/** What the card says once the check of the copy ended twice at one place. */
 	private const CHECK_ENDED = 'Checking the copy stopped twice before its end. This usually means that this site has too little memory for it. Nothing changed on your live site. Raise the memory limit of PHP (memory_limit) in the settings of your hosting, then click “Put this state live” again.';
 
-	/** $calls for the person in a request of its own that the server ends right before the first command that starts with $starts and holds $holds. */
-	private static function request_ended( array $calls, string $starts, array $holds, string $mode = 'shutdown' ): void {
-		\AB_MCP_IT_Process::abort(
+	/** $calls for the person in a request of its own that the server ends right before the first command that starts with $starts and holds $holds: the last error PHP names at its end. */
+	private static function request_ended( array $calls, string $starts, array $holds, string $mode = 'shutdown' ): ?array {
+		$ends = \AB_MCP_IT_Process::abort(
 			'a',
 			array(
 				'require' => array( AB_MCP_DIR . 'includes/class-transfer.php' ),
@@ -8425,6 +8425,7 @@ final class PutLiveTest extends TestCase {
 			)
 		);
 		wp_cache_flush();
+		return $ends['marker']['error'] ?? null;
 	}
 
 	/** A request of «Undo» of the click with $print that the server ends right before the page $id goes back. */
@@ -8531,6 +8532,27 @@ final class PutLiveTest extends TestCase {
 		}
 		self::assertSame( array( 'n' => 1, 'm' => 0 ), self::asked()['count'] );
 		self::assertSame( $runs, self::runs() );
+	}
+
+	/**
+	 * Prüft: where PHP itself said of both ends that its memory was used up, the
+	 * card says so, with the limit those requests had; where one of the two ended
+	 * otherwise, it says only what that usually means.
+	 * Sonst: a guess stands where the cause is known, or a cause where it is not.
+	 */
+	#[TestWith( array( 'memory', 'memory', true ) )]
+	#[TestWith( array( 'timeout', 'memory', false ) )]
+	#[TestWith( array( 'memory', 'shutdown', false ) )]
+	public function testACheckThatRanOutOfMemoryTwiceNamesTheLimit( string $first, string $second, bool $names ): void {
+		self::new_pages( 1 );
+		self::checked_until( static fn(): bool => 'done' === ( AB_MCP_Sync_Pickup::state()['stage'] ?? null ) );
+		foreach ( array( $first, $second ) as $mode ) {
+			$error = self::request_ended( array( array( 'call' => 'AB_MCP_Put_Live::step', 'args' => array( '', '', true ) ) ), 'SELECT', array( AB_MCP_Sync_Schema::table( 'pairs' ) ), $mode );
+			self::assertSame( 'memory' === $mode, str_starts_with( (string) ( $error['message'] ?? '' ), 'Allowed memory size of 201326592 bytes exhausted' ), (string) wp_json_encode( $error ) );
+		}
+		$said = self::put();
+		self::assertInstanceOf( \WP_Error::class, $said );
+		self::assertSame( $names ? str_replace( 'This usually means that this site has too little memory for it.', 'This site has too little memory for it: PHP allows it only 192 MB.', self::CHECK_ENDED ) : self::CHECK_ENDED, $said->get_error_message() );
 	}
 
 	/**

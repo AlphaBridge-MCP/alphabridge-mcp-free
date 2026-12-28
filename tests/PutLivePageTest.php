@@ -2181,7 +2181,7 @@ final class PutLivePageTest extends TestCase {
 		$mine = array_filter( AnswerWayTest::ownMessages(), static fn( string $where ): bool => str_starts_with( $where, 'class-put-live.php:' ), ARRAY_FILTER_USE_KEY );
 		$codes = array_values( array_column( $mine, 0 ) );
 		sort( $codes );
-		self::assertSame( array( 'ab_mcp_put_live_busy', 'ab_mcp_put_live_check_ended', 'ab_mcp_put_live_other', 'ab_mcp_put_live_stale', 'ab_mcp_put_live_unconfirmed', 'ab_mcp_put_live_unkept' ), $codes, (string) wp_json_encode( $mine ) );
+		self::assertSame( array( 'ab_mcp_put_live_busy', 'ab_mcp_put_live_check_ended', 'ab_mcp_put_live_check_ended', 'ab_mcp_put_live_other', 'ab_mcp_put_live_stale', 'ab_mcp_put_live_unconfirmed', 'ab_mcp_put_live_unkept' ), $codes, (string) wp_json_encode( $mine ) );
 	}
 }
 

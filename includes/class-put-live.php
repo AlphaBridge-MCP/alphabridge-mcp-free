@@ -1349,10 +1349,15 @@ final class AB_MCP_Put_Live {
 	 */
 	private static function check( array $entries, $at, $fetcher, $begin ) {
 		if ( self::ended_here( $entries[ $at ] ) > 1 ) {
+			$limit  = self::ends()['limit'];
+			$button = __( 'Put this state live', 'alphabridge-mcp' );
 			unset( $entries[ $at ] );
 			self::save( $entries );
-			/* translators: %s: the button «Put this state live». */
-			return new WP_Error( 'ab_mcp_put_live_check_ended', sprintf( __( 'Checking the copy stopped twice before its end. This usually means that this site has too little memory for it. Nothing changed on your live site. Raise the memory limit of PHP (memory_limit) in the settings of your hosting, then click “%s” again.', 'alphabridge-mcp' ), __( 'Put this state live', 'alphabridge-mcp' ) ) );
+			return $limit > 0
+				/* translators: 1: the memory limit of PHP in MB, 2: the button «Put this state live». */
+				? new WP_Error( 'ab_mcp_put_live_check_ended', sprintf( __( 'Checking the copy stopped twice before its end. This site has too little memory for it: PHP allows it only %1$d MB. Nothing changed on your live site. Raise the memory limit of PHP (memory_limit) in the settings of your hosting, then click “%2$s” again.', 'alphabridge-mcp' ), (int) round( $limit / MB_IN_BYTES ), $button ) )
+				/* translators: %s: the button «Put this state live». */
+				: new WP_Error( 'ab_mcp_put_live_check_ended', sprintf( __( 'Checking the copy stopped twice before its end. This usually means that this site has too little memory for it. Nothing changed on your live site. Raise the memory limit of PHP (memory_limit) in the settings of your hosting, then click “%s” again.', 'alphabridge-mcp' ), $button ) );
 		}
 		$fetches = $begin || ! self::fetched();
 		$said    = self::fetch( $entries[ $at ], $begin, $fetcher );
@@ -1418,16 +1423,35 @@ final class AB_MCP_Put_Live {
 		$was   = self::ends();
 		$place = self::place( $e );
 		$ended = ! $was['open'] || $was['click'] !== (string) $e['id'] ? 0 : ( $place === $was['place'] ? $was['ended'] + 1 : 1 );
-		self::$goes = true;
 		self::keep_ends(
 			array(
-				'click' => (string) $e['id'],
-				'place' => $place,
-				'ended' => $ended,
-				'open'  => true,
+				'click'  => (string) $e['id'],
+				'place'  => $place,
+				'ended'  => $ended,
+				'open'   => true,
+				'memory' => 0,
+				'limit'  => 1 === $ended || ( $ended > 1 && $was['limit'] > 0 ) ? $was['memory'] : 0,
 			)
 		);
+		if ( ! self::$goes ) {
+			register_shutdown_function( array( self::class, 'note_end' ) );
+		}
+		self::$goes = true;
 		return $ended;
+	}
+
+	/**
+	 * At the end of a request that goes on with a click and did not come to its
+	 * end: where PHP says that its memory was used up, the limit it had, for the
+	 * request that counts that end (ended_here()).
+	 *
+	 * @internal A shutdown function.
+	 */
+	public static function note_end() {
+		$error = self::$goes ? error_get_last() : null;
+		if ( is_array( $error ) && E_ERROR === $error['type'] && 1 === preg_match( '/^Allowed memory size of (\d+) bytes exhausted/', (string) $error['message'], $of ) ) {
+			self::keep_ends( array( 'memory' => (int) $of[1] ) + self::ends() );
+		}
 	}
 
 	/**
@@ -1450,16 +1474,20 @@ final class AB_MCP_Put_Live {
 
 	/**
 	 * What ended_here() kept: the click, the place, how many requests ended there
-	 * in a row, and whether one is at it now.
+	 * in a row, and whether one is at it now; memory, the memory limit in bytes
+	 * the last one that ended used up (note_end(), 0 where it ended otherwise),
+	 * and limit, that of the last of those counted where each of them did.
 	 *
-	 * @return array{click:string,place:string,ended:int,open:bool}
+	 * @return array{click:string,place:string,ended:int,open:bool,memory:int,limit:int}
 	 */
 	private static function ends() {
 		return (array) get_option( self::OPTION_ENDS, array() ) + array(
-			'click' => '',
-			'place' => '',
-			'ended' => 0,
-			'open'  => false,
+			'click'  => '',
+			'place'  => '',
+			'ended'  => 0,
+			'open'   => false,
+			'memory' => 0,
+			'limit'  => 0,
 		);
 	}
 

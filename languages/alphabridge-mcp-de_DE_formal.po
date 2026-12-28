@@ -13004,6 +13004,10 @@ msgstr "Das ist erst halb auf Ihrer Live-Website: %s. Klicken Sie auf „Rückg�
 msgid "Checking the copy stopped twice before its end. This usually means that this site has too little memory for it. Nothing changed on your live site. Raise the memory limit of PHP (memory_limit) in the settings of your hosting, then click “%s” again."
 msgstr "Das Prüfen der Kopie brach zweimal vor dem Ende ab. Meist heißt das, dass diese Website dafür zu wenig Speicher hat. Auf Ihrer Live-Website hat sich nichts geändert. Erhöhen Sie die Speichergrenze von PHP (memory_limit) in den Einstellungen Ihres Hostings und klicken Sie dann nochmals auf „%s“."
 
+#, php-format
+msgid "Checking the copy stopped twice before its end. This site has too little memory for it: PHP allows it only %1$d MB. Nothing changed on your live site. Raise the memory limit of PHP (memory_limit) in the settings of your hosting, then click “%2$s” again."
+msgstr "Das Prüfen der Kopie brach zweimal vor dem Ende ab. Diese Website hat dafür zu wenig Speicher: PHP erlaubt ihr nur %1$d MB. Auf Ihrer Live-Website hat sich nichts geändert. Erhöhen Sie die Speichergrenze von PHP (memory_limit) in den Einstellungen Ihres Hostings und klicken Sie dann nochmals auf „%2$s“."
+
 msgid "Paused. To go on, click Put this state live."
 msgstr "Angehalten. Zum Weitermachen klicken Sie auf „Diesen Stand live stellen“."
 
