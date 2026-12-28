@@ -801,15 +801,6 @@ return array(
 		'expect'  => '/As the copy began/',
 	),
 	array(
-		'id'      => 'inhalte/theme-row-state',
-		'clause'  => 'tells(): without the state the copy began from, no setting in an option of a theme is a change of the copy',
-		'file'    => $st,
-		'search'  => "return null !== \$state && ! isset(",
-		'replace' => "return ! isset(",
-		'run'     => $it( 'PutLiveCopyTest', 'testASettingOfTheThemeThatIsTheSameAtTheFirstFetchingHasItsPair' ),
-		'expect'  => '/Different at the first fetching/',
-	),
-	array(
 		'id'      => 'inhalte/theme-never',
 		'clause'  => 'theme_never(): what a theme notes for itself among its settings is none',
 		'file'    => 'includes/sync/class-sync-kinds.php',

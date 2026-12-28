@@ -811,9 +811,13 @@ verschieden den Anfangsstand. Was bleibt und warum:
 - Ein Feld, das die Live-Website entfernt und die Kopie geändert hat, geht nie
   als neu. Die Karte rät, die Änderung auf der Live-Website zu machen, und nennt
   nur die Zahl («2 other items»), nicht das Feld.
-- Haben beide Websites ein Feld gleich geändert, zählt es nicht, die Grundlage
-  des Paars bleibt aber die alte. Ändert danach nur die Live-Website es noch
-  einmal, zählt es als auf beiden geändert, bis beide wieder gleich sind.
+- Haben beide Websites ein Feld gleich geändert, zählt es nicht, und das nächste
+  Holen macht diesen Stand zur Grundlage des Paars
+  (`AB_MCP_Sync_Pickup::alike_made()`). Nur für Theme-Einstellungen: Die Paare
+  aller andern Inhalte behalten ihre alte Grundlage, bis ein Lauf sie schreibt.
+- Ein Feld, das ohne Paar verschieden ist, nennt die Karte mit dem Satz, dass
+  nichts zeigt, wo es geändert wurde, in der Zeile von WordPress wie in der des
+  Themes (Astra, GeneratePress, Kadence).
 - Gemessen am 28.12.2026 mit 2'000 Feldern (249 KB) gegen 3: Das
   erste Holen dauert 2,7 Sekunden länger, bei einer Kopie mit Verbindungscode
   2,9, jedes weitere 1,2 bis 1,4, das Zeichnen der Karte 0,1.

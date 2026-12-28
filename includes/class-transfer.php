@@ -1493,7 +1493,8 @@ final class AB_MCP_Transfer {
 	 * whose files do, and nothing says where it was changed; must_use, a must-use plugin the copy
 	 * has, new there or changed, before pro as well: a host or a tool that
 	 * copies a site locks or hides the copy with one, or keeps it from sending
-	 * mail; theme, a setting of the theme; language, a file of a translation
+	 * mail; theme, a setting of the theme that stays (one that differs and has
+	 * no base is unclear, though nobody decides it on the page); language, a file of a translation
 	 * the live site keeps its own of; file, a file of the uploads no
 	 * takeover writes for its type; protected, a folder of the uploads
 	 * whose files stay, as a plugin protects it; ''
@@ -1549,7 +1550,11 @@ final class AB_MCP_Transfer {
 		if ( $unit && ( 'differs' === $result || 'open' === $files ) ) {
 			return 'differs';
 		}
-		return 'theme_mod' === $kind ? 'theme' : '';
+		if ( 'theme_mod' !== $kind ) {
+			return '';
+		}
+		// Different on the two sites without a pair: nothing says which of them changed it.
+		return 'pair' === $action ? 'unclear' : 'theme';
 	}
 
 	/**

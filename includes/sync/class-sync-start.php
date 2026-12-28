@@ -1253,9 +1253,10 @@ final class AB_MCP_Sync_Start {
 	 * was not read whole, is not among them.
 	 *
 	 * A setting of a theme in an option of its own (AB_MCP_Sync_Kinds::
-	 * THEME_ROWS) that differs is among them also where nobody can say who
-	 * changed it (tells()), and where this site does not run that theme: the
-	 * person would be sent to settings that are not here. That, and what is no
+	 * THEME_ROWS) that differs is among them also where this site does not run
+	 * that theme: the person would be sent to settings that are not here. One
+	 * nobody can say who changed is none of them: the card names it with just
+	 * that (AB_MCP_Transfer::why_stays(), unclear). The other theme, and what is no
 	 * setting at all (AB_MCP_Sync_Kinds::theme_never()), holds with a pair as
 	 * well (never); of the others the base of a pair says more.
 	 *
@@ -1308,17 +1309,15 @@ final class AB_MCP_Sync_Start {
 		$state = '' !== (string) $source_id && $source_id === ( $bound['source_id'] ?? null ) ? self::state( $bound ) : null;
 		$runs  = null;
 		foreach ( $now as $key => $hash ) {
-			$ours = true;
-			$row  = 0 === strpos( $key, "theme_mod\0" ) ? AB_MCP_Sync_Kinds::theme_row_of( substr( $key, strlen( "theme_mod\0" ) ) ) : 'theme_mods_';
+			$row = 0 === strpos( $key, "theme_mod\0" ) ? AB_MCP_Sync_Kinds::theme_row_of( substr( $key, strlen( "theme_mod\0" ) ) ) : 'theme_mods_';
 			if ( 0 !== strpos( $row, 'theme_mods_' ) ) {
 				$runs = $runs ?? (string) ( AB_MCP_Sync_Rows::option( 'template' )['value'] ?? '' );
 				if ( $runs !== ( AB_MCP_Sync_Kinds::THEME_ROWS[ $row ]['theme'] ?? null ) ) {
 					$out[ $as( $key ) ] = 'never';
 					continue;
 				}
-				$ours = self::tells( $state, $row, $key );
 			}
-			if ( ! $ours || ( $state[ $key ]['hash'] ?? null ) === $hash ) {
+			if ( ( $state[ $key ]['hash'] ?? null ) === $hash ) {
 				$out[ $as( $key ) ] = true;
 			}
 		}
@@ -1357,27 +1356,6 @@ final class AB_MCP_Sync_Start {
 			}
 		}
 		return $out;
-	}
-
-	/**
-	 * Whether the state tells of each setting in an option of a theme, so that
-	 * one it does not have was not there: not without a state (a copy
-	 * connected with a pairing code), nor where that option, or the setting
-	 * itself, did not read then, or was noted as one option, as by a version
-	 * before AB_MCP_Sync_Kinds::THEME_ROWS.
-	 *
-	 * @param array<string,array>|null $state lines_of(); null for none.
-	 * @param string                   $row   The option.
-	 * @param string                   $key   kind NUL ref of the setting.
-	 * @return bool
-	 */
-	private static function tells( $state, $row, $key ) {
-		foreach ( array( $key, "theme_mod\0" . AB_MCP_Sync_Kinds::theme_ref( $row ) ) as $one ) {
-			if ( isset( $state[ $one ] ) && null === $state[ $one ]['hash'] ) {
-				return false;
-			}
-		}
-		return null !== $state && ! isset( $state[ "option\0" . $row ] );
 	}
 
 	/**

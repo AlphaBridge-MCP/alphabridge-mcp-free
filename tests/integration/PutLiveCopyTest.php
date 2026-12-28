@@ -1726,7 +1726,7 @@ final class PutLiveCopyTest extends TestCase {
 		}
 		ksort( $list );
 		$refs = array_keys( $list );
-		self::assertSame( array_combine( $refs, array_map( static fn( string $ref ): string => in_array( $ref, $gone, true ) ? '' : ( in_array( self::theme_entries()[ $ref ][1], array( 'locked', 'pair' ), true ) ? 'theme' : 'pro' ), $refs ) ), $list, 'One a run writes goes with Pro; one that is locked, or that nobody knows who changed, does not.' );
+		self::assertSame( array_combine( $refs, array_map( static fn( string $ref ): string => in_array( $ref, $gone, true ) ? '' : ( array( 'locked' => 'theme', 'pair' => 'unclear' )[ self::theme_entries()[ $ref ][1] ] ?? 'pro' ), $refs ) ), $list, 'One a run writes goes with Pro; one that is locked does not, nor one nobody knows who changed, and that is what it says.' );
 		return array( $refs, $put['stay'] );
 	}
 
@@ -1821,6 +1821,33 @@ final class PutLiveCopyTest extends TestCase {
 		self::assertSame( array( array( 'zz_kopf' ), $stay + 1 ), self::theme_named() );
 	}
 
+	/**
+	 * Prüft: both sites set a colour of the theme to the same. The next
+	 * fetching takes that as what both had: one the live site alone changes
+	 * after it is no change of the copy, one the copy alone changes is.
+	 * Sonst: the card calls a colour the person chose on the live site one
+	 * both sites changed, for as long as they differ.
+	 */
+	public function testASettingBothSitesSetAlikeIsWhatBothHadFromThenOn(): void {
+		foreach ( array( 'zz_live', 'zz_kopie' ) as $name ) {
+			set_theme_mod( $name, 'rot' );
+		}
+		self::a_copy();
+		$there = static fn( string $name, string $value ): array => array( 'op' => 'theme_mod', 'name' => $name, 'value' => $value );
+		list( $refs, $stay ) = self::theme_named();
+		foreach ( array( 'zz_live', 'zz_kopie' ) as $name ) {
+			set_theme_mod( $name, 'gelb' );
+		}
+		self::b( array( $there( 'zz_live', 'gelb' ), $there( 'zz_kopie', 'gelb' ) ) );
+		self::assertSame( array( array(), $stay ), self::theme_named() );
+		$pair = self::pair_of( 'theme_mod', get_stylesheet() . '/zz_live' );
+		self::assertSame( array( 'active', $pair['base_staging'] ), array( $pair['state'], $pair['base_live'] ) );
+		set_theme_mod( 'zz_live', 'blau' );
+		self::b( array( $there( 'zz_kopie', 'gruen' ) ) );
+		self::assertSame( array( array( 'zz_kopie' ), $stay + 1 ), self::theme_named() );
+		self::assertSame( array( 'changed_live', 'changed_on_staging' ), array( self::theme_entries()['zz_live'][0], self::theme_entries()['zz_kopie'][0] ) );
+	}
+
 	/** Themes by the names the table has them under (AB_MCP_Sync_Kinds::THEME_ROWS), empty ones, and a child theme. */
 	private const THEMES = array( 'astra', 'kadence', 'astra-kind' );
 
@@ -1889,7 +1916,7 @@ final class PutLiveCopyTest extends TestCase {
 		self::theme_unpaired();
 		self::assertSame( $there, self::theme_named(), 'By the state alone.' );
 		delete_option( AB_MCP_Sync_Start::OPTION );
-		self::assertSame( array( array(), $stay ), self::theme_named(), 'Without the state.' );
+		self::assertSame( array( array( 'option:astra-color-palettes', 'option:astra-settings/zz-beide', 'option:astra-settings/zz-kopie', 'option:astra-settings/zz-live', 'option:astra-settings/zz-neu' ), $stay + 5 ), self::theme_named(), 'Without the state.' );
 	}
 
 	/**
@@ -1922,11 +1949,11 @@ final class PutLiveCopyTest extends TestCase {
 	 * from: a setting of the theme, in the row of WordPress and in that of
 	 * Astra, that is the same on both sites at the first fetching has its pair
 	 * from then on, so one only the live site changes is not named and one the
-	 * copy changes is. One that differs at the first fetching has none: that
-	 * in the row of WordPress is named, that of Astra is not, as nothing says
-	 * who changed it. One only the copy has is new there.
+	 * copy changes is. One that differs at the first fetching has none: it is
+	 * named, in either row, with the sentence that nothing shows who changed
+	 * it. One only the copy has is new there.
 	 * Sonst: red at af995f31, the card calls a change of the live site one of
-	 * the copy.
+	 * the copy; or it says nothing of what is different there.
 	 */
 	public function testASettingOfTheThemeThatIsTheSameAtTheFirstFetchingHasItsPair(): void {
 		self::runs_theme( 'astra' );
@@ -1946,14 +1973,16 @@ final class PutLiveCopyTest extends TestCase {
 		$named = static fn(): array => self::theme_named( array(), new SyncPickupTestFetcher( array(), true ) );
 		$there( array( 'zz-anders' => 'gelb' ) );
 		list( $refs, $stay ) = $named();
-		self::assertSame( array( 'zz-anders' ), $refs, 'Different at the first fetching.' );
+		$apart               = array( 'option:astra-settings/zz-anders', 'zz-anders' );
+		self::assertSame( $apart, $refs, 'Different at the first fetching.' );
+		self::assertSame( array( '2 other items' ), self::stayed()['This is different on the copy and on the live site, and nothing shows where it was changed. If the version on the copy is the right one, make the change directly on the live site.'] ?? null );
 
 		set_theme_mod( 'zz-live', 'blau' );
 		update_option( 'astra-settings', array( 'zz-live' => 'blau' ) + $had );
-		self::assertSame( array( array( 'zz-anders' ), $stay ), $named(), 'Changed on the live site only.' );
+		self::assertSame( array( $apart, $stay ), $named(), 'Changed on the live site only.' );
 
 		$there( array( 'zz-anders' => 'gelb', 'zz-kopie' => 'gelb', 'zz-neu' => 'gelb' ) );
-		self::assertSame( array( array( 'option:astra-settings/zz-kopie', 'zz-anders', 'zz-kopie', 'zz-neu' ), $stay + 3 ), $named(), 'Changed on the copy as well.' );
+		self::assertSame( array( array( 'option:astra-settings/zz-anders', 'option:astra-settings/zz-kopie', 'option:astra-settings/zz-neu', 'zz-anders', 'zz-kopie', 'zz-neu' ), $stay + 4 ), $named(), 'Changed on the copy as well.' );
 		self::assertSame( array( 'only_staging', 'create' ), self::theme_entries()['zz-neu'] ?? null, 'New on the copy.' );
 		self::assertSame( 'active', self::pair_of( 'theme_mod', 'astra/zz-live' )['state'] ?? null );
 		self::assertNotContains( 'theme_mod', array_column( AB_MCP_Transfer::view()['pairs']['pairs'], 'kind' ), 'The list of the pairs names none: nothing here writes them.' );
