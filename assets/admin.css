@@ -617,6 +617,8 @@
 .ab-mcp .ab-hero .ab-hero__title {
 	position: relative;
 	z-index: 1;
+	/* The notice on the Dashboard links here (#ab-choose). */
+	scroll-margin-top: 20px;
 	margin: 0 0 4px;
 	padding: 0;
 	color: #fff;

@@ -124,7 +124,7 @@ final class BundledTranslationsTest extends TestCase {
 		'%1$s of %2$s tools can run with write access off',
 		'Fine-tuning',
 		'Write access was already on; nothing was changed. What you switched off under Fine-tuning stays off.',
-		'If the account "%s" should be allowed to do this, an administrator can give it a role that allows it under Users.',
+		'If the account of this connection should be allowed to do this, an administrator can give it a role that allows it under Users.',
 		"date and time format\x04Y-m-d H:i",
 		"%s connection\0%s connections",
 		"%s ability off\0%s abilities off",

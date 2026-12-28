@@ -209,19 +209,16 @@ class AB_MCP_Guidance {
 
 	/**
 	 * The steps of a role_refusal(): an administrator can give the account
-	 * of the connection a role that allows it, under Users.
+	 * of the connection a role that allows it, under Users. The account is
+	 * not named: nobody asked for its username.
 	 *
 	 * @param bool $translate See compose().
 	 * @return string
 	 */
 	public static function role_steps( $translate = true ) {
-		$user  = function_exists( 'wp_get_current_user' ) ? wp_get_current_user() : null;
-		$login = is_object( $user ) && isset( $user->user_login ) && '' !== (string) $user->user_login ? (string) $user->user_login : '#' . (int) get_current_user_id();
-		$text  = $translate
-			/* translators: %s: user name of the connection's account. */
-			? __( 'If the account "%s" should be allowed to do this, an administrator can give it a role that allows it under Users.', 'alphabridge-mcp' )
-			: 'If the account "%s" should be allowed to do this, an administrator can give it a role that allows it under Users.';
-		return sprintf( $text, $login );
+		return $translate
+			? __( 'If the account of this connection should be allowed to do this, an administrator can give it a role that allows it under Users.', 'alphabridge-mcp' )
+			: 'If the account of this connection should be allowed to do this, an administrator can give it a role that allows it under Users.';
 	}
 
 	/**

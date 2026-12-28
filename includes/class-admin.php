@@ -78,12 +78,14 @@ class AB_MCP_Admin {
 		add_action( 'admin_post_ab_mcp_mode_notice', array( $this, 'handle_mode_notice_dismiss' ) );
 		add_action( 'admin_post_ab_mcp_terms_notice', array( $this, 'handle_terms_notice_dismiss' ) );
 		add_action( 'admin_notices', array( $this, 'mode_notice' ) );
+		add_action( 'admin_notices', array( $this, 'connect_notice' ) );
 		add_action( 'admin_notices', array( $this, 'review_notice' ) );
 		add_action( 'admin_post_ab_mcp_token', array( $this, 'handle_token' ) );
 		add_action( 'admin_post_ab_mcp_connection_settings', array( $this, 'handle_connection_settings' ) );
 		add_action( 'admin_post_ab_mcp_firewall_check', array( $this, 'handle_firewall_check' ) );
 		add_action( 'admin_post_ab_mcp_direct_signin', array( $this, 'handle_direct_signin' ) );
 		add_action( 'admin_post_ab_mcp_audit_clear', array( $this, 'handle_audit_clear' ) );
+		add_action( 'admin_post_ab_mcp_connect_dismiss', array( $this, 'handle_connect_dismiss' ) );
 		add_action( 'admin_post_ab_mcp_review_dismiss', array( $this, 'handle_review_dismiss' ) );
 		add_action( 'admin_post_ab_mcp_review_go', array( $this, 'handle_review_go' ) );
 		// Creating or rotating a token reveals a secret. That is done over
@@ -308,15 +310,34 @@ class AB_MCP_Admin {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
+		echo AB_MCP_Review_Notice::render_notice( self::notice_screen() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside render_notice().
+	}
+
+	/**
+	 * The way to the first connection on the Dashboard and the Plugins screen
+	 * (AB_MCP_Connect_Notice, which decides who sees it and when).
+	 */
+	public function connect_notice() {
+		echo AB_MCP_Connect_Notice::render( self::notice_screen() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside render().
+	}
+
+	/**
+	 * The screens the plugin's notices stand on besides its own page: the
+	 * name a notice carries in its links => the file of wp-admin.
+	 */
+	const NOTICE_SCREENS = array(
+		'dashboard' => 'index.php',
+		'plugins'   => 'plugins.php',
+	);
+
+	/**
+	 * The name of the current screen in NOTICE_SCREENS, or '' for any other.
+	 *
+	 * @return string
+	 */
+	private static function notice_screen() {
 		global $pagenow;
-		$screens = array(
-			'index.php'   => 'dashboard',
-			'plugins.php' => 'plugins',
-		);
-		if ( ! is_string( $pagenow ) || ! isset( $screens[ $pagenow ] ) ) {
-			return;
-		}
-		echo AB_MCP_Review_Notice::render_notice( $screens[ $pagenow ] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside render_notice().
+		return (string) array_search( $pagenow, self::NOTICE_SCREENS, true );
 	}
 
 	/**
@@ -695,17 +716,29 @@ class AB_MCP_Admin {
 		$this->guard();
 		check_admin_referer( 'ab_mcp_review_dismiss' );
 		AB_MCP_Review_Notice::dismiss();
-		$back = array(
-			'dashboard' => 'index.php',
-			'plugins'   => 'plugins.php',
-		);
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- checked above by check_admin_referer().
 		$from = isset( $_GET['from'] ) ? sanitize_key( wp_unslash( $_GET['from'] ) ) : '';
-		if ( isset( $back[ $from ] ) ) {
-			wp_safe_redirect( admin_url( $back[ $from ] ) );
+		if ( isset( self::NOTICE_SCREENS[ $from ] ) ) {
+			wp_safe_redirect( admin_url( self::NOTICE_SCREENS[ $from ] ) );
 			exit;
 		}
 		$this->redirect( 'review_dismissed' );
+	}
+
+	/**
+	 * «Dismiss» on a notice of AB_MCP_Connect_Notice: put away for this
+	 * account, then back to the screen it stood on. No guard(): an account
+	 * the site lets approve connections sees the notice without the right to
+	 * the settings page, and the nonce is its own; all this writes is the
+	 * account's own preference. The target is one of two fixed screens, never
+	 * an address from the request.
+	 */
+	public function handle_connect_dismiss() {
+		check_admin_referer( 'ab_mcp_connect_dismiss' );
+		AB_MCP_Connect_Notice::dismiss( isset( $_GET['notice'] ) ? sanitize_key( wp_unslash( $_GET['notice'] ) ) : '' );
+		$from = isset( $_GET['from'] ) ? sanitize_key( wp_unslash( $_GET['from'] ) ) : '';
+		wp_safe_redirect( admin_url( isset( self::NOTICE_SCREENS[ $from ] ) ? self::NOTICE_SCREENS[ $from ] : 'index.php' ) );
+		exit;
 	}
 
 	/**
@@ -885,7 +918,7 @@ class AB_MCP_Admin {
 		$mode  = AB_MCP_Site_Mode::get();
 		$html .= '<a class="ab-chip ab-chip--mode" href="#ab-mode"><span class="ab-dot' . ( AB_MCP_Site_Mode::FULL === $mode ? ' ab-dot--warn' : '' ) . '" aria-hidden="true"></span>' . esc_html( AB_MCP_Site_Mode::label( $mode ) ) . '</a>';
 		$html .= '</div></div>';
-		$html .= '<h2 class="ab-hero__title">' . esc_html__( 'Connect your AI assistant', 'alphabridge-mcp' ) . '</h2>';
+		$html .= '<h2 class="ab-hero__title" id="ab-choose">' . esc_html__( 'Connect your AI assistant', 'alphabridge-mcp' ) . '</h2>';
 		/* translators: %s: the site's name. */
 		$html .= '<p class="ab-hero__lead">' . esc_html( sprintf( __( 'Which one do you want to connect to “%s”?', 'alphabridge-mcp' ), $site ) ) . '</p>';
 		$html .= '<div class="ab-clients" role="group" aria-label="' . esc_attr__( 'Assistant', 'alphabridge-mcp' ) . '">';
@@ -949,7 +982,7 @@ class AB_MCP_Admin {
 	 * @return string HTML, escaped.
 	 */
 	private function ext_button( $url, $label ) {
-		return '<a class="ab-btn ab-btn--sm" href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . esc_html( $label ) . ' <span aria-hidden="true">↗</span><span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'alphabridge-mcp' ) . '</span></a>';
+		return '<a class="ab-btn ab-btn--sm" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $label ) . ' <span aria-hidden="true">↗</span><span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'alphabridge-mcp' ) . '</span></a>';
 	}
 
 	/**
@@ -1004,17 +1037,18 @@ class AB_MCP_Admin {
 		$html  = '<div class="ab-card ab-connect" id="ab-connect">';
 		$html .= '<p class="ab-eyebrow">' . esc_html__( 'Connect', 'alphabridge-mcp' ) . '</p>';
 
-		// Claude: both ways in, side by side — the directory entry (through
-		// the hub) and the custom connector (directly) — then the sign-in
-		// setting, the one Claude needs.
+		// Claude: both ways in, side by side — through the hub, which checks
+		// this site and leads on to the directory entry in Claude, and the
+		// custom connector (directly) — then the sign-in setting, the one
+		// Claude needs.
 		$html .= '<div class="ab-panel" id="ab-panel-claude" data-panel="claude">';
 		$html .= '<h2 class="ab-card__title">' . esc_html__( 'Connect Claude', 'alphabridge-mcp' ) . '</h2>';
 		if ( $oauth ) {
 			$html .= '<div class="ab-ways">';
 			$html .= '<section class="ab-way">' . $this->way_title( __( 'Through the hub', 'alphabridge-mcp' ), __( 'one connection, up to 10 sites', 'alphabridge-mcp' ) );
 			$html .= '<div class="ab-steps ab-steps--col">';
-			$html .= $this->step( 1, __( 'Open AlphaBridge in Claude’s directory', 'alphabridge-mcp' ), '<p>' . esc_html__( 'The listing “AlphaBridge MCP for WordPress” opens in Claude.', 'alphabridge-mcp' ) . '</p>' . $this->ext_button( 'https://claude.ai/directory/alphabridge', __( 'Open Claude’s directory', 'alphabridge-mcp' ) ) );
-			$html .= $this->step( 2, __( 'Click Connect, enter this address', 'alphabridge-mcp' ), '<p>' . esc_html__( 'Claude asks for your site’s address.', 'alphabridge-mcp' ) . '</p>' . $this->copy_field( home_url(), __( 'This site’s address', 'alphabridge-mcp' ), __( 'Copy address', 'alphabridge-mcp' ) ) );
+			$html .= $this->step( 1, __( 'Check this site', 'alphabridge-mcp' ), '<p>' . esc_html__( 'The button checks your site and remembers its address, so you do not have to type it.', 'alphabridge-mcp' ) . '</p>' . $this->ext_button( AB_MCP_Connect_Notice::start_url(), __( 'Connect Claude', 'alphabridge-mcp' ) ) );
+			$html .= $this->step( 2, __( 'Open AlphaBridge in Claude and click the button next to its name', 'alphabridge-mcp' ), '<p>' . esc_html__( 'There you see this address again: confirm it. Does an empty address field appear? Then enter this address.', 'alphabridge-mcp' ) . '</p>' . $this->copy_field( home_url(), __( 'This site’s address', 'alphabridge-mcp' ), __( 'Copy address', 'alphabridge-mcp' ) ) );
 			$html .= $this->step( 3, __( 'Sign in here and approve', 'alphabridge-mcp' ), '<p>' . esc_html__( 'This site asks you to sign in and to approve. The connection then shows up under Your connections.', 'alphabridge-mcp' ) . '</p>' );
 			$html .= '</div></section>';
 			$html .= '<section class="ab-way">' . $this->way_title( __( 'Directly', 'alphabridge-mcp' ), __( 'this site only', 'alphabridge-mcp' ) );

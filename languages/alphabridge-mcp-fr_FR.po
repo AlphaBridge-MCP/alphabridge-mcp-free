@@ -367,9 +367,6 @@ msgstr "Claude Code, scripts"
 msgid "Claude Code, scripts and other clients"
 msgstr "Claude Code, scripts et autres clients"
 
-msgid "Claude asks for your site’s address."
-msgstr "Claude demande l'adresse de votre site."
-
 msgid "Claude.ai connects via a URL that embeds the token in its path. This is currently switched off, so no connector URL is offered yet."
 msgstr "Claude.ai se connecte via une URL qui intègre le jeton dans son chemin. Cette option est actuellement désactivée, aucune URL de connecteur n'est donc encore proposée."
 
@@ -382,9 +379,6 @@ msgstr "Vider les caches"
 
 msgid "Clear log"
 msgstr "Vider le journal"
-
-msgid "Click Connect, enter this address"
-msgstr "Cliquez sur « Connect », saisissez cette adresse"
 
 msgid "Code editor"
 msgstr "Éditeur de code"
@@ -731,9 +725,8 @@ msgstr "Aide"
 msgid "Holds a PHP object of a class that is not loaded in this request; WordPress cannot store such a value through its meta functions. The plugin that owns the key can set it on the copy."
 msgstr "Contient un objet PHP d'une classe qui n'est pas chargée dans cette requête ; WordPress ne peut pas enregistrer une telle valeur via ses fonctions de métadonnées. L'extension à laquelle appartient la clé peut la définir sur la copie."
 
-#, php-format
-msgid "If the account \"%s\" should be allowed to do this, an administrator can give it a role that allows it under Users."
-msgstr "Si le compte « %s » doit pouvoir le faire, un administrateur peut lui attribuer, sous Comptes, un rôle qui le permet."
+msgid "If the account of this connection should be allowed to do this, an administrator can give it a role that allows it under Users."
+msgstr "Si le compte de cette connexion doit pouvoir le faire, un administrateur peut lui attribuer, sous Comptes, un rôle qui le permet."
 
 msgid "Inactive widgets"
 msgstr "Widgets inactifs"
@@ -1053,17 +1046,11 @@ msgstr "Seuls les champs de profil standard sont disponibles comme métadonnées
 msgid "Only the first %d elements are listed; raise max_elements (up to 2000) for more."
 msgstr "Seuls les %d premiers éléments sont listés ; augmentez max_elements (jusqu'à 2000) pour en voir plus."
 
-msgid "Open AlphaBridge in Claude’s directory"
-msgstr "Ouvrir AlphaBridge dans le répertoire de Claude"
-
 msgid "Open ChatGPT"
 msgstr "Ouvrir ChatGPT"
 
 msgid "Open ChatGPT’s plugins"
 msgstr "Ouvrir les plugins de ChatGPT"
-
-msgid "Open Claude’s directory"
-msgstr "Ouvrir le répertoire de Claude"
 
 msgid "Open Cursor’s MCP settings (for all projects: ~/.cursor/mcp.json), paste, save and reload the servers."
 msgstr "Ouvrez les réglages MCP de Cursor (pour tous les projets : ~/.cursor/mcp.json), collez, enregistrez et rechargez les serveurs."
@@ -1527,9 +1514,6 @@ msgstr "Le fichier dépasse la taille autorisée (20 Mo, sauf si le site fixe un
 msgid "The keys in meta_altered_on_write were stored differently from the original, usually by a sanitize filter of another plugin."
 msgstr "Les clés de meta_altered_on_write ont été enregistrées différemment de l'original, généralement par un filtre de nettoyage d'une autre extension."
 
-msgid "The listing “AlphaBridge MCP for WordPress” opens in Claude."
-msgstr "L'entrée « AlphaBridge MCP for WordPress » s'ouvre dans Claude."
-
 #, php-format
 msgid "The original is a revision, so its copy is a revision of the same post, and WordPress writes the custom fields of a revision to that post. None were copied, so the post stays as it is. To copy the page with its custom fields and layout, duplicate the post it belongs to (id %d)."
 msgstr "L'original est une révision, sa copie est donc une révision du même article, et WordPress écrit les champs personnalisés d'une révision dans cet article. Aucun n'a été copié, l'article reste donc tel quel. Pour copier la page avec ses champs personnalisés et sa mise en page, dupliquez l'article auquel elle appartient (ID %d)."
@@ -1650,8 +1634,8 @@ msgid "To allow it, an administrator switches \"%s\" on under Settings → Alpha
 msgstr "Pour l'autoriser, un administrateur active « %s » dans Réglages → AlphaBridge MCP → Réglage fin et enregistre les modifications."
 
 #, php-format
-msgid "To allow it, ask an administrator to give the account \"%1$s\" a role with the capability \"%2$s\" under Users, or connect the app again with an account that has it, such as an administrator."
-msgstr "Pour l'autoriser, demandez à un administrateur d'attribuer au compte « %1$s », sous Comptes, un rôle disposant de la permission « %2$s », ou reconnectez l'application avec un compte qui l'a, par exemple un administrateur."
+msgid "To allow it, ask an administrator to give the account of this connection a role with the capability \"%s\" under Users, or connect the app again with an account that has it, such as an administrator."
+msgstr "Pour l'autoriser, demandez à un administrateur d'attribuer au compte de cette connexion, sous Comptes, un rôle disposant de la permission « %s », ou reconnectez l'application avec un compte qui l'a, par exemple un administrateur."
 
 #, php-format
 msgid "To allow it, connect the app again and choose the access level \"%s\" on the consent screen, or have an administrator create a connection with that access level under Settings → AlphaBridge MCP."
@@ -2511,7 +2495,6 @@ msgstr "Entièrement restauré, mais le point de restauration n'a pas pu être s
 msgid "Restored. This undo point has been used up."
 msgstr "Restauré. Ce point de restauration a été consommé."
 
-
 msgid "Some undo points were kept: they came from tools this token may not act on. Use a wider-scoped token to discard those too."
 msgstr "Certains points de restauration ont été conservés : ils proviennent d'outils sur lesquels ce jeton n'a pas le droit d'agir. Utilisez un jeton de portée plus large pour les supprimer aussi."
 
@@ -3357,3 +3340,54 @@ msgstr "Un texte qui apparaît sur de nombreuses pages peut aussi être remplac�
 
 msgid "Page builders"
 msgstr "Constructeurs de pages"
+
+msgid "AlphaBridge is installed. One step is left: connect Claude."
+msgstr "AlphaBridge est installé. Il reste une étape : connecter Claude."
+
+msgid "The button checks your site and remembers its address, so you do not have to type it."
+msgstr "Le bouton vérifie votre site et retient son adresse, pour que vous n'ayez pas à la saisir."
+
+msgid "Connect another app"
+msgstr "Connecter une autre application"
+
+msgid "AlphaBridge is installed. Two steps are left."
+msgstr "AlphaBridge est installé. Il reste deux étapes."
+
+msgid "Signing in with “Connect” is switched off on this site. Switch it on in the settings and save. After that, the button to connect Claude is here."
+msgstr "La connexion avec « Connect » est désactivée sur ce site. Activez-la dans les réglages et enregistrez. Ensuite, le bouton pour connecter Claude se trouve ici."
+
+msgid "Open settings"
+msgstr "Ouvrir les réglages"
+
+msgid "Sign in as an administrator to connect your AI assistant."
+msgstr "Connectez-vous en tant qu'administrateur pour connecter votre assistant IA."
+
+msgid "Sign in to connect your AI assistant."
+msgstr "Connectez-vous pour connecter votre assistant IA."
+
+msgid "Next you choose what it may do on this site."
+msgstr "Vous choisissez ensuite ce qu'il peut faire sur ce site."
+
+msgid "Connected. Ask your assistant, for example:"
+msgstr "Connecté. Demandez par exemple à votre assistant :"
+
+msgid "“Give me an overview of this site.”"
+msgstr "« Donne-moi un aperçu de ce site. »"
+
+msgid "“Read my About page and suggest a better introduction.”"
+msgstr "« Lis ma page À propos et propose une meilleure introduction. »"
+
+msgid "“Which comments are waiting for approval?”"
+msgstr "« Quels commentaires attendent une validation ? »"
+
+msgid "At the moment it can only read. To let it write as well, switch on write access."
+msgstr "Pour le moment, il peut seulement lire. Pour qu'il puisse aussi écrire, activez l'accès en écriture."
+
+msgid "Check this site"
+msgstr "Vérifier ce site"
+
+msgid "Open AlphaBridge in Claude and click the button next to its name"
+msgstr "Ouvrir AlphaBridge dans Claude et cliquer sur le bouton à côté de son nom"
+
+msgid "There you see this address again: confirm it. Does an empty address field appear? Then enter this address."
+msgstr "Vous y retrouvez cette adresse : confirmez-la. Un champ d'adresse vide apparaît ? Saisissez alors cette adresse."

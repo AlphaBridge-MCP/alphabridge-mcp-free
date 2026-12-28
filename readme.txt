@@ -58,10 +58,10 @@ You need nothing else for it: no WordPress MCP Adapter, no extra plugin, no serv
 = Connect Claude to WordPress =
 
 1. Install AlphaBridge MCP from Plugins → Add New Plugin and activate it.
-2. Open [AlphaBridge MCP for WordPress in Claude's connector directory](https://claude.ai/directory/alphabridge) and click Connect.
-3. Enter your site's address and approve on your own site's login-protected consent screen.
+2. Click "Connect Claude": the button is in the notice on the Plugins screen and the Dashboard, and under Settings → AlphaBridge MCP. It checks your site and remembers its address.
+3. Open [AlphaBridge in Claude](https://claude.ai/directory/alphabridge), click the button next to its name and approve on your own site's login-protected consent screen.
 
-Claude asks only for your site's address. It then works on your site in the browser, in the desktop app and on the phone. To connect without the hub, add your site's MCP address as a custom connector instead.
+Claude then works on your site in the browser, in the desktop app and on the phone. To connect without the hub, add your site's MCP address as a custom connector instead.
 
 = Connect ChatGPT to WordPress =
 
@@ -142,7 +142,7 @@ Claude, ChatGPT and the other names mentioned belong to their respective owners.
 == Installation ==
 
 1. In WordPress, go to Plugins → Add New Plugin, search for "AlphaBridge MCP", install and activate it.
-2. Claude: open [AlphaBridge MCP for WordPress in Claude's directory](https://claude.ai/directory/alphabridge) and click Connect. Enter your site's address and approve on your own site's login-protected consent screen. There is no endpoint or token to copy. To connect without the hub, add your endpoint as a custom connector instead.
+2. Claude: click "Connect Claude": the button is in the notice on the Plugins screen and the Dashboard, and under Settings → AlphaBridge MCP. It checks your site and remembers its address. Then open [AlphaBridge in Claude](https://claude.ai/directory/alphabridge), click the button next to its name and approve on your own site's login-protected consent screen. There is no endpoint or token to copy. To connect without the hub, add your endpoint as a custom connector instead.
 3. ChatGPT: open Plugins, choose Add, then add a custom MCP server. Paste your site's MCP address from Settings → AlphaBridge MCP as the server URL, choose OAuth and approve on your site.
 4. Cursor, Claude Code and other clients: under Settings → AlphaBridge MCP, create a connection. Cursor gets a ready-made config and Claude Code a ready-made command.
 5. Assistants only read until you allow more. To let them create, change and delete, and read user profile fields and the error log, switch on "Write access for AI assistants" at the top of Settings → AlphaBridge MCP. Changes then take effect immediately and not everything can be undone. You switch it on at your own risk, so keep a current backup. Switching it on asks you to agree to the Terms of Use.
@@ -204,7 +204,7 @@ A short review on WordPress.org helps other site owners find the plugin: [write 
 
 == Screenshots ==
 
-1. At the top, the main switch for write access, off until you turn it on. Below it, pick your assistant — Claude, ChatGPT, Cursor or another client — and follow its steps: for Claude a direct link into its connector directory, this site's address to copy, the video and the guide. A token is created only where one is needed.
+1. At the top, the main switch for write access, off until you turn it on. Below it, pick your assistant — Claude, ChatGPT, Cursor or another client — and follow its steps: for Claude a button that checks this site and leads on to Claude, this site's address to copy, the video and the guide. A token is created only where one is needed.
 2. The moment you create a connection, the plugin shows what you need once — the Bearer token and a copy-paste config for Cursor / Claude Code, and the connector URL if connector-URL authentication is switched on — with a reminder to save it, because the token is shown in full only once.
 3. Optional advanced settings for a connection: a label, the WordPress user it acts as, full, content-only or read-only access, and an optional expiry in days.
 4. Switch all tools, a group or a single tool; open a group to see its tool groups and what each tool does, whether it reads or writes, or search for one. These switches sit under «Fine-tuning», below the main switch for write access at the top of the page.
@@ -215,11 +215,17 @@ A short review on WordPress.org helps other site owners find the plugin: [write 
 
 AlphaBridge MCP sends no telemetry and calls no outside service on its own. Three things reach beyond your site, each only when you start them:
 
-* **The hub, optional.** If you connect through the hub at connect.alphabridge-mcp.com, the free service of AlphaBridge MCP that links your sites to Claude and ChatGPT, it calls your site to set up the connection and to pass on the tool calls you make. It keeps your site's access key encrypted and passes content through without storing it. [Terms](https://connect.alphabridge-mcp.com/legal/terms) and [privacy notice](https://connect.alphabridge-mcp.com/legal/privacy).
+* **The hub, optional.** If you connect through the hub at connect.alphabridge-mcp.com, the free service of AlphaBridge MCP that links your sites to Claude and ChatGPT, it calls your site to set up the connection and to pass on the tool calls you make. The button "Connect Claude" opens the hub in a new tab and hands over this site's address and your language, nothing else; the hub then checks that it can reach your site. It keeps your site's access key encrypted and passes content through without storing it. [Terms](https://connect.alphabridge-mcp.com/legal/terms) and [privacy notice](https://connect.alphabridge-mcp.com/legal/privacy).
 * **The app you connect.** Some apps, such as ChatGPT, identify themselves with a small public file. While you approve such an app on your site, your site fetches that file from the app's address. The request carries no content, cookies or tokens from your site. You can switch this off under ChatGPT → "Switch the direct sign-in off" on the plugin's settings page.
 * **A file you name.** The tool wp_upload_media_from_url downloads the file at the URL you give it.
 
 == Changelog ==
+
+= 4.10.3 =
+* **New: one button from the installed plugin to Claude.** After you activate the plugin, the Dashboard and the Plugins screen show what comes next, with the button "Connect Claude". It checks your site and remembers its address, so you do not have to type it; the settings page has the same button.
+* **New: the login page says why you are there.** When connecting an assistant takes you to your site's login first, a sentence above the form says what the sign-in is for and what comes next.
+* **New: once your assistant has worked on your site for the first time, three examples of what to ask**, and, where only write access is missing for it to write, the way to the switch. You can dismiss each of these notices.
+* **Email addresses, usernames and billing names only on request.** `wp_get_site_settings`, `wp_list_users`, `wp_get_user`, `wp_wc_list_orders`, `wp_wc_get_order` and `wp_wc_list_customers` leave them out unless your assistant asks for them because your question needs them; display names stay. If a script or automation of yours reads these fields, have it set `include_admin_email`, `include_email`, `include_login` or `include_customer_name` to true. If you use AlphaBridge MCP Pro, update it to 4.10.2 as well.
 
 = 4.10.2 =
 * Fix: on sites with Rank Math set up, `wp_seo_set` refused every account, administrators included. It now sets the SEO title, description and focus keyword for accounts that Rank Math allows to edit them. AlphaBridge MCP Pro has its own copy of this tool and follows with its next release.
@@ -475,6 +481,9 @@ AlphaBridge MCP sends no telemetry and calls no outside service on its own. Thre
 * Initial development line: MCP endpoint, token auth, tool groups, security hardening (SSRF guards, path traversal guards, capability checks, rate limiting, audit log), 26 bundled translations.
 
 == Upgrade Notice ==
+
+= 4.10.3 =
+Connecting Claude starts with one button now, right after you activate the plugin, and the login page says what the sign-in is for. Your connections and settings stay as they are.
 
 = 4.10.2 =
 Fixes setting the SEO title, description and focus keyword on sites with Rank Math. Nothing changes in your settings.

@@ -61,7 +61,7 @@ class AB_MCP_Tools_Shop extends AB_MCP_Tools_Base {
 		$r->register(
 			'wp_wc_list_orders',
 			array(
-				'description' => 'WooCommerce: list the shop\'s orders, newest first, one page at a time. Each item gives id, status, total, currency, customer (billing name), email and date (ISO 8601); pagination gives total and total_pages. Line items and payment method are in wp_wc_get_order. Read-only; needs manage_woocommerce. An order status the shop does not know is refused with the list of the ones it does. Requires WooCommerce.',
+				'description' => 'WooCommerce: list the shop\'s orders, newest first, one page at a time. Each item gives id, status, total, currency and date (ISO 8601); pagination gives total and total_pages. The customer\'s billing name and email address are left out: include_customer_name=true adds customer and include_email=true adds email, each on its own, for when the person asks for it or the request needs it. Line items and payment method are in wp_wc_get_order. Read-only; needs manage_woocommerce. An order status the shop does not know is refused with the list of the ones it does. Requires WooCommerce.',
 				'capability'  => $cap,
 				'inputSchema' => array(
 					'type'       => 'object',
@@ -70,6 +70,8 @@ class AB_MCP_Tools_Shop extends AB_MCP_Tools_Base {
 						'search'   => array( 'type' => 'string', 'description' => 'Search term, handed to WooCommerce\'s own order search. Omitted: no search.' ),
 						'per_page' => array( 'type' => 'integer', 'description' => 'Orders per page, 1 to 100. Default 20.' ),
 						'page'     => array( 'type' => 'integer', 'description' => 'Page number, starting at 1. Default 1.' ),
+						'include_customer_name' => array( 'type' => 'boolean', 'description' => 'true adds the billing name as customer. Without it the answer has no such field. Default false.', 'default' => false ),
+						'include_email'         => array( 'type' => 'boolean', 'description' => 'true adds the billing email address as email. Without it the answer has no such field. Default false.', 'default' => false ),
 					),
 				),
 				'callback'    => array( __CLASS__, 'list_orders' ),
@@ -79,12 +81,16 @@ class AB_MCP_Tools_Shop extends AB_MCP_Tools_Base {
 		$r->register(
 			'wp_wc_get_order',
 			array(
-				'description' => 'WooCommerce: get one order by id. Returns the fields of the order list (id, status, total, currency, customer, email, date) plus items (name, quantity, line total), payment_method (its title) and note_to_customer. An unknown id returns a not-found error; wp_wc_list_orders lists the orders with their ids. Read-only; needs manage_woocommerce. Requires WooCommerce.',
+				'description' => 'WooCommerce: get one order by id. Returns the fields of the order list (id, status, total, currency, date) plus items (name, quantity, line total), payment_method (its title) and note_to_customer. The customer\'s billing name and email address are left out: include_customer_name=true adds customer and include_email=true adds email, each on its own, for when the person asks for it or the request needs it. An unknown id returns a not-found error; wp_wc_list_orders lists the orders with their ids. Read-only; needs manage_woocommerce. Requires WooCommerce.',
 				'capability'  => $cap,
 				'inputSchema' => array(
 					'type'       => 'object',
 					'required'   => array( 'id' ),
-					'properties' => array( 'id' => array( 'type' => 'integer', 'description' => 'Order id (the order number WooCommerce shows, unless a plugin renumbers orders).' ) ),
+					'properties' => array(
+						'id' => array( 'type' => 'integer', 'description' => 'Order id (the order number WooCommerce shows, unless a plugin renumbers orders).' ),
+						'include_customer_name' => array( 'type' => 'boolean', 'description' => 'true adds the billing name as customer. Without it the answer has no such field. Default false.', 'default' => false ),
+						'include_email'         => array( 'type' => 'boolean', 'description' => 'true adds the billing email address as email. Without it the answer has no such field. Default false.', 'default' => false ),
+					),
 				),
 				'callback'    => array( __CLASS__, 'get_order' ),
 			)
@@ -200,7 +206,7 @@ class AB_MCP_Tools_Shop extends AB_MCP_Tools_Base {
 		$r->register(
 			'wp_wc_list_customers',
 			array(
-				'description' => 'WooCommerce: list registered users with the role customer, with id, email, name and order_count, plus total for paging. Guest orders without an account are not included; wp_list_users lists users of every role. Read-only; needs manage_woocommerce. Requires WooCommerce.',
+				'description' => 'WooCommerce: list registered users with the role customer, with id, name and order_count, plus total for paging. Email addresses are left out: include_email=true adds email, for when the person asks for them or the request needs them. Guest orders without an account are not included; wp_list_users lists users of every role. Read-only; needs manage_woocommerce. Requires WooCommerce.',
 				'capability'  => $cap,
 				'inputSchema' => array(
 					'type'       => 'object',
@@ -208,6 +214,7 @@ class AB_MCP_Tools_Shop extends AB_MCP_Tools_Base {
 						'search'   => array( 'type' => 'string', 'description' => 'WordPress user search, which picks the fields by the term: with "@" the email, starting with http:// or https:// the URL (on a large multisite network the general fields instead), a number the login (or the exact id), otherwise login, email, URL, nicename and display name; matched anywhere in the field. Omitted: all customers.' ),
 						'per_page' => array( 'type' => 'integer', 'description' => 'Customers per page, 1 to 100. Default 20.' ),
 						'page'     => array( 'type' => 'integer', 'description' => 'Page number, starting at 1. Default 1.' ),
+						'include_email' => array( 'type' => 'boolean', 'description' => 'true adds each customer\'s email address as email. Without it the answer has no such field. Default false.', 'default' => false ),
 					),
 				),
 				'callback'    => array( __CLASS__, 'list_customers' ),
@@ -266,7 +273,7 @@ class AB_MCP_Tools_Shop extends AB_MCP_Tools_Base {
 		$res   = wc_get_orders( $args );
 		$items = array();
 		foreach ( $res->orders as $order ) {
-			$items[] = self::order_summary( $order );
+			$items[] = self::order_summary( $order, $a );
 		}
 		return array(
 			'items'      => $items,
@@ -278,21 +285,29 @@ class AB_MCP_Tools_Shop extends AB_MCP_Tools_Base {
 	}
 
 	/**
-	 * Order summary.
+	 * Order summary. Billing name and email address are in it only when the
+	 * call asks for them, each on its own: what was not asked for is absent,
+	 * not empty.
 	 *
 	 * @param WC_Order $o Order.
+	 * @param array    $a Args of the call.
 	 * @return array
 	 */
-	private static function order_summary( $o ) {
-		return array(
+	private static function order_summary( $o, $a ) {
+		$out = array(
 			'id'       => $o->get_id(),
 			'status'   => $o->get_status(),
 			'total'    => $o->get_total(),
 			'currency' => $o->get_currency(),
-			'customer' => trim( $o->get_billing_first_name() . ' ' . $o->get_billing_last_name() ),
-			'email'    => $o->get_billing_email(),
-			'date'     => $o->get_date_created() ? $o->get_date_created()->date( 'c' ) : null,
 		);
+		if ( self::b( $a, 'include_customer_name' ) ) {
+			$out['customer'] = trim( $o->get_billing_first_name() . ' ' . $o->get_billing_last_name() );
+		}
+		if ( self::b( $a, 'include_email' ) ) {
+			$out['email'] = $o->get_billing_email();
+		}
+		$out['date'] = $o->get_date_created() ? $o->get_date_created()->date( 'c' ) : null;
+		return $out;
 	}
 
 	/**
@@ -310,7 +325,7 @@ class AB_MCP_Tools_Shop extends AB_MCP_Tools_Base {
 		if ( ! $order ) {
 			return new WP_Error( 'ab_mcp_not_found', __( 'Order not found. wp_wc_list_orders lists the orders.', 'alphabridge-mcp' ) );
 		}
-		$data          = self::order_summary( $order );
+		$data          = self::order_summary( $order, $a );
 		$data['items'] = array();
 		foreach ( $order->get_items() as $item ) {
 			$data['items'][] = array(
@@ -896,12 +911,13 @@ class AB_MCP_Tools_Shop extends AB_MCP_Tools_Base {
 		);
 		$out = array();
 		foreach ( $q->get_results() as $u ) {
-			$out[] = array(
-				'id'          => (int) $u->ID,
-				'email'       => $u->user_email,
-				'name'        => trim( $u->first_name . ' ' . $u->last_name ) ?: $u->display_name,
-				'order_count' => function_exists( 'wc_get_customer_order_count' ) ? wc_get_customer_order_count( $u->ID ) : null,
-			);
+			$row = array( 'id' => (int) $u->ID );
+			if ( self::b( $a, 'include_email' ) ) {
+				$row['email'] = $u->user_email;
+			}
+			$row['name']        = trim( $u->first_name . ' ' . $u->last_name ) ?: $u->display_name;
+			$row['order_count'] = function_exists( 'wc_get_customer_order_count' ) ? wc_get_customer_order_count( $u->ID ) : null;
+			$out[]              = $row;
 		}
 		return array(
 			'customers' => $out,
