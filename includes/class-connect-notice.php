@@ -121,8 +121,9 @@ class AB_MCP_Connect_Notice {
 			return '';
 		}
 		$more = '';
-		// Only an account that may open the settings can switch it on.
-		if ( ! AB_MCP_Site_Mode::is_full() && current_user_can( 'manage_options' ) ) {
+		// Only an account that may open the settings can switch it on, and only
+		// a connection approved for more than reading can write afterwards.
+		if ( ! AB_MCP_Site_Mode::is_full() && current_user_can( 'manage_options' ) && AB_MCP_Auth::has_working_connection( true ) ) {
 			$more = '<p>' . esc_html__( 'At the moment it can only read. To let it write as well, switch on write access.', 'alphabridge-mcp' ) . '</p>';
 		}
 		return self::notice_html(

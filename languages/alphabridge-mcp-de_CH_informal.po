@@ -3390,5 +3390,5 @@ msgstr "Diese Website prüfen"
 msgid "Open AlphaBridge in Claude and click “Connect”"
 msgstr "AlphaBridge in Claude öffnen und auf «Verbinden» klicken"
 
-msgid "There you see this address again. Confirm it, then approve on this site. Does an empty address field appear? Then enter this address."
-msgstr "Dort siehst du diese Adresse wieder. Bestätige sie und stimme danach auf dieser Website zu. Erscheint ein leeres Adressfeld? Dann trag diese Adresse ein."
+msgid "There you see this address again: confirm it. Does an empty address field appear? Then enter this address."
+msgstr "Dort siehst du diese Adresse wieder: Bestätige sie. Erscheint ein leeres Adressfeld? Dann trag diese Adresse ein."

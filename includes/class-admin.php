@@ -1048,7 +1048,7 @@ class AB_MCP_Admin {
 			$html .= '<section class="ab-way">' . $this->way_title( __( 'Through the hub', 'alphabridge-mcp' ), __( 'one connection, up to 10 sites', 'alphabridge-mcp' ) );
 			$html .= '<div class="ab-steps ab-steps--col">';
 			$html .= $this->step( 1, __( 'Check this site', 'alphabridge-mcp' ), '<p>' . esc_html__( 'The button checks your site and remembers its address, so you do not have to type it.', 'alphabridge-mcp' ) . '</p>' . $this->ext_button( AB_MCP_Connect_Notice::start_url(), __( 'Connect Claude', 'alphabridge-mcp' ) ) );
-			$html .= $this->step( 2, __( 'Open AlphaBridge in Claude and click “Connect”', 'alphabridge-mcp' ), '<p>' . esc_html__( 'There you see this address again. Confirm it, then approve on this site. Does an empty address field appear? Then enter this address.', 'alphabridge-mcp' ) . '</p>' . $this->copy_field( home_url(), __( 'This site’s address', 'alphabridge-mcp' ), __( 'Copy address', 'alphabridge-mcp' ) ) );
+			$html .= $this->step( 2, __( 'Open AlphaBridge in Claude and click “Connect”', 'alphabridge-mcp' ), '<p>' . esc_html__( 'There you see this address again: confirm it. Does an empty address field appear? Then enter this address.', 'alphabridge-mcp' ) . '</p>' . $this->copy_field( home_url(), __( 'This site’s address', 'alphabridge-mcp' ), __( 'Copy address', 'alphabridge-mcp' ) ) );
 			$html .= $this->step( 3, __( 'Sign in here and approve', 'alphabridge-mcp' ), '<p>' . esc_html__( 'This site asks you to sign in and to approve. The connection then shows up under Your connections.', 'alphabridge-mcp' ) . '</p>' );
 			$html .= '</div></section>';
 			$html .= '<section class="ab-way">' . $this->way_title( __( 'Directly', 'alphabridge-mcp' ), __( 'this site only', 'alphabridge-mcp' ) );

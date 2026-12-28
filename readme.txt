@@ -224,7 +224,7 @@ AlphaBridge MCP sends no telemetry and calls no outside service on its own. Thre
 = 4.10.3 =
 * **New: one button from the installed plugin to Claude.** After you activate the plugin, the Dashboard and the Plugins screen show the one step left, with the button "Connect Claude". It checks your site and remembers its address, so you do not have to type it; the settings page has the same button.
 * **New: the login page says why you are there.** When connecting an assistant takes you to your site's login first, a sentence above the form says what the sign-in is for and what comes next.
-* **New: after the first connection, three examples of what to ask**, and, while write access is off, the way to the switch. You can dismiss each of these notices.
+* **New: once your assistant has worked on your site for the first time, three examples of what to ask**, and, while write access is off, the way to the switch. You can dismiss each of these notices.
 
 = 4.10.2 =
 * Fix: on sites with Rank Math set up, `wp_seo_set` refused every account, administrators included. It now sets the SEO title, description and focus keyword for accounts that Rank Math allows to edit them. AlphaBridge MCP Pro has its own copy of this tool and follows with its next release.
@@ -482,7 +482,7 @@ AlphaBridge MCP sends no telemetry and calls no outside service on its own. Thre
 == Upgrade Notice ==
 
 = 4.10.3 =
-Connecting Claude takes one button now, right after you activate the plugin, and the login page says what the sign-in is for. Your connections and settings stay as they are.
+Connecting Claude starts with one button now, right after you activate the plugin, and the login page says what the sign-in is for. Your connections and settings stay as they are.
 
 = 4.10.2 =
 Fixes setting the SEO title, description and focus keyword on sites with Rank Math. Nothing changes in your settings.

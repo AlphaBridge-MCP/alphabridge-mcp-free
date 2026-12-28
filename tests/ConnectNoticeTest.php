@@ -350,6 +350,16 @@ final class ConnectNoticeTest extends TestCase {
 		self::assertNotNull( $this->link( $html, 'Dismiss' ) );
 	}
 
+	public function testTheSwitchForWritingIsNotNamedWhereEveryConnectionIsForReadingOnly(): void {
+		$this->connect( array( 'scope' => 'read' ) );
+		$this->call_tool();
+		self::assertSame( self::EXAMPLES, $this->text( $this->notice_on( 'index.php' ) ) );
+		self::assertStringNotContainsString( 'only read', $this->notice_on( 'index.php' ) );
+
+		$this->connect( array( 'scope' => 'content' ) );
+		self::assertStringContainsString( 'At the moment it can only read.', $this->notice_on( 'index.php' ) );
+	}
+
 	public function testTheSwitchForWritingIsOnlyNamedToAnAccountThatMayUseIt(): void {
 		add_filter( 'ab_mcp_oauth_capability', static fn(): string => 'edit_pages' );
 		$this->connect();

@@ -155,9 +155,10 @@ class AB_MCP_Auth {
 	 * scope is unknown stays in the list and connects nobody; a test holds
 	 * the two methods together.
 	 *
+	 * @param bool $to_write Only one whose own scope lets it write while the site has write access on.
 	 * @return bool
 	 */
-	public static function has_working_connection() {
+	public static function has_working_connection( $to_write = false ) {
 		$scopes = AB_MCP_Tool_Registry::scopes();
 		foreach ( AB_MCP_Settings::get_tokens() as $entry ) {
 			if ( empty( $entry['hash'] ) || empty( $entry['user_id'] ) ) {
@@ -168,6 +169,9 @@ class AB_MCP_Auth {
 				continue;
 			}
 			if ( array_key_exists( 'scope', $entry ) && ! array_key_exists( (string) $entry['scope'], $scopes ) ) {
+				continue;
+			}
+			if ( $to_write && isset( $entry['scope'] ) && 'read' === $entry['scope'] ) {
 				continue;
 			}
 			if ( get_user_by( 'id', (int) $entry['user_id'] ) instanceof WP_User ) {
