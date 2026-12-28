@@ -1398,19 +1398,21 @@ final class AB_MCP_Sync_Refs {
 	 */
 	private static function copy_patterns( array $plan ) {
 		$quote = static fn( $text ): string => preg_quote( (string) $text, '#' );
-		// What ends a host, and a folder. A dot behind the host ends it as well: such a longer host is none of this site.
-		$host_end = '(?![A-Za-z0-9-]|:\d)';
+		// What ends a host, and a folder. With a name behind its dot it is another host, compared as a whole.
+		$host_end = '(?![A-Za-z0-9-]|:\d|\.[A-Za-z0-9])';
 		$path_end = '(?![A-Za-z0-9_~%-]|\.[A-Za-z0-9])';
 		$path_of  = static fn( array $site ): string => rtrim( rawurldecode( $site['path'] ), '/' );
 		$hosts    = array_unique( array_column( $plan['there'], 'host' ) );
 		$paths    = array_filter( array_unique( array_map( $path_of, $plan['there'] ) ) );
 		$no_host  = array() === $hosts ? '' : '(?!(?:' . implode( '|', array_map( $quote, $hosts ) ) . ')' . $host_end . ')';
-		$no_path  = array() === $paths ? '' : '(?!(?:' . implode( '|', array_map( $quote, $paths ) ) . ')' . $path_end . ')';
 		$out      = array();
 		foreach ( $plan['sites'] as $site ) {
-			$host = (string) preg_replace( '/^.*@/', '', $site['host'] );
-			$path = $path_of( $site );
-			$port = 1 === preg_match( '/:\d+\z/', $host ) ? '' : '(?::(?:80|443)(?!\d))?';
+			$host    = (string) preg_replace( '/^.*@/', '', $site['host'] );
+			$path    = $path_of( $site );
+			// A folder of this site speaks against the copy where it is the same or lies in the one of the copy, never where it is above it.
+			$own     = array_filter( $paths, static fn( $one ): bool => 0 === stripos( $one . '/', $path . '/' ) );
+			$no_path = array() === $own ? '' : '(?!(?:' . implode( '|', array_map( $quote, $own ) ) . ')' . $path_end . ')';
+			$port    = 1 === preg_match( '/:\d+\z/', $host ) ? '' : '(?::(?:80|443)(?!\d))?';
 			if ( ! in_array( $site['host'], $hosts, true ) ) {
 				$out[] = '#(?<![A-Za-z0-9.-])' . $no_host . '(?:www\.)?' . $quote( $host ) . $port . $host_end . '#i';
 			} elseif ( '' !== $path ) {

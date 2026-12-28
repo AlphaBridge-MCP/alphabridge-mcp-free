@@ -305,6 +305,8 @@ final class SyncThemeRefsTest extends TestCase {
 		$same   = array( 'https://www.live.test/kopie' => 'https://www.live.test' );
 		$both   = array( 'https://staging.test' => 'https://www.live.test', 'https://staging.test/wp' => 'https://www.live.test/wp' );
 		$longer = array( 'https://live.test' => 'https://www.live.test' );
+		$deeper = array( 'https://live.test/shop/kopie' => 'https://live.test/shop' );
+		$behind = array( 'https://live.test.example' => 'https://live.test' );
 		return array(
 			'the host alone'               => array( $host, 'Siehe staging.test.', true ),
 			'in capital letters'           => array( $host, 'HTTPS://Staging.TEST/x', true ),
@@ -336,6 +338,12 @@ final class SyncThemeRefsTest extends TestCase {
 			'a folder both have'           => array( $both, '/wp/wp-content/a.jpg', false ),
 			'a host inside the live one'   => array( $longer, 'https://www.live.test/a', false ),
 			'the shorter host'             => array( $longer, 'https://live.test/a', true ),
+			'a folder inside the live one' => array( $deeper, '/shop/kopie/kontakt', true ),
+			'with its host, encoded'       => array( $deeper, 'https%3A%2F%2Flive.test%2Fshop%2Fkopie%2Fx', true ),
+			'the live folder'              => array( $deeper, array( '/shop/kontakt', 'https://live.test/shop/x', '/shop' ), false ),
+			'a host behind the live one'   => array( $behind, 'https%3A%2F%2Flive.test.example%2Fx', true ),
+			'the live host before it'      => array( $behind, array( 'https://live.test/x', 'Siehe live.test.' ), false ),
+			'another domain behind it'     => array( $host, 'https://staging.test.example/x', false ),
 		);
 	}
 
