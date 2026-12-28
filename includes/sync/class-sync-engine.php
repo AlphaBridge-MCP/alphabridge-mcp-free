@@ -5743,11 +5743,16 @@ final class AB_MCP_Sync_Engine {
 		$covers = self::with_covered( $w::guard_of( $live_id, $w::subtype_of( $object ) ), $object );
 		$guard  = AB_MCP_Sync_Guard::begin( $run_id, $seq, $covers['posts'], $covers['taxonomies'], isset( $covers['options'] ) ? $covers['options'] : array(), $covers['terms'], false );
 		$now    = is_wp_error( $guard ) ? $guard : $w::current( $live_id );
-		if ( null !== $now && ( ! $menu || is_wp_error( $now ) ) ) {
+		// Laid in whole already by the request that ended (resumed): only the pair and the step are left.
+		// Not known of a term that was on objects in the trash: its own rows do not say whether it is on them again.
+		$alone = array() === (array) ( end( $data )['objects'] ?? array() );
+		$reads = is_array( $now ) && ! $menu && $alone && ! empty( $step['parts']['resumed'] ) ? $w::live_hash( $live_id, $ctx['source'] ) : null;
+		$laid  = null !== $reads && isset( $object['before'] ) && hash_equals( (string) $object['before'], (string) $reads );
+		if ( null !== $now && ! $laid && ( ! $menu || is_wp_error( $now ) ) ) {
 			/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on this site, 3: step number. */
 			return self::fail_step( $run_id, $seq, 'begun', is_wp_error( $now ) ? $now->get_error_message() : sprintf( __( 'The %1$s %2$s is there, again since step %3$d took it out, or still where that step did not end: nothing is laid over it. Check it in wp-admin.', 'alphabridge-mcp' ), $object['kind'], $live_id, $from ) );
 		}
-		$done = $w::take_in( $live_id, $journal, $data );
+		$done = $laid ? true : $w::take_in( $live_id, $journal, $data );
 		$hash = $w::live_hash( $live_id, $ctx['source'] );
 		if ( is_string( $done ) && ( $menu || null === $w::current( $live_id ) ) ) {
 			/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on this site, 3: why (one or more whole sentences). */

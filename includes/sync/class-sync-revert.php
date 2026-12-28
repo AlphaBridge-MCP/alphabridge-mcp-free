@@ -866,7 +866,9 @@ final class AB_MCP_Sync_Revert {
 	public static function begun_again( $run_id ) {
 		return AB_MCP_Sync_Run::under_lock(
 			static function () use ( $run_id ) {
+				// Settled first: where no page was asked for since, the run does not say yet that a request ended in it.
 				$run   = AB_MCP_Sync_Run::get( (int) $run_id );
+				$run   = is_array( $run ) ? AB_MCP_Sync_Run::settle( $run ) : $run;
 				$steps = AB_MCP_Sync_Run::steps( (int) $run_id );
 				if ( ! is_array( $run ) || ! is_array( $steps ) ) {
 					return is_wp_error( $run ) ? $run : ( is_wp_error( $steps ) ? $steps : true );

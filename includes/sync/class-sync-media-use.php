@@ -509,8 +509,9 @@ final class AB_MCP_Sync_Media_Use {
 
 	/**
 	 * The settings of a theme, of any that ever ran here. A measure by its name
-	 * (AB_MCP_Sync_Refs::theme_measure()) is no image: a site with few objects
-	 * has images with the numbers 10 or 20, as a theme has sizes.
+	 * (AB_MCP_Sync_Refs::theme_measure()) is no image, where it is one number,
+	 * not one of a list and none of a gallery: a site with few objects has
+	 * images with the numbers 10 or 20, as a theme has sizes.
 	 *
 	 * @param string $name  The option that holds them.
 	 * @param string $raw   The row.
@@ -522,7 +523,7 @@ final class AB_MCP_Sync_Media_Use {
 			$this->doubts( $this->numbers( $raw ), $place );
 			return;
 		}
-		$is_image = static fn( $path ) => AB_MCP_Sync_Refs::theme_image( $name, $path ) ? true : ( AB_MCP_Sync_Refs::theme_measure( $path ) ? null : false );
+		$is_image = static fn( $path ) => AB_MCP_Sync_Refs::theme_image( $name, $path ) ? true : ( AB_MCP_Sync_Refs::theme_measure( $path ) && 1 !== preg_match( '/galler|\.\d+\z/i', $path ) ? null : false );
 		foreach ( is_array( $read['value'] ) ? $read['value'] : array( '' => $read['value'] ) as $key => $value ) {
 			if ( ! in_array( (string) $key, self::PLAIN_THEME, true ) && ! AB_MCP_Sync_Kinds::theme_never( $key ) ) {
 				$this->by_name( is_string( $value ) ? $value : serialize( $value ), array( 'at' => (string) $key ) + $place ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- the setting as the row stores it.
@@ -711,6 +712,8 @@ final class AB_MCP_Sync_Media_Use {
 		if ( is_int( $value ) || is_float( $value ) || is_string( $value ) ) {
 			$text = (string) $value;
 			$is   = is_callable( $sure ) ? $sure( $path ) : $sure;
+			// A measure is one number: several in a text are a list, whatever its name says.
+			$is = null === $is && null !== $sure && 1 !== preg_match( '/^\s*[0-9]+\s*\z/', $text ) ? false : $is;
 			foreach ( null === $is ? array() : $this->listed( $text ) as $n ) {
 				$this->add( $is, $n, $place );
 			}
