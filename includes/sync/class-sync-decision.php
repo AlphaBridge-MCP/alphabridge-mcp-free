@@ -319,9 +319,11 @@ final class AB_MCP_Sync_Decision {
 	 *                           base of its pair (AB_MCP_Sync_Proposal::given()); null: not asked.
 	 * @param array    $out      The settings of a theme this site removed since the copy was
 	 *                           made, though no pair says so (AB_MCP_Sync_Start::settings_removed()).
+	 * @param string[]|null $running The widgets of this site whose type still runs here after a
+	 *                           click (AB_MCP_Sync_Widget_Struck::running()); null: not asked, all.
 	 * @return array entries (numbered), counts, blocked, pairs.
 	 */
-	public static function report( array $staging, array $live, array $pairs, callable $complete, array $b9 = array(), $guarded = array(), $apart = null, $here = null, $given = null, array $out = array() ) {
+	public static function report( array $staging, array $live, array $pairs, callable $complete, array $b9 = array(), $guarded = array(), $apart = null, $here = null, $given = null, array $out = array(), $running = null ) {
 		$ctx   = self::context( $complete, $b9, $pairs );
 		$by    = array(
 			's' => self::index( $staging ),
@@ -399,7 +401,7 @@ final class AB_MCP_Sync_Decision {
 			$items[] = self::match_item( $entry, $lines, $ctx['unread'], $out );
 		}
 		self::given_places( $items, $given );
-		self::operation_locks( $items, $complete );
+		self::operation_locks( $items, $complete, $running );
 		self::guard_locks( $items, $guarded );
 		self::builder_locks( $items, $apart );
 		self::graph( $items, $pairs );
@@ -936,10 +938,11 @@ final class AB_MCP_Sync_Decision {
 	 * such instance is surely removed (shown_widgets()): not one WordPress took
 	 * out of it there (struck()).
 	 *
-	 * @param array[]  $items    Items (changed in place).
-	 * @param callable $complete See report().
+	 * @param array[]       $items    Items (changed in place).
+	 * @param callable      $complete See report().
+	 * @param string[]|null $running  See report().
 	 */
-	private static function operation_locks( array &$items, callable $complete ) {
+	private static function operation_locks( array &$items, callable $complete, $running = null ) {
 		self::whole_menus( $items );
 		self::new_widgets( $items );
 		$shown = AB_MCP_Sync_Out::takes( 'widget_area', null ) ? self::shown_widgets( $items, $complete ) : null;
@@ -967,7 +970,7 @@ final class AB_MCP_Sync_Decision {
 				$items[ $i ]['locks'][] = self::lock( 'term:create_with_meta' );
 			}
 			if ( 'widget_area' === $item['kind'] && null !== $item['pair'] && 'changed' === ( $item['sides']['staging'] ?? null ) && self::removed_instances( $item ) ) {
-				$struck = self::struck( $item, $out );
+				$struck = self::struck( $item, $out, $running );
 				if ( array() !== $struck ) {
 					$items[ $i ]['locks'][] = self::lock( 'widget_area:remove_instance' );
 					$items[ $i ]['struck']  = $struck;
@@ -1318,13 +1321,15 @@ final class AB_MCP_Sync_Decision {
 	 * Of an area this site left as it was the widgets of its base WordPress
 	 * took out of it on staging, by their ids here, and whether that is all
 	 * that is another there: the others are the same, in the same order. Where
-	 * a line does not say what its widgets are, it is not.
+	 * a line does not say what its widgets are, it is not. One whose type does
+	 * not run here after the click is none: it went with its plugin.
 	 *
-	 * @param array              $item Item of a pair, removed_instances() of it asked.
-	 * @param array<string,true> $out  struck_there().
+	 * @param array              $item    Item of a pair, removed_instances() of it asked.
+	 * @param array<string,true> $out     struck_there().
+	 * @param string[]|null      $running See report().
 	 * @return array{widgets:string[],alone:bool}|array{} Empty for none.
 	 */
-	private static function struck( array $item, array $out ) {
+	private static function struck( array $item, array $out, $running ) {
 		$base = $item['pair']['base_extra']['instances'] ?? null;
 		$now  = $item['s']['instances'] ?? null;
 		if ( array() === $out || ! is_array( $base ) || ! is_array( $now ) || 'unchanged' !== ( $item['sides']['live'] ?? null ) ) {
@@ -1336,7 +1341,7 @@ final class AB_MCP_Sync_Decision {
 		$here  = self::widgets_of( $item['l'] );
 		$same  = array();
 		foreach ( array_values( (array) $base['staging'] ) as $at => $id ) {
-			if ( ! in_array( $id, $now, true ) && isset( $out[ AB_MCP_Sync_Canon::hash( $id ) ], $live[ $at ] ) ) {
+			if ( ! in_array( $id, $now, true ) && isset( $out[ AB_MCP_Sync_Canon::hash( $id ) ], $live[ $at ] ) && ( null === $running || in_array( $live[ $at ], $running, true ) ) ) {
 				$ids[] = $live[ $at ];
 			} else {
 				$same[ AB_MCP_Sync_Canon::encode( $id ) ] = $here[ AB_MCP_Sync_Canon::encode( $live[ $at ] ?? '' ) ] ?? '';

@@ -124,6 +124,40 @@ final class AB_MCP_Sync_Widget_Struck {
 	 * @return bool
 	 */
 	public static function of_theme( $id ) {
+		return self::code_in( $id, array( get_stylesheet_directory(), get_template_directory() ) );
+	}
+
+	/**
+	 * The widgets of this site whose type still runs here after a click: it
+	 * is registered now, and not by a plugin the click turns off or deletes,
+	 * as a person did on the staging site. Any other shows nothing here then,
+	 * so nobody is told that it stays: it goes with its area, as one a person
+	 * removed.
+	 *
+	 * @param array[] $units The entries of the environment (AB_MCP_Sync_Env::compare()).
+	 * @return string[] Their ids.
+	 */
+	public static function running( array $units ) {
+		$off = array();
+		foreach ( $units as $unit ) {
+			$action = $unit['action'] ?? null;
+			$turned = in_array( $action, array( 'switch', 'take_over' ), true ) && 'changed_on_staging' === ( $unit['parts']['activation'] ?? null ) && array() !== array_diff( (array) ( $unit['live']['active'] ?? array() ), (array) ( $unit['staging']['active'] ?? array() ) );
+			if ( 'plugin' === ( $unit['subtype'] ?? null ) && ( $turned || 'remove' === $action ) ) {
+				$off[] = WP_PLUGIN_DIR . '/' . $unit['ref'];
+			}
+		}
+		return array_values( array_filter( array_map( 'strval', array_keys( (array) ( $GLOBALS['wp_registered_widgets'] ?? array() ) ) ), static fn( string $id ): bool => ! self::code_in( $id, $off ) ) );
+	}
+
+	/**
+	 * Whether the code of the type of a widget of this site is one of these
+	 * files or lies in one of these folders.
+	 *
+	 * @param string   $id    Its id.
+	 * @param string[] $paths The files and folders.
+	 * @return bool
+	 */
+	private static function code_in( $id, array $paths ) {
 		$callback = $GLOBALS['wp_registered_widgets'][ $id ]['callback'] ?? null;
 		try {
 			$code = is_array( $callback ) ? new ReflectionClass( $callback[0] ) : new ReflectionFunction( $callback );
@@ -131,9 +165,8 @@ final class AB_MCP_Sync_Widget_Struck {
 		} catch ( Throwable $e ) {
 			return false;
 		}
-		foreach ( array( get_stylesheet_directory(), get_template_directory() ) as $folder ) {
-			$folder = realpath( $folder );
-			if ( false !== $folder && 0 === strpos( $file, $folder . DIRECTORY_SEPARATOR ) ) {
+		foreach ( array_filter( array_map( 'realpath', $paths ) ) as $path ) {
+			if ( $file === $path || 0 === strpos( $file, $path . DIRECTORY_SEPARATOR ) ) {
 				return true;
 			}
 		}

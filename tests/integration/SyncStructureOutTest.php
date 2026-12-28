@@ -1683,8 +1683,8 @@ final class SyncStructureOutTest extends TestCase {
 	/** And after it, where something else of that area is changed as well. */
 	private const WAITS_FOR_IT = ' Your other changes in “Fussbereich” wait for it. Once its plugin or theme is active on the copy again, open Appearance → Widgets there and move the widget from “Inactive widgets” back into “Fussbereich”. The next click then takes them along. Or make these changes on your live site yourself.';
 
-	/** An area with the widget of a plugin between two others, on both sites, a page changed on the copy so that a question stands, and the click that lists the area. */
-	private static function with_the_widget_of_a_plugin(): void {
+	/** An area with the widget of a plugin between two others, on both sites, a page changed on the copy so that a question stands, and the click that lists the area; the plugin runs here, unless a case says otherwise. */
+	private static function with_the_widget_of_a_plugin( bool $here = true ): void {
 		self::widgets_a();
 		update_option( 'widget_acme', array( 2 => array( 'title' => 'Kontaktformular' ), '_multiwidget' => 1 ) );
 		update_option( 'sidebars_widgets', array( 'wp_inactive_widgets' => array(), 'sidebar-1' => array( 'text-2', 'acme-2', 'text-4' ), 'sidebar-2' => array( 'text-3' ), 'array_version' => 3 ) );
@@ -1696,6 +1696,18 @@ final class SyncStructureOutTest extends TestCase {
 		SyncRemoveTestClick::$also             = array( 'widget_area|sidebar-1', 'widget_area|sidebar-2' );
 		SyncStructureOutTestEntrance::$kinds[] = 'widget_area';
 		register_sidebar( array( 'id' => 'sidebar-1', 'name' => 'Fussbereich' ) );
+		if ( $here ) {
+			require_once __DIR__ . '/support/widget-ways.php';
+			ab_it_widget_plugin();
+		}
+	}
+
+	/** After such a case: the area, the widget and its type are gone here. */
+	private static function without_that_widget(): void {
+		unregister_sidebar( 'sidebar-1' );
+		unregister_widget( 'AB_IT_Acme_Widget' );
+		unset( $GLOBALS['wp_registered_widgets']['acme-2'] );
+		delete_option( 'widget_acme' );
 	}
 
 	/** A new question: the widgets it names, whether the click takes the area, how many changes it says stay, and what the list says of widgets. */
@@ -1735,8 +1747,7 @@ final class SyncStructureOutTest extends TestCase {
 			wp_cache_flush();
 			self::assertSame( $was, get_option( 'sidebars_widgets' ) );
 		} finally {
-			unregister_sidebar( 'sidebar-1' );
-			delete_option( 'widget_acme' );
+			self::without_that_widget();
 		}
 	}
 
@@ -1751,10 +1762,8 @@ final class SyncStructureOutTest extends TestCase {
 	#[\PHPUnit\Framework\Attributes\TestWith( array( true ) )]
 	public function testAWidgetOfTheThemeTheCopyRunsNoMoreIsNotSaidToStay( bool $of_theme ): void {
 		self::with_the_widget_of_a_plugin();
-		require_once __DIR__ . '/support/widget-ways.php';
 		$folder = static fn(): string => __DIR__ . '/support';
 		try {
-			ab_it_widget_plugin();
 			self::b( array( array( 'op' => 'update_option', 'name' => 'stylesheet', 'value' => 'twentytwentyone' ), array( 'op' => 'update_option', 'name' => 'template', 'value' => 'twentytwentyone' ) ) );
 			self::assertSame( 'nowhere', self::widgets_b( 'ab_it_widget_theme', 'acme-2' ) );
 			if ( $of_theme ) {
@@ -1763,10 +1772,70 @@ final class SyncStructureOutTest extends TestCase {
 			self::assertSame( array( 'names' => array(), 'goes' => false, 'stay' => 1, 'said' => $of_theme ? array() : array( self::TAKEN_OUT ) ), self::asked_of_widgets() );
 		} finally {
 			remove_filter( 'stylesheet_directory', $folder );
-			unregister_widget( 'AB_IT_Acme_Widget' );
-			unset( $GLOBALS['wp_registered_widgets']['acme-2'] );
-			unregister_sidebar( 'sidebar-1' );
-			delete_option( 'widget_acme' );
+			self::without_that_widget();
+		}
+	}
+
+	/**
+	 * Prüft: the plugin of that widget does not run here either: nobody sees
+	 * the widget here, so its area goes as before, with the other changes in
+	 * it, and the question names the widget.
+	 * Sonst: the list says that a widget stays nobody sees, and the area waits
+	 * for a plugin the person has no more.
+	 */
+	public function testAWidgetWhosePluginDoesNotRunHereEitherGoesWithItsArea(): void {
+		self::with_the_widget_of_a_plugin( false );
+		try {
+			self::assertSame( 'nowhere', self::widgets_b( 'ab_it_widget_page', 'acme-2' ) );
+			self::assertSame( array( 'names' => array( 'widget “Kontaktformular” in “Fussbereich”' ), 'goes' => true, 'stay' => 0, 'said' => array() ), self::asked_of_widgets() );
+		} finally {
+			self::without_that_widget();
+		}
+	}
+
+	/**
+	 * Prüft, with a plugin on both sites: a person turns it off on the copy,
+	 * and the click turns it off here as well: its widget goes with its area,
+	 * and the question names it. Turned on there again, it runs here on: the
+	 * widget stays, as the list says.
+	 * Sonst: the list says that a widget stays whose plugin the same click
+	 * turns off.
+	 */
+	#[\PHPUnit\Framework\Attributes\TestWith( array( false ) )]
+	#[\PHPUnit\Framework\Attributes\TestWith( array( true ) )]
+	public function testAWidgetOfAPluginTheClickTurnsOffGoesWithItsArea( bool $on_again ): void {
+		$main = 'ab-it-acme/ab-it-acme.php';
+		$code = "<?php\n/* Plugin Name: AB IT Acme\nVersion: 1.0 */\nif ( ! class_exists( 'AB_IT_Acme_Own', false ) ) {\n\tclass AB_IT_Acme_Own extends WP_Widget {\n\t\tpublic function __construct() {\n\t\t\tparent::__construct( 'acme', 'Acme' );\n\t\t}\n\t}\n}\nadd_action( 'widgets_init', static fn() => register_widget( 'AB_IT_Acme_Own' ) );\n";
+		$at   = array_map( static fn( string $site ): string => \AB_MCP_IT_Sites::docroot( $site ) . '/wp-content/plugins/' . $main, array( 'a', 'b' ) );
+		$were = (array) get_option( 'active_plugins' );
+		$b    = static fn( string $call, ...$args ) => \AB_MCP_IT_Process::calls( 'b', array( 'calls' => array( array( 'call' => $call, 'args' => $args, 'as' => 'gave' ) ) ) );
+		try {
+			foreach ( $at as $file ) {
+				wp_mkdir_p( dirname( $file ) );
+				file_put_contents( $file, $code );
+			}
+			update_option( 'active_plugins', array_merge( $were, array( $main ) ) );
+			self::with_the_widget_of_a_plugin( false );
+			require_once $at[0];
+			register_widget( 'AB_IT_Acme_Own' );
+			$GLOBALS['wp_widget_factory']->widgets['AB_IT_Acme_Own']->_register();
+			self::assertSame( 'sidebar-1', self::widgets_b( 'ab_it_widget_page', 'acme-2' ), 'On there: nothing is taken out.' );
+			$b( 'deactivate_plugins', array( $main ) );
+			self::assertSame( 'nowhere', self::widgets_b( 'ab_it_widget_page', 'acme-2' ) );
+			if ( $on_again ) {
+				$b( 'activate_plugin', $main );
+				self::assertSame( 'wp_inactive_widgets', self::widgets_b( 'ab_it_widget_page', 'acme-2' ) );
+			}
+			$asked = self::asked_of_widgets();
+			self::assertSame( $on_again ? array( array(), false, array( self::TAKEN_OUT ) ) : array( array( 'widget “Kontaktformular” in “Fussbereich”' ), true, array() ), array( $asked['names'], $asked['goes'], $asked['said'] ) );
+		} finally {
+			unregister_widget( 'AB_IT_Acme_Own' );
+			self::without_that_widget();
+			update_option( 'active_plugins', $were );
+			foreach ( $at as $file ) {
+				unlink( $file );
+				rmdir( dirname( $file ) );
+			}
 		}
 	}
 
@@ -1790,8 +1859,7 @@ final class SyncStructureOutTest extends TestCase {
 			self::assertSame( 'wp_inactive_widgets', self::widgets_b( 'ab_it_widget_plugin_on', 'ab_it_widget_saved', 'sidebar-1', array( 'text-2', 'text-4' ), 'acme-2' ) );
 			self::assertSame( array( 'names' => array( 'widget “Kontaktformular” in “Fussbereich”' ), 'goes' => true, 'stay' => 0, 'said' => array() ), self::asked_of_widgets() );
 		} finally {
-			unregister_sidebar( 'sidebar-1' );
-			delete_option( 'widget_acme' );
+			self::without_that_widget();
 		}
 	}
 
@@ -1814,8 +1882,7 @@ final class SyncStructureOutTest extends TestCase {
 			self::assertSame( 'gone', self::widgets_b( 'ab_it_widget_plugin_on', 'ab_it_widget_deleted', $way, $taken_out ? 'wp_inactive_widgets' : 'sidebar-1', 'acme-2' ) );
 			self::assertSame( array( 'names' => array( 'widget “Kontaktformular” in “Fussbereich”' ), 'goes' => true, 'stay' => 0, 'said' => array() ), self::asked_of_widgets() );
 		} finally {
-			unregister_sidebar( 'sidebar-1' );
-			delete_option( 'widget_acme' );
+			self::without_that_widget();
 		}
 	}
 
@@ -1836,8 +1903,7 @@ final class SyncStructureOutTest extends TestCase {
 			self::assertSame( array( array( 'widget “Kontaktformular” in “Fussbereich”' ), true, array() ), array( $asked['names'], $asked['goes'], $asked['said'] ) );
 		} finally {
 			unlink( $plugin );
-			unregister_sidebar( 'sidebar-1' );
-			delete_option( 'widget_acme' );
+			self::without_that_widget();
 		}
 	}
 
@@ -1876,8 +1942,7 @@ final class SyncStructureOutTest extends TestCase {
 			remove_filter( 'use_widgets_block_editor', $classic );
 			$GLOBALS['pagenow'] = $page;
 			unset( $GLOBALS['wp_registered_widgets']['acme-2'] );
-			unregister_sidebar( 'sidebar-1' );
-			delete_option( 'widget_acme' );
+			self::without_that_widget();
 		}
 	}
 
@@ -1902,8 +1967,7 @@ final class SyncStructureOutTest extends TestCase {
 			self::assertSame( 'sidebar-1', self::widgets_b( 'ab_it_widget_plugin_on', 'ab_it_widget_saved', 'sidebar-1', array( 'text-2', 'acme-2', 'text-4' ), 'acme-2' ) );
 			self::assertSame( array( 'names' => array(), 'goes' => true, 'stay' => 0, 'said' => array() ), self::asked_of_widgets() );
 		} finally {
-			unregister_sidebar( 'sidebar-1' );
-			delete_option( 'widget_acme' );
+			self::without_that_widget();
 		}
 	}
 

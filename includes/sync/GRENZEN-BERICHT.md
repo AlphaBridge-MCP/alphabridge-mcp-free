@@ -557,6 +557,10 @@ Weg.
   liegt das Widget seither unter «Inactive widgets», gilt es als entfernt. Löscht
   jemand das Plugin auf der Kopie und dieses seine Einstellungen mit, ebenso.
   Änderte auch diese Website den Bereich, sagt der Bericht nur, dass er bleibt.
+  Das gilt nur, solange die Art des Widgets hier nach dem Klick noch läuft
+  (`running()`): Ist sie hier nicht angemeldet oder schaltet der Klick ihr Plugin
+  auch hier aus oder löscht es, sieht es hier niemand mehr; es geht mit seinem
+  Bereich wie ein entferntes, und die Rückfrage nennt es.
   Läuft auf der Kopie ein anderes Theme, nennt der Bericht ein Widget nicht, dessen
   Art vom Theme dieser Website stammt (`of_theme()`): Es geht mit seinem Theme.
 - Nach dem Rückweg nennt der nächste Bericht den Widget-Bereich wieder als

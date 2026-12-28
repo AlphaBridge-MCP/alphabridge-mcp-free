@@ -690,7 +690,9 @@ final class AB_MCP_Sync_Report {
 				return AB_MCP_Sync_Out::comes_back( (int) $pair['live_ref'], (string) ( $is['post_type'] ?? '' ), (string) ( $is['post_name'] ?? '' ), is_array( $above ) ? (int) $above['live_ref'] : 0 );
 			},
 			array( 'AB_MCP_Sync_Proposal', 'given' ),
-			AB_MCP_Sync_Start::settings_removed( $head['source_id'], $staging['lines'], $live['lines'], $pairs )
+			AB_MCP_Sync_Start::settings_removed( $head['source_id'], $staging['lines'], $live['lines'], $pairs ),
+			// Where a click takes widgets it turns plugins off as well.
+			AB_MCP_Sync_Out::takes( 'widget_area', null ) ? AB_MCP_Sync_Widget_Struck::running( $environment['entries'] ) : null
 		);
 		$removed = AB_MCP_Sync_Start::removed( AB_MCP_Sync_Start::had( $head['source_id'], $pairs ), $staging, $live['lines'] );
 		$locked  = AB_MCP_Sync_Start::locked_now( $head['source_id'], $staging['lines'], $live['lines'], $pairs );
