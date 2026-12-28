@@ -1613,6 +1613,65 @@ final class AB_MCP_Sync_Env {
 	}
 
 	/**
+	 * Whether the theme that runs, and its parent, are the same here as on
+	 * the staging copy, each in the same version: here as style.css says now,
+	 * there as the lines of its environment say (version of the line of the
+	 * theme). The line of a folder that holds several themes names one of
+	 * them only, so a theme below such a folder counts as not read.
+	 *
+	 * @param array[] $staging Lines of the staging site: at least theme_choice and those of kind theme; others are left out.
+	 * @return array{is:string,themes:array<string,string>} is: same;
+	 *               different, with the themes in another version (folder =>
+	 *               name, as style.css here names it), or none of them where
+	 *               another theme or parent runs there; unread where one of
+	 *               the four versions, or which theme runs, is not known.
+	 */
+	public static function theme_versions( array $staging ) {
+		$answer = static fn( $is, array $themes = array() ): array => array(
+			'is'     => $is,
+			'themes' => $themes,
+		);
+		$runs   = array();
+		$there  = array();
+		foreach ( $staging as $line ) {
+			$kind = is_array( $line ) ? $line['env'] ?? '' : '';
+			if ( 'theme_choice' === $kind ) {
+				$runs[] = $line;
+			} elseif ( 'theme' === $kind ) {
+				$there[ (string) ( $line['ref'] ?? '' ) ][] = $line['version'] ?? null;
+			}
+		}
+		$here = self::theme_choice();
+		$base = self::unit_base( 'theme' );
+		if ( 1 !== count( $runs ) || '' !== $base['why'] ) {
+			return $answer( 'unread' );
+		}
+		$other = false;
+		foreach ( array( 'stylesheet', 'template' ) as $field ) {
+			if ( ! is_string( $here[ $field ] ) || ! is_string( $runs[0][ $field ] ?? null ) ) {
+				return $answer( 'unread' );
+			}
+			$other = $other || $here[ $field ] !== $runs[0][ $field ];
+		}
+		if ( $other ) {
+			return $answer( 'different' );
+		}
+		$versions = self::theme_dirs( array( $base['dir'] ) );
+		$themes   = array();
+		foreach ( array_unique( array( $here['stylesheet'], $here['template'] ) ) as $theme ) {
+			$mine = $versions[ $theme ] ?? null;
+			if ( null === $mine || 1 !== count( $there[ $theme ] ?? array() ) || ! is_string( $there[ $theme ][0] ) || '' === $there[ $theme ][0] ) {
+				return $answer( 'unread' );
+			}
+			if ( $mine !== $there[ $theme ][0] ) {
+				$name             = self::head( $base['dir'] . '/' . $theme . '/style.css', array( 'Theme Name' ) )['Theme Name'];
+				$themes[ $theme ] = '' === $name ? (string) $theme : $name;
+			}
+		}
+		return $answer( array() === $themes ? 'same' : 'different', $themes );
+	}
+
+	/**
 	 * One step of units (UNITS, and theme_root): the units of a kind one by
 	 * one after the place the part before ended at, each read whole
 	 * (read_unit()), with its line and the lines of its entries, as far as the

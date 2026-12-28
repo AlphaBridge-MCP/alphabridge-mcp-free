@@ -14,6 +14,7 @@
 
 $unit_canon = array( 'vendor/bin/phpunit', '--no-progress', '--filter', 'SyncCanonFormTest' );
 $unit_refs  = array( 'vendor/bin/phpunit', '--no-progress', '--filter', 'SyncRefsTest' );
+$unit_theme = array( 'vendor/bin/phpunit', '--no-progress', '--filter', 'SyncThemeRefsTest' );
 $unit_cred  = array( 'vendor/bin/phpunit', '--no-progress', '--filter', 'SyncCredentialsTest' );
 $unit_opt   = array( 'vendor/bin/phpunit', '--no-progress', '--filter', 'SyncOptionSchemaTest' );
 $unit_media = array( 'vendor/bin/phpunit', '--no-progress', '--filter', 'SyncMediaPathsTest' );
@@ -966,6 +967,24 @@ return array(
 		'replace' => '/* removed */',
 		'run'     => $unit_refs,
 		'expect'  => '/testTheFieldsOfTheKindsAreRewrittenByTheirSchemas/',
+	),
+	array(
+		'id'      => 'kanon/theme-last-barrier',
+		'clause'  => 'rewrite_theme(): a value that still names the copy after the rewrite has no counterpart',
+		'file'    => $r,
+		'search'  => "		if ( self::names_copy( \$new, \$plan ) ) {",
+		'replace' => '		if ( false ) {',
+		'run'     => $unit_theme,
+		'expect'  => '/testWhatStillNamesTheCopyAfterTheRewriteDoesNotGo/',
+	),
+	array(
+		'id'      => 'kanon/theme-template-no-measure',
+		'clause'  => 'theme_measure(): a name that names a template, a page, a menu or an image makes no measure',
+		'file'    => $r,
+		'search'  => ' && array() === array_intersect( self::THEME_NAMES, $words );',
+		'replace' => ';',
+		'run'     => $unit_theme,
+		'expect'  => '/testAMeasureGoesAsItIsAndANumberByItsPair/',
 	),
 	array(
 		'id'      => 'kanon/rewrite-value-object',

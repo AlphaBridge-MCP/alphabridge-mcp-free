@@ -205,6 +205,37 @@ final class AB_MCP_Sync_Refs {
 	);
 
 	/**
+	 * The settings of a theme whose number is a template, a page or a menu, by
+	 * the row that holds them, as THEME_IMAGES: each with the kinds of post it
+	 * may name, or with the taxonomy. Read in OceanWP 4.3.0: the templates of
+	 * oceanwp_wpml_template_mods() (inc/helpers.php), the menu left of a
+	 * centred logo (inc/customizer/options/header.php) and the page of the
+	 * portfolio (inc/breadcrumbs.php).
+	 */
+	const THEME_POSTS = array(
+		'theme_mods_*' => array(
+			'ocean_top_bar_template'                => array( 'oceanwp_library', 'page' ),
+			'ocean_top_bar_social_alt'              => array( 'oceanwp_library', 'page' ),
+			'ocean_top_bar_social_alt_template'     => array( 'oceanwp_library', 'page' ),
+			'ocean_header_template'                 => array( 'oceanwp_library', 'page' ),
+			'ocean_custom_nav_template'             => array( 'oceanwp_library', 'page' ),
+			'ocean_vertical_header_template'        => array( 'oceanwp_library', 'page' ),
+			'ocean_vertical_header_bottom_template' => array( 'oceanwp_library', 'page' ),
+			'ocean_menu_social_template'            => array( 'oceanwp_library', 'page' ),
+			'ocean_footer_widgets_template'         => array( 'oceanwp_library', 'page' ),
+			'ocean_error_page_template'             => array( 'oceanwp_library', 'page' ),
+			'ocean_center_header_left_menu'         => 'nav_menu',
+			'op_portfolio_page'                     => array( 'page' ),
+		),
+	);
+
+	/** The words in the name of a setting of a theme, or of a field in it, by which its number is a measure (theme_number()). */
+	const THEME_MEASURES = array( 'radius', 'size', 'width', 'height', 'spacing', 'padding', 'margin', 'weight', 'opacity', 'duration' );
+
+	/** The words by which it is none, whatever else the name says: such a field may name an object. */
+	const THEME_NAMES = array( 'template', 'page', 'post', 'menu', 'image', 'logo', 'id' );
+
+	/**
 	 * The numeric attributes of core blocks that are plain numbers, from
 	 * the block.json of each block in WordPress 7.1.3 (type number or
 	 * integer), without the references of BLOCKS and without UNMAPPED.
@@ -589,6 +620,7 @@ final class AB_MCP_Sync_Refs {
 		$ctx['map']     = $map;
 		$ctx['missing'] = array();
 		$ctx['mail']    = $mail;
+		$ctx['there']   = AB_MCP_Sync_Canon::context( array_values( $addresses ) )['sites'];
 		return $ctx;
 	}
 
@@ -943,6 +975,550 @@ final class AB_MCP_Sync_Refs {
 				return null;
 			}
 		);
+	}
+
+	/* ============================================= settings of a theme */
+
+	/**
+	 * A setting of a theme as this site writes it: the addresses of the copy
+	 * are those of this site, the numbers of THEME_IMAGES and THEME_POSTS and
+	 * the ids an address names go through their pairs, a text with a tag, a block or a
+	 * shortcode is the content of a text widget, with the locks of one. The
+	 * address of an image goes only where its pair has exactly that file
+	 * here, a number by theme_number(). Where anything has no counterpart, or the value still names the
+	 * copy after all that (names_copy()), missing says so, and a caller
+	 * writes nothing.
+	 *
+	 * @param string $row   The option that holds the setting.
+	 * @param string $key   The setting; of a row that is one as a whole the name of the row.
+	 * @param mixed  $value Its value, unpacked (AB_MCP_Sync_Canon::unserialized()).
+	 * @param array  $refs  The references of its line in the package (refs).
+	 * @param array  $hits  AB_MCP_Sync_Field_Refs::hits(), as the plan kept it (numbers).
+	 * @param array  $plan  plan(), with map and addresses of the copy and of this site.
+	 * @return array{value:mixed,changed:bool,missing:array,images:array<int,int>}
+	 *               missing: space and id, as rewrite_content() names them, and
+	 *               number for one nobody knows that names something else here,
+	 *               address where it still names the copy, unread where a row
+	 *               could not be read; images: id on the copy => id here.
+	 */
+	public static function rewrite_theme( $row, $key, $value, array $refs, array $hits, array $plan ) {
+		require_once __DIR__ . '/class-sync-field-refs.php';
+		$plan['missing'] = array();
+		$plan['images']  = array();
+		$plan['hits']    = $hits;
+		$plan['named']   = array();
+		foreach ( $refs as $ref ) {
+			if ( is_array( $ref ) && 'post' === ( $ref['space'] ?? '' ) && isset( $ref['at'], $ref['id'] ) ) {
+				$plan['named'][ (string) $ref['at'] ][] = (int) $ref['id'];
+			}
+		}
+		$changed = false;
+		$new     = self::theme_value( (string) $row, (string) $key, $value, $plan, $changed, 0, 0 );
+		if ( self::names_copy( $new, $plan ) ) {
+			self::miss( $plan, 'address' );
+		}
+		return array(
+			'value'   => $new,
+			'changed' => $changed,
+			'missing' => array_values( array_unique( $plan['missing'], SORT_REGULAR ) ),
+			'images'  => $plan['images'],
+		);
+	}
+
+	/**
+	 * The numbers in the texts of a setting of a theme that are content
+	 * (theme_content()) and that no schema knows: what the plan asks the copy
+	 * for beside the numbers of the fields (AB_MCP_Sync_Field_Refs::hits()).
+	 *
+	 * @param mixed $value The setting, unpacked.
+	 * @return int[]
+	 */
+	public static function theme_numbers( $value ) {
+		if ( is_string( $value ) && is_serialized( $value ) ) {
+			$read  = AB_MCP_Sync_Canon::unserialized( $value );
+			$value = $read['ok'] ? $read['value'] : null;
+		}
+		$json  = is_string( $value ) ? AB_MCP_Sync_Canon::json_text( $value ) : null;
+		$value = is_array( $json ) ? $json : $value;
+		$out   = array();
+		foreach ( is_array( $value ) ? $value : array() as $one ) {
+			$out = array_merge( $out, self::theme_numbers( $one ) );
+		}
+		if ( self::theme_content( $value ) ) {
+			$acc = AB_MCP_Sync_Canon::acc();
+			self::content( $value, self::plan( array(), array() ), $acc, 'widget_area', '' );
+			$out = array_column( $acc['possible'], 'value' );
+		}
+		return array_values( array_unique( $out ) );
+	}
+
+	/**
+	 * Whether a text of a setting of a theme is read as content: it holds a
+	 * tag, a block or a shortcode, and is no JSON.
+	 *
+	 * @param mixed $value Value.
+	 * @return bool
+	 */
+	private static function theme_content( $value ) {
+		return is_string( $value ) && false !== strpbrk( $value, '<[' ) && ! is_serialized( $value ) && ! is_array( AB_MCP_Sync_Canon::json_text( $value ) );
+	}
+
+	/**
+	 * Note what has no counterpart.
+	 *
+	 * @param array  $plan  plan().
+	 * @param string $space post, term, number, spelling, value, address or unread.
+	 * @param int    $id    Id on the copy, 0 for none.
+	 */
+	private static function miss( array &$plan, $space, $id = 0 ) {
+		$plan['missing'][] = array(
+			'space' => $space,
+			'id'    => (int) $id,
+		);
+	}
+
+	/**
+	 * One value of a setting of a theme (rewrite_theme()), by its place: also
+	 * in a value packed in a text, whose places count on
+	 * (AB_MCP_Sync_Canon::structure()).
+	 *
+	 * @param string $row     The option.
+	 * @param string $at      The setting and the path in it.
+	 * @param mixed  $value   Value.
+	 * @param array  $plan    plan() with images, hits and named.
+	 * @param bool   $changed Set when anything changed.
+	 * @param int    $depth   Depth.
+	 * @param int    $layer   Texts unpacked above.
+	 * @return mixed
+	 */
+	private static function theme_value( $row, $at, $value, array &$plan, &$changed, $depth, $layer ) {
+		if ( is_object( $value ) || $depth > AB_MCP_Sync_Canon::MAX_DEPTH ) {
+			self::miss( $plan, 'value' );
+			return $value;
+		}
+		if ( is_array( $value ) ) {
+			foreach ( $value as $key => $one ) {
+				$value[ $key ] = self::theme_value( $row, $at . '.' . $key, $one, $plan, $changed, $depth + 1, $layer );
+			}
+			return $value;
+		}
+		if ( is_string( $value ) && is_serialized( $value ) ) {
+			$read = AB_MCP_Sync_Canon::unserialized( $value );
+			if ( ! $read['ok'] || $layer >= AB_MCP_Sync_Canon::MAX_LAYERS ) {
+				self::miss( $plan, 'value' );
+				return $value;
+			}
+			$mine    = false;
+			$new     = self::theme_value( $row, $at, $read['value'], $plan, $mine, $depth + 1, $layer + 1 );
+			$changed = $changed || $mine;
+			return $mine ? serialize( $new ) : $value; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- the form it had.
+		}
+		// A text that begins as a number does is read as one (absint()); an address never does.
+		$target = self::theme_target( $row, $at );
+		if ( null !== $target && ( ! is_string( $value ) || 1 === preg_match( '/^\s*[+-]?\.?\d/', $value ) ) ) {
+			return self::theme_id( $row, $at, $value, $target['space'], $plan, $changed );
+		}
+		if ( self::theme_content( $value ) ) {
+			return self::theme_text( $value, $plan, $changed );
+		}
+		// A JSON text is written as one text, its addresses alone: what a place in it asks for beyond that stays.
+		$json = is_string( $value ) ? AB_MCP_Sync_Canon::json_text( $value ) : null;
+		if ( null !== $json && false !== $json && self::theme_json_stays( $row, $at, $json, $plan, $depth + 1, $layer + 1 ) ) {
+			self::miss( $plan, 'value' );
+			return $value;
+		}
+		// The numbers nobody knows, also those in a JSON text by their places there: a measure names nothing.
+		$acc = AB_MCP_Sync_Canon::acc();
+		self::note_possible( $acc, $value, $at );
+		if ( array() !== $acc['deep'] ) {
+			self::miss( $plan, 'value' );
+		}
+		self::theme_stays( array_column( array_filter( $acc['possible'], static fn( $one ): bool => ! self::theme_measure( $one['at'] ) ), 'value' ), $plan );
+		if ( ! is_string( $value ) ) {
+			return $value;
+		}
+		$mine    = false;
+		$new     = self::rewrite_text( $value, $plan, array(), $mine, 1 === preg_match( '#^(?:https?:)?/[^\s<>"\']*\z#i', $value ), self::is_css( $at ) );
+		$changed = $changed || $mine;
+		self::theme_files( $at, $new, $mine, $plan );
+		return $new;
+	}
+
+	/**
+	 * Whether a JSON text holds something that would be written otherwise by
+	 * itself than as a part of that text (theme_value()): content with a
+	 * reference, a packed text whose lengths change, a number a table knows.
+	 *
+	 * @param string $row   The option.
+	 * @param string $at    The setting and the path in it.
+	 * @param mixed  $value The text decoded, or a value in it.
+	 * @param array  $plan  plan() with images, hits and named; nothing is noted in it.
+	 * @param int    $depth Depth.
+	 * @param int    $layer Texts unpacked above.
+	 * @return bool
+	 */
+	private static function theme_json_stays( $row, $at, $value, array $plan, $depth, $layer ) {
+		if ( is_array( $value ) ) {
+			foreach ( $value as $key => $one ) {
+				if ( self::theme_json_stays( $row, $at . '.' . $key, $one, $plan, $depth + 1, $layer ) ) {
+					return true;
+				}
+			}
+			return false;
+		}
+		if ( ! self::theme_content( $value ) && ( ! is_string( $value ) || ! is_serialized( $value ) ) && null === self::theme_target( $row, $at ) ) {
+			$json = is_string( $value ) ? AB_MCP_Sync_Canon::json_text( $value ) : null;
+			return is_array( $json ) && self::theme_json_stays( $row, $at, $json, $plan, $depth + 1, $layer + 1 );
+		}
+		$plan['missing'] = array();
+		$none            = false;
+		$own             = self::theme_value( $row, $at, $value, $plan, $none, $depth, $layer );
+		return array() !== $plan['missing'] || $own !== ( is_string( $value ) ? self::rewrite_text( $value, $plan, array(), $none ) : $value );
+	}
+
+	/**
+	 * What the number of a setting of a theme names by THEME_IMAGES and
+	 * THEME_POSTS, as AB_MCP_Sync_Field_Refs::here() asks for it.
+	 *
+	 * @param string $row The option that holds the setting.
+	 * @param string $at  The setting, and after it the path in its value.
+	 * @return array{space:string,type?:string,types?:string[]}|null Null where no table knows the place.
+	 */
+	private static function theme_target( $row, $at ) {
+		if ( self::theme_image( $row, $at ) ) {
+			return array(
+				'space' => 'post',
+				'types' => array( 'attachment' ),
+			);
+		}
+		$kinds = self::THEME_POSTS[ 0 === strpos( $row, 'theme_mods_' ) ? 'theme_mods_*' : $row ][ $at ] ?? null;
+		if ( null === $kinds ) {
+			return null;
+		}
+		return is_array( $kinds ) ? array(
+			'space' => 'post',
+			'types' => $kinds,
+		) : array(
+			'space' => 'term',
+			'type'  => $kinds,
+		);
+	}
+
+	/**
+	 * Whether a number is a measure by the name of its setting or of a field
+	 * in it: one of THEME_MEASURES as a word and none of THEME_NAMES, in the
+	 * singular or the plural. A side (top, right, bottom, left) is one only
+	 * below such a name, never by itself.
+	 *
+	 * @param string $at The setting, and after it the path in its value.
+	 * @return bool
+	 */
+	private static function theme_measure( $at ) {
+		$words = preg_split( '/[^a-z]+/', strtolower( (string) preg_replace( '/(?<=[a-z0-9])(?=[A-Z])/', '-', $at ) ) );
+		$words = array_merge( $words, array_map( static fn( $word ): string => rtrim( $word, 's' ), $words ) );
+		return array() !== array_intersect( self::THEME_MEASURES, $words ) && array() === array_intersect( self::THEME_NAMES, $words );
+	}
+
+	/**
+	 * What a number in a setting of a theme is. By the tables first, whatever
+	 * the name says: a template is no measure.
+	 *
+	 * @param string $row   The option that holds the setting.
+	 * @param string $at    The setting, and after it the path in its value, with dots.
+	 * @param mixed  $value The value there.
+	 * @param array  $map   space => id on the copy => id here.
+	 * @return array{is:string,id:int} is: none (no number, or 0), measure,
+	 *               mapped (id: here, an object of the right kind), unmapped
+	 *               (id: on the copy, 0 where its spelling is none), unknown
+	 *               (AB_MCP_Sync_Field_Refs::stays() says whether it goes), or
+	 *               unread where the row here could not be read.
+	 */
+	public static function theme_number( $row, $at, $value, array $map ) {
+		require_once __DIR__ . '/class-sync-field-refs.php';
+		$is     = static fn( $what, $id = 0 ): array => array(
+			'is' => $what,
+			'id' => (int) $id,
+		);
+		$target = self::theme_target( (string) $row, (string) $at );
+		if ( null === $target ) {
+			return $is( array() === self::numbers( $value ) ? 'none' : ( self::theme_measure( $at ) ? 'measure' : 'unknown' ) );
+		}
+		$id = AB_MCP_Sync_Canon::id_spelling( $value );
+		if ( 0 === $id ) {
+			return $is( 'none' );
+		}
+		$live = (int) ( $map[ $target['space'] ][ (int) $id ] ?? 0 );
+		$here = $live > 0 ? AB_MCP_Sync_Field_Refs::here( $target, $live ) : false;
+		if ( null === $here ) {
+			return $is( 'unread' );
+		}
+		return $here ? $is( 'mapped', $live ) : $is( 'unmapped', $id );
+	}
+
+	/**
+	 * The number of an image, a template, a page or a menu: that of its
+	 * counterpart here. One that names nothing on the copy any more goes
+	 * nowhere, whatever its pair still says: an image the line of the copy
+	 * does not name as a reference, another object its whole list does not
+	 * hold.
+	 *
+	 * @param string $row     The option.
+	 * @param string $at      The setting and the path in it.
+	 * @param mixed  $value   The number.
+	 * @param string $space   post or term.
+	 * @param array  $plan    plan() with images, hits and named.
+	 * @param bool   $changed Set when anything changed.
+	 * @return mixed
+	 */
+	private static function theme_id( $row, $at, $value, $space, array &$plan, &$changed ) {
+		$is    = self::theme_number( $row, $at, $value, $plan['map'] );
+		$id    = (int) AB_MCP_Sync_Canon::id_spelling( $value );
+		$image = self::theme_image( $row, $at );
+		if ( 'none' === $is['is'] ) {
+			return $value;
+		}
+		if ( 'unread' === $is['is'] || 0 === $id ) {
+			self::miss( $plan, 0 === $id ? 'spelling' : 'unread' );
+			return $value;
+		}
+		$gone = $image ? ! in_array( $id, $plan['named'][ 'theme_mod:' . $at ] ?? array(), true ) : ! empty( $plan['hits']['whole'] ) && ! isset( $plan['hits']['at'][ $space ][ $id ] );
+		if ( $gone || 'mapped' !== $is['is'] ) {
+			self::miss( $plan, $space, $id );
+			return $value;
+		}
+		if ( $image ) {
+			$plan['images'][ $id ] = $is['id'];
+		}
+		$new     = is_string( $value ) ? (string) $is['id'] : $is['id'];
+		$changed = $changed || $new !== $value;
+		return $new;
+	}
+
+	/**
+	 * A text that is content, as rewrite_widget() writes that of a text
+	 * widget. The locks the copy sets on such a widget are asked here, since
+	 * the line of a setting has none for its texts: a spelling that is not
+	 * rewritten, and a number nobody knows that names an object there
+	 * (AB_MCP_Sync_Field_Refs::stays()).
+	 *
+	 * @param string $text    Text.
+	 * @param array  $plan    plan() with hits.
+	 * @param bool   $changed Set when anything changed.
+	 * @return string
+	 */
+	private static function theme_text( $text, array &$plan, &$changed ) {
+		$acc = AB_MCP_Sync_Canon::acc();
+		self::content( $text, $plan, $acc, 'widget_area', '' );
+		if ( array() !== $acc['locks'] || array() !== $acc['spelling'] || array() !== $acc['deep'] ) {
+			self::miss( $plan, 'spelling' );
+		}
+		self::theme_stays( array_column( $acc['possible'], 'value' ), $plan );
+		$out             = self::rewrite_content( $text, $plan );
+		$plan['missing'] = array_merge( $plan['missing'], $out['missing'] );
+		$changed         = $changed || $out['changed'];
+		return $out['content'];
+	}
+
+	/**
+	 * Note the numbers nobody knows that name another object here than on the
+	 * copy, or none (AB_MCP_Sync_Field_Refs::stays()), as space number: since
+	 * nobody rewrites them, no pair the same click still makes brings them.
+	 *
+	 * @param int[] $numbers Numbers.
+	 * @param array $plan    plan() with hits.
+	 */
+	private static function theme_stays( array $numbers, array &$plan ) {
+		$stays = array() === $numbers ? array() : AB_MCP_Sync_Field_Refs::stays( implode( ',', array_unique( $numbers ) ), $plan['hits'], $plan['map'] );
+		if ( null === $stays ) {
+			self::miss( $plan, 'unread' );
+		}
+		foreach ( (array) $stays as $one ) {
+			self::miss( $plan, 'number', $one['id'] );
+		}
+	}
+
+	/**
+	 * Whether the images a text names by their addresses are here: the one the
+	 * text is the address of by its pair, with exactly that file; one inside a
+	 * text (a rule of CSS) by its file, which must be that of a counterpart.
+	 *
+	 * @param string $at   The setting and the path in it.
+	 * @param string $text The text, rewritten.
+	 * @param bool   $mine Whether the rewrite changed it.
+	 * @param array  $plan plan() with images and named.
+	 */
+	private static function theme_files( $at, $text, $mine, array &$plan ) {
+		$text  = str_replace( '\\/', '/', $text );
+		$named = $plan['named'][ 'theme_mod:' . $at ] ?? array();
+		// From the root of a site, nobody rewrites it: it names the file here, which may be another one.
+		$root = 1 === preg_match( '#(?<![A-Za-z0-9_.~/%:=-])/(?!/)[^?\#\s"\'()<>]*\.(?!php\b)[a-z0-9]{2,5}\b#i', $text );
+		// One of no site of the plan names an image of the copy only where its line says so (uploads both sites share).
+		if ( array() === $named && ! $mine && ! $root ) {
+			return;
+		}
+		$uploads = AB_MCP_Sync_Rows::uploads_url();
+		$folder  = self::upload_path( $uploads );
+		if ( $root && '' !== $folder ) {
+			$text = (string) preg_replace_callback( '#(?<![A-Za-z0-9_.~/%:=-])' . preg_quote( $folder, '#' ) . '#', static fn(): string => $uploads . '/', $text );
+		}
+		// A page is no file: an address with a number names it (rewrite_text()).
+		$whole = 1 === preg_match( '#^(?:https?://[^/?\#\s]+)?/(?!/)[^?\#\s]*\.(?!php\b)[a-z0-9]{2,5}(?:[?\#]\S*)?\z#i', $text );
+		if ( null === $uploads ) {
+			// Where they are is not known: a file may be one of them, an address of a page is none.
+			if ( $whole || 1 === preg_match( '#\.(?:jpe?g|png|gif|webp|avif|svg|ico)\b#i', $text ) ) {
+				self::miss( $plan, 'unread' );
+			}
+			return;
+		}
+		$file = self::upload_file( $text, $uploads );
+		if ( '' !== $file || ( $whole && array() !== $named ) ) {
+			$id   = $named[0] ?? 0;
+			$here = $id > 0 ? self::mapped_id( $plan, 'post', $id ) : null;
+			if ( null === $here ) {
+				if ( 0 === $id ) {
+					self::miss( $plan, 'post' );
+				}
+				return;
+			}
+			$found = '' === $file ? array() : AB_MCP_Sync_Rows::attachments_of( $file );
+			if ( array( $here ) !== $found ) {
+				self::miss( $plan, null === $found ? 'unread' : 'post', null === $found ? 0 : $id );
+			}
+			$plan['images'][ $id ] = $here;
+			return;
+		}
+		$base = preg_quote( (string) preg_replace( '#^https?:#i', '', $uploads ), '#' );
+		preg_match_all( '#' . $base . '/([^?\#\s"\'()<>\\\\;,]+)#i', $text, $m );
+		foreach ( array_unique( $m[1] ) as $one ) {
+			$found = AB_MCP_Sync_Rows::attachments_of( $one );
+			$id    = 1 === count( (array) $found ) ? array_search( $found[0], array_map( 'intval', $plan['map']['post'] ?? array() ), true ) : false;
+			if ( false === $id ) {
+				self::miss( $plan, null === $found ? 'unread' : 'post' );
+				continue;
+			}
+			$plan['images'][ (int) $id ] = $found[0];
+		}
+	}
+
+	/**
+	 * The file a text names where the whole text is its address under the
+	 * uploads of a site, http and https alike or from the root of the site,
+	 * whatever query or fragment stands behind it; '' for any other value, and
+	 * where the uploads are not known.
+	 *
+	 * @param mixed       $value   A value of a setting.
+	 * @param string|null $uploads The address of the uploads (AB_MCP_Sync_Rows::uploads_url()).
+	 * @return string Relative to the uploads, byte for byte.
+	 */
+	public static function upload_file( $value, $uploads ) {
+		$base = (string) preg_replace( '#^https?:#i', '', (string) $uploads ) . '/';
+		$path = self::upload_path( $uploads );
+		if ( '' !== $path && is_string( $value ) && 0 === strpos( $value, $path ) ) {
+			return (string) preg_replace( '/[?#].*\z/s', '', substr( $value, strlen( $path ) ) );
+		}
+		if ( '/' === $base || ! is_string( $value ) || 1 !== preg_match( '#^https?:([^?\#]+)(?:[?\#].*)?\z#is', $value, $m ) || 0 !== strpos( $m[1], $base ) ) {
+			return '';
+		}
+		return substr( $m[1], strlen( $base ) );
+	}
+
+	/**
+	 * The folder of the uploads from the root of their host, with a slash at
+	 * its end; '' where they are not known or have a host of their own.
+	 *
+	 * @param string|null $uploads The address of the uploads (AB_MCP_Sync_Rows::uploads_url()).
+	 * @return string
+	 */
+	private static function upload_path( $uploads ) {
+		$own = 1 === preg_match( '#^(?:https?:)?//([^/]+)#i', (string) home_url(), $home ) && 1 === preg_match( '#^(?:https?:)?//([^/]+)(/.+)\z#is', (string) $uploads, $m ) && 0 === strcasecmp( $home[1], $m[1] );
+		return $own ? $m[2] . '/' : '';
+	}
+
+	/**
+	 * Whether a value still names the staging copy, in a text or a key of it,
+	 * however it is written (the slashes of JSON, an escape by its code, an
+	 * entity, percent-encoded, once or more): its host with its port; where
+	 * the copy lies in a folder, also that folder at the beginning of a path.
+	 * Where this site has the same host, only the host with the folder and the
+	 * folder count, never the host alone. The last barrier before a setting
+	 * of a theme is written: what the rewrite does not know in a value cannot
+	 * lead back to the copy.
+	 *
+	 * @param mixed $value The value, rewritten.
+	 * @param array $plan  plan(): the addresses of the copy (sites) and of this site (there).
+	 * @return bool
+	 */
+	public static function names_copy( $value, array $plan ) {
+		return self::matches_any( $value, self::copy_patterns( $plan ) );
+	}
+
+	/**
+	 * What names the copy in a text (names_copy()).
+	 *
+	 * @param array $plan plan().
+	 * @return string[]
+	 */
+	private static function copy_patterns( array $plan ) {
+		$quote = static fn( $text ): string => preg_quote( (string) $text, '#' );
+		// What ends a host, and a folder. With a name behind its dot it is another host, compared as a whole.
+		$host_end = '(?![A-Za-z0-9-]|:\d|\.[A-Za-z0-9])';
+		$path_end = '(?![A-Za-z0-9_~%-]|\.[A-Za-z0-9])';
+		$path_of  = static fn( array $site ): string => rtrim( rawurldecode( $site['path'] ), '/' );
+		$hosts    = array_unique( array_column( $plan['there'], 'host' ) );
+		$paths    = array_filter( array_unique( array_map( $path_of, $plan['there'] ) ) );
+		$no_host  = array() === $hosts ? '' : '(?!(?:' . implode( '|', array_map( $quote, $hosts ) ) . ')' . $host_end . ')';
+		$out      = array();
+		foreach ( $plan['sites'] as $site ) {
+			$host    = (string) preg_replace( '/^.*@/', '', $site['host'] );
+			$path    = $path_of( $site );
+			// A folder of this site speaks against the copy where it is the same or lies in the one of the copy, never where it is above it.
+			$own     = array_filter( $paths, static fn( $one ): bool => 0 === stripos( $one . '/', $path . '/' ) );
+			$no_path = array() === $own ? '' : '(?!(?:' . implode( '|', array_map( $quote, $own ) ) . ')' . $path_end . ')';
+			$port    = 1 === preg_match( '/:\d+\z/', $host ) ? '' : '(?::(?:80|443)(?!\d))?';
+			if ( ! in_array( $site['host'], $hosts, true ) ) {
+				$out[] = '#(?<![A-Za-z0-9.-])' . $no_host . '(?:www\.)?' . $quote( $host ) . $port . $host_end . '#i';
+			} elseif ( '' !== $path ) {
+				$out[] = '#(?<![A-Za-z0-9.-])' . $quote( $host ) . $port . $no_path . $quote( $path ) . $path_end . '#i';
+			}
+			if ( '' !== $path ) {
+				$out[] = '#(?<![A-Za-z0-9_.~/\\\\%-])' . $no_path . $quote( $path ) . $path_end . '#i';
+			}
+		}
+		return array_values( array_unique( $out ) );
+	}
+
+	/**
+	 * Whether a text or a key of a value matches one of some patterns, as it
+	 * is or once its escapes are read, one after the other.
+	 *
+	 * @param mixed    $value    Value.
+	 * @param string[] $patterns Patterns.
+	 * @return bool
+	 */
+	private static function matches_any( $value, array $patterns ) {
+		foreach ( is_array( $value ) || is_object( $value ) ? (array) $value : array() as $key => $one ) {
+			if ( self::matches_any( (string) $key, $patterns ) || self::matches_any( $one, $patterns ) ) {
+				return true;
+			}
+		}
+		if ( ! is_string( $value ) ) {
+			return false;
+		}
+		for ( $i = 0; $i <= AB_MCP_Sync_Canon::MAX_LAYERS; $i++ ) {
+			foreach ( $patterns as $pattern ) {
+				if ( 0 !== preg_match( $pattern, $value ) ) {
+					return true; // Also where the engine gives up (false).
+				}
+			}
+			$next = html_entity_decode( $value, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+			$next = (string) preg_replace_callback( '/\\\\u00([0-7][0-9a-f])/i', static fn( $m ): string => chr( (int) hexdec( $m[1] ) ), $next );
+			$next = rawurldecode( str_replace( array( '\\n', '\\r', '\\t', '\\' ), array( ' ', ' ', ' ', '' ), $next ) );
+			if ( $next === $value ) {
+				return false;
+			}
+			$value = $next;
+		}
+		return true;
 	}
 
 	/* ======================================================== the text */

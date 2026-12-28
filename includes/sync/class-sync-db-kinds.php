@@ -2242,8 +2242,9 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 	 * an attachment of this site. Everything else there (nothing, 0, an
 	 * address in a field another theme names alike) stays as it is. A text of
 	 * any setting that is, as a whole, the address of a file of the uploads of
-	 * this site gives a reference to the one attachment with exactly that
-	 * file, and stays the address: so the image goes with it.
+	 * this site, whatever query stands behind it, gives a reference to the one
+	 * attachment with exactly that file, and stays the address: so the image
+	 * goes with it.
 	 *
 	 * @param string      $row     The option that holds the setting.
 	 * @param string      $key     The setting.
@@ -2259,7 +2260,7 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 				$target = array( 'space' => 'post', 'type' => 'attachment' );
 				return null === AB_MCP_Sync_Field_Refs::space( $key, $id, $acc, $target ) ? AB_MCP_Sync_Canon::ref( 'post', $id ) : self::id_ref( 'post', $id, $acc, 'theme_mod:' . $at );
 			}
-			$file = self::upload_named( $value, (string) $uploads );
+			$file = AB_MCP_Sync_Refs::upload_file( $value, $uploads );
 			$ids  = '' === $file ? array() : AB_MCP_Sync_Rows::attachments_of( $file );
 			if ( null === $ids ) {
 				$acc['unread'][] = 'postmeta';
@@ -2271,9 +2272,10 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 	}
 
 	/**
-	 * Whether a value holds a text that may be an address (upload_named()),
-	 * also one packed in a text (structure() unpacks it): for every other one
-	 * nobody asks where the uploads are.
+	 * Whether a value holds a text that may be an address
+	 * (AB_MCP_Sync_Refs::upload_file()), a full one or one from the root of the
+	 * site, also one packed in a text (structure() unpacks it): for every other
+	 * one nobody asks where the uploads are.
 	 *
 	 * @param mixed $value A setting.
 	 * @return bool
@@ -2284,24 +2286,7 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 				return true;
 			}
 		}
-		return is_string( $value ) && false !== stripos( $value, 'http' );
-	}
-
-	/**
-	 * The file a text names where the whole text is its address under the
-	 * uploads of this site, http and https alike, without a query or a
-	 * fragment; '' for any other value, and where the uploads are not known.
-	 *
-	 * @param mixed  $value   A value of a setting.
-	 * @param string $uploads The address of the uploads, '' where not known.
-	 * @return string Relative to the uploads, byte for byte.
-	 */
-	private static function upload_named( $value, $uploads ) {
-		$base = (string) preg_replace( '#^https?:#i', '', $uploads ) . '/';
-		if ( '' === $uploads || ! is_string( $value ) || 1 !== preg_match( '#^https?:([^?\#]+)\z#i', $value, $m ) || 0 !== strpos( $m[1], $base ) ) {
-			return '';
-		}
-		return substr( $m[1], strlen( $base ) );
+		return is_string( $value ) && false !== strpos( $value, '/' );
 	}
 
 	/**

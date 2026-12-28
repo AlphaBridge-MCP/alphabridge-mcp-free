@@ -1328,7 +1328,10 @@ final class AB_MCP_Sync_Push {
 			$item['numbers'] = AB_MCP_Sync_Field_Refs::hits( $line['content']['meta'], $numbered );
 		} elseif ( 'theme_mod' === $item['kind'] && isset( $line['content']['row']['value'], $line['identity']['name'] ) ) {
 			// A setting of a theme is one field, its value packed as it travels.
-			$item['numbers'] = AB_MCP_Sync_Field_Refs::hits( array( array( (string) ( $line['identity']['theme_mod'] ?? $line['identity']['name'] ), $line['content']['row']['value'] ) ), $numbered );
+			// Its texts that are content ask for the numbers in them as well (AB_MCP_Sync_Refs::rewrite_theme()).
+			$field           = (string) ( $line['identity']['theme_mod'] ?? $line['identity']['name'] );
+			$texts           = implode( ',', AB_MCP_Sync_Refs::theme_numbers( AB_MCP_Sync_Post_Writer::bytes( $line['content']['row']['value'] ) ) );
+			$item['numbers'] = AB_MCP_Sync_Field_Refs::hits( array( array( $field, $line['content']['row']['value'] ), array( $field, $texts ) ), $numbered );
 		}
 		// What its writer adds to the item of its kind by the rule
 		// plan_item() (D4 of the seam): an attachment its files, their
