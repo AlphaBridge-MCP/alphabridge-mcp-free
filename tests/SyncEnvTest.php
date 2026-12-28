@@ -2144,6 +2144,50 @@ final class SyncEnvTest extends TestCase {
 		self::assertSame( array( 'group/child' => null, 'twentyten' => '4.5', 'other' => '1' ), AB_MCP_Sync_Env::theme_dirs( array( $this->dir . '/one/', $this->dir . '/two', $this->dir . '/none' ) ), 'A folder with style.css, else one level down; the first root wins.' );
 	}
 
+	/**
+	 * What the site says of its theme and that of the copy.
+	 *
+	 * @param array[]     $copy     The lines of the copy.
+	 * @param string|null $child    The stylesheet here, null where its row is not read.
+	 * @param string|null $template The template here.
+	 */
+	private static function theme_versions( array $copy, ?string $child = 'child', ?string $template = 'parent' ): array {
+		$row = static fn( $value, int $nth ): array => array( 'method' => 'option', 'kind' => 'return', 'nth' => $nth, 'value' => null === $value ? null : array( 'value' => $value, 'autoload' => 'yes' ) );
+		\AB_MCP_Test_Seam::install( AB_MCP_Sync_Env::class, 'naht_sync_env', \AB_MCP_Sync_Env_Calls::class, array( $row( $child, 1 ), $row( $template, 2 ), $row( $child, 3 ) ) );
+		return AB_MCP_Sync_Env::theme_versions( $copy );
+	}
+
+	public function testTheThemeOfBothSitesIsTheSameOnlyWhereBothVersionsAreRead(): void {
+		$this->file( 'themes/parent/style.css', "/*\nTheme Name: Eltern\nVersion: 4.14.5\n*/" );
+		$this->file( 'themes/child/style.css', "/*\nTheme Name: Kind\nTemplate: parent\nVersion: 1.0\n*/" );
+		$this->file( 'themes/bare/style.css', "/*\nTheme Name: Ohne\n*/" );
+		$this->file( 'themes/group/one/style.css', "/*\nTheme Name: Eins\nVersion: 1.0\n*/" );
+		$this->file( 'themes/group/two/style.css', "/*\nTheme Name: Zwei\nVersion: 2.0\n*/" );
+		\AB_MCP_Test_Seam::install( \AB_MCP_Sync_File_Manifest::class, 'naht_sync_file_manifest', \AB_MCP_Sync_File_Manifest_Calls::class, array( array( 'method' => 'theme_root', 'kind' => 'return', 'value' => $this->dir . '/themes' ) ) );
+		$choice = static fn( ?string $child = 'child', ?string $template = 'parent' ): array => array( 'env' => 'theme_choice', 'ref' => 'theme_choice', 'stylesheet' => $child, 'template' => $template );
+		$theme  = static fn( string $ref, ?string $version ): array => self::unit( 'theme', $ref, array( 'version' => $version ) );
+		$copy   = static fn( ?string $child, ?string $parent ): array => array( self::unit( 'plugin', 'parent' ), $theme( 'child', $child ), $theme( 'parent', $parent ), $choice() );
+		$unread = array( 'is' => 'unread', 'themes' => array() );
+
+		self::assertSame( array( 'is' => 'same', 'themes' => array() ), self::theme_versions( $copy( '1.0', '4.14.5' ) ) );
+		self::assertSame( array( 'is' => 'same', 'themes' => array() ), self::theme_versions( array( $choice( 'parent' ), $theme( 'parent', '4.14.5' ) ), 'parent' ), 'Without a child theme.' );
+		self::assertSame( array( 'is' => 'different', 'themes' => array( 'parent' => 'Eltern' ) ), self::theme_versions( $copy( '1.0', '4.14.4' ) ) );
+		self::assertSame( array( 'is' => 'different', 'themes' => array( 'child' => 'Kind', 'parent' => 'Eltern' ) ), self::theme_versions( $copy( '1', '4.15' ) ) );
+		self::assertSame( array( 'is' => 'different', 'themes' => array() ), self::theme_versions( array( $choice( 'parent' ), $theme( 'parent', '4.14.5' ) ) ), 'Another theme runs there.' );
+
+		// Not read, on either side: never the same, and no version named as another.
+		self::assertSame( $unread, self::theme_versions( $copy( null, '4.14.4' ) ), 'One read as another does not say it for both.' );
+		self::assertSame( $unread, self::theme_versions( array( $choice(), $theme( 'child', '1.0' ) ) ), 'The parent is not in the list.' );
+		self::assertSame( $unread, self::theme_versions( array( $theme( 'child', '1.0' ), $theme( 'parent', '4.14.5' ) ) ), 'Which theme runs there is not known.' );
+		self::assertSame( $unread, self::theme_versions( array( $choice( null ), $theme( 'child', '1.0' ), $theme( 'parent', '4.14.5' ) ) ) );
+		self::assertSame( $unread, self::theme_versions( $copy( '1.0', '4.14.5' ), null ), 'The row here is not read.' );
+		self::assertSame( $unread, self::theme_versions( array( $choice( 'bare', 'bare' ), $theme( 'bare', null ) ), 'bare', 'bare' ), 'Two themes without a version.' );
+		self::assertSame( $unread, self::theme_versions( array( $choice( 'none', 'none' ), $theme( 'none', '1.0' ) ), 'none', 'none' ), 'Its folder is not here.' );
+		// The line of a folder that holds several themes names the version of one of them.
+		self::assertSame( $unread, self::theme_versions( array( $choice( 'group/two', 'group/two' ), $theme( 'group', '1.0' ) ), 'group/two', 'group/two' ) );
+		self::assertSame( $unread, self::theme_versions( array_merge( $copy( '1.0', '4.14.5' ), array( $theme( 'parent', '4.14.4' ) ) ) ), 'Two lines for one theme.' );
+	}
+
 	public function testWithoutAPackageOfTheEnvironmentItIsOneEntryNotComparedWithTheWay(): void {
 		$out = AB_MCP_Sync_Env::without();
 		self::assertCount( 1, $out['entries'] );
