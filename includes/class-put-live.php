@@ -470,11 +470,8 @@ final class AB_MCP_Put_Live {
 	/**
 	 * The gates of step() and undo() (Regel 4, H4): the nonce checked, the
 	 * live site with the confirmed key, or for an Undo without one (alone()), a
-	 * person, the lock of the chains; then $fn. A request the server ends in $fn (its time or its memory is
-	 * used up) runs no finally: the lock goes at the end of PHP then, after
-	 * every other function there, so that no transaction it rolls back takes
-	 * the removal back, and only the row that still holds the value of this
-	 * request.
+	 * person, the lock of the chains, which goes with the request
+	 * (AB_MCP_Sync_Order::freed()); then $fn.
 	 *
 	 * @param bool     $confirmed True only after the nonce of the form was checked.
 	 * @param callable $fn        The step, the lock held.
@@ -496,22 +493,11 @@ final class AB_MCP_Put_Live {
 				if ( null === $lock ) {
 					return self::busy();
 				}
-				$held = true;
-				$free = static function () use ( &$held, $lock ): void {
-					if ( $held ) {
-						AB_MCP_Sync_Order::unlock( AB_MCP_Transfer_All::LOCK, $lock );
-					}
-				};
-				register_shutdown_function(
-					static function () use ( $free ): void {
-						register_shutdown_function( $free );
-					}
-				);
+				$free = AB_MCP_Sync_Order::freed( AB_MCP_Transfer_All::LOCK, $lock );
 				try {
 					return $fn();
 				} finally {
-					AB_MCP_Sync_Order::unlock( AB_MCP_Transfer_All::LOCK, $lock );
-					$held = false;
+					$free();
 				}
 			}
 		);

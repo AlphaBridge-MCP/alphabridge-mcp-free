@@ -406,26 +406,11 @@ final class AB_MCP_Sync_Order {
 		if ( null === $making ) {
 			return self::refused( 'busy' );
 		}
-		// A request the server ends here (its time or its memory is used up)
-		// runs no finally: the lock goes at the end of PHP then, after every
-		// other function there, and only the row that still holds the value of
-		// this request (as AB_MCP_Transfer_All::under_lock()).
-		$held = true;
-		$free = static function () use ( &$held, $making ): void {
-			if ( $held ) {
-				self::unlock( self::OPTION_MAKING, $making );
-			}
-		};
-		register_shutdown_function(
-			static function () use ( $free ): void {
-				register_shutdown_function( $free );
-			}
-		);
+		$free = self::freed( self::OPTION_MAKING, $making );
 		try {
 			return self::make( $order, $user_id, $bind, $modified, $widgets );
 		} finally {
-			self::unlock( self::OPTION_MAKING, $making );
-			$held = false;
+			$free();
 		}
 	}
 
@@ -1188,6 +1173,33 @@ final class AB_MCP_Sync_Order {
 		}
 		$wpdb->suppress_errors( $suppress );
 		return 1 === $added ? $value : null;
+	}
+
+	/**
+	 * A lock of lock() that goes with this request at the latest. A request the
+	 * server ends (its time or its memory is used up) runs no finally: the lock
+	 * goes at the end of PHP then, after every other function there, so that no
+	 * transaction it rolls back takes the removal back, and only the row that
+	 * still holds the value of this request.
+	 *
+	 * @param string $name  Option name.
+	 * @param string $value What lock() gave.
+	 * @return callable Frees it now (for the finally of the caller).
+	 */
+	public static function freed( $name, $value ): callable {
+		$held = true;
+		$free = static function () use ( &$held, $name, $value ): void {
+			if ( $held ) {
+				self::unlock( $name, $value );
+				$held = false;
+			}
+		};
+		register_shutdown_function(
+			static function () use ( $free ): void {
+				register_shutdown_function( $free );
+			}
+		);
+		return $free;
 	}
 
 	/**

@@ -49,6 +49,7 @@ use AB_MCP_Sync_Report;
 use AB_MCP_Test_Sync_Fetcher;
 use AB_MCP_Transfer;
 use AB_MCP_Transfer_View;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 use RuntimeException;
@@ -1407,6 +1408,38 @@ final class SyncPickupTest extends TestCase {
 		self::assertNull( \AB_MCP_Sync_Run::open_run(), 'No run was made.' );
 		self::assertSame( $made->get_error_message(), \AB_MCP_Transfer::refusal_for_person( $made )->get_error_message(), 'The person reads the same sentence: no tool, no number.' );
 		self::assertFalse( \AB_MCP_Sync_Order::held( AB_MCP_Sync_Pickup::OPTION_LOCK ), 'The lock is free again.' );
+	}
+
+	/**
+	 * Prüft: the server ends a request of the fetching while it holds its lock,
+	 * by an exit and by the time limit: the lock goes with the request, and the
+	 * next click fetches at once.
+	 * Sonst: red at 8f98e60a, every click for up to five minutes says that a
+	 * fetch is already running.
+	 */
+	#[TestWith( array( 'shutdown' ) )]
+	#[TestWith( array( 'timeout' ) )]
+	public function testARequestTheServerEndsGivesTheLockOfTheFetchingBack( string $mode ): void {
+		self::pair();
+		$ends = \AB_MCP_IT_Process::abort(
+			'a',
+			array(
+				'require' => array( AB_MCP_DIR . 'includes/class-transfer.php', AB_MCP_DIR . 'includes/sync/class-sync-pickup.php' ),
+				// The first thing a new fetching reads once it holds the lock.
+				'queries' => array( array( 'hook' => 'ab_it_ends', 'starts' => 'SELECT option_value FROM', 'contains' => array( "'" . AB_MCP_Sync_Pickup::OPTION . "'" ) ) ),
+				'hooks'   => array( array( 'hook' => 'ab_it_ends', 'point' => 'in the fetching', 'mode' => $mode ) ),
+				'calls'   => array(
+					array( 'call' => 'wp_set_current_user', 'args' => array( get_current_user_id() ) ),
+					array( 'call' => 'AB_MCP_Transfer::load' ),
+					array( 'call' => 'AB_MCP_Sync_Pickup::begin', 'args' => array( true ) ),
+				),
+			)
+		);
+		self::assertSame( 'in the fetching', $ends['marker']['point'] );
+		self::assertNull( AB_MCP_IT_Sites::option_row( 'a', AB_MCP_Sync_Pickup::OPTION_LOCK ), 'The lock went with the request.' );
+		$fetcher = new SyncPickupCannedFetcher( 409, array( 'refused' => 'busy' ) );
+		AB_MCP_Sync_Pickup::begin( true, $fetcher );
+		self::assertGreaterThan( 0, $fetcher->calls, 'The next click asks the copy.' );
 	}
 
 	/**

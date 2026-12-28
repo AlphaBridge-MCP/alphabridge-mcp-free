@@ -368,11 +368,8 @@ final class AB_MCP_Transfer_All {
 	}
 
 	/**
-	 * A step of a chain or of its way back under the lock of the chains (LOCK).
-	 * A request the server ends in it (its time or its memory is used up) runs
-	 * no finally: the lock goes at the end of PHP then, after every other
-	 * function there, and only the row that still holds the value of this
-	 * request (as that of a click, AB_MCP_Put_Live::gated()).
+	 * A step of a chain or of its way back under the lock of the chains (LOCK),
+	 * which goes with the request (AB_MCP_Sync_Order::freed()).
 	 *
 	 * @param callable $fn   The step.
 	 * @param string   $busy What it says where another request holds the lock.
@@ -383,22 +380,11 @@ final class AB_MCP_Transfer_All {
 		if ( null === $lock ) {
 			return new WP_Error( 'ab_mcp_transfer_all_busy', (string) $busy );
 		}
-		$held = true;
-		$free = static function () use ( &$held, $lock ): void {
-			if ( $held ) {
-				AB_MCP_Sync_Order::unlock( self::LOCK, $lock );
-			}
-		};
-		register_shutdown_function(
-			static function () use ( $free ): void {
-				register_shutdown_function( $free );
-			}
-		);
+		$free = AB_MCP_Sync_Order::freed( self::LOCK, $lock );
 		try {
 			return $fn();
 		} finally {
-			AB_MCP_Sync_Order::unlock( self::LOCK, $lock );
-			$held = false;
+			$free();
 		}
 	}
 
