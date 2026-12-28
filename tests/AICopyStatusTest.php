@@ -75,7 +75,7 @@ final class AICopyStatusTest extends TestCase {
 	const CHECKED = 'Checked. The result is shown in the card “Is your AI connected?”.';
 
 	/** A fault of this site: the question or its finding could not be stored (B7 of Codex at the end of V). */
-	const FAILED = 'The check could not be saved on this site; the card shows the last result. Check again. If it stays so, the database of this site is not accepting changes at the moment; check again later.';
+	const FAILED = 'The check could not be saved on this site; the card shows the last result. Check again. If it stays so, the database of this site is not accepting changes at the moment; check again later. Technical detail: this is stored in the options table of the database. The database user of WordPress needs the rights INSERT, UPDATE and DELETE on that table.';
 
 	/** The short line of an answer that is no answer (no_answer), sentence 18 after PB1. */
 	const UPDATE = 'Update AlphaBridge on the copy, then check its page AlphaBridge → Staging.';

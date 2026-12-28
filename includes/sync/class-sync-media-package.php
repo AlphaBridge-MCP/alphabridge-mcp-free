@@ -308,7 +308,7 @@ final class AB_MCP_Sync_Media_Package {
 	public static function extract( array $taken, array $file, $to ) {
 		$out = @fopen( (string) $to, 'wb' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- a temporary file of this request.
 		if ( false === $out ) {
-			return new WP_Error( 'ab_mcp_sync_media_temp', __( 'A temporary file for a file of the package could not be written, so nothing of the attachment was laid. Free some space, for example by deleting files you no longer need, or set WP_TEMP_DIR in wp-config.php (first make a copy of that file) to a folder PHP may write to (an administrator can do that); then call again.', 'alphabridge-mcp' ) );
+			return new WP_Error( 'ab_mcp_sync_media_temp', AB_MCP_Guidance::with_cause( __( 'A temporary file for a file of the package could not be written, so nothing of the attachment was laid. Free some space, for example by deleting files you no longer need, or set WP_TEMP_DIR in wp-config.php (first make a copy of that file) to a folder PHP may write to (an administrator can do that); then call again.', 'alphabridge-mcp' ), 'temp' ) );
 		}
 		$hash  = hash_init( 'sha256' );
 		$next  = 0;

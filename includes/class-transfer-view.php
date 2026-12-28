@@ -4221,6 +4221,10 @@ final class AB_MCP_Transfer_View {
 				$parts[] = self::part_text( $part );
 			}
 			$finding = isset( $result['message'] ) && is_string( $result['message'] ) ? $result['message'] : '';
+			if ( '' === $finding && 'ended' === ( $result['for'] ?? null ) ) {
+				// Nothing could be written of why: the request ended (AB_MCP_Sync_Revert::begun_again()).
+				$finding = __( 'The server ended the request twice in this step.', 'alphabridge-mcp' );
+			}
 			$html   .= '<tr><td>' . esc_html( (string) $step['seq'] ) . '</td><td>' . esc_html( trim( $what ) ) . '</td><td>' . esc_html( self::step_state( $step['state'] ) ) . '</td><td>' . esc_html( implode( '; ', $parts ) ) . '</td><td>' . esc_html( $finding ) . '</td></tr>';
 		}
 		$html .= '</tbody></table></div>';

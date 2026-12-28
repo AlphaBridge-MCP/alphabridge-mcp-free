@@ -61,6 +61,7 @@ final class SyncSafeCallsTest extends TestCase {
 		'AB_MCP_Builders::signatures'          => 'signatures.php and the filter ab_mcp_builder_signatures; no post and no option.',
 		'AB_MCP_Builders::signature'           => 'One entry of signatures().',
 		'AB_MCP_Builders::adapters'            => 'Makes the readers (shortcode profiles from files) and the filter ab_mcp_builder_adapters; asks no post.',
+		'AB_MCP_Guidance::with_cause'          => 'Puts a fixed sentence behind the message it is given, in the language of the site; no stored value.',
 		'AB_MCP_Redactor::extra_keys'          => 'The filter ab_mcp_redact_keys, names only.',
 		'AB_MCP_Redactor::redacts_key'         => 'Compares a name with the lists of names.',
 		'AB_MCP_Redactor::normalize_key'       => 'A string function over a name (accessToken, client-secret and API_KEY alike); no stored value.',

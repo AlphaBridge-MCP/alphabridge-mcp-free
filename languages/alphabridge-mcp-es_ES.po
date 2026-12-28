@@ -6159,6 +6159,9 @@ msgstr "Partes"
 msgid "Finding"
 msgstr "Incidencia"
 
+msgid "The server ended the request twice in this step."
+msgstr "El servidor cortó la petición dos veces en este paso."
+
 #, php-format
 msgid "undo step %1$d of no. %2$d: %3$s"
 msgstr "deshacer el paso %1$d del n.º %2$d: %3$s"
@@ -13178,6 +13181,22 @@ msgstr "No ha funcionado: tu sitio de producción no pudo guardar su progreso. E
 
 msgid "Technical detail: the database of this site refused a write to its options table."
 msgstr "Detalle técnico: la base de datos de este sitio rechazó una escritura en su tabla de opciones."
+
+msgid "Technical detail: this is stored in the options table of the database. The database user of WordPress needs the rights INSERT, UPDATE and DELETE on that table."
+msgstr "Detalle técnico: esto se guarda en la tabla de opciones de la base de datos. El usuario de la base de datos de WordPress necesita los permisos INSERT, UPDATE y DELETE en esa tabla."
+
+msgid "Technical detail: the safe place is outside the web root. In the uploads folder, Apache and LiteSpeed read the .htaccess of the folder, IIS its web.config."
+msgstr "Detalle técnico: el lugar seguro está fuera de la raíz web. En la carpeta uploads, Apache y LiteSpeed leen el .htaccess de la carpeta, e IIS su web.config."
+
+msgid "Technical detail: WordPress uses WP_TEMP_DIR or, where it is not set, the temporary folder of the system (get_temp_dir())."
+msgstr "Detalle técnico: WordPress usa WP_TEMP_DIR o, si no está definida, la carpeta temporal del sistema (get_temp_dir())."
+
+#, php-format
+msgid "Technical detail: the record is in the table %s."
+msgstr "Detalle técnico: el registro está en la tabla %s."
+
+msgid "Technical detail: this needs a steady connection to the database and named locks (GET_LOCK)."
+msgstr "Detalle técnico: esto necesita una conexión estable con la base de datos y bloqueos con nombre (GET_LOCK)."
 
 #, php-format
 msgid "Put all live (%d)"

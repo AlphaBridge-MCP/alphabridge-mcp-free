@@ -1946,7 +1946,7 @@ final class AB_MCP_Sync_Export {
 		// A record of the role and pair without the value a package binds to
 		// gets one; nothing made before was bound to it.
 		if ( null === AB_MCP_Staging::bind() && null === AB_MCP_Staging::new_bind() ) {
-			return new WP_Error( 'ab_mcp_sync_export_unbound', __( 'No package was made: the value a package of this staging site is bound to could not be stored with the role and pair in the options of this site (the database refused the write, or PHP has no random bytes). Once the database of this site accepts changes again and PHP has random bytes, call again.', 'alphabridge-mcp' ) );
+			return new WP_Error( 'ab_mcp_sync_export_unbound', AB_MCP_Guidance::with_cause( __( 'No package was made: the value a package of this staging site is bound to could not be stored with the role and pair in the options of this site (the database refused the write, or PHP has no random bytes). Once the database of this site accepts changes again and PHP has random bytes, call again.', 'alphabridge-mcp' ), 'options' ) );
 		}
 		return null;
 	}

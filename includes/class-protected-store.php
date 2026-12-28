@@ -4586,7 +4586,7 @@ final class AB_MCP_Protected_Store {
 	 */
 	public static function message( $reason, array $found ) {
 		if ( 'no_id' === $reason ) {
-			return __( 'There is no protected store, so nothing is exported, imported or taken over: the id of this installation (the option ab_mcp_install_id) could not be stored. Once the database of this site accepts changes again, try again.', 'alphabridge-mcp' );
+			return AB_MCP_Guidance::with_cause( __( 'There is no protected store, so nothing is exported, imported or taken over: the id of this installation (the option ab_mcp_install_id) could not be stored. Once the database of this site accepts changes again, try again.', 'alphabridge-mcp' ), 'options' );
 		}
 		if ( 'moved' === $reason ) {
 			return __( 'There is no protected store in this request, so nothing is exported, imported or taken over: another request moved the store just now. Call it again.', 'alphabridge-mcp' );
@@ -4606,7 +4606,7 @@ final class AB_MCP_Protected_Store {
 			}
 		}
 		/* translators: %s: what was found at each place, one sentence per place. */
-		return sprintf( __( 'There is no protected store, so nothing is exported, imported or taken over. %s What you can do: in the file manager of your hosting, create a folder named ab-mcp-store next to the folder WordPress is in (not inside it) and give it write permission. If the server has no place that visitors cannot read, block web access to folders whose name begins with ab-mcp-store in the settings of your hosting instead (nginx needs a rule such as location ~ /ab-mcp-store- { deny all; }). Then try again.', 'alphabridge-mcp' ), implode( ' ', $parts ) );
+		return AB_MCP_Guidance::with_cause( sprintf( __( 'There is no protected store, so nothing is exported, imported or taken over. %s What you can do: in the file manager of your hosting, create a folder named ab-mcp-store next to the folder WordPress is in (not inside it) and give it write permission. If the server has no place that visitors cannot read, block web access to folders whose name begins with ab-mcp-store in the settings of your hosting instead (nginx needs a rule such as location ~ /ab-mcp-store- { deny all; }). Then try again.', 'alphabridge-mcp' ), implode( ' ', $parts ) ), 'store' );
 	}
 
 	/**

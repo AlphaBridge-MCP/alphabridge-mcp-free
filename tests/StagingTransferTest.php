@@ -746,18 +746,28 @@ final class StagingTransferTest extends TestCase {
 								),
 							),
 						),
+						// The server ended the request twice in it (AB_MCP_Sync_Revert::begun_again()).
+						array(
+							'seq'    => 2,
+							'op'     => 'revert',
+							'state'  => 'failed',
+							'parts'  => array( 'object' => null, 'backup' => null, 'parts' => array() ),
+							'result' => array( 'again' => true, 'for' => 'ended' ),
+						),
 					),
 					'rests'   => array(),
 					'unclear' => array( 1 ),
 				),
 				'rest'    => array(),
-				'back_of' => array( 1 => array( 'run' => 7, 'seq' => 2, 'kind' => 'post', 'live_ref' => '12' ) ),
+				'back_of' => array( 1 => array( 'run' => 7, 'seq' => 2, 'kind' => 'post', 'live_ref' => '12' ), 2 => array( 'run' => 7, 'seq' => 1, 'kind' => 'post', 'live_ref' => '11' ) ),
 			)
 		);
 		$html = AB_MCP_Transfer_View::html( self::view( 'production', array( 'run' => $view ) ) );
 		$x    = self::xpath( $html );
 		$tds  = array_map( static fn( $td ) => trim( $td->textContent ), iterator_to_array( $x->query( '//table[contains(@class, "ab-staging-transfer__journal")]/tbody/tr[1]/td' ) ) );
 		self::assertSame( array( '1', 'undo step 2 of no. 7: post 12', 'unclear', 'row: left as it is – changed here since the run wrote it (before: post_content: 12 bytes <b>x</b>)', 'The post 12 went back only in part.' ), $tds, 'Object, state of the part, why, the value before, the finding.' );
+		$tds = array_map( static fn( $td ) => trim( $td->textContent ), iterator_to_array( $x->query( '//table[contains(@class, "ab-staging-transfer__journal")]/tbody/tr[2]/td' ) ) );
+		self::assertSame( array( '2', 'undo step 1 of no. 7: post 11', 'failed', '', 'The server ended the request twice in this step.' ), $tds, 'A step the server ended twice says so.' );
 		self::assertStringNotContainsString( '<b>x</b>', $html, 'Escaped.' );
 	}
 

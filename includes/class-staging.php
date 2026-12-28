@@ -778,7 +778,7 @@ class AB_MCP_Staging {
 		if ( ! class_exists( 'AB_MCP_Sync_Copy' ) || ! class_exists( 'AB_MCP_Sync_Order' ) || AB_MCP_Sync_Copy::withdraw() ) {
 			return true;
 		}
-		return new WP_Error( 'ab_mcp_staging_withdraw', __( 'Nothing was changed: the staging copy prepared on this site could not be withdrawn (the database refused or changed the write), and a copy made before could still connect. Once the database of this site accepts changes again, try again.', 'alphabridge-mcp' ), array( 'status' => 500 ) );
+		return new WP_Error( 'ab_mcp_staging_withdraw', AB_MCP_Guidance::with_cause( __( 'Nothing was changed: the staging copy prepared on this site could not be withdrawn (the database refused or changed the write), and a copy made before could still connect. Once the database of this site accepts changes again, try again.', 'alphabridge-mcp' ), 'options' ), array( 'status' => 500 ) );
 	}
 
 	/**
@@ -928,7 +928,7 @@ class AB_MCP_Staging {
 	 * @return string
 	 */
 	public static function store_failed() {
-		return __( 'Nothing was saved: the role of this site did not read back from the database (the database refused or changed the write). Once the database of this site accepts changes again, try again.', 'alphabridge-mcp' );
+		return AB_MCP_Guidance::with_cause( __( 'Nothing was saved: the role of this site did not read back from the database (the database refused or changed the write). Once the database of this site accepts changes again, try again.', 'alphabridge-mcp' ), 'options' );
 	}
 
 	/**

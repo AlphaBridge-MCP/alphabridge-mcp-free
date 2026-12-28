@@ -395,7 +395,7 @@ final class AB_MCP_Sync_Anchor {
 			return new WP_Error(
 				'ab_mcp_sync_anchor_write_failed',
 				/* translators: %s: name of the option. */
-				sprintf( __( 'The key was not confirmed: the anchor did not read back from the option %s (the database refused or changed the write). Once the database of this site accepts changes again, confirm the key again on the page AlphaBridge → Staging.', 'alphabridge-mcp' ), self::OPTION ),
+				AB_MCP_Guidance::with_cause( sprintf( __( 'The key was not confirmed: the anchor did not read back from the option %s (the database refused or changed the write). Once the database of this site accepts changes again, confirm the key again on the page AlphaBridge → Staging.', 'alphabridge-mcp' ), self::OPTION ), 'options' ),
 				array( 'option' => self::OPTION )
 			);
 		}
@@ -640,7 +640,7 @@ final class AB_MCP_Sync_Anchor {
 			return new WP_Error(
 				'ab_mcp_sync_anchor_revoke_failed',
 				/* translators: %s: name of the option. */
-				sprintf( __( 'Nothing was changed: the confirmed key of the staging site could not be kept as revoked in the option %s (the database refused or changed the write), and without that it could be confirmed here again, so the pair and the key stay as they were. Once the database of this site accepts changes again, remove or change the pair again on the page AlphaBridge → Staging.', 'alphabridge-mcp' ), self::OPTION_RETIRED ),
+				AB_MCP_Guidance::with_cause( sprintf( __( 'Nothing was changed: the confirmed key of the staging site could not be kept as revoked in the option %s (the database refused or changed the write), and without that it could be confirmed here again, so the pair and the key stay as they were. Once the database of this site accepts changes again, remove or change the pair again on the page AlphaBridge → Staging.', 'alphabridge-mcp' ), self::OPTION_RETIRED ), 'options' ),
 				array( 'option' => self::OPTION_RETIRED )
 			);
 		}
@@ -1140,7 +1140,7 @@ final class AB_MCP_Sync_Anchor {
 		return new WP_Error(
 			'ab_mcp_sync_anchor_write_failed',
 			/* translators: %s: name of the option. */
-			sprintf( __( 'The key was not confirmed: the anchor did not read back from the option %s (the database refused or changed the write). Once the database of this site accepts changes again, confirm the key again on the page AlphaBridge → Staging.', 'alphabridge-mcp' ), self::OPTION ),
+			AB_MCP_Guidance::with_cause( sprintf( __( 'The key was not confirmed: the anchor did not read back from the option %s (the database refused or changed the write). Once the database of this site accepts changes again, confirm the key again on the page AlphaBridge → Staging.', 'alphabridge-mcp' ), self::OPTION ), 'options' ),
 			array( 'option' => self::OPTION )
 		);
 	}
@@ -1176,7 +1176,7 @@ final class AB_MCP_Sync_Anchor {
 		return new WP_Error(
 			'ab_mcp_sync_anchor_retire_failed',
 			/* translators: %s: name of the option. */
-			sprintf( __( 'The new key was not confirmed: the key it replaces could not be kept as replaced in the option %s (the database refused or changed the write), and without that the old key could be confirmed again. Once the database of this site accepts changes again, confirm again on the page AlphaBridge → Staging.', 'alphabridge-mcp' ), self::OPTION_RETIRED ),
+			AB_MCP_Guidance::with_cause( sprintf( __( 'The new key was not confirmed: the key it replaces could not be kept as replaced in the option %s (the database refused or changed the write), and without that the old key could be confirmed again. Once the database of this site accepts changes again, confirm again on the page AlphaBridge → Staging.', 'alphabridge-mcp' ), self::OPTION_RETIRED ), 'options' ),
 			array( 'option' => self::OPTION_RETIRED )
 		);
 	}
