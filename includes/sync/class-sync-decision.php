@@ -266,6 +266,12 @@ final class AB_MCP_Sync_Decision {
 		'deleted_live_changed_staging' => 'Removed on this site since its pair was made, and changed on staging since its base: a conflict, the removal holds here; nothing of staging is brought back in this version.',
 	);
 
+	/** Why an object one site did not read whole is not compared, by that side. */
+	const NOT_WHOLE = array(
+		's' => 'The staging site did not read this object whole (a part of its rows could not be read), so it is not compared. Make the inventory again on the staging site (wp_site_export).',
+		'l' => 'This site did not read this object whole (a part of its rows could not be read), so it is not compared. Try again; if it keeps failing, the database error log names the cause.',
+	);
+
 	/** What differs in a unit, in words, by its parts. */
 	const DIFFERS_IN = array(
 		'files'            => 'It differs in its files.',
@@ -311,9 +317,11 @@ final class AB_MCP_Sync_Decision {
 	 * @param callable|null $given function( string $ref, string $hash, string $base, string[] $menus ): ?string[],
 	 *                           which of these menus here have the positions this one lacks against the
 	 *                           base of its pair (AB_MCP_Sync_Proposal::given()); null: not asked.
+	 * @param array    $out      The settings of a theme this site removed since the copy was
+	 *                           made, though no pair says so (AB_MCP_Sync_Start::settings_removed()).
 	 * @return array entries (numbered), counts, blocked, pairs.
 	 */
-	public static function report( array $staging, array $live, array $pairs, callable $complete, array $b9 = array(), $guarded = array(), $apart = null, $here = null, $given = null ) {
+	public static function report( array $staging, array $live, array $pairs, callable $complete, array $b9 = array(), $guarded = array(), $apart = null, $here = null, $given = null, array $out = array() ) {
 		$ctx   = self::context( $complete, $b9, $pairs );
 		$by    = array(
 			's' => self::index( $staging ),
@@ -388,7 +396,7 @@ final class AB_MCP_Sync_Decision {
 			if ( 'realign' === $entry['category'] ) {
 				continue;
 			}
-			$items[] = self::match_item( $entry, $lines, $ctx['unread'] );
+			$items[] = self::match_item( $entry, $lines, $ctx['unread'], $out );
 		}
 		self::given_places( $items, $given );
 		self::operation_locks( $items, $complete );
@@ -745,7 +753,7 @@ final class AB_MCP_Sync_Decision {
 			return array( 'not_compared', AB_MCP_Sync_Proposal::why_no_hash( array( 'reason_code' => $line['reason_code'] ?? null, 'target' => $line['target'] ?? null ) ) );
 		}
 		if ( empty( $line['complete'] ) ) {
-			return array( 'not_compared', 's' === $side ? 'The staging site did not read this object whole (a part of its rows could not be read), so it is not compared. Make the inventory again on the staging site (wp_site_export).' : 'This site did not read this object whole (a part of its rows could not be read), so it is not compared. Try again; if it keeps failing, the database error log names the cause.' );
+			return array( 'not_compared', self::NOT_WHOLE[ $side ] );
 		}
 		if ( ( $line['canon'] ?? null ) !== $pair['canon'] ) {
 			return array( 'not_compared', 'The line is of another version of the comparison data than the bases of its pair. Make the inventory of both sites with the same version of AlphaBridge MCP.' );
@@ -779,19 +787,29 @@ final class AB_MCP_Sync_Decision {
 
 	/**
 	 * The item of an entry of the match: an object without a pair (rule 4).
+	 * A setting of a theme is not compared where the option that holds it does
+	 * not read on one site (unread_rows()), or where one site did not read it
+	 * whole; and one this site removed since the copy was made ($out) is not
+	 * new on the copy: it is deleted here, and the copy changed it since or
+	 * did not.
 	 *
 	 * @param array $entry  An entry of AB_MCP_Sync_Proposal::match().
 	 * @param array $lines  Lines by side: kind NUL encoded ref => line.
 	 * @param array $unread unread_rows().
+	 * @param array $out    See report().
 	 * @return array
 	 */
-	private static function match_item( array $entry, array $lines, array $unread ) {
+	private static function match_item( array $entry, array $lines, array $unread, array $out ) {
 		$s   = self::line_of( $entry['staging'], $entry['kind'], $lines['s'] );
 		$l   = self::line_of( $entry['live'], $entry['kind'], $lines['l'] );
 		$row = 'theme_mod' === $entry['kind'] ? ( $s ?? $l )['identity']['name'] ?? null : null;
-		if ( null !== $row && isset( $unread[ AB_MCP_Sync_Canon::encode( $row ) ] ) ) {
+		$cut = null !== $row && isset( $unread[ AB_MCP_Sync_Canon::encode( $row ) ] );
+		if ( $cut ) {
 			$entry['category'] = 'not_compared';
 			$entry['reason']   = AB_MCP_Sync_Proposal::why_no_hash( array( 'reason_code' => null, 'target' => null ) );
+		} elseif ( null !== $row && null !== $s && null !== $l && in_array( $entry['category'], array( 'equal', 'differs' ), true ) && ( empty( $s['complete'] ) || empty( $l['complete'] ) ) ) {
+			$entry['category'] = 'not_compared';
+			$entry['reason']   = self::NOT_WHOLE[ empty( $s['complete'] ) ? 's' : 'l' ];
 		}
 		$item = array(
 			'kind'    => (string) $entry['kind'],
@@ -812,7 +830,10 @@ final class AB_MCP_Sync_Decision {
 				);
 				return self::result( $item, 'held', '4', null, 'none' );
 			case 'not_compared':
-				$item['sides'] = array(
+				$item['sides'] = $cut ? array(
+					'staging' => 'not_compared',
+					'live'    => 'not_compared',
+				) : array(
 					'staging' => null === $entry['staging'] ? 'absent' : 'new',
 					'live'    => null === $entry['live'] ? 'absent' : 'new',
 				);
@@ -824,6 +845,21 @@ final class AB_MCP_Sync_Decision {
 				);
 				if ( null === $s || ! isset( $s['hash'] ) || ! is_string( $s['hash'] ) || empty( $s['complete'] ) ) {
 					return self::result( $item, 'not_compared', '4', 1, 'none', $entry['reason'] ?? 'The staging site did not read this object whole, so it is not created here. Make the inventory again on the staging site (wp_site_export).' );
+				}
+				$ref = null === $row ? '' : AB_MCP_Sync_Post_Writer::bytes( $s['ref'] );
+				if ( null !== $row && array_key_exists( $ref, $out ) ) {
+					$then          = $out[ $ref ];
+					$changed       = null === $then ? 'not_compared' : ( hash_equals( $then, $s['hash'] ) ? 'unchanged' : 'changed' );
+					$item['sides'] = array(
+						'staging' => $changed,
+						'live'    => 'deleted',
+					);
+					if ( null === $then ) {
+						return self::result( $item, 'not_compared', '4', null, 'none' );
+					}
+					$at            = self::row( $changed, 'deleted', false );
+					$item['locks'] = 9 === $at ? array( self::lock( '*:restore_deleted' ) ) : array();
+					return self::result( $item, self::TABLE[ $at ][2], '4', $at, self::TABLE[ $at ][3] );
 				}
 				return self::result( $item, 'only_staging', '4', 1, 'create' );
 			case 'live_only':
@@ -1642,8 +1678,8 @@ final class AB_MCP_Sync_Decision {
 			$item['words'] = self::TO_BACK;
 		}
 		$action = $item['action'];
-		if ( 'theme_mod' === $item['kind'] && array() !== $locks && in_array( $item['result'], array( 'only_staging', 'only_live' ), true ) ) {
-			$item['words'] = self::UNIT_WORDS[ $item['result'] ]; // Where it is, and no more: it is not created.
+		if ( 'theme_mod' === $item['kind'] && array() !== $locks && in_array( $item['result'], array( 'only_staging', 'only_live', 'changed_on_staging', 'conflict' ), true ) ) {
+			$item['words'] = self::UNIT_WORDS[ $item['result'] ]; // Where it is or was changed, and no more: nothing takes it over, and nobody chooses.
 		}
 		// What a takeover would write, held back: locked, or waiting.
 		if ( in_array( $action, array( 'take_over', 'create', 'delete', 'choose' ), true ) && array() !== $locks ) {

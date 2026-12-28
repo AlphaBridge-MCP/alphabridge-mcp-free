@@ -223,7 +223,9 @@ final class AB_MCP_Sync_Pickup {
 	 * What the stage pairs gives a pair (takes()), by kind: its subtypes,
 	 * null for every one; an option by its name
 	 * (AB_MCP_Sync_Option_Schema::EVERYDAY). What a run can write, also where
-	 * only the writers of AlphaBridge Pro do. A list of what may.
+	 * only the writers of AlphaBridge Pro do; and the settings of a theme,
+	 * which none writes yet (open_locks()): the pair says which site changed
+	 * one. A list of what may.
 	 */
 	const TAKES = array(
 		'post'        => array( 'post', 'page', 'wp_block', 'wp_navigation', 'wp_template', 'wp_template_part', 'wp_global_styles' ),
@@ -233,6 +235,7 @@ final class AB_MCP_Sync_Pickup {
 		'menu_item'   => null,
 		'widget_area' => null,
 		'custom_css'  => null,
+		'theme_mod'   => null,
 	);
 
 	/** The kinds of terms the numbers of the page count (counted()). */
@@ -1225,10 +1228,13 @@ final class AB_MCP_Sync_Pickup {
 		}
 		$objects = array();
 		foreach ( $from || $units || $anew ? array() : $part['entries'] as $entry ) {
-			$objects[] = array(
-				'kind' => (string) $entry['kind'],
-				'ref'  => (string) $entry['live']['ref'],
-			);
+			// One of the state has its pair already (pairs_made()): nothing asks what it is now.
+			if ( ! self::by_state( $lines, (string) $entry['kind'], (string) $entry['staging']['ref'], (string) $entry['live']['ref'] ) ) {
+				$objects[] = array(
+					'kind' => (string) $entry['kind'],
+					'ref'  => (string) $entry['live']['ref'],
+				);
+			}
 		}
 		$now = array() === $objects ? array() : AB_MCP_Sync_Proposal::live_lines_now( $objects );
 		if ( is_wp_error( $now ) ) {
@@ -1286,7 +1292,7 @@ final class AB_MCP_Sync_Pickup {
 			$state[ $what ] = (int) ( $state[ $what ] ?? 0 ) + $count;
 		}
 		if ( $late && null === $part['next'] ) {
-			AB_MCP_Sync_Start::late_done( $source, 'post' );
+			AB_MCP_Sync_Start::late_done( $source, self::late_kinds() );
 		}
 		if ( $from || $units || $anew || null !== $part['next'] ) {
 			// After the last line of the state (start null) the units, then what was made anew, then the entries of the report begin.
@@ -1304,7 +1310,7 @@ final class AB_MCP_Sync_Pickup {
 		}
 		// What was removed on the copy before now gets no pair: kept here, or no later report could say it.
 		AB_MCP_Sync_Start::still( $source, (array) ( $found['index']['removed'] ?? array() ) );
-		AB_MCP_Sync_Start::used( $source, (array) ( $found['index']['removed'] ?? array() ), AB_MCP_Put_Live::trashes() ? array( 'post' ) : array() );
+		AB_MCP_Sync_Start::used( $source, (array) ( $found['index']['removed'] ?? array() ), self::late_kinds() );
 		return self::pairs_end( $state );
 	}
 
@@ -1495,13 +1501,28 @@ final class AB_MCP_Sync_Pickup {
 
 	/**
 	 * Whether a line tells its object whole: a hash of this version of the
-	 * canon, nothing left out, no lock and no second of its identity.
+	 * canon, nothing left out, no lock (open_locks()) and no second of its
+	 * identity.
 	 *
 	 * @param array $line A line of an inventory.
 	 * @return bool
 	 */
 	private static function read_whole( array $line ) {
-		return is_string( $line['hash'] ?? null ) && true === ( $line['complete'] ?? null ) && array() === ( $line['locks'] ?? null ) && ! isset( $line['twin'] ) && AB_MCP_Sync_Canon::VERSION === ( $line['canon'] ?? null );
+		return is_string( $line['hash'] ?? null ) && true === ( $line['complete'] ?? null ) && self::open_locks( $line['kind'] ?? '', $line['locks'] ?? null ) && ! isset( $line['twin'] ) && AB_MCP_Sync_Canon::VERSION === ( $line['canon'] ?? null );
+	}
+
+	/**
+	 * Whether the locks of an object leave it to the stage pairs: it has none,
+	 * or, a setting of a theme, only the one that every one of them has
+	 * (theme_mod:*). That one says that no run writes it yet; any other, that
+	 * it was not read as it stands, or holds what no site takes from another.
+	 *
+	 * @param string $kind  Pair kind.
+	 * @param mixed  $locks The locks of its line or its entry.
+	 * @return bool
+	 */
+	private static function open_locks( $kind, $locks ) {
+		return array() === $locks || ( 'theme_mod' === $kind && is_array( $locks ) && array( 'theme_mod:*' ) === array_values( array_unique( array_map( static fn( $lock ): string => (string) ( $lock['key'] ?? '' ), $locks ) ) ) );
 	}
 
 	/**
@@ -1595,16 +1616,31 @@ final class AB_MCP_Sync_Pickup {
 	}
 
 	/**
-	 * The pages and posts of the state the copy began from that are still to
-	 * pair, though it is used up (AB_MCP_Sync_Start::late()): with a click that
-	 * lays them into the trash of this site (AB_MCP_Put_Live::trashes()), those
-	 * removed on the copy before its first fetching, where no such click was
-	 * there yet. None without it: what is there to do stays for later.
+	 * What of the state the copy began from is still to pair, though it is
+	 * used up (AB_MCP_Sync_Start::late()): of each of late_kinds() its lines.
 	 *
 	 * @return array<string,array>
 	 */
 	private static function late() {
-		return AB_MCP_Put_Live::trashes() ? AB_MCP_Sync_Start::late( self::source(), 'post' ) : array();
+		$out = array();
+		foreach ( self::late_kinds() as $kind ) {
+			$out += AB_MCP_Sync_Start::late( self::source(), $kind );
+		}
+		return $out;
+	}
+
+	/**
+	 * The kinds the stage pairs can pair by the state the copy began from now,
+	 * and could not before: the settings of the theme, which had no pair in a
+	 * version before; and with a click that lays them into the trash of this
+	 * site (AB_MCP_Put_Live::trashes()) the pages and posts removed on the copy
+	 * before its first fetching, where no such click was there yet. Without it
+	 * what is there to do of them stays for later.
+	 *
+	 * @return string[]
+	 */
+	private static function late_kinds() {
+		return array_merge( array( 'theme_mod' ), AB_MCP_Put_Live::trashes() ? array( 'post' ) : array() );
 	}
 
 	/**
@@ -1987,14 +2023,14 @@ final class AB_MCP_Sync_Pickup {
 	/**
 	 * Whether a pair of the report may get a pair by the stage pairs, by the
 	 * entry alone (B of «Paaren»): action pair with the proposal equal or
-	 * differs, no candidates, no locks, no pair, both sides with their ref
-	 * and none held; of a kind that gets pairs (takes()).
+	 * differs, no candidates, no locks (open_locks()), no pair, both sides
+	 * with their ref and none held; of a kind that gets pairs (takes()).
 	 *
 	 * @param array $entry The entry.
 	 * @return bool
 	 */
 	private static function pairable( array $entry ) {
-		if ( 'pair' !== ( $entry['action'] ?? null ) || ! in_array( $entry['proposal'] ?? null, array( 'equal', 'differs' ), true ) || isset( $entry['candidates'] ) || ! empty( $entry['locks'] ) || null !== ( $entry['pair'] ?? null ) ) {
+		if ( 'pair' !== ( $entry['action'] ?? null ) || ! in_array( $entry['proposal'] ?? null, array( 'equal', 'differs' ), true ) || isset( $entry['candidates'] ) || ! self::open_locks( $entry['kind'] ?? '', $entry['locks'] ?? array() ) || null !== ( $entry['pair'] ?? null ) ) {
 			return false;
 		}
 		foreach ( array( 'staging', 'live' ) as $side ) {
@@ -2008,7 +2044,7 @@ final class AB_MCP_Sync_Pickup {
 	/**
 	 * Whether the stage pairs gives an object of this kind a pair at all, by
 	 * the state the copy began from or where both sites are the same (TAKES;
-	 * an option of EVERYDAY). A theme mod has none.
+	 * an option of EVERYDAY).
 	 *
 	 * @param string $kind    Pair kind.
 	 * @param string $subtype Subtype, '' for none.
@@ -2027,7 +2063,7 @@ final class AB_MCP_Sync_Pickup {
 	 * «Paaren»), the one rule of the stage pairs; reads and writes nothing.
 	 * Every one of these, else null (no pair, as before): the entry
 	 * pairable(); both lines there, each with its hash, read whole, without
-	 * locks, without twins, of the canon of now, in no language «?» (more
+	 * locks (open_locks()), without twins, of the canon of now, in no language «?» (more
 	 * than one), a post neither in the trash nor an auto-draft; the live
 	 * object read now there, with the hash and the identity (its language
 	 * with it) of the live line, not in the trash; not discarded on the page
