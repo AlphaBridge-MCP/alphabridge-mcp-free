@@ -1629,7 +1629,7 @@ final class SiteModeTest extends TestCase {
 	public function testTheReadmeSaysWhatToCopyWhenConnectingFromClaude(): void {
 		$readme = (string) file_get_contents( dirname( __DIR__ ) . '/readme.txt' );
 		self::assertStringContainsString( 'It checks your site and remembers its address.', $readme );
-		self::assertStringContainsString( "click Connect and approve on your own site's login-protected consent screen. There is no endpoint or token to copy", $readme );
+		self::assertStringContainsString( "click the button next to its name and approve on your own site's login-protected consent screen. There is no endpoint or token to copy", $readme );
 		self::assertStringNotContainsString( 'no address or token to copy', $readme );
 		self::assertStringContainsString( "this site's address to copy", $readme, 'Screenshot 1.' );
 	}

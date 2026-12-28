@@ -75,7 +75,7 @@ final class ConnectorDirectoryTest extends TestCase {
 		self::assertSame( '_blank', $button->getAttribute( 'target' ) );
 		self::assertSame( 'noopener noreferrer', $button->getAttribute( 'rel' ) );
 		self::assertStringContainsString( 'The button checks your site and remembers its address, so you do not have to type it.', $steps->item( 0 )->textContent );
-		self::assertStringContainsString( 'Open AlphaBridge in Claude and click “Connect”', $steps->item( 1 )->textContent );
+		self::assertStringContainsString( 'Open AlphaBridge in Claude and click the button next to its name', $steps->item( 1 )->textContent );
 		self::assertStringContainsString( 'Does an empty address field appear? Then enter this address.', $steps->item( 1 )->textContent );
 		self::assertStringContainsString( 'value="' . home_url() . '"', $this->html( $steps->item( 1 ) ), 'The site’s address, ready to copy.' );
 		self::assertStringNotContainsString( 'claude.ai/directory', $claude, 'The hub leads on to Claude; a second way in would skip the check.' );

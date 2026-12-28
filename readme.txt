@@ -59,7 +59,7 @@ You need nothing else for it: no WordPress MCP Adapter, no extra plugin, no serv
 
 1. Install AlphaBridge MCP from Plugins → Add New Plugin and activate it.
 2. Click "Connect Claude": the button is in the notice on the Plugins screen and the Dashboard, and under Settings → AlphaBridge MCP. It checks your site and remembers its address.
-3. Open [AlphaBridge in Claude](https://claude.ai/directory/alphabridge), click Connect and approve on your own site's login-protected consent screen.
+3. Open [AlphaBridge in Claude](https://claude.ai/directory/alphabridge), click the button next to its name and approve on your own site's login-protected consent screen.
 
 Claude then works on your site in the browser, in the desktop app and on the phone. To connect without the hub, add your site's MCP address as a custom connector instead.
 
@@ -142,7 +142,7 @@ Claude, ChatGPT and the other names mentioned belong to their respective owners.
 == Installation ==
 
 1. In WordPress, go to Plugins → Add New Plugin, search for "AlphaBridge MCP", install and activate it.
-2. Claude: click "Connect Claude": the button is in the notice on the Plugins screen and the Dashboard, and under Settings → AlphaBridge MCP. It checks your site and remembers its address. Then open [AlphaBridge in Claude](https://claude.ai/directory/alphabridge), click Connect and approve on your own site's login-protected consent screen. There is no endpoint or token to copy. To connect without the hub, add your endpoint as a custom connector instead.
+2. Claude: click "Connect Claude": the button is in the notice on the Plugins screen and the Dashboard, and under Settings → AlphaBridge MCP. It checks your site and remembers its address. Then open [AlphaBridge in Claude](https://claude.ai/directory/alphabridge), click the button next to its name and approve on your own site's login-protected consent screen. There is no endpoint or token to copy. To connect without the hub, add your endpoint as a custom connector instead.
 3. ChatGPT: open Plugins, choose Add, then add a custom MCP server. Paste your site's MCP address from Settings → AlphaBridge MCP as the server URL, choose OAuth and approve on your site.
 4. Cursor, Claude Code and other clients: under Settings → AlphaBridge MCP, create a connection. Cursor gets a ready-made config and Claude Code a ready-made command.
 5. Assistants only read until you allow more. To let them create, change and delete, and read user profile fields and the error log, switch on "Write access for AI assistants" at the top of Settings → AlphaBridge MCP. Changes then take effect immediately and not everything can be undone. You switch it on at your own risk, so keep a current backup. Switching it on asks you to agree to the Terms of Use.

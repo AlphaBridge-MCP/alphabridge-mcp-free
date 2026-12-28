@@ -3387,8 +3387,8 @@ msgstr "Por ahora solo puede leer. Para que también pueda escribir, activa el a
 msgid "Check this site"
 msgstr "Comprobar este sitio"
 
-msgid "Open AlphaBridge in Claude and click “Connect”"
-msgstr "Abre AlphaBridge en Claude y haz clic en «Connect»"
+msgid "Open AlphaBridge in Claude and click the button next to its name"
+msgstr "Abre AlphaBridge en Claude y haz clic en el botón que está junto al nombre"
 
 msgid "There you see this address again: confirm it. Does an empty address field appear? Then enter this address."
 msgstr "Allí vuelves a ver esta dirección: confírmala. ¿Aparece un campo de dirección vacío? Entonces introduce esta dirección."
