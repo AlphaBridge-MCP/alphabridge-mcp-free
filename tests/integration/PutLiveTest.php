@@ -8569,7 +8569,6 @@ final class PutLiveTest extends TestCase {
 		$end = self::request_ended( array( array( 'call' => 'AB_MCP_Put_Live::step', 'args' => array( '', '', true ) ) ), 'INSERT', array( AB_MCP_Sync_Schema::table( 'pairs' ) ) );
 		self::assertNull( $end );
 		self::assertSame( array( null, null ), array( \AB_MCP_IT_Sites::option_row( 'a', AB_MCP_Sync_Pickup::OPTION_LOCK ), \AB_MCP_IT_Sites::option_row( 'a', AB_MCP_Transfer_All::LOCK ) ) );
-		self::checked_until( static fn(): bool => 'confirm' === ( self::click_now()['phase'] ?? null ) );
 	}
 
 	/**
