@@ -2147,7 +2147,9 @@ final class AB_MCP_Put_Live {
 	 * object of a plan stays for a reason of its own: before a run (locked, by
 	 * AB_MCP_Sync_Push::plan()) or in the check of the run that ended just now
 	 * (AB_MCP_Sync_Engine::falls()). The part is at its end then, and the click
-	 * goes on with the rest. Any other refusal stays what it is.
+	 * goes on with the rest. Any other refusal stays what it is; so does that of
+	 * a run nothing is left of because something did not read: the click stops,
+	 * and the next try asks again.
 	 *
 	 * @param array    $e    The entry, before it read the run (took()).
 	 * @param WP_Error $said The refusal.
@@ -2161,7 +2163,7 @@ final class AB_MCP_Put_Live {
 		$runs = self::pro_runs( $e );
 		$id   = array() === $runs ? 0 : max( $runs );
 		$run  = $id > 0 && ! isset( $e['pro']['seen'][ $id ] ) ? AB_MCP_Sync_Run::get( $id ) : null;
-		return 'ab_mcp_sync_run_aborted' === $said->get_error_code() && is_array( $run ) && 'closed_aborted' === $run['state'] && array() !== self::fell_in( $id ) ? 'end' : $said;
+		return 'ab_mcp_sync_run_aborted' === $said->get_error_code() && is_array( $run ) && 'closed_aborted' === $run['state'] && array() !== self::fell_in( $id ) && array() === preg_grep( AB_MCP_Sync_Engine::UNREAD, array_column( (array) ( self::check_in( $id )['findings'] ?? array() ), 'code' ) ) ? 'end' : $said;
 	}
 
 	/**
@@ -3088,18 +3090,29 @@ final class AB_MCP_Put_Live {
 
 	/**
 	 * What the check before the first write of a run let stay, by seq, each
-	 * with how (AB_MCP_Sync_Engine::falls_for()); none where that check did not
-	 * go over every object of the plan. Reads only.
+	 * with how (AB_MCP_Sync_Engine::falls_for()). Reads only.
 	 *
 	 * @param int $run_id The run.
 	 * @return array<int,string>
 	 */
 	private static function fell_in( $run_id ) {
+		$fell = self::check_in( $run_id )['fell'] ?? null;
+		return is_array( $fell ) ? $fell : array();
+	}
+
+	/**
+	 * The result of the check before the first write of a run; none where that
+	 * check did not go over every object of the plan. Reads only.
+	 *
+	 * @param int $run_id The run.
+	 * @return array
+	 */
+	private static function check_in( $run_id ) {
 		$steps = AB_MCP_Sync_Run::steps( (int) $run_id );
 		$step  = is_array( $steps ) ? array_column( $steps, null, 'op' )['check'] ?? null : null;
-		$check = is_array( $step ) && ( 'done' === $step['state'] || true === ( $step['result']['whole'] ?? null ) ) ? $step['result'] : null;
-		return is_array( $check['fell'] ?? null ) ? $check['fell'] : array();
+		return is_array( $step ) && ( 'done' === $step['state'] || true === ( $step['result']['whole'] ?? null ) ) ? (array) $step['result'] : array();
 	}
+
 
 	/**
 	 * How far the click came with what the question counted: what it took and

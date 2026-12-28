@@ -159,6 +159,9 @@ final class AB_MCP_Sync_Engine {
 	/** The locks of the check before the first write another run may dissolve (falls_for()): the target is not here yet, or is not published here yet. */
 	const WAITING = '/(?::reference_unmapped|^option:page_unpublished)\z/';
 
+	/** The codes of a finding that say nothing of the object: something did not read in that moment. */
+	const UNREAD = '/_unread\z/';
+
 	/** The clock: a callable returning seconds (float), null for microtime(). Set by tests only. */
 	public static $clock = null;
 
@@ -1189,17 +1192,18 @@ final class AB_MCP_Sync_Engine {
 	 * falls() for the findings of a check, with waits in place of own and with
 	 * where nothing holds the step but what another run may bring (WAITING):
 	 * a target this site does not have yet, or a page that is not published
-	 * here yet. A click asks for those again in its next round.
+	 * here yet; or where something did not read in that moment (UNREAD). A
+	 * click asks for those again in its next round.
 	 *
 	 * @param array[]             $items    The objects of the plan.
 	 * @param array<int,int[]>    $depends  The steps each waits for, by seq.
 	 * @param array<int,string[]> $wholes   wholes().
-	 * @param array[]             $findings The findings, each with seq and lock.
+	 * @param array[]             $findings The findings, each with seq, lock and code.
 	 * @return array<int,string> By seq.
 	 */
 	public static function falls_for( array $items, array $depends, array $wholes, array $findings ) {
 		$fell = self::falls( $items, $depends, $wholes, array_column( $findings, 'seq' ) );
-		$firm = array_filter( $findings, static fn( array $one ): bool => 1 !== preg_match( self::WAITING, (string) ( $one['lock'] ?? '' ) ) );
+		$firm = array_filter( $findings, static fn( array $one ): bool => 1 !== preg_match( self::WAITING, (string) ( $one['lock'] ?? '' ) ) && 1 !== preg_match( self::UNREAD, (string) ( $one['code'] ?? '' ) ) );
 		if ( count( $firm ) === count( $findings ) ) {
 			return $fell;
 		}

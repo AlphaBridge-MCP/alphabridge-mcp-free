@@ -3202,6 +3202,10 @@ final class SyncRunTest extends TestCase {
 		self::assertSame( array( 2 => 'own', 3 => 'own' ), $fell( array( 3 => 'option:reference_unmapped', 2 => 'option:sanitizer' ) ) );
 		self::assertSame( array( 5 => 'waits', 6 => 'waits' ), $fell( array( 5 => 'post:reference_unmapped' ), array( 6 => array( 5 ) ) ) );
 		self::assertSame( array( 5 => 'own', 6 => 'with' ), $fell( array( 5 => null ), array( 6 => array( 5 ) ) ) );
+		// What did not read in that moment says nothing of the object: asked again as well.
+		$code = static fn( string $code ): array => AB_MCP_Sync_Engine::falls_for( $items, array( 6 => array( 5 ) ), array(), array( array( 'seq' => 5, 'code' => $code ) ) );
+		self::assertSame( array( 5 => 'waits', 6 => 'waits' ), $code( 'ab_mcp_sync_rows_unread' ) );
+		self::assertSame( array( 5 => 'own', 6 => 'with' ), $code( 'ab_mcp_sync_changed' ) );
 	}
 
 	/** The plan leaves out with a refused entry what is whole only together with it, as the check does. */
