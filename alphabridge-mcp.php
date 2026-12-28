@@ -190,9 +190,10 @@ require_once AB_MCP_DIR . 'includes/sync/class-sync-widget-times.php';
 add_action( 'updated_option', array( 'AB_MCP_Sync_Widget_Times', 'stored' ), 10, 3 );
 // A widget WordPress takes out of its area by itself, as its plugin or theme
 // is not active: noted, so that the live site can tell it from one a person
-// removed.
+// removed, and laid with the inactive ones on the classic screen of a copy.
 require_once AB_MCP_DIR . 'includes/sync/class-sync-widget-struck.php';
 add_action( 'update_option_sidebars_widgets', array( 'AB_MCP_Sync_Widget_Struck', 'stored' ), 10, 2 );
+add_action( 'sidebar_admin_setup', array( 'AB_MCP_Sync_Widget_Struck', 'classic_screen' ) );
 // A page or a post deleted for good out of the trash of a staging copy, and a
 // menu item, category or tag a person deletes there, is
 // noted there (AB_MCP_Sync_Gone): asked before every other callback, while its

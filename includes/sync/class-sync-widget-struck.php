@@ -64,6 +64,30 @@ final class AB_MCP_Sync_Widget_Struck {
 	}
 
 	/**
+	 * The classic widgets screen opens (sidebar_admin_setup, which it does
+	 * before it reads the lists): on a staging copy a noted widget whose type
+	 * is registered again and that is in no list goes to the inactive ones,
+	 * where the person finds it. The block screen and the Customizer have
+	 * WordPress do that; the classic screen has it only where the theme was
+	 * switched before (retrieve_widgets() returns early else). Never into an
+	 * area, and never on the live site.
+	 */
+	public static function classic_screen() {
+		if ( 'widgets.php' !== ( $GLOBALS['pagenow'] ?? null ) || wp_use_widgets_block_editor() || AB_MCP_Staging::ROLE_STAGING !== ( AB_MCP_Staging::record()['role']['value'] ?? null ) ) {
+			return;
+		}
+		$lists = get_option( 'sidebars_widgets', array() );
+		$lost  = is_array( $lists ) ? array_diff( self::noted(), self::listed( $lists, false ) ) : array();
+		$lost  = array_filter( $lost, static fn( string $id ): bool => isset( $GLOBALS['wp_registered_widgets'][ $id ] ) && self::has_settings( $id ) );
+		if ( array() !== $lost ) {
+			$lists['wp_inactive_widgets'] = array_merge( array_values( $lost ), (array) ( $lists['wp_inactive_widgets'] ?? array() ) );
+			wp_set_sidebars_widgets( $lists );
+			// The screen reads the lists of the request.
+			wp_get_sidebars_widgets();
+		}
+	}
+
+	/**
 	 * The ids in these lists.
 	 *
 	 * @param array $lists As sidebars_widgets has them.

@@ -1790,6 +1790,46 @@ final class SyncStructureOutTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: the same on the classic widgets screen, where WordPress drops the
+	 * widget only as a person moves another one, and lays it with the inactive
+	 * ones only where the theme was switched before: opened once the plugin is
+	 * on again, the screen has it there; not while the plugin is off. Moved
+	 * back, the area goes with the next click. On the live site the same
+	 * screen changes nothing.
+	 * Sonst: the list sends the person to a widget the screen does not show.
+	 */
+	public function testTheClassicScreenOfTheCopyShowsAWidgetWordPressTookOut(): void {
+		self::with_the_widget_of_a_plugin();
+		$classic = static fn(): bool => false;
+		$page    = $GLOBALS['pagenow'] ?? null;
+		try {
+			self::assertSame( 'sidebar-1', self::widgets_b( 'ab_it_widget_page_classic', 'acme-2' ), 'Opened alone it takes nothing out.' );
+			self::areas_b( array( 'text-4', 'text-2' ), array( 'text-3' ) );
+			self::assertSame( 'nowhere', self::widgets_b( 'ab_it_widget_page_classic', 'acme-2' ) );
+			self::assertSame( array( 'names' => array(), 'goes' => false, 'stay' => 1, 'said' => array( self::TAKEN_OUT . self::WAITS_FOR_IT ) ), self::asked_of_widgets() );
+			self::assertSame( 'wp_inactive_widgets', self::widgets_b( 'ab_it_widget_plugin_on', 'ab_it_widget_page_classic', 'acme-2' ) );
+			self::assertSame( 'sidebar-1', self::widgets_b( 'ab_it_widget_plugin_on', 'ab_it_widget_saved', 'sidebar-1', array( 'text-4', 'acme-2', 'text-2' ), 'acme-2' ) );
+			self::assertSame( array( 'names' => array(), 'goes' => true, 'stay' => 0, 'said' => array() ), self::asked_of_widgets() );
+
+			// Here, with the widget in no list and its type registered.
+			$lists = array( 'wp_inactive_widgets' => array(), 'sidebar-1' => array( 'text-2', 'text-4' ), 'sidebar-2' => array( 'text-3' ), 'array_version' => 3 );
+			update_option( 'sidebars_widgets', $lists );
+			self::assertSame( array( 'acme-2' ), get_option( \AB_MCP_Sync_Widget_Struck::OPTION ) );
+			$GLOBALS['wp_registered_widgets']['acme-2'] = array( 'id' => 'acme-2' );
+			$GLOBALS['pagenow']                         = 'widgets.php';
+			add_filter( 'use_widgets_block_editor', $classic );
+			do_action( 'sidebar_admin_setup' );
+			self::assertSame( $lists, get_option( 'sidebars_widgets' ) );
+		} finally {
+			remove_filter( 'use_widgets_block_editor', $classic );
+			$GLOBALS['pagenow'] = $page;
+			unset( $GLOBALS['wp_registered_widgets']['acme-2'] );
+			unregister_sidebar( 'sidebar-1' );
+			delete_option( 'widget_acme' );
+		}
+	}
+
+	/**
 	 * Prüft: another widget of the same area says something else on the copy:
 	 * the area stays whole and counts, and the list says what it waits for;
 	 * without a click that takes areas, that the change is made here. Once the

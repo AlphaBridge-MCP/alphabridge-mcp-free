@@ -673,8 +673,12 @@ final class SyncSafeCallsTest extends TestCase {
 			'get_taxonomy'           => array( 1, 'lines(): the capability of a noted term, as for the type of a post.' ),
 		),
 		'class-sync-widget-struck.php' => array(
-			'get_option'    => array( 2, 'noted(), has_settings(): the ids noted before, and whether the settings of one widget are there; only ids come of it, no value the takeover compares or hashes (the inventory reads its rows itself, AB_MCP_Sync_Rows).' ),
-			'update_option' => array( 1, 'stored(): the ids of the widgets WordPress took out of their areas, a row of its own, not autoloaded; no content.' ),
+			'AB_MCP_Staging::record'      => array( 1, 'classic_screen(): whether this site is a confirmed staging copy; the role, no value the takeover compares or hashes.' ),
+			'get_option'                  => array( 3, 'noted(), has_settings() and classic_screen(): the ids noted before, whether the settings of one widget are there, and the lists the widgets screen is about to read; only ids come of it, no value the takeover compares or hashes (the inventory reads its rows itself, AB_MCP_Sync_Rows).' ),
+			'update_option'               => array( 1, 'stored(): the ids of the widgets WordPress took out of their areas, a row of its own, not autoloaded; no content.' ),
+			'wp_get_sidebars_widgets'     => array( 1, 'classic_screen(): the lists of the request read anew for the screen that opens; nothing kept.' ),
+			'wp_set_sidebars_widgets'     => array( 1, 'classic_screen(): the lists with such a widget among the inactive ones, on a staging copy, as WordPress stores it on the block screen.' ),
+			'wp_use_widgets_block_editor' => array( 1, 'classic_screen(): whether the site has the classic screen; no stored value.' ),
 		),
 		'class-sync-widget-times.php' => array(
 			'current_user_can' => array( 1, 'stored(): whether the account of this request may edit widgets, so that only the save of a person gets a time; no stored value compared or hashed.' ),

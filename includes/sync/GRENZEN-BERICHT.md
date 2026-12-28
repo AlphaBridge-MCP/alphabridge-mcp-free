@@ -540,6 +540,11 @@ Weg.
   geladen): Das Widget stand in einem Bereich, steht in keiner Liste mehr, hat
   Einstellungen, und seine Art ist nicht angemeldet. Die Merkung fällt weg, wenn
   das Widget wieder in einem Bereich steht oder seine Einstellungen weg sind.
+  Die klassische Widget-Seite legt es nur nach «Inactive widgets», wenn das Theme
+  schon einmal gewechselt wurde (`retrieve_widgets()` kehrt sonst vorher um; auf
+  der Block-Seite nie). Dort legt es AlphaBridge beim Öffnen selbst hin, nur auf
+  der Kopie, nur ein gemerktes, dessen Art wieder angemeldet ist, und nie in
+  einen Bereich (`classic_screen()`).
   Die Zeile jedes Bereichs trägt die gemerkten und jedes andere fremde Widget mit
   Einstellungen, das in keiner Liste steht (`struck`, je SHA-256 der Nummer, damit
   ein Name keine Zeile als Zugangsangabe hält); sie geht mit der Ankündigung
