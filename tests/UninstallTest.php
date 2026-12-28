@@ -25,6 +25,7 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use AB_MCP_Audit_Log;
+use AB_MCP_Connect_Notice;
 use AB_MCP_OAuth;
 use AB_MCP_Review_Notice;
 use AB_MCP_Settings;
@@ -155,7 +156,17 @@ final class UninstallTest extends TestCase {
 	}
 
 	private function runUninstall(): void {
-		include dirname( __DIR__ ) . '/uninstall.php';
+		$before          = $GLOBALS['wpdb'] ?? null;
+		$GLOBALS['wpdb'] = new class() {
+			public function get_blog_prefix(): string {
+				return ab_test_blog_prefix();
+			}
+		};
+		try {
+			include dirname( __DIR__ ) . '/uninstall.php';
+		} finally {
+			$GLOBALS['wpdb'] = $before;
+		}
 	}
 
 	/**
@@ -490,6 +501,30 @@ final class UninstallTest extends TestCase {
 		self::assertSame( '1', get_option( \AB_MCP_Sync_Schema::OPTION ) );
 	}
 
+	public function testWhatAnAccountPutAwayGoesOnEverySiteOfANetwork(): void {
+		$GLOBALS['ab_test_multisite'] = true;
+		$GLOBALS['ab_test_sites']     = array( 1, 2 );
+		foreach ( $GLOBALS['ab_test_sites'] as $site ) {
+			switch_to_blog( $site );
+			foreach ( array( 3, 7 ) as $user ) {
+				update_user_option( $user, \AB_MCP_Connect_Notice::USER_OFF, array( 'connect' => true ) );
+				update_user_option( $user, 'metaboxhidden_dashboard', array( 'not ours' ) );
+			}
+			restore_current_blog();
+		}
+
+		$this->runUninstall();
+
+		foreach ( $GLOBALS['ab_test_sites'] as $site ) {
+			switch_to_blog( $site );
+			foreach ( array( 3, 7 ) as $user ) {
+				self::assertFalse( get_user_option( \AB_MCP_Connect_Notice::USER_OFF, $user ), 'site ' . $site . ', account ' . $user );
+				self::assertSame( array( 'not ours' ), get_user_option( 'metaboxhidden_dashboard', $user ) );
+			}
+			restore_current_blog();
+		}
+	}
+
 	public function testNothingIsDeletedWhileProIsStillInstalled(): void {
 		// Pro bundles this core and shares its data; its own uninstall removes
 		// the shared rows when it goes last.
@@ -499,8 +534,11 @@ final class UninstallTest extends TestCase {
 		foreach ( $declared as $name ) {
 			update_option( $name, 'kept' );
 		}
+		update_user_option( 3, AB_MCP_Connect_Notice::USER_OFF, array( 'connect' => true ) );
 
 		$this->runUninstall();
+
+		self::assertSame( array( 'connect' => true ), get_user_option( AB_MCP_Connect_Notice::USER_OFF, 3 ) );
 
 		foreach ( $declared as $name ) {
 			self::assertSame( 'kept', get_option( $name ), $name . ' was deleted although Pro is installed' );

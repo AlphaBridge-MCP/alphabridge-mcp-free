@@ -94,6 +94,7 @@ $ab_mcp_options = array(
 	'ab_mcp_connection_check',
 	'ab_mcp_review',
 	'ab_mcp_review_dismissed',
+	'ab_mcp_first_call',
 	'ab_mcp_mode_history',
 	// The agreement before «Make a staging copy» (since O1,
 	// AB_MCP_Site_Mode::OPT_COPY_CONSENT), a row of its own.
@@ -312,6 +313,13 @@ if ( defined( 'WPMU_PLUGIN_DIR' ) && is_file( WPMU_PLUGIN_DIR . '/alphabridge-pr
 	wp_delete_file( WPMU_PLUGIN_DIR . '/alphabridge-preview-protection.php' );
 }
 
+// Remove what each account put away on the current site: a user option,
+// stored under the table prefix of the site (AB_MCP_Connect_Notice::USER_OFF).
+$ab_mcp_user_options = static function () {
+	global $wpdb;
+	delete_metadata( 'user', 0, $wpdb->get_blog_prefix() . 'alphabridge_mcp_notices_off', '', true );
+};
+
 $ab_mcp_preview_blog_public();
 $ab_mcp_store_files();
 foreach ( $ab_mcp_options as $ab_mcp_option ) {
@@ -320,6 +328,7 @@ foreach ( $ab_mcp_options as $ab_mcp_option ) {
 $ab_mcp_undo_files();
 $ab_mcp_cron();
 $ab_mcp_user_marks();
+$ab_mcp_user_options();
 $ab_mcp_sync_tables();
 
 // Whether a user folded the card «Staging» on the settings page
@@ -355,6 +364,7 @@ if ( is_multisite() ) {
 		$ab_mcp_undo_files();
 		$ab_mcp_cron();
 		$ab_mcp_user_marks();
+		$ab_mcp_user_options();
 		$ab_mcp_sync_tables();
 		restore_current_blog();
 	}

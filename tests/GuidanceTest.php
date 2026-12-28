@@ -540,7 +540,7 @@ final class GuidanceTest extends TestCase {
 		$create = AB_MCP_Tools_Content::create_post( array( 'type' => 'post', 'title' => 'X' ) );
 		self::assertSame( 'ab_mcp_forbidden', $create->get_error_code() );
 		self::assertStringStartsWith( 'Your account cannot create entries of this post type.', $create->get_error_message() );
-		self::assertStringContainsString( 'If the account "user3" should be allowed to do this, an administrator can give it a role that allows it under Users.', $create->get_error_message() );
+		self::assertStringContainsString( 'If the account of this connection should be allowed to do this, an administrator can give it a role that allows it under Users.', $create->get_error_message() );
 		self::assertLeadsTo( $users, $create->get_error_message() );
 
 		ab_test_add_post( 12, array( 'post_status' => 'publish' ) );
@@ -556,6 +556,18 @@ final class GuidanceTest extends TestCase {
 		self::assertLeadsTo( $users, $publish->get_error_message() );
 	}
 
+	public function testARefusalForTheRoleDoesNotCarryTheUsername(): void {
+		ab_test_add_user( 3 );
+		$GLOBALS['ab_test_current_user'] = 3;
+		self::assertSame( 'user3', wp_get_current_user()->user_login );
+		foreach ( array( true, false ) as $translate ) {
+			$msg = AB_MCP_Guidance::role_refusal( 'Your account cannot edit this user.', array( 'translate' => $translate ) )->get_error_message();
+			self::assertStringContainsString( 'the account of this connection', $msg );
+			self::assertStringNotContainsString( 'user3', $msg );
+			self::assertStringNotContainsString( '#3', $msg, 'Nor the id in its place.' );
+		}
+	}
+
 	public function testOneAnswerReadsInOneLanguage(): void {
 		self::assertSame( AB_MCP_Guidance::HANDOVER, AB_MCP_Guidance::handover(), 'The English handover is the text handover() translates.' );
 		$en = AB_MCP_Guidance::compose( 'Reason.', 'Steps.', 'https://example.test/x', false );
@@ -567,7 +579,7 @@ final class GuidanceTest extends TestCase {
 		$GLOBALS['ab_test_translations'] = array(
 			'Direct link: %s'            => 'Direkter Link: %s',
 			AB_MCP_Guidance::HANDOVER    => 'Gib das freundlich weiter.',
-			'If the account "%s" should be allowed to do this, an administrator can give it a role that allows it under Users.' => 'Soll das Konto „%s“ das dürfen, …',
+			'If the account of this connection should be allowed to do this, an administrator can give it a role that allows it under Users.' => 'Soll das Konto dieser Verbindung das dürfen, …',
 		);
 		self::assertSame( 'Reason. Steps. Direkter Link: https://example.test/x Gib das freundlich weiter.', AB_MCP_Guidance::compose( 'Reason.', 'Steps.', 'https://example.test/x' ) );
 		self::assertSame( $en, AB_MCP_Guidance::compose( 'Reason.', 'Steps.', 'https://example.test/x', false ) );

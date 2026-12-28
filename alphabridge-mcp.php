@@ -82,6 +82,7 @@ require_once AB_MCP_DIR . 'includes/undo/class-undo-comments.php';
 require_once AB_MCP_DIR . 'includes/undo/class-undo-products.php';
 require_once AB_MCP_DIR . 'includes/undo/class-undo-coupons.php';
 require_once AB_MCP_DIR . 'includes/class-review-notice.php';
+require_once AB_MCP_DIR . 'includes/class-connect-notice.php';
 require_once AB_MCP_DIR . 'includes/class-auth.php';
 require_once AB_MCP_DIR . 'includes/class-oauth.php';
 require_once AB_MCP_DIR . 'includes/class-redactor.php';
