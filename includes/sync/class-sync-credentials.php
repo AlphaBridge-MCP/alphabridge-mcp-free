@@ -713,8 +713,11 @@ final class AB_MCP_Sync_Credentials {
 	}
 
 	/**
-	 * Whether a name is that of a key: one of KEY_WORDS in it, or it names a
-	 * credential (names_credential()).
+	 * Whether a name is that of a key: one of KEY_WORDS in it, a word of a
+	 * license (AB_MCP_Sync_Kinds::THEME_NEVER_IN), or it names a credential
+	 * (names_credential()). Fields of a license are taken out of a setting
+	 * before (theme_kept()); one inside a text, packed or as JSON, is not, so
+	 * it holds the whole setting.
 	 *
 	 * @param string   $name  Name.
 	 * @param string[] $extra Extra names.
@@ -724,6 +727,11 @@ final class AB_MCP_Sync_Credentials {
 		$words = '_' . implode( '_', self::name_words( $name ) ) . '_';
 		foreach ( self::KEY_WORDS as $word ) {
 			if ( false !== strpos( $words, '_' . $word . '_' ) ) {
+				return true;
+			}
+		}
+		foreach ( AB_MCP_Sync_Kinds::THEME_NEVER_IN as $word ) {
+			if ( false !== stripos( $name, $word ) ) {
 				return true;
 			}
 		}

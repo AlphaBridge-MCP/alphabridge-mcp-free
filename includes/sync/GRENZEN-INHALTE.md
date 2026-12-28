@@ -791,7 +791,9 @@ verschieden den Anfangsstand. Was bleibt und warum:
   einem Schlüssel oder Kennwort aussieht (`theme_mod:key`), und was einen Ordner
   des Servers nennt (`theme_mod:path`). Die letzten zwei bekommen kein Paar.
 - Was nach einem Schlüssel aussieht, sagen der Name, auch der eines Unterfelds
-  (`KEY_WORDS`), und der Wert, auch in einem längeren Text. Lieber zu viel: Eine
+  (`KEY_WORDS`), und der Wert, auch in einem längeren Text. Felder einer
+  Lizenz fehlen im Paket; steht eines in einem gepackten Text oder in JSON,
+  bleibt die ganze Einstellung. Lieber zu viel: Eine
   Zahl unter einem solchen Namen bleibt auch, eine Farbe nur, wenn der Name keine
   nennt. Ein langes gemischtes Wort in einem Text bleibt ebenfalls, ausser es ist
   ein Dateiname oder steht in der Pfadangabe eines SVG-Symbols (`SVG_PATH`: nur
