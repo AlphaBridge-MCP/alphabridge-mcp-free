@@ -1197,7 +1197,7 @@ final class AB_MCP_Transfer_View {
 	 * button; else the button (sentence 1), while the click of the person
 	 * goes on with sentence 4 or 9, the mark (only after a step that went
 	 * through) and that the page is to stay open, else with sentence 2 or 3 of
-	 * the last report; then the line
+	 * the last report (put_state()); then the line
 	 * of the newest click of the site (sentence 10, sentence 16 where it
 	 * stopped, sentence 21 for what waits), and once that is taken back whole
 	 * the lines of the one taken back last and of the one before it, with its
@@ -1220,8 +1220,9 @@ final class AB_MCP_Transfer_View {
 			return $html . self::put_question( $click );
 		}
 		// What is still only on the copy is said once: by the answer above, else under the button.
-		$told = (int) strpos( $said, AB_MCP_Put_Live::elsewhere() ) > 0;
-		$goes = self::put_goes( $click );
+		$told  = (int) strpos( $said, AB_MCP_Put_Live::elsewhere() ) > 0;
+		$goes  = self::put_goes( $click );
+		$stops = null !== $click && 'take' === $click['phase'] && ! $goes;
 		if ( ! self::put_button( $view ) ) {
 			$html .= '<p class="ab-direct__status">' . esc_html__( 'Another person is putting this state live on this site. Wait until it is done, then reload this page.', 'alphabridge-mcp' ) . '</p>';
 		} else {
@@ -1232,10 +1233,10 @@ final class AB_MCP_Transfer_View {
 			}
 			$html .= self::put_form( $goes ? $click : null, $goes && $put['marks'] && $ok, (string) ( $click['broke']['print'] ?? '' ) );
 			if ( ! $goes && ! $told && null !== $put['n'] ) {
-				$html .= self::put_state( $put );
+				$html .= self::put_state( $put, $stops || self::line_stopped( $put['line'] ) );
 			}
 		}
-		if ( null !== $click && 'take' === $click['phase'] && ! $goes ) {
+		if ( $stops ) {
 			$undo  = self::undo_form( $click, false );
 			$html .= self::put_stopped( $click, '' !== $undo ) . $undo . self::put_licence( $click );
 		}
@@ -1257,14 +1258,20 @@ final class AB_MCP_Transfer_View {
 	 * card beside the answer of a step (sentences 2 and 3): its number (n), or
 	 * with its names and the way to why (rest), so that «No new pages, posts
 	 * or media» never stands beside a menu or a setting changed there; nor
-	 * where an entrance lists something of this report (listed).
+	 * where an entrance lists something of this report (listed). Beside how far
+	 * a click came ($stops) only what no click brings, by name: the number of the
+	 * last report counts what went live with that click as well.
 	 *
-	 * @param array $put AB_MCP_Put_Live::shown().
+	 * @param array $put   AB_MCP_Put_Live::shown().
+	 * @param bool  $stops Whether the card says how far a click came (put_stopped()).
 	 * @return string HTML, escaped; '' for nothing to say.
 	 */
-	private static function put_state( array $put ) {
+	private static function put_state( array $put, $stops ) {
 		$line = is_array( $put['line'] ) && 'done' === $put['line']['phase'] ? $put['line'] : array();
 		$rest = is_array( $put['rest'] ?? null ) ? $put['rest'] : array( 'n' => 0 );
+		if ( $stops && 0 === (int) $rest['n'] ) {
+			return '';
+		}
 		if ( $put['n'] > 0 ) {
 			/* translators: %d: changes on the copy not on the live site yet. */
 			$text = sprintf( _n( '%d change on the copy, not live yet.', '%d changes on the copy, not live yet.', (int) $put['n'], 'alphabridge-mcp' ), (int) $put['n'] );
@@ -1928,7 +1935,7 @@ final class AB_MCP_Transfer_View {
 			$html .= ' · ' . $form;
 		}
 		$html .= '</div>';
-		if ( $line['stop'] && ( null === $undo || 0 === (int) $undo['undone'] ) ) {
+		if ( self::line_stopped( $line ) ) {
 			$html .= self::put_stopped( $line, '' !== $form );
 		}
 		if ( 'undone' === $line['phase'] ) {
@@ -1959,6 +1966,17 @@ final class AB_MCP_Transfer_View {
 			$html .= '<p class="ab-note">' . esc_html( sprintf( $said, (string) ( $one[1] ?? '' ) ) ) . '</p>';
 		}
 		return $html;
+	}
+
+	/**
+	 * Whether the line of a click says how far it came (sentence 16): it
+	 * stopped, and its Undo is not at its end (put_line()).
+	 *
+	 * @param array|null $line AB_MCP_Put_Live::shown() line.
+	 * @return bool
+	 */
+	private static function line_stopped( $line ) {
+		return is_array( $line ) && in_array( $line['phase'], array( 'done', 'undone' ), true ) && $line['stop'] && 0 === (int) ( $line['undo']['undone'] ?? 0 );
 	}
 
 	/**

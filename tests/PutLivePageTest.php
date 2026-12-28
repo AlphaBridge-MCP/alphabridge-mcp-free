@@ -1494,6 +1494,7 @@ final class PutLivePageTest extends TestCase {
 				'findings' => 0,
 				'used'     => 0,
 				'copy'     => 0,
+				'ended'    => 0,
 				'moved'    => 0,
 			),
 			$over
@@ -1553,13 +1554,15 @@ final class PutLivePageTest extends TestCase {
 		self::assertStringNotContainsString( 'Undone', self::text( $html ) );
 
 		// Beside sentence 16.
-		$html = AB_MCP_Transfer_View::put_html( self::view( array( 'click' => self::click( array( 'stop' => true, 'undo' => self::undo() ) ) ) ) );
+		$html = AB_MCP_Transfer_View::put_html( self::view( array( 'n' => 12, 'click' => self::click( array( 'stop' => true, 'undo' => self::undo() ) ) ) ) );
 		self::assertStringContainsString( 'Stopped after 3 of 12 changes. To go on, click Put this state live. To take back what went live, click Undo. Undo', self::text( $html ) );
+		self::assertStringNotContainsString( 'not live yet', self::text( $html ), 'That number counts what went live as well.' );
 		self::assertSame( 1, self::xpath( $html )->query( '//form[.//input[@value="ab_mcp_put_live_undo"]]' )->length );
 		foreach ( array( 'at its end' => 1766153600, 'stopped before it' => 0 ) as $case => $undone ) {
 			$line = self::click( array( 'phase' => 'undone', 'stop' => true, 'done' => 3, 'ended' => 1766150000, 'undo' => self::undo( array( 'can' => 0 === $undone, 'undone' => $undone, 'findings' => 0 === $undone ? 1 : 0 ) ) ) );
-			$text = self::text( AB_MCP_Transfer_View::put_html( self::view( array( 'click' => $line, 'line' => $line + array( 'mine' => true ) ) ) ) );
+			$text = self::text( AB_MCP_Transfer_View::put_html( self::view( array( 'n' => 12, 'click' => $line, 'line' => $line + array( 'mine' => true ) ) ) ) );
 			self::assertSame( 0 === $undone, str_contains( $text, 'Stopped after 3 of 12 changes.' ), $case . ': ' . $text );
+			self::assertSame( 0 !== $undone, str_contains( $text, '12 changes on the copy, not live yet.' ), $case . ': ' . $text );
 			self::assertSame( 0 === $undone, str_contains( $text, 'click Undo' ), $case . ': ' . $text );
 			self::assertSame( 0 !== $undone, str_contains( $text, 'Undone. Your live site is as it was before.' ), $case . ': ' . $text );
 		}
@@ -1587,6 +1590,8 @@ final class PutLivePageTest extends TestCase {
 			'unread'   => array( array( 'unread' => 1 ), '1 change could not be fully undone. More settings → Takeover shows which one and what to do.' ),
 			'findings' => array( array( 'findings' => 2 ), '2 changes could not be fully undone. More settings → Takeover shows which ones and what to do.' ),
 			'held'     => array( array( 'undone' => 0, 'held' => true, 'code' => 'ab_mcp_sync_revert_changed', 'pending' => 1, 'done' => 2 ), '1 change could not be fully undone. More settings → Takeover shows which one and what to do.' ),
+			'ended'    => array( array( 'undone' => 0, 'can' => true, 'ended' => 1 ), '· Undo 1 change is still live, because the server ended the request twice while it was being undone. Click Undo to try it again.' ),
+			'two'      => array( array( 'undone' => 0, 'can' => true, 'ended' => 2 ), '· Undo 2 changes are still live, because the server ended the request twice while they were being undone. Click Undo to try them again.' ),
 			'open run' => array( array( 'undone' => 0, 'held' => true, 'code' => 'ab_mcp_sync_run_open', 'pending' => 1, 'done' => 2 ), 'Undo is on hold: another takeover is still open on this site. Go on with it or abort it under More settings → Takeover. Then click Undo again.' ),
 		) as $case => $one ) {
 			$text = $end( $one[0] );
@@ -2176,7 +2181,7 @@ final class PutLivePageTest extends TestCase {
 		$mine = array_filter( AnswerWayTest::ownMessages(), static fn( string $where ): bool => str_starts_with( $where, 'class-put-live.php:' ), ARRAY_FILTER_USE_KEY );
 		$codes = array_values( array_column( $mine, 0 ) );
 		sort( $codes );
-		self::assertSame( array( 'ab_mcp_put_live_busy', 'ab_mcp_put_live_other', 'ab_mcp_put_live_stale', 'ab_mcp_put_live_unconfirmed', 'ab_mcp_put_live_unkept' ), $codes, (string) wp_json_encode( $mine ) );
+		self::assertSame( array( 'ab_mcp_put_live_busy', 'ab_mcp_put_live_check_ended', 'ab_mcp_put_live_other', 'ab_mcp_put_live_stale', 'ab_mcp_put_live_unconfirmed', 'ab_mcp_put_live_unkept' ), $codes, (string) wp_json_encode( $mine ) );
 	}
 }
 

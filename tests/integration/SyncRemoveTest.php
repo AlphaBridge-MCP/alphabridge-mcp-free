@@ -2585,8 +2585,8 @@ final class SyncRemoveTest extends TestCase {
 
 	/**
 	 * Prüft: a click that stopped before the page deleted on the copy went;
-	 * the card counts it as not live yet and says how to go on, the list says
-	 * nothing of it, and the next click takes it.
+	 * the card says how far it came and how to go on, the list says nothing of
+	 * it, and the next click takes it.
 	 * Sonst: the list tells the person to do by hand what the click goes on
 	 * with.
 	 */
@@ -2600,7 +2600,7 @@ final class SyncRemoveTest extends TestCase {
 		SyncRemoveTestClick::$first = static fn() => new \WP_Error( 'x', 'Stopped by the test.' );
 		self::copy_of( 'yes' );
 		self::assertSame( array( true, 'publish' ), array( self::copy_of( 'click' )['stop'], self::status_of( $page ) ) );
-		self::assertSame( 'Put this state live 1 change on the copy, not live yet. Stopped after 0 of 1 changes. Stopped by the test. To go on, click Put this state live.', self::card()[0] );
+		self::assertSame( 'Put this state live Stopped after 0 of 1 changes. Stopped by the test. To go on, click Put this state live.', self::card()[0] );
 		self::assertSame( array(), self::out_list() );
 		for ( $i = 0; $i < 60 && 'publish' === self::status_of( $page ) && 'confirm' !== self::copy_of( 'click' )['phase']; $i++ ) {
 			self::assertIsString( \AB_MCP_Put_Live::step( '', '', true, new PutLiveCopyFetcher() ) );
