@@ -13154,6 +13154,12 @@ msgid "The new images stay on the live site, because its staging copy no longer 
 msgstr "Les nouvelles images restent sur le site de production, car leur copie de staging ne les a plus ou n’a pas pu être jointe. Ce sont peut-être les seuls exemplaires. Si vous n’en avez plus besoin, supprimez-les sous Médias."
 
 #, php-format
+msgid "%1$d change is still live, because the server ended the request twice while it was being undone. Click %2$s to try it again."
+msgid_plural "%1$d changes are still live, because the server ended the request twice while they were being undone. Click %2$s to try them again."
+msgstr[0] "%1$d modification est encore en ligne, car le serveur a interrompu la requête deux fois pendant son annulation. Cliquez sur %2$s pour réessayer."
+msgstr[1] "%1$d modifications sont encore en ligne, car le serveur a interrompu la requête deux fois pendant leur annulation. Cliquez sur %2$s pour réessayer."
+
+#, php-format
 msgid "%d change could not be fully undone. More settings → Takeover shows which one and what to do."
 msgid_plural "%d changes could not be fully undone. More settings → Takeover shows which ones and what to do."
 msgstr[0] "%d modification n’a pas pu être entièrement annulée. Autres réglages → Reprise montre laquelle et quoi faire."

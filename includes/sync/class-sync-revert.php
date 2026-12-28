@@ -656,7 +656,8 @@ final class AB_MCP_Sync_Revert {
 		// each read by the one reader: one that does not read back refuses.
 		// A second way back of the same step would undo a later takeover of
 		// the same object (GitHub Codex round 1 of branch 8).
-		$reverted = self::taken_back( $run, $steps );
+		$on       = array();
+		$reverted = self::taken_back( $run, $steps, $on );
 		if ( is_wp_error( $reverted ) ) {
 			return $reverted;
 		}
@@ -719,7 +720,7 @@ final class AB_MCP_Sync_Revert {
 			if ( null !== $one['object'] ) {
 				$objects[] = $one['object'];
 			}
-			$items[] = $one['item'];
+			$items[] = $one['item'] + ( $on[ (int) $step['seq'] ] ?? array() );
 			$shown[] = $one['shown'];
 			$live    = $one['live'] + $live;
 		}
@@ -783,10 +784,12 @@ final class AB_MCP_Sync_Revert {
 	 *
 	 * @param array $run   The run.
 	 * @param array $steps Its steps.
+	 * @param array $on    By the seq of each step a request ended in on its last way back and that does not count: what its next one goes on with (begun_again(): resumed and, of a new object, kept).
 	 * @return array<int,array{0:int,1:int}>|WP_Error
 	 */
-	private static function taken_back( array $run, array $steps ) {
+	private static function taken_back( array $run, array $steps, array &$on = array() ) {
 		$reverted = array();
+		$on       = array();
 		$others   = AB_MCP_Sync_Run::reverts_of( (int) $run['run_id'] );
 		if ( is_wp_error( $others ) ) {
 			return $others;
@@ -799,10 +802,18 @@ final class AB_MCP_Sync_Revert {
 			}
 		}
 		foreach ( $ways as list( $way, $way_steps ) ) {
-			foreach ( array_filter( $way_steps, static fn( array $s ): bool => self::takes_back( $way, $s ) ) as $step ) {
+			foreach ( $way_steps as $step ) {
+				$takes = self::takes_back( $way, $step );
+				if ( ! $takes && ( 'revert' !== $step['op'] || empty( $step['parts']['resumed'] ) ) ) {
+					continue;
+				}
 				$took = AB_MCP_Sync_Run::wrote( $way, $step, false );
 				if ( is_wp_error( $took ) ) {
 					return $took;
+				}
+				if ( ! $takes ) {
+					$on[ $took['seq'] ] = array_intersect_key( $step['parts'], array_flip( array( 'resumed', 'kept' ) ) );
+					continue;
 				}
 				// The step that took it back, and its run: named in the refusal.
 				$reverted[ $took['seq'] ] = array( (int) $step['seq'], (int) $way['run_id'] );
@@ -853,11 +864,14 @@ final class AB_MCP_Sync_Revert {
 	 * resumed): a part goes back only where it holds what its step wrote, and
 	 * one that is back already counts as back, so nothing is written twice; of a
 	 * new object that is gone by then see AB_MCP_Sync_Engine::take_out(). Once
-	 * more only: ended there again, the step is unclear, as a close as checked
-	 * leaves it, and the way back goes on with its other steps. Where it was
-	 * laying a menu in again that a click took out (op remove), it is failed and
-	 * open for the next «Undo» (again, takes_back()), as its writer lays in only
-	 * what is missing (take_in()), so the live site does not stay without its
+	 * more only (ended): ended there again, the step is failed and the way back
+	 * goes on with its other steps, so nothing is tried without an end; it is
+	 * open for the next click of the person on «Undo» (again, takes_back()),
+	 * which goes on with it in the same way (resumed, way_back()) and counts
+	 * anew, and until then its result says what it waits for (for:
+	 * AB_MCP_Transfer::WAITS). Where it was laying a menu in again that a click
+	 * took out (op remove), it is so at once, as its writer lays in only what is
+	 * missing (take_in()), so the live site does not stay without its
 	 * navigation. A step of the code stays as it is: its files need their proof.
 	 *
 	 * @param int $run_id The run of the way back.
@@ -882,10 +896,10 @@ final class AB_MCP_Sync_Revert {
 					/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on this site, 3: what went wrong (one or more whole sentences). */
 					$said = sprintf( __( 'The way back began to lay the %1$s %2$s in again and did not end as it was before the run: %3$s Check it in wp-admin; what its writer kept of it is in the backup of the step that took it out.', 'alphabridge-mcp' ), 'menu', self::live_ref_of( $of ), __( 'it does not read as it was before the run.', 'alphabridge-mcp' ) );
 					$set  = array( 'state' => 'failed', 'result' => array( 'message' => $said, 'again' => true ) );
-				} elseif ( empty( $begun['parts']['resumed'] ) ) {
-					$set = array( 'state' => 'planned', 'parts' => array( 'resumed' => true ) + (array) $begun['parts'] );
+				} elseif ( empty( $begun['parts']['ended'] ) ) {
+					$set = array( 'state' => 'planned', 'parts' => array( 'ended' => true, 'resumed' => true ) + (array) $begun['parts'] );
 				} else {
-					$set = array( 'state' => 'unclear', 'result' => array( 'closed_checked_by' => get_current_user_id(), 'click' => 'back' ) );
+					$set = array( 'state' => 'failed', 'result' => array( 'again' => true, 'for' => 'ended' ) );
 				}
 				return AB_MCP_Sync_Run::transaction(
 					static function () use ( $run, $begun, $set ) {

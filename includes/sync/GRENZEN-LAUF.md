@@ -1167,11 +1167,14 @@ Ablehnung entsteht, nennt sie den Weg.
   draussen, wenn der Schritt vorher sicherte, was es hielt (`kept`). Ein Teil,
   den die Anfrage halb zurücklegte, bleibt, und die Karte zählt ihn als nicht
   ganz zurückgenommen, nie als von jemandem geändert. Endet dieselbe Anfrage
-  dort ein zweites Mal, wird der Schritt `unclear`, und der Rückweg geht mit
-  den übrigen weiter. Schritte des Codes bleiben wie bisher beim geprüften
-  Schliessen.
+  dort ein zweites Mal, wird der Schritt `failed` mit `again` und
+  `for: ended`, und der Rückweg geht mit den übrigen weiter: Von selbst
+  versucht es niemand ein drittes Mal. Die Karte nennt den Grund, der Knopf
+  «Undo» bleibt, und ein Klick der Person macht mit dem Schritt weiter wie
+  oben (`resumed` und `kept` gehen auf den neuen Rückweg über) und zählt neu.
+  Schritte des Codes bleiben wie bisher beim geprüften Schliessen.
   Legte sie ein vom Klick herausgenommenes Menü zurück, wird der
-  Schritt `failed` mit `again` statt `unclear`,
+  Schritt schon beim ersten Mal `failed` mit `again`,
   und das nächste «Undo» legt zurück, was fehlt, denn der Schreiber des Menüs
   ergänzt nur (`take_in()`). Bis dahin behält das Menü, das seine Position nahm,
   sie samt seinen Einträgen (`AB_MCP_Sync_Out::items_out()`). Steht an seiner Position inzwischen ein anderes Menü,

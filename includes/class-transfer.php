@@ -129,8 +129,8 @@ final class AB_MCP_Transfer {
 	 */
 	const LIVE_STEPS = array( 'swap', 'activate', 'deactivate', 'theme_choice', 'remove' );
 
-	/** What a new object waits for whose way back is still open (AB_MCP_Sync_Engine::stays_for()): nothing here uses it any more, or its staging copy says that it has it. */
-	const WAITS = array( 'used', 'copy' );
+	/** What a thing waits for whose way back is still open: of a new object that nothing here uses it any more, or that its staging copy says that it has it (AB_MCP_Sync_Engine::stays_for()); ended, the next click on «Undo», as the server ended two requests in it (AB_MCP_Sync_Revert::begun_again()). */
+	const WAITS = array( 'used', 'copy', 'ended' );
 
 	/**
 	 * The rows with the choice of the staging version whose contents come

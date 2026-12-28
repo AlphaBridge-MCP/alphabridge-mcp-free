@@ -1990,11 +1990,18 @@ final class AB_MCP_Transfer_View {
 		$html .= '>' . wp_nonce_field( 'ab_mcp_put_live_undo_' . $print . ( '' === $ends ? '' : '_' . $ends ) . ( '' === $alone ? '' : '_alone_' . $alone ), '_wpnonce', true, false ) . '<input type="hidden" name="action" value="ab_mcp_put_live_undo"><input type="hidden" name="state" value="' . esc_attr( $print ) . '">';
 		$html .= '' === $ends ? '' : '<input type="hidden" name="ended" value="' . esc_attr( $ends ) . '">';
 		$html .= '' === $alone ? '' : '<input type="hidden" name="alone" value="' . esc_attr( $alone ) . '">';
-		$html .= '<button class="ab-btn ab-btn--ghost ab-btn--sm" name="undo" value="go_on">' . esc_html( _x( 'Undo', 'button that takes a put-live back', 'alphabridge-mcp' ) ) . '</button>';
+		$html .= '<button class="ab-btn ab-btn--ghost ab-btn--sm" name="undo" value="go_on">' . esc_html( self::undo_word() ) . '</button>';
 		if ( $marks ) {
 			$html .= self::auto_line( '' );
 		}
 		return $html . '</form>';
+	}
+
+	/**
+	 * @return string The button «Undo» of a click, as a sentence names it too.
+	 */
+	private static function undo_word() {
+		return _x( 'Undo', 'button that takes a put-live back', 'alphabridge-mcp' );
 	}
 
 	/**
@@ -2004,8 +2011,9 @@ final class AB_MCP_Transfer_View {
 	 * before it kept its plan has every number 0 as well, and nothing went
 	 * back; «Undo» goes on); else a sentence for each: 15 (changed and later), 23
 	 * (gone), 25 (rest), that of new images their staging copy did not say
-	 * it has (copy), 26 (unread, findings, used, and the runs a held Undo did not
-	 * take back), and sentence 22 where another run of the site held it, or
+	 * it has (copy), that of what the server ended two requests in, which one
+	 * more click takes back (ended), 26 (unread, findings, used, and the runs a
+	 * held Undo did not take back), and sentence 22 where another run of the site held it, or
 	 * that AlphaBridge was still busy on the site: then nothing failed, and
 	 * the runs left are not said as such. Where used is all that is left, not
 	 * 26 but that it is still there for its use, and that Undo takes it back
@@ -2025,6 +2033,7 @@ final class AB_MCP_Transfer_View {
 		$changed = (int) $undo['changed'] + (int) $undo['later'];
 		$used    = (int) ( $undo['used'] ?? 0 );
 		$copy    = (int) ( $undo['copy'] ?? 0 );
+		$ended   = (int) ( $undo['ended'] ?? 0 );
 		$partly  = (int) $undo['unread'] + (int) $undo['findings'];
 		// Only its use here holds every one that is left: one more Undo is enough.
 		$again   = $used > 0 && ! $held && 0 === $changed + (int) $undo['gone'] + (int) $undo['rest'] + $copy + $partly;
@@ -2060,6 +2069,10 @@ final class AB_MCP_Transfer_View {
 		if ( $again ) {
 			/* translators: %d: changes that stay because the live site uses them now. Undo is a button. */
 			$said[] = sprintf( _n( '%d change is still there because your live site uses it now. More settings → Takeover shows where. Once nothing uses it, click Undo again.', '%d changes are still there because your live site uses them now. More settings → Takeover shows where. Once nothing uses them, click Undo again.', $used, 'alphabridge-mcp' ), $used );
+		}
+		if ( $ended > 0 ) {
+			/* translators: 1: changes that are still live, 2: the button «Undo» beside the sentence. */
+			$said[] = sprintf( _n( '%1$d change is still live, because the server ended the request twice while it was being undone. Click %2$s to try it again.', '%1$d changes are still live, because the server ended the request twice while they were being undone. Click %2$s to try them again.', $ended, 'alphabridge-mcp' ), $ended, self::undo_word() );
 		}
 		if ( $partly > 0 ) {
 			/* translators: %d: changes not undone in full. */
@@ -3581,7 +3594,7 @@ final class AB_MCP_Transfer_View {
 			$each = sprintf( __( 'With Undo you take back each of these on its own: %s. New images are removed from the live site, unless something there still uses them or the copy no longer has them.', 'alphabridge-mcp' ), implode( ', ', $result['written'] ) );
 			// Not where a step ended halfway: what it wrote is in no name here, its button is in the details.
 			$lines   = empty( $result['unsure'] ) ? array_merge( $lines, array( $each ) ) : $lines;
-			$links[] = '<a href="' . esc_url( self::url( array( 'run' => (int) $result['run_id'] ), AB_MCP_Transfer::ANCHOR_RUN ) ) . '">' . esc_html( _x( 'Undo', 'button that takes a put-live back', 'alphabridge-mcp' ) ) . '</a>';
+			$links[] = '<a href="' . esc_url( self::url( array( 'run' => (int) $result['run_id'] ), AB_MCP_Transfer::ANCHOR_RUN ) ) . '">' . esc_html( self::undo_word() ) . '</a>';
 		}
 		return '<p class="ab-direct__status">' . esc_html( implode( ' ', $lines ) ) . '</p>' . ( array() === $links ? '' : '<p>' . implode( ' · ', $links ) . '</p>' );
 	}
