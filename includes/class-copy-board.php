@@ -6,8 +6,10 @@
  * the live site writes its own; and one step of STEPS (act()), by the same
  * methods as the buttons of the two cards on this copy
  * (AB_MCP_Preview_Protection::share(), make_private(),
- * AB_MCP_Restore_Points::set_point()) and, for a point to go, by its id on
- * the list the person saw (remove_shown()).
+ * AB_MCP_Restore_Points::set_point(), back_to()) and, for a point to go, by
+ * its id on the list the person saw (remove_shown()). Going back takes two:
+ * point_ask reads what it would do now (question()), and point_back does it
+ * only while that is still what the person confirmed (R3b).
  *
  * This class asks nobody who may: AB_MCP_Sync_Order::cleared() does, the
  * one place before every step, under the account of the permission. The live
@@ -26,17 +28,34 @@ final class AB_MCP_Copy_Board {
 	/**
 	 * The steps the live site may have done here, each with the form of what
 	 * its page showed: SHOWN of the sharing; the print of the restore points
-	 * (print_of()), and to remove one its id after it. Every other is no step.
+	 * (print_of()), and to remove one or to ask about going back to it its id
+	 * after it; to go back, the print of the question the person confirmed
+	 * (question()), and the id. Every other is no step.
 	 */
 	const STEPS = array(
 		'share'        => self::SHOWN,
 		'private'      => self::SHOWN,
 		'point_save'   => '/^[0-9a-f]{16}\z/',
 		'point_remove' => '/^[0-9a-f]{16}:[0-9a-f]{16}\z/',
+		'point_ask'    => '/^[0-9a-f]{16}:[0-9a-f]{16}\z/',
+		'point_back'   => '/^[0-9a-f]{16}:[0-9a-f]{16}\z/',
 	);
 
-	/** Why a step about the restore points was not done, beside stale: the copy is busy, all points are used, they do not read or could not be written, or they do not hold there (its list says why). */
-	const POINT_CODES = array( 'busy', 'full', 'unread', 'unavailable' );
+	/** Why a step about the restore points was not done, beside stale: the copy is busy, all points are used, they do not read or could not be written, or they do not hold there (its list says why); and why going back changed nothing: a part of the point cannot be put back, it is too much for one go, or it did not get to its end. */
+	const POINT_CODES = array( 'busy', 'full', 'unread', 'unavailable', 'image', 'too_big', 'not_finished' );
+
+	/** What back_to() of the restore points refused, as a word: nothing changed. An error that is not here: whether it did is not known. */
+	const BACK_SAID = array(
+		'ab_mcp_restore_not_staging'  => 'role',
+		'ab_mcp_restore_stale'        => 'stale',
+		'ab_mcp_restore_incomplete'   => 'stale',
+		'ab_mcp_restore_state_unread' => 'unread',
+		'ab_mcp_restore_point_busy'   => 'busy',
+		'ab_mcp_restore_engine'       => 'unavailable',
+		'ab_mcp_restore_image'        => 'image',
+		'ab_mcp_restore_too_big'      => 'too_big',
+		'ab_mcp_restore_not_finished' => 'not_finished',
+	);
 
 	/** The codes of a copy that took no step (AB_MCP_Sync_Order::cleared()): its role, the address its table names, fetching switched off, the account of the permission, the key. */
 	const REFUSED = array( 'not_staging', 'address', 'no_permit', 'permit_account', 'key' );
@@ -89,6 +108,16 @@ final class AB_MCP_Copy_Board {
 		'incomplete' => 'integer',
 	);
 
+	/** The question before «Back to» a point (question()): each value with its gettype(). */
+	const ASK_FIELDS = array(
+		'id'      => 'string',
+		'written' => 'integer',
+		'trash'   => 'integer',
+		'kept'    => 'integer',
+		'bin'     => 'boolean',
+		'shown'   => 'string',
+	);
+
 	/** What the texts may be: words of this plugin, the name of a table and its engine, a print and an id; so never a sentence. */
 	const WORDS = array(
 		'why'    => '/^(?:|network|role|pair|tables|engine|server|unread)\z/',
@@ -125,6 +154,27 @@ final class AB_MCP_Copy_Board {
 	 */
 	public static function about_points( $kind ) {
 		return 0 === strpos( $kind, 'point_' );
+	}
+
+	/**
+	 * Does this step only read, as the question for the state alone does?
+	 *
+	 * @param string $kind One of STEPS, '' for none.
+	 * @return bool
+	 */
+	public static function reads( $kind ) {
+		return in_array( $kind, array( '', 'point_ask' ), true );
+	}
+
+	/**
+	 * Is this step one of «Back to» a restore point, its question or the
+	 * going back itself?
+	 *
+	 * @param string $kind One of STEPS, '' for none.
+	 * @return bool
+	 */
+	public static function goes_back( $kind ) {
+		return in_array( $kind, array( 'point_ask', 'point_back' ), true );
 	}
 
 	/**
@@ -267,7 +317,7 @@ final class AB_MCP_Copy_Board {
 	 * @param string $kind    One of STEPS.
 	 * @param string $shown   What the page of the live site showed (read()), as in STEPS.
 	 * @param int    $user_id The account of the permission.
-	 * @return array{code:string,share_password:string,page_cache?:bool} code: '' where it is
+	 * @return array{code:string,share_password:string,page_cache?:bool,ask?:array} code: '' where it is
 	 *               done or stood so already; else why not, as
 	 *               AB_MCP_Preview_Protection::share() says it (not_staging,
 	 *               stale; store: whether it changed something is not known),
@@ -275,14 +325,17 @@ final class AB_MCP_Copy_Board {
 	 *               just made, given here once also where this server cannot
 	 *               store it. page_cache: only of private that is done: false
 	 *               where the page cache of this copy could not be emptied.
+	 *               ask: only of point_ask, and of a point_back that was not
+	 *               done: question() as it is now.
 	 */
 	public static function act( $kind, $shown, $user_id ) {
 		if ( self::about_points( $kind ) ) {
-			$code = self::point_step( $kind, $shown, $user_id );
+			$ask  = null;
+			$code = self::goes_back( $kind ) ? self::back_step( $kind, $shown, $user_id, $ask ) : self::point_step( $kind, $shown, $user_id );
 			return array(
-				'code'           => 'role' === $code ? 'not_staging' : ( in_array( $code, array( '', 'stale', 'busy', 'full', 'unread' ), true ) ? $code : 'unavailable' ),
+				'code'           => 'role' === $code ? 'not_staging' : ( in_array( $code, array_merge( array( '', 'stale', 'store' ), self::POINT_CODES ), true ) ? $code : 'unavailable' ),
 				'share_password' => '',
-			);
+			) + ( null === $ask ? array() : array( 'ask' => $ask ) );
 		}
 		$done = 'share' === $kind
 			? AB_MCP_Preview_Protection::share( $user_id, AB_MCP_Preview_Protection::SOURCE_FORM, $shown )
@@ -327,6 +380,111 @@ final class AB_MCP_Copy_Board {
 		} finally {
 			AB_MCP_Restore_Points::give_point_lock();
 		}
+	}
+
+	/**
+	 * «Back to» a restore point of this copy, asked for on its live site, in
+	 * two steps. point_ask changes nothing: it gives the question as it is
+	 * now, while the points are the ones the page showed. point_back goes
+	 * back only while the question is still the one the person confirmed:
+	 * reckoned anew under the point lock, so no call of the AI changes the
+	 * copy in between; else it gives the question as it is now, and nothing
+	 * changes. The run goes on where the live site does not wait any longer:
+	 * its list then says what came of it (back()).
+	 *
+	 * @param string     $kind    point_ask or point_back.
+	 * @param string     $ref     The print, and after it the id of the point.
+	 * @param int        $user_id The account of the permission.
+	 * @param array|null $ask     Set to the question as it is now, where the person is to see it.
+	 * @return string '' where it is done; stale, busy, unread, image, too_big,
+	 *                not_finished: nothing changed; store: whether the copy went
+	 *                back is not known; or what AB_MCP_Restore_Points::
+	 *                applies() gives.
+	 */
+	private static function back_step( $kind, $ref, $user_id, &$ask ) {
+		list( $shown, $id ) = explode( ':', $ref );
+		$why                = AB_MCP_Restore_Points::applies();
+		if ( '' !== $why ) {
+			return $why;
+		}
+		$back = 'point_back' === $kind;
+		if ( $back && ! AB_MCP_Restore_Points::take_point_lock( AB_MCP_Restore_Points::POINT_WAIT ) ) {
+			return 'busy';
+		}
+		try {
+			$state = AB_MCP_Restore_Points::tidy();
+			if ( null === $state || null !== AB_MCP_Restore_Points::going( $state ) ) {
+				return null === $state ? 'unread' : 'busy';
+			}
+			$number = array_search( $id, array_column( $state['points'], 'id', 'number' ), true );
+			if ( false === $number || ( ! $back && ! hash_equals( self::print_of( $state['points'] ), $shown ) ) ) {
+				return 'stale';
+			}
+			$now = self::question( $state, $number );
+			if ( is_string( $now ) ) {
+				return $now;
+			}
+			$ask = $now;
+			if ( ! $back ) {
+				return '';
+			}
+			if ( ! hash_equals( $now['shown'], $shown ) ) {
+				return 'stale';
+			}
+			ignore_user_abort( true );
+			$done = AB_MCP_Restore_Points::back_to( $number, $user_id );
+			if ( ! is_wp_error( $done ) ) {
+				$ask = null;
+				return '';
+			}
+			return self::BACK_SAID[ $done->get_error_code() ] ?? 'store';
+		} finally {
+			if ( $back ) {
+				AB_MCP_Restore_Points::give_point_lock();
+			}
+		}
+	}
+
+	/**
+	 * The question before «Back to» a point, from the same reckoning as the
+	 * one on this copy (AB_MCP_Restore_Points::preview()), with what names it:
+	 * the points as they are, this one, the numbers, whether there is a trash,
+	 * and the last «Back to». So a confirmation holds once, and not after the
+	 * numbers changed.
+	 *
+	 * @param array $state  AB_MCP_Restore_Points::read_state().
+	 * @param int   $number The number of the point.
+	 * @return array|string ASK_FIELDS; else stale, where the point is
+	 *                      incomplete by now, or unread.
+	 */
+	private static function question( array $state, $number ) {
+		$point = $state['points'][ $number ];
+		if ( 0 !== ( AB_MCP_Restore_Points::incomplete( array( $number => $point ) )[ $number ] ?? 0 ) ) {
+			return 'stale';
+		}
+		$count = AB_MCP_Restore_Points::preview( $point );
+		if ( null === $count ) {
+			return 'unread';
+		}
+		$ask = array(
+			'id'      => $point['id'],
+			'written' => $count['written'],
+			'trash'   => $count['trash'],
+			'kept'    => $count['kept'],
+			'bin'     => AB_MCP_Restore_Points::has_trash(),
+		);
+		return $ask + array( 'shown' => substr( hash( 'sha256', (string) wp_json_encode( array( self::print_of( $state['points'] ), $ask, $state['result']['run'] ?? '' ) ) ), 0, 16 ) );
+	}
+
+	/**
+	 * On the live site: the question in what a copy sent, or as it is kept
+	 * there, exactly the values of ASK_FIELDS.
+	 *
+	 * @param mixed $ask What came.
+	 * @return array|null Null where one value is none of these.
+	 */
+	public static function asked( $ask ) {
+		return self::only( $ask, self::ASK_FIELDS );
 	}
 
 	/**

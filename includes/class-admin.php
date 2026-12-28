@@ -131,6 +131,14 @@ class AB_MCP_Admin {
 	const RP_SAID = 'ab_mcp_rp_said_';
 
 	/**
+	 * The transient, per user, on the live site: the question before «Back
+	 * to» a restore point as the copy gave it for this person's click
+	 * (AB_MCP_Copy_Board::asked()), with the pair it was asked for, for the
+	 * page after the redirect (asked_back()); it ends after ten minutes.
+	 */
+	const RP_ASK = 'ab_mcp_rp_ask_';
+
+	/**
 	 * The transient, per user, that says for the page after the redirect
 	 * that a click made the copy private and its page cache was not emptied,
 	 * on the copy (cache_left()) and on its live site (copy_share_html()):
@@ -1528,14 +1536,22 @@ class AB_MCP_Admin {
 	 * The forms of the cards «Show the copy to someone» and «Restore points»
 	 * on the live site (R2, copy_share_html(); R3a, copy_points_html()):
 	 * «Check again», one question for both, and the steps share and private,
-	 * and point_save and point_remove, which the COPY takes
-	 * (AB_MCP_Sync_Pickup::ask_board()); nothing here shares, closes or opens
-	 * this site, or sets or removes a restore point on it. A POST with
+	 * and point_save, point_remove, point_ask and point_back, which the COPY
+	 * takes (AB_MCP_Sync_Pickup::ask_board()); nothing here shares, closes or
+	 * opens this site, sets or removes a restore point on it, or takes it
+	 * back to one. A POST with
 	 * manage_options and the nonce ab_mcp_copy_board; a GET goes back to the
 	 * card. Only on a live site with its copy (has_copy()), and only a step of
-	 * AB_MCP_Copy_Board::STEPS with the state its page showed. A point goes
-	 * only with the field of the question; without it nothing goes to the
-	 * copy and the page asks (no JavaScript needed), as on the copy.
+	 * AB_MCP_Copy_Board::STEPS with the state its page showed. A point goes,
+	 * and the copy goes back to one, only with the field of the question;
+	 * without it nothing goes to the copy and the page asks (no JavaScript
+	 * needed), as on the copy.
+	 *
+	 * «Back to» a point asks the copy first (point_ask): the page that comes
+	 * back shows the question with the numbers of that moment, kept for this
+	 * person (RP_ASK). «Yes, go back» sends what names that question
+	 * (point_back); where the copy says that it is another one by now,
+	 * nothing changed there, and the page asks again with the new numbers.
 	 *
 	 * A step waits up to $step_wait seconds for the lock: it is then sent
 	 * once, as nothing went out before (running). What came of it the card
@@ -1576,11 +1592,14 @@ class AB_MCP_Admin {
 				)
 			);
 		}
-		if ( 'point_remove' === $do ) {
-			$point = isset( $_POST['point'] ) ? sanitize_key( wp_unslash( $_POST['point'] ) ) : '';
-			if ( '1' !== ( isset( $_POST['confirm'] ) ? sanitize_key( wp_unslash( $_POST['confirm'] ) ) : '' ) ) {
-				wp_safe_redirect( add_query_arg( array( 'ab_rp_remove' => $point ), AB_MCP_Guidance::settings_url( '', 'staging' ) ) . '#' . self::POINTS );
-				exit;
+		$point = isset( $_POST['point'] ) ? sanitize_key( wp_unslash( $_POST['point'] ) ) : '';
+		$asks  = static function ( array $args ): void {
+			wp_safe_redirect( add_query_arg( $args, AB_MCP_Guidance::settings_url( '', 'staging' ) ) . '#' . self::POINTS );
+			exit;
+		};
+		if ( in_array( $do, array( 'point_remove', 'point_ask', 'point_back' ), true ) ) {
+			if ( 'point_ask' !== $do && '1' !== ( isset( $_POST['confirm'] ) ? sanitize_key( wp_unslash( $_POST['confirm'] ) ) : '' ) ) {
+				$asks( array( 'point_remove' === $do ? 'ab_rp_remove' : 'ab_rp_back' => $point ) );
 			}
 			$shown .= ':' . $point;
 		}
@@ -1618,10 +1637,41 @@ class AB_MCP_Admin {
 			// The card that leads back to the copy stands there now, and this one not.
 			$this->redirect( '', self::COPY_SHARE );
 		}
-		if ( $points && '' !== $do && '' === $said && 'done' === $end['outcome'] ) {
+		if ( AB_MCP_Copy_Board::goes_back( $do ) ) {
+			self::ask_back( $end['ask'] );
+			if ( null !== $end['ask'] && in_array( $said, array( '', 'stale' ), true ) ) {
+				$asks( ( '' === $said ? array() : array( 'ab_notice' => $prefix . $said ) ) + array( 'ab_rp_back' => $point ) );
+			}
+		} elseif ( $points && '' !== $do && '' === $said && 'done' === $end['outcome'] ) {
 			$this->redirect( 'point_save' === $do ? 'rp_saved' : 'rp_removed', $anchor );
 		}
 		$this->redirect( '' === $said ? '' : $prefix . $said, $anchor );
+	}
+
+	/**
+	 * Keep the question before «Back to» a restore point of the copy for the
+	 * page this person comes back to (RP_ASK), or take the one before away.
+	 *
+	 * @param array|null $ask AB_MCP_Copy_Board::asked(), null for none.
+	 */
+	private static function ask_back( $ask ) {
+		$name = self::RP_ASK . get_current_user_id();
+		if ( null === $ask ) {
+			delete_transient( $name );
+			return;
+		}
+		set_transient( $name, array( 'pair' => (string) AB_MCP_Sync_Anchor::pair_print() ) + $ask, 10 * MINUTE_IN_SECONDS );
+	}
+
+	/**
+	 * The question kept for this person (ask_back()), only for the copy she
+	 * asked.
+	 *
+	 * @return array|null AB_MCP_Copy_Board::asked(); null for none.
+	 */
+	private static function asked_back() {
+		$kept = get_transient( self::RP_ASK . get_current_user_id() );
+		return is_array( $kept ) && is_string( $kept['pair'] ?? null ) && '' !== $kept['pair'] && hash_equals( (string) AB_MCP_Sync_Anchor::pair_print(), $kept['pair'] ) ? AB_MCP_Copy_Board::asked( $kept ) : null;
 	}
 
 	/**
@@ -1648,14 +1698,17 @@ class AB_MCP_Admin {
 				// A fault of this site.
 				return 'unsaved';
 			}
+			if ( 'run' === $end['code'] ) {
+				return 'run';
+			}
 			// Proven: nothing happened. Only why, where the way is to update the copy, or where a step before it may have changed something.
 			return 'no_route' === $end['code'] || ( $end['found'][ $points ? 'points_unclear' : 'unclear' ] ?? false ) ? $end['code'] : 'nothing';
 		}
 		if ( $end['kept'] ) {
 			// That the end of a step is not known the card keeps itself (points_unclear); a question has no such end.
-			return $points && ( '' === $do || 'unclear' !== $end['outcome'] ) ? $end['code'] : '';
+			return $points && ( AB_MCP_Copy_Board::reads( $do ) || 'unclear' !== $end['outcome'] ) ? $end['code'] : '';
 		}
-		if ( '' === $do || 'done' === $end['outcome'] ) {
+		if ( AB_MCP_Copy_Board::reads( $do ) || 'done' === $end['outcome'] ) {
 			return 'failed';
 		}
 		return 'code' === $end['outcome'] ? $end['code'] : 'unclear';
@@ -1665,7 +1718,8 @@ class AB_MCP_Admin {
 	 * The one sentence of the card on the live site for what a question or a
 	 * step ran into. «Nothing was changed» only where that is proven
 	 * (AB_MCP_Sync_Pickup::ask_board()): for a step that never reached the
-	 * copy (nothing), that it refused (stale, not_staging, address, busy).
+	 * copy (nothing), that it refused (stale, not_staging, address, busy,
+	 * image, too_big, not_finished), or that this site did not send (run).
 	 * What a question alone runs into says why, not that. None for full and
 	 * unavailable: the card «Restore points» says these from its list.
 	 *
@@ -1682,6 +1736,12 @@ class AB_MCP_Admin {
 				return __( 'That did not work: something else is running on this copy right now. Nothing was changed. Wait a minute, then try again.', 'alphabridge-mcp' );
 			case 'unread':
 				return __( 'Something went wrong. Please reload and try again.', 'alphabridge-mcp' );
+			case 'run':
+				return AB_MCP_Sync_Pickup::said( 'run' )->get_error_message();
+			case 'image':
+			case 'too_big':
+			case 'not_finished':
+				return AB_MCP_Restore_Points::not_back( $key, self::asked_back() );
 			case 'cache':
 				return __( 'The copy is private, but its page cache could not be emptied, so visitors may still see old pages of the copy. Open the copy and empty the cache in the settings of its cache plugin.', 'alphabridge-mcp' );
 			case 'nothing':
@@ -3511,8 +3571,8 @@ class AB_MCP_Admin {
 	 * The card «Restore points» on the live site (R3a), under «Show the copy
 	 * to someone» and only with it: the points of the copy as its own card
 	 * shows them (restore_points_body()), from what the copy sent last; set
-	 * one, and remove one after the question. Going back to one stays on the
-	 * copy; a link leads there. One question and one row for both cards
+	 * one, and after the question remove one or have the copy go back to one
+	 * (R3b). One question and one row for both cards
 	 * (AB_MCP_Sync_Pickup::ask_board(), copy_board()), asked by the other one
 	 * where it is due; what holds for both that one says too. No card where
 	 * the copy has none either (a network).
@@ -6275,8 +6335,8 @@ class AB_MCP_Admin {
 	 * @param array  $list The list.
 	 * @param string $live On the live site the fields each of its forms
 	 *                     carries, HTML, escaped: its forms go to
-	 *                     handle_copy_board(), name a point by its id, and
-	 *                     none goes back to one. '' on the copy.
+	 *                     handle_copy_board() and name a point by its id.
+	 *                     '' on the copy.
 	 * @return string HTML, escaped.
 	 */
 	private static function restore_points_body( array $list, $live = '' ) {
@@ -6305,7 +6365,7 @@ class AB_MCP_Admin {
 		) . ' ' . (
 			'' === $live
 				? esc_html__( 'Go back to a restore point to undo changes made on this copy since then.', 'alphabridge-mcp' )
-				: esc_html__( 'Go back to a restore point on the copy to undo changes made there since then.', 'alphabridge-mcp' )
+				: esc_html__( 'Go back to a restore point to undo changes made on the copy since then.', 'alphabridge-mcp' )
 		) . '</p>';
 		$html .= self::restore_points_outcome( $list );
 		if ( $list['first'] ) {
@@ -6457,8 +6517,9 @@ class AB_MCP_Admin {
 	 * waits hidden, shown at once by a click with JavaScript (T7), or
 	 * shown as it stands where the page asks about this point; only its
 	 * «Yes» sends the form with the field. While the copy goes back the
-	 * buttons are closed and nothing asks (G 6). On the live site no «Back
-	 * to» (R3a): a link of its card leads to the copy.
+	 * buttons are closed and nothing asks (G 6). On the live site the
+	 * question of «Back to» stands only where the copy just gave its numbers
+	 * (asked_back()), so its button always asks the copy.
 	 *
 	 * @param array  $point One of the points of AB_MCP_Copy_Board::points().
 	 * @param string $key   What names it: its number, on the live site its id.
@@ -6468,7 +6529,8 @@ class AB_MCP_Admin {
 	 */
 	private static function restore_point_row( array $point, $key, array $how ) {
 		$when = self::check_datetime( $point['time'] );
-		$back = 0 === $point['incomplete'] && '' === $how['live'];
+		$live = '' !== $how['live'];
+		$back = 0 === $point['incomplete'];
 		if ( $point['incomplete'] > 0 ) {
 			/* translators: %s: date and time of the change that could not be recorded. */
 			$small = sprintf( __( 'incomplete: a change on %s was not recorded. You cannot go back to this point. Remove it with ✕.', 'alphabridge-mcp' ), self::check_datetime( $point['incomplete'] ) );
@@ -6486,17 +6548,25 @@ class AB_MCP_Admin {
 		$html   = '<li class="ab-rp__point"><span class="ab-rp__time">' . esc_html( $when ) . '</span> <span class="ab-rp__left">' . esc_html( self::restore_point_left( $point['expires'] ) ) . '</span> <span class="ab-rp__small">' . esc_html( $small ) . '</span>';
 		if ( $back ) {
 			/* translators: %s: date and time of the restore point. */
-			$html .= '<form id="ab-rp-back-' . $key . '"' . $post . ' class="ab-rp__back"><input type="hidden" name="action" value="ab_mcp_restore_point_back">' . $named . wp_nonce_field( 'ab_mcp_restore_point_back_' . $key, '_wpnonce', true, false ) . '<button type="submit" class="ab-btn ab-btn--ghost ab-rp__open" data-ask="ab-rp-ask-back-' . $key . '" aria-controls="ab-rp-ask-back-' . $key . '" aria-expanded="' . ( $how['back'] && ! $how['locked'] ? 'true' : 'false' ) . '"' . $closed . '>' . esc_html( sprintf( __( 'Back to %s', 'alphabridge-mcp' ), $when ) ) . '</button></form>';
+			$label = esc_html( sprintf( __( 'Back to %s', 'alphabridge-mcp' ), $when ) );
+			$html .= '<form id="ab-rp-back-' . $key . '"' . $post . ' class="ab-rp__back">' . ( $live
+				? $how['live'] . '<input type="hidden" name="preview" value="point_ask">' . $named . '<button type="submit" class="ab-btn ab-btn--ghost"' . $closed . '>' . $label
+				: '<input type="hidden" name="action" value="ab_mcp_restore_point_back">' . $named . wp_nonce_field( 'ab_mcp_restore_point_back_' . $key, '_wpnonce', true, false ) . '<button type="submit" class="ab-btn ab-btn--ghost ab-rp__open" data-ask="ab-rp-ask-back-' . $key . '" aria-controls="ab-rp-ask-back-' . $key . '" aria-expanded="' . ( $how['back'] && ! $how['locked'] ? 'true' : 'false' ) . '"' . $closed . '>' . $label ) . '</button></form>';
 		}
 		$label = __( 'Remove restore point', 'alphabridge-mcp' );
 		$html .= '<form id="ab-rp-remove-' . $key . '"' . $post . ' class="ab-rp__remove">'
-			. ( '' !== $how['live'] ? $how['live'] . '<input type="hidden" name="preview" value="point_remove">' . $named : '<input type="hidden" name="action" value="ab_mcp_restore_point_remove">' . $named . wp_nonce_field( 'ab_mcp_restore_point_remove_' . $key, '_wpnonce', true, false ) )
+			. ( $live ? $how['live'] . '<input type="hidden" name="preview" value="point_remove">' . $named : '<input type="hidden" name="action" value="ab_mcp_restore_point_remove">' . $named . wp_nonce_field( 'ab_mcp_restore_point_remove_' . $key, '_wpnonce', true, false ) )
 			. '<button type="submit" class="ab-rp__x ab-rp__open" data-ask="ab-rp-ask-remove-' . $key . '" aria-controls="ab-rp-ask-remove-' . $key . '" aria-expanded="' . ( $how['remove'] && ! $how['locked'] ? 'true' : 'false' ) . '" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $label ) . '"' . $closed . '>✕</button></form>';
 		if ( $how['locked'] ) {
 			return $html . '</li>';
 		}
-		if ( $back ) {
-			$html .= self::restore_point_back_ask( $point, $when, $how['back'] );
+		if ( $back && ! $live ) {
+			$html .= self::restore_point_back_ask( $key, $when, AB_MCP_Restore_Points::preview( $point ), AB_MCP_Restore_Points::has_trash(), $how['back'], 'ab-rp-back-' . $key, false );
+		}
+		$ask = $back && $live && $how['back'] ? self::asked_back() : null;
+		if ( null !== $ask && $ask['id'] === $point['id'] ) {
+			$html .= '<form id="ab-rp-yes-' . $key . '"' . $post . ' hidden>' . self::copy_board_fields() . '<input type="hidden" name="shown" value="' . esc_attr( $ask['shown'] ) . '"><input type="hidden" name="preview" value="point_back">' . $named . '</form>'
+				. self::restore_point_back_ask( $key, $when, $ask, $ask['bin'], true, 'ab-rp-yes-' . $key, true );
 		}
 		$html .= '<div class="ab-rp__ask" id="ab-rp-ask-remove-' . $key . '"' . ( $how['remove'] ? '' : ' hidden' ) . '><p><strong>' . esc_html__( 'Remove this restore point?', 'alphabridge-mcp' ) . '</strong> ' . esc_html(
 			sprintf(
@@ -6519,13 +6589,16 @@ class AB_MCP_Admin {
 	 * JavaScript) 48 with the line on orders and 48b; 54; «Yes, go back»
 	 * and «Cancel».
 	 *
-	 * @param array  $point   The point.
-	 * @param string $when    Its date and time as the card writes it.
-	 * @param bool   $visible Whether the page asks about it now.
+	 * @param string     $key     What names the point in its row, escaped.
+	 * @param string     $when    Its date and time as the card writes it.
+	 * @param array|null $count   What going back would do (written, trash, kept); null where it does not read.
+	 * @param bool       $bin     Whether the copy keeps a trash.
+	 * @param bool       $visible Whether the page asks about it now.
+	 * @param string     $form    Id of the form «Yes, go back» sends.
+	 * @param bool       $live    Whether it stands on the live site, where «this copy» is «the copy».
 	 * @return string HTML, escaped.
 	 */
-	private static function restore_point_back_ask( array $point, $when, $visible ) {
-		$count = AB_MCP_Restore_Points::preview( $point );
+	private static function restore_point_back_ask( $key, $when, $count, $bin, $visible, $form, $live ) {
 		/* translators: %s: date and time of the restore point. */
 		$lines = array( '<strong class="ab-rp__title" tabindex="-1">' . esc_html( sprintf( __( 'Go back to %s?', 'alphabridge-mcp' ), $when ) ) . '</strong>' );
 		$back  = null === $count ? 0 : $count['written'] + $count['trash'];
@@ -6537,22 +6610,25 @@ class AB_MCP_Admin {
 			$lines[] = esc_html( sprintf( __( 'Nothing was changed on the copy after %s.', 'alphabridge-mcp' ), $when ) );
 		}
 		$lines[] = esc_html__( 'Your live site is not touched.', 'alphabridge-mcp' );
-		$lines[] = AB_MCP_Restore_Points::has_trash()
+		$lines[] = $bin
 			? esc_html__( 'Pages and posts made since then go to the trash. New images stay in the media library, and deleted ones do not come back.', 'alphabridge-mcp' )
-			: esc_html__( 'Pages and posts made since then stay, because the trash is turned off on this copy. New images stay in the media library, and deleted ones do not come back.', 'alphabridge-mcp' );
+			: ( $live
+				? esc_html__( 'Pages and posts made since then stay, because the trash is turned off on the copy. New images stay in the media library, and deleted ones do not come back.', 'alphabridge-mcp' )
+				: esc_html__( 'Pages and posts made since then stay, because the trash is turned off on this copy. New images stay in the media library, and deleted ones do not come back.', 'alphabridge-mcp' ) );
 		if ( null !== $count && $count['kept'] > 0 ) {
 			/* translators: %d: what stays as it is (new or deleted images, new pages and posts on a site without trash, pages and posts changed directly in the database). */
 			$lines[] = esc_html( sprintf( _n( '%d change cannot be taken back and stays.', '%d changes cannot be taken back and stay.', $count['kept'], 'alphabridge-mcp' ), $count['kept'] ) );
 		}
 		$lines[] = esc_html__( 'Restore points saved later are removed. This cannot be undone.', 'alphabridge-mcp' );
-		$number  = (int) $point['number'];
-		return '<div class="ab-rp__ask" id="ab-rp-ask-back-' . $number . '"' . ( $visible ? '' : ' hidden' ) . '><p>' . implode( ' ', $lines ) . '</p>'
+		return '<div class="ab-rp__ask" id="ab-rp-ask-back-' . $key . '"' . ( $visible ? '' : ' hidden' ) . '><p>' . implode( ' ', $lines ) . '</p>'
 			. '<details class="ab-rp__more"><summary>' . esc_html__( 'What is not taken back', 'alphabridge-mcp' ) . '</summary><p>'
 			. esc_html__( 'Image files, plugins, themes, users, comments, orders and the sales numbers of products. Settings and categories go back only where the AI changed them.', 'alphabridge-mcp' ) . ' '
 			. esc_html__( 'Orders placed on the copy stay. If you cancel one of them later, its items go back into stock a second time.', 'alphabridge-mcp' ) . ' '
-			. esc_html__( 'Some plugins write changes straight into the database. Those changes stay. If the same page, post or product was also changed in WordPress, it goes back completely. Pages and posts added straight into the database since then also go to the trash. You can restore them from there. If the trash is turned off on this copy, new pages and posts stay.', 'alphabridge-mcp' ) . '</p></details><p><strong>'
+			. ( $live
+				? esc_html__( 'Some plugins write changes straight into the database. Those changes stay. If the same page, post or product was also changed in WordPress, it goes back completely. Pages and posts added straight into the database since then also go to the trash. You can restore them from there. If the trash is turned off on the copy, new pages and posts stay.', 'alphabridge-mcp' )
+				: esc_html__( 'Some plugins write changes straight into the database. Those changes stay. If the same page, post or product was also changed in WordPress, it goes back completely. Pages and posts added straight into the database since then also go to the trash. You can restore them from there. If the trash is turned off on this copy, new pages and posts stay.', 'alphabridge-mcp' ) ) . '</p></details><p><strong>'
 			. esc_html__( 'Do not edit the copy until this is done.', 'alphabridge-mcp' ) . '</strong></p><p>'
-			. self::restore_point_yes( 'ab-rp-back-' . $number, __( 'Yes, go back', 'alphabridge-mcp' ) ) . '</p></div>';
+			. self::restore_point_yes( $form, __( 'Yes, go back', 'alphabridge-mcp' ) ) . '</p></div>';
 	}
 
 	/**

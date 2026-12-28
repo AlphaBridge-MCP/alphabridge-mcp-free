@@ -2929,7 +2929,8 @@ final class AB_MCP_Sync_Pickup {
 	 *   POINT_CODES for a step about its restore points; no_route, where it
 	 *   answered as for a route it does not know (an older version).
 	 * - nothing: proven that nothing happened there: nothing went out
-	 *   (running, anchor, failed: this site; fresh: see $due), or the copy
+	 *   (running, anchor, failed: this site; fresh: see $due; run and stale:
+	 *   see «Back to» below), or the copy
 	 *   never had the sheet and no longer can (no_connection, no_route,
 	 *   no_answer).
 	 * - unclear: everything else; whether the copy did it, the next question
@@ -2940,19 +2941,28 @@ final class AB_MCP_Sync_Pickup {
 	 * request that never comes back; where that cannot be stored, nothing
 	 * goes out (failed). A step about the restore points ends no sharing.
 	 *
+	 * «Back to» a point changes what «Put this state live» takes over, so
+	 * neither its question nor itself goes out while a click goes on here or
+	 * waits for its answer (run; AB_MCP_Put_Live::goes_on()). Before it goes
+	 * out the row says that its end is not known (points_unclear), so that no
+	 * click begins meanwhile (copy_goes_back()); without a row there is no
+	 * page that showed its question (stale).
+	 *
 	 * @param string      $do      The step; '' for the state alone.
 	 * @param string      $shown   The state the page showed, as in AB_MCP_Copy_Board::STEPS.
 	 * @param object|null $fetcher See begin().
 	 * @param bool        $due     True for the question when the page opens:
 	 *                             it goes out only where it is due
 	 *                             (board_due()). A step is never held back.
-	 * @return array{outcome:string,code:string,share_password:string,found:array|null,kept:bool,cache_left:bool}|WP_Error
+	 * @return array{outcome:string,code:string,share_password:string,found:array|null,kept:bool,cache_left:bool,ask:array|null}|WP_Error
 	 *               share_password: while the copy is shared, where the copy
 	 *               gave it. found: copy_board() after it, or what it learned
 	 *               where it could not store it. kept: whether this site
 	 *               could; false where there was nothing. cache_left: true
 	 *               where the copy is private now and says that it could not
-	 *               empty its page cache; kept nowhere.
+	 *               empty its page cache; kept nowhere. ask: the question before
+	 *               «Back to» a point, where the copy gave it (AB_MCP_Copy_Board::
+	 *               asked()); kept nowhere.
 	 *               WP_Error where the caller is no person.
 	 */
 	public static function ask_board( $do = '', $shown = '', $fetcher = null, $due = false ) {
@@ -2980,11 +2990,18 @@ final class AB_MCP_Sync_Pickup {
 					if ( $due && '' === $do && ! self::board_due( $found ) ) {
 						return self::board_end( 'nothing', 'fresh', $found );
 					}
-					$held = '' !== $do && ! AB_MCP_Copy_Board::about_points( $do ) && '' !== ( $found['share_password'] ?? '' );
+					if ( AB_MCP_Copy_Board::goes_back( $do ) ) {
+						self::load();
+						if ( null === $found || AB_MCP_Put_Live::goes_on() ) {
+							return self::board_end( 'nothing', null === $found ? 'stale' : 'run', $found );
+						}
+					}
+					$back = 'point_back' === $do;
+					$held = $back || ( '' !== $do && ! AB_MCP_Copy_Board::about_points( $do ) && '' !== ( $found['share_password'] ?? '' ) );
 					$mark = array(
-						'asked'   => 0,
-						'code'    => self::lost(),
-						'unclear' => true,
+						'asked' => 0,
+						'code'  => self::lost(),
+						$back ? 'points_unclear' : 'unclear' => true,
 					);
 					if ( $held && ! self::board_put( array_merge( $found, $mark ) ) ) {
 						return self::board_end( 'nothing', 'failed', $found );
@@ -3004,6 +3021,26 @@ final class AB_MCP_Sync_Pickup {
 				}
 			}
 		);
+	}
+
+	/**
+	 * Does the copy go back to a restore point right now, or is it not known
+	 * whether one ordered here did (points_unclear)? For «Put this state
+	 * live», before a click begins or goes on after a rest. Where the last
+	 * word of the copy says neither, that is the answer; else it is asked
+	 * anew, never answered from what is kept.
+	 *
+	 * @param object|null $fetcher See begin().
+	 * @return string going, unclear (it gave no state), '' for no.
+	 */
+	public static function copy_goes_back( $fetcher = null ) {
+		$open  = static fn( $found ): string => ( $found['points_unclear'] ?? false ) ? 'unclear' : ( 'going' === ( $found['board']['points']['back'] ?? '' ) ? 'going' : '' );
+		$found = self::copy_board();
+		if ( '' === $open( $found ) || '' !== self::lost() ) {
+			return '';
+		}
+		$end = self::ask_board( '', '', $fetcher );
+		return is_wp_error( $end ) || 'done' !== $end['outcome'] ? 'unclear' : $open( $end['found'] );
 	}
 
 	/**
@@ -3078,6 +3115,7 @@ final class AB_MCP_Sync_Pickup {
 	 * failed or not, or than BOARD_PAUSE after no_route? At once where the
 	 * card says of the restore points to reload the page: they do not hold or
 	 * read on the copy, the first one could not be set, their room not counted;
+	 * and while the copy goes back to one, until it says what came of it;
 	 * but not on the page a click has just led to (BOARD_READ), whose answer
 	 * the cards that come would take away.
 	 *
@@ -3086,7 +3124,7 @@ final class AB_MCP_Sync_Pickup {
 	 */
 	public static function board_due( $found ) {
 		$list = $found['board']['points'] ?? null;
-		return null === $found || ( null !== $list && '' === $found['code'] && $found['asked'] < time() - self::BOARD_READ && ( '' !== $list['why'] || $list['first'] || 'unread' === $list['room'] ) )
+		return null === $found || ( null !== $list && '' === $found['code'] && $found['asked'] < time() - self::BOARD_READ && ( '' !== $list['why'] || $list['first'] || 'unread' === $list['room'] || 'going' === $list['back'] ) )
 			|| $found['asked'] <= time() - ( 'no_route' === $found['code'] ? self::BOARD_PAUSE : self::STATUS_DUE );
 	}
 
@@ -3200,7 +3238,7 @@ final class AB_MCP_Sync_Pickup {
 	 * @param string     $code     The code, '' for done.
 	 * @param array|null $found    The state the copy sent (AB_MCP_Copy_Board::state()), or copy_board().
 	 * @param string     $password The password it sent.
-	 * @return array{outcome:string,code:string,share_password:string,found:array|null,kept:bool,cache_left:bool}
+	 * @return array{outcome:string,code:string,share_password:string,found:array|null,kept:bool,cache_left:bool,ask:array|null}
 	 */
 	private static function board_end( $outcome, $code, $found = null, $password = '' ) {
 		return array(
@@ -3210,6 +3248,7 @@ final class AB_MCP_Sync_Pickup {
 			'found'          => $found,
 			'kept'           => false,
 			'cache_left'     => false,
+			'ask'            => null,
 		);
 	}
 
@@ -3242,14 +3281,16 @@ final class AB_MCP_Sync_Pickup {
 		$board    = AB_MCP_Copy_Board::state( $data );
 		$password = $data['share_password'] ?? null;
 		$points   = AB_MCP_Copy_Board::about_points( $do );
+		$ask      = AB_MCP_Copy_Board::goes_back( $do ) ? AB_MCP_Copy_Board::asked( $data['ask'] ?? null ) : null;
 		if ( true !== $given || 200 !== $status || null === $board || 'copy' !== ( $data['purpose'] ?? null ) || $do !== ( $data['did'] ?? null )
-			|| ! is_string( $password ) || 1 !== preg_match( AB_MCP_Copy_Board::PASSWORD, $password ) || ( $points && null === $board['points'] )
+			|| ! is_string( $password ) || 1 !== preg_match( AB_MCP_Copy_Board::PASSWORD, $password ) || ( $points && null === $board['points'] ) || ( 'point_ask' === $do && '' === ( $data['code'] ?? null ) && null === $ask )
 			// store and everything unknown: whether something changed there is not known.
 			|| ! in_array( $data['code'] ?? null, array_merge( array( '', 'stale' ), $points ? AB_MCP_Copy_Board::POINT_CODES : array() ), true ) ) {
 			return self::board_end( 'unclear', $code );
 		}
 		$end               = self::board_end( '' === $data['code'] ? 'done' : 'code', $data['code'], $board, $board['shared'] ? $password : '' );
 		$end['cache_left'] = 'private' === $do && false === ( $data['page_cache'] ?? null );
+		$end['ask']        = $ask;
 		return $end;
 	}
 
@@ -3259,7 +3300,8 @@ final class AB_MCP_Sync_Pickup {
 	 * site (sealed_for()); where it sent none the last one stays, with why.
 	 * After a step whose end is unclear the next question of the page is due
 	 * at once, and unclear stays beside the code until the copy gives its
-	 * state, whatever a question in between runs into; beside it that the
+	 * state, whatever a question in between runs into; the question before
+	 * «Back to» a point changes nothing, so its end is never unclear; beside it that the
 	 * copy is not connected any more (LOST) stands at once. Whether it could be
 	 * stored changes nothing of what came of the step; but where a state the
 	 * copy sent could not, and it names another sharing or none, a password
@@ -3273,7 +3315,7 @@ final class AB_MCP_Sync_Pickup {
 	 */
 	private static function board_kept( array $end, $print, $do, $last ) {
 		$now     = time();
-		$unclear = '' !== $do && 'unclear' === $end['outcome'];
+		$unclear = ! AB_MCP_Copy_Board::reads( $do ) && 'unclear' === $end['outcome'];
 		$points  = AB_MCP_Copy_Board::about_points( $do );
 		$row     = self::ended(
 			array(
