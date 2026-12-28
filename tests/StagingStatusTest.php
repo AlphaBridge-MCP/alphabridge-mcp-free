@@ -315,6 +315,7 @@ final class StagingStatusTest extends TestCase {
 		self::assertLessThanOrEqual( time(), $role['at'] );
 		self::assertSame( 'staging', AB_MCP_Staging::treated_as() );
 		$set_by = AB_MCP_Staging::summary()['role']['set_by'];
+		self::assertSame( array( 'user_id', 'at', 'source' ), array_keys( $set_by ), 'The account by its number: nobody asked for the username.' );
 		self::assertSame( gmdate( 'Y-m-d\TH:i:s\Z', $role['at'] ), $set_by['at'] );
 		self::assertSame( 'form', $set_by['source'] );
 	}
@@ -704,7 +705,8 @@ final class StagingStatusTest extends TestCase {
 		self::assertTrue( AB_MCP_Staging::set_host( 'infomaniak', 7 ) );
 		$host = AB_MCP_Staging::host();
 		self::assertSame( array( 'infomaniak', 'Infomaniak', 'chosen', 'kinsta' ), array( $host['value'], $host['name'], $host['source'], $host['detected'] ) );
-		self::assertSame( 'user7', $host['chosen_by']['user_login'] );
+		self::assertSame( 7, $host['chosen_by']['user_id'] );
+		self::assertArrayNotHasKey( 'user_login', $host['chosen_by'], 'Nobody asked for the username.' );
 		self::assertArrayNotHasKey( 'source', $host['chosen_by'] );
 
 		self::assertTrue( AB_MCP_Staging::set_host( 'unknown', 7 ) );
@@ -1651,7 +1653,7 @@ final class StagingStatusTest extends TestCase {
 			self::assertSame( 403, $response->get_status(), $method );
 			self::assertSame( 'ab_mcp_forbidden', $response->get_data()['code'] );
 			self::assertStringContainsString( 'lacks the capability "manage_options" that the staging pair needs', $response->get_data()['message'] );
-			self::assertStringContainsString( 'ask an administrator to give the account "user7"', $response->get_data()['message'] );
+			self::assertStringContainsString( 'ask an administrator to give the account of this connection a role', $response->get_data()['message'] );
 		}
 		self::assertSame( array(), self::raw() );
 	}

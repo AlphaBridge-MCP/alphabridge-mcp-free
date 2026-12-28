@@ -14,7 +14,7 @@ Connect Claude, ChatGPT and other AI agents to WordPress. Free MCP server for po
 
 **Connect Claude, ChatGPT and other AI agents to WordPress with a free WordPress MCP server. Say it in plain words, and the AI does it on your site.**
 
-AlphaBridge MCP lets the Claude or ChatGPT you already use work directly on your WordPress site: write and schedule posts, upload images, answer comments, edit menus and widgets, check and fix SEO fields, change prices and stock in WooCommerce, manage user accounts, read pending updates and site health, and undo a change with one sentence. No account, no API key, no credits, connected in about two minutes. Rated A by Glama, with the highest score of all WordPress MCP servers with 40 or more tools.
+AlphaBridge MCP lets the Claude or ChatGPT you already use work directly on your WordPress site: write and schedule posts, upload images, answer comments, edit menus and widgets, check and fix SEO fields, change prices and stock in WooCommerce, manage user accounts, read pending updates and site health, and undo a change with one sentence. No account, no API key, no credits, connected in about two minutes. Rated A by Glama; no WordPress MCP server with 40 or more tools has a higher score.
 
 Try it:
 
@@ -41,11 +41,11 @@ You need nothing else for it: no WordPress MCP Adapter, no extra plugin, no serv
 = Why AlphaBridge MCP =
 
 * **Free and complete.** Every free tool works without payment, registration or license key, and the plugin does not expire. No usage quotas and no credits: you use Claude or ChatGPT as you do today.
-* **Connect straight from Claude's directory.** In Claude, pick AlphaBridge from its connector directory, enter your site's address and approve on your own site.
+* **Connect Claude right from your dashboard.** Click "Connect Claude" in WordPress: it checks your site and remembers its address. In Claude, click the button next to AlphaBridge and approve on your own site.
 * **It reads until you allow more.** Out of the box the AI only reads. One switch lets it write, one click turns writing off again.
 * **Undo included.** Edits of posts and pages, page-builder elements, status changes in bulk, the site settings, theme switches and the options a search and replace changed leave an undo point that expires after 7 days. One sentence brings back what was there before.
 * **Your WordPress rights apply.** Every connection acts as a real WordPress user. What that user may not do, the AI cannot do.
-* **Edits Elementor and 14 more page builders.** The AI changes texts, links and images right in the builder, with a preview first and an undo point.
+* **Edits Elementor pages, with undo.** The AI changes texts, links and images right in Elementor and 14 more page builders, with a preview first and an undo point.
 * **Install and update with a safety net.** Install, update, activate and delete plugins and themes, and update WordPress. Test requests check the site before and after an update or a switch-on, and a version that breaks it is put back in the same call. Updates of WordPress, ZIP installs and deletes run only after a preview the AI shows you first.
 * **A connection check that names the fix.** If an app cannot connect, one click under «Connection check» tests HTTPS, the endpoint, the sign-in addresses, the Authorization header and the firewall, and lists the steps that fix what it finds.
 * **Up to 10 sites in one chat.** The free hub, the service of AlphaBridge MCP that links your sites to Claude and ChatGPT, brings up to 10 WordPress sites into one chat, in every edition.
@@ -60,10 +60,10 @@ You need nothing else for it: no WordPress MCP Adapter, no extra plugin, no serv
 = Connect Claude to WordPress =
 
 1. Install AlphaBridge MCP from Plugins → Add New Plugin and activate it.
-2. Open [AlphaBridge MCP for WordPress in Claude's connector directory](https://claude.ai/directory/alphabridge) and click Connect.
-3. Enter your site's address and approve on your own site's login-protected consent screen.
+2. Click "Connect Claude": the button is in the notice on the Plugins screen and the Dashboard, and under AlphaBridge → AI Connection. It checks your site and remembers its address.
+3. Open [AlphaBridge in Claude](https://claude.ai/directory/alphabridge), click the button next to its name and approve on your own site's login-protected consent screen.
 
-Claude asks only for your site's address. It then works on your site in the browser, in the desktop app and on the phone. To connect without the hub, add your site's MCP address as a custom connector instead.
+Claude then works on your site in the browser, in the desktop app and on the phone. To connect without the hub, add your site's MCP address as a custom connector instead.
 
 = Connect ChatGPT to WordPress =
 
@@ -86,7 +86,7 @@ Clients that sign in with OAuth need only your site's MCP address. For the other
 * **Media.** Add JPEG, PNG, GIF, WebP and PDF files from the chat or from a web address. Change titles, captions and alt texts, and delete files.
 * **Categories and tags.** Create, rename and delete the terms of any taxonomy.
 * **Comments.** Read, approve, answer and delete comments, and move spam out of the way.
-* **SEO.** Read and set the SEO title, meta description and focus keyword that Yoast SEO or Rank Math keep for each post, and find what is missing.
+* **SEO.** Read and set the SEO title, meta description and focus keyword in Yoast SEO or Rank Math, for one post or many in a row, and find what is missing.
 * **Updates and site health.** See which plugins, themes and WordPress versions wait for an update, and how the site is doing.
 * **Page builders.** Read the pages of supported builders as an outline, and change the text, link or image of one element right in the builder, with a preview first and an undo point.
 * **Search and replace.** Replace a text across posts, custom fields, options and terms, safe for serialized and JSON data: a dry run first, then apply. On page-builder pages only the fields the builder's writer may change are touched (`scope` text); matches in code or other locked places are counted in `locked_matches`. `post_ids` keeps a run to the posts you name, `expected_count` writes only if the preview still fits, and changed options get an undo point.
@@ -143,7 +143,7 @@ Claude, ChatGPT and the other names mentioned belong to their respective owners.
 == Installation ==
 
 1. In WordPress, go to Plugins → Add New Plugin, search for "AlphaBridge MCP", install and activate it.
-2. Claude: open [AlphaBridge MCP for WordPress in Claude's directory](https://claude.ai/directory/alphabridge) and click Connect. Enter your site's address and approve on your own site's login-protected consent screen. There is no endpoint or token to copy. To connect without the hub, add your endpoint as a custom connector instead.
+2. Claude: click "Connect Claude": the button is in the notice on the Plugins screen and the Dashboard, and under AlphaBridge → AI Connection. It checks your site and remembers its address. Then open [AlphaBridge in Claude](https://claude.ai/directory/alphabridge), click the button next to its name and approve on your own site's login-protected consent screen. There is no endpoint or token to copy. To connect without the hub, add your endpoint as a custom connector instead.
 3. ChatGPT: open Plugins, choose Add, then add a custom MCP server. Paste your site's MCP address from AlphaBridge → AI Connection as the server URL, choose OAuth and approve on your site.
 4. Cursor, Claude Code and other clients: under AlphaBridge → AI Connection, create a connection. Cursor gets a ready-made config and Claude Code a ready-made command.
 5. Assistants only read until you allow more. To let them create, change and delete, and read user profile fields and the error log, switch on "Write access for AI assistants" at the top of AlphaBridge → AI Connection. Changes then take effect immediately and not everything can be undone. You switch it on at your own risk, so keep a current backup. Switching it on asks you to agree to the Terms of Use.
@@ -153,20 +153,26 @@ Claude, ChatGPT and the other names mentioned belong to their respective owners.
 = Is it really free? =
 Yes. All its tools work without payment, registration or license key, and the plugin does not expire. There are no usage quotas, only a limit of 120 requests a minute that protects your server. You need no API key or AI credits either: AlphaBridge has no AI of its own, and you use Claude or ChatGPT as you do today.
 
-= Is it secure? =
-Yes, and it starts read-only. Until an administrator switches on write access, every tool that creates, changes or deletes is refused, and so are the readers of user profile fields and of the error log. Each connection acts as a real WordPress user: what that user may not do, the AI cannot do. It cannot read arbitrary site options, only a fixed list of common settings and the settings of the site's widgets; search and replace names only the options it would change, and never touches protected ones. The latest 200 calls are logged.
+= Is it safe to give an AI access to my WordPress site? =
+Yes, within the limits you set, and it starts read-only. Until an administrator switches on write access, every tool that creates, changes or deletes is refused, and so are the readers of user profile fields and of the error log. You approve each app on your own site, so it never gets your WordPress password, and you choose its access: full, content only or read only. Each connection acts as a real WordPress user: what that user may not do, the AI cannot do. It cannot read arbitrary site options, only a fixed list of common settings and the settings of the site's widgets; search and replace names only the options it would change, and never touches protected ones. The latest 200 calls are logged. One click turns writing off again, and you can delete a connection at any time. Not every change can be undone, so keep a current backup.
 
 = What if the AI gets something wrong? =
 Ask it to undo. Edits of posts and pages, page-builder elements, status changes in bulk, the site settings and the options a search and replace changed leave an undo point that expires after 7 days, and one sentence brings the previous state back. Deleted posts and pages go to the trash by default, and WordPress keeps the revisions of edited posts as usual. Write access switches off again with one click. Keep a current backup all the same. Pro adds undo points for theme and plugin files, PHP snippets and options, and lets you set how long they last, from 1 to 30 days.
 
 = Which AI apps work with it? =
-Claude in the browser, the desktop app and on the phone, ChatGPT from Plus upwards, Claude Code, Cursor, Codex, VS Code, Windsurf and any other client that speaks MCP. Claude connects from its connector directory, ChatGPT as a plugin with OAuth, the others with OAuth or a connection you create in the plugin.
+Claude in the browser, the desktop app and on the phone, ChatGPT from Plus upwards, Claude Code, Cursor, Codex, VS Code, Windsurf and any other client that speaks MCP. Claude connects with the button "Connect Claude" in WordPress or from its connector directory, ChatGPT as a plugin with OAuth, the others with OAuth or a connection you create in the plugin.
 
 = Do I need the WordPress MCP Adapter? =
 No. AlphaBridge is its own MCP server with its own tools, so it works without the adapter and without the Abilities API. The AI can also run the abilities that your other plugins register, each one once you have switched it on. If you use the adapter anyway, a switch under Single tools offers AlphaBridge's tools there as WordPress abilities too. It is off until you switch it on: every account that signs in to the adapter, for example with an application password, can then use the tools with its WordPress rights, with the same checks as through an AlphaBridge connection, and writing tools only with write access on.
 
 = Does it work with WooCommerce, Elementor, Yoast and Rank Math? =
 Yes. The free plugin reads Elementor pages and the pages of many other page builders and changes their texts, links and images, reads and sets the SEO title, meta description and focus keyword of Yoast SEO and Rank Math, reads the orders, products, coupons and customers of WooCommerce, and changes prices, stock and order status and creates coupons.
+
+= Can an AI edit my Elementor pages, and can I undo the changes? =
+Yes, both with the free plugin. The AI changes texts, links and images in the widgets of Elementor and Elementor Pro; layout and styles stay as they are. You get a preview by default, and an undo point is saved before the live page changes. Say "Put the page back the way it was", and the AI brings back the version before its change. Undo points expire after 7 days, and the newest 50 at most are kept. If someone has edited the page since, the undo stops and says so. The same works with 14 more page builders.
+
+= Can AI change many SEO titles and meta descriptions at once? =
+Yes, with the free plugin and Yoast SEO or Rank Math. Ask, for example: "Find all posts without a meta description and write one for each." The AI reads the SEO fields of each post, page or product and sets the new ones one after the other; on a large site, go in batches. Each change leaves an undo point: say "Put the old SEO title back", and the AI brings it back. Undo points expire after 7 days, and the newest 50 at most are kept, so for a larger batch ask for a list of the old and new texts first, and keep it.
 
 = Can I limit what the AI may do? =
 Yes. Each connection gets full access, content only or read only and acts as the WordPress user you choose. A connection you create in the plugin can also get an expiry. Single tools or whole groups can be switched off, and the main switch turns all writing off with one click.
@@ -198,14 +204,14 @@ No. It sends no telemetry and contacts no outside service on its own. The three 
 Not to get started. The free plugin covers content, page-builder texts, search and replace, media, comments, menus, widgets, users, plugins and themes and your shop, with undo, on as many sites as you like. Take Pro for code with a safety net, the database and options, and undo that also covers files and snippets, adjustable up to 30 days. Agency is for client sites: all tools and Site Deploy on up to 10 sites. Editions and prices: [alphabridge-mcp.com](https://alphabridge-mcp.com/#pricing)
 
 = Is there an affiliate programme? =
-Yes. Recommend AlphaBridge and profit. As an affiliate you profit from every Pro and Agency purchase made through your link, renewals included, paid monthly in US dollars via PayPal. It is open worldwide to anyone over 18 who does not live in a country under a US embargo, customer or not: apply on https://alphabridge-mcp.com/affiliates, where you also find the terms, banners and ready-made texts. The commission comes from sales of the separately sold Pro and Agency editions. This free plugin itself earns none, and it works fully without joining.
+Yes. Recommend AlphaBridge and profit. As an affiliate you profit from every Pro and Agency purchase made through your link: a commission on its first payment, paid monthly in US dollars via PayPal. It is open worldwide to anyone over 18 who does not live in a country under a US embargo, customer or not: apply on https://alphabridge-mcp.com/affiliates, where you also find the terms, banners and ready-made texts. The commission comes from sales of the separately sold Pro and Agency editions. This free plugin itself earns none, and it works fully without joining.
 
 = How can I help? =
 A short review on WordPress.org helps other site owners find the plugin: [write a review](https://wordpress.org/support/plugin/alphabridge-mcp/reviews/#new-post). Questions and problems are best placed in the [support forum](https://wordpress.org/support/plugin/alphabridge-mcp/).
 
 == Screenshots ==
 
-1. At the top, the main switch for write access, off until you turn it on. Below it, pick your assistant — Claude, ChatGPT, Cursor or another client — and follow its steps: for Claude a direct link into its connector directory, this site's address to copy, the video and the guide. A token is created only where one is needed.
+1. At the top, the main switch for write access, off until you turn it on. Below it, pick your assistant — Claude, ChatGPT, Cursor or another client — and follow its steps: for Claude a button that checks this site and leads on to Claude, this site's address to copy, the video and the guide. A token is created only where one is needed.
 2. The moment you create a connection, the plugin shows what you need once — the Bearer token and a copy-paste config for Cursor / Claude Code, and the connector URL if connector-URL authentication is switched on — with a reminder to save it, because the token is shown in full only once.
 3. Optional advanced settings for a connection: a label, the WordPress user it acts as, full, content-only or read-only access, and an optional expiry in days.
 4. Switch all tools, a group or a single tool; open a group to see its tool groups and what each tool does, whether it reads or writes, or search for one. These switches sit under «Single tools», below the main switch for write access at the top of the page.
@@ -216,7 +222,7 @@ A short review on WordPress.org helps other site owners find the plugin: [write 
 
 AlphaBridge MCP sends no telemetry and calls no outside service on its own. Four things reach beyond your site, each only when you start them:
 
-* **The hub, optional.** If you connect through the hub at connect.alphabridge-mcp.com, the free service of AlphaBridge MCP that links your sites to Claude and ChatGPT, it calls your site to set up the connection and to pass on the tool calls you make. It keeps your site's access key encrypted and passes content through without storing it. [Terms](https://connect.alphabridge-mcp.com/legal/terms) and [privacy notice](https://connect.alphabridge-mcp.com/legal/privacy).
+* **The hub, optional.** If you connect through the hub at connect.alphabridge-mcp.com, the free service of AlphaBridge MCP that links your sites to Claude and ChatGPT, it calls your site to set up the connection and to pass on the tool calls you make. The button "Connect Claude" opens the hub in a new tab and hands over this site's address and your language, nothing else; the hub then checks that it can reach your site. It keeps your site's access key encrypted and passes content through without storing it. [Terms](https://connect.alphabridge-mcp.com/legal/terms) and [privacy notice](https://connect.alphabridge-mcp.com/legal/privacy).
 * **The app you connect.** Some apps, such as ChatGPT, identify themselves with a small public file. While you approve such an app on your site, your site fetches that file from the app's address. The request carries no content, cookies or tokens from your site. You can switch this off under More settings → Connection check → "Switch the direct sign-in off" on the plugin's page AlphaBridge → AI Connection.
 * **A file you name.** The tool wp_upload_media_from_url downloads the file at the URL you give it.
 * **The other site of a staging pair.** The tool wp_staging_status with check_partner=true asks the address entered as the other site of the pair whether AlphaBridge MCP answers there. The request carries no content, cookies or tokens from your site.
@@ -306,6 +312,16 @@ AlphaBridge MCP sends no telemetry and calls no outside service on its own. Four
 * **Cursor with one click.** The Cursor panel on the settings page has «Add to Cursor»: Cursor adds AlphaBridge through the free hub, you start the sign-in in Cursor, enter this site's address and approve here, with no token. The way with a token and the ready-made config stays beside it.
 * A 401 of the MCP endpoint now says in the header `X-AB-MCP-Auth` whether a token arrived (`rejected`) or not (`missing`), and nothing more.
 * On a multisite network, switching a plugin on or off for every site takes the network's own right (`manage_network_plugins`), as on WordPress's own screens: a site administrator who may manage plugins gets a refusal with the way to a network administrator. `wp_update_core` reports an update that could not reach the files as failed, and uninstalling puts packages that AlphaBridge took off WordPress's automatic updates after a failed update back on that list.
+
+= 4.10.3 =
+* **New: one button from the installed plugin to Claude.** After you activate the plugin, the Dashboard and the Plugins screen show what comes next, with the button "Connect Claude". It checks your site and remembers its address, so you do not have to type it; the settings page has the same button.
+* **New: the login page says why you are there.** When connecting an assistant takes you to your site's login first, a sentence above the form says what the sign-in is for and what comes next.
+* **New: once your assistant has worked on your site for the first time, three examples of what to ask**, and, where only write access is missing for it to write, the way to the switch. You can dismiss each of these notices.
+* **Email addresses, usernames and billing names only on request.** `wp_get_site_settings`, `wp_list_users`, `wp_get_user`, `wp_wc_list_orders`, `wp_wc_get_order` and `wp_wc_list_customers` leave them out unless your assistant asks for them because your question needs them; display names stay. If a script or automation of yours reads these fields, have it set `include_admin_email`, `include_email`, `include_login` or `include_customer_name` to true. If you use AlphaBridge MCP Pro, update it to 4.10.2 as well.
+
+= 4.10.2 =
+* Fix: on sites with Rank Math set up, `wp_seo_set` refused every account, administrators included. It now sets the SEO title, description and focus keyword for accounts that Rank Math allows to edit them. AlphaBridge MCP Pro has its own copy of this tool and follows with its next release.
+* New: the two sign-in documents are also available at addresses of the plugin itself (`oauth/authorization-server` and `oauth/protected-resource` under `alphabridge/v1`), for web servers that do not pass `/.well-known/` on to WordPress. The existing addresses and connections stay as they are.
 
 = 4.10.1 =
 * The main site now answers OAuth discovery requests for a site in a subfolder of the same domain (up to four levels deep, for example a staging copy) with that site's own metadata, fetched from it, so the subfolder site can connect to AI clients over OAuth when AlphaBridge on the main site is updated and the subfolder site lies in the main site's web directory and can be reached from it.
@@ -593,6 +609,12 @@ Pictures from the ChatGPT chat go straight into the media library, the same file
 
 = 4.11.0 =
 Installing, updating and activating plugins and themes are free now, 95 tools in all, with a connection check. Updating WordPress, ZIP installs and deletes run after a preview with a token. No setting changes.
+
+= 4.10.3 =
+Connecting Claude starts with one button now, right after you activate the plugin, and the login page says what the sign-in is for. Your connections and settings stay as they are.
+
+= 4.10.2 =
+Fixes setting the SEO title, description and focus keyword on sites with Rank Math. Nothing changes in your settings.
 
 = 4.10.1 =
 Sites installed in a subfolder (up to four levels deep) of a domain where AlphaBridge also runs at the root, for example staging copies, can connect to AI clients over OAuth when AlphaBridge on the main site is updated and the subfolder site lies in its web directory and can be reached from it.

@@ -141,7 +141,7 @@ final class ProtectedMetaReadTest extends TestCase {
 		$by_name = self::meta( array( 'id' => 5, 'key' => '_elementor_data' ) );
 		self::assertSame( 'ab_mcp_forbidden', self::code( $by_name ) );
 		self::assertStringStartsWith( 'Reading a protected meta key requires the manage_options capability, as include_protected does: connect with an administrator account.', self::message( $by_name ) );
-		self::assertStringContainsString( 'If the account "user7" should be allowed to do this', self::message( $by_name ) );
+		self::assertStringContainsString( 'If the account of this connection should be allowed to do this', self::message( $by_name ) );
 		self::assertStringContainsString( 'Direct link: https://example.test/wp-admin/users.php', self::message( $by_name ) );
 
 		$listing = self::meta( array( 'id' => 5, 'include_protected' => true ) );
