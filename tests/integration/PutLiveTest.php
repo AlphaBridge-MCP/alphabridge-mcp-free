@@ -8619,8 +8619,8 @@ final class PutLiveTest extends TestCase {
 
 	/**
 	 * Prüft: the server ends the check while it writes pairs in one transaction:
-	 * nothing of them is kept, and the locks of the fetching and of the click go
-	 * with the request all the same.
+	 * nothing of them is kept, and the locks of the fetching, of the click and of
+	 * every change on this site go with the request all the same.
 	 * Sonst: red at 6cfcd837, the database takes the removal of the locks back
 	 * with the transaction, and every click for up to five minutes says that a
 	 * fetch is already running.
@@ -8632,7 +8632,7 @@ final class PutLiveTest extends TestCase {
 		self::checked_until( static fn(): bool => 'pairs' === ( AB_MCP_Sync_Pickup::state()['stage'] ?? null ) );
 		$end = self::request_ended( array( array( 'call' => 'AB_MCP_Put_Live::step', 'args' => array( '', '', true ) ) ), 'INSERT', array( AB_MCP_Sync_Schema::table( 'pairs' ) ) );
 		self::assertNull( $end );
-		self::assertSame( array( null, null ), array( \AB_MCP_IT_Sites::option_row( 'a', AB_MCP_Sync_Pickup::OPTION_LOCK ), \AB_MCP_IT_Sites::option_row( 'a', AB_MCP_Transfer_All::LOCK ) ) );
+		self::assertSame( array( null, null, null ), array( \AB_MCP_IT_Sites::option_row( 'a', AB_MCP_Sync_Pickup::OPTION_LOCK ), \AB_MCP_IT_Sites::option_row( 'a', AB_MCP_Transfer_All::LOCK ), \AB_MCP_IT_Sites::option_row( 'a', \AB_MCP_Change_Lock::OPTION ) ) );
 	}
 
 	/**

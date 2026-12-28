@@ -746,14 +746,6 @@ final class StagingTransferTest extends TestCase {
 								),
 							),
 						),
-						// The server ended two requests in it (3g): why stands there, though the step wrote no message.
-						array(
-							'seq'    => 2,
-							'op'     => 'revert',
-							'state'  => 'failed',
-							'parts'  => array( 'object' => null, 'backup' => null, 'parts' => array() ),
-							'result' => array( 'again' => true, 'for' => 'ended' ),
-						),
 					),
 					'rests'   => array(),
 					'unclear' => array( 1 ),
@@ -767,7 +759,6 @@ final class StagingTransferTest extends TestCase {
 		$tds  = array_map( static fn( $td ) => trim( $td->textContent ), iterator_to_array( $x->query( '//table[contains(@class, "ab-staging-transfer__journal")]/tbody/tr[1]/td' ) ) );
 		self::assertSame( array( '1', 'undo step 2 of no. 7: post 12', 'unclear', 'row: left as it is – changed here since the run wrote it (before: post_content: 12 bytes <b>x</b>)', 'The post 12 went back only in part.' ), $tds, 'Object, state of the part, why, the value before, the finding.' );
 		self::assertStringNotContainsString( '<b>x</b>', $html, 'Escaped.' );
-		self::assertSame( '1 change is still live, because the server ended the request twice while it was being undone. Click Undo to try it again.', trim( $x->query( '//table[contains(@class, "ab-staging-transfer__journal")]/tbody/tr[2]/td[5]' )->item( 0 )->textContent ) );
 	}
 
 	/**

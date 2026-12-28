@@ -592,6 +592,7 @@ final class SyncSafeCallsTest extends TestCase {
 			'wp_date'                         => array( 3, 'outcome(): the end of the preparation; line(): the last try of a copy and the end of its mark; in the time zone of the site, for the sentence on the page; no value the copy compares.' ),
 		),
 		'class-sync-order.php' => array(
+			'$class::roll_back_left' => array( 1, 'freed(): a transaction of the runs or of the pairs that this request left open is rolled back before its lock goes, at the end of PHP; nothing read, no stored value.' ),
 			'wp_raise_memory_limit'                => array( 1, 'fulfil(): the memory of a confirmed order, as WordPress asks for it on every page of wp-admin (G-5-52); no stored value.' ),
 			'AB_MCP_Auth::connection_state'        => array( 1, 'status(): the answer to the question of the production site whether an AI is connected here (V): the stored connections as verify_token() would let them in, three values; nothing of it is compared, hashed or written.' ),
 			'->get_header'                         => array( 4, 'proven(): the secret of the order in its header, compared with the sheet of the production site; accepts(): the announcement in its header after proven(), checked against ACCEPTED; respond(): those of WIDGETS and HEADER_ROWS, each compared with 1; request values, no stored value.' ),

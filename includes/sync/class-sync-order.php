@@ -1178,10 +1178,10 @@ final class AB_MCP_Sync_Order {
 	/**
 	 * A lock of lock() that goes with this request at the latest. A request the
 	 * server ends (its time or its memory is used up) runs no finally: the lock
-	 * goes at the end of PHP then, after every other function there, and after
-	 * what the request had begun in the database and not committed is rolled
-	 * back, as that would take the removal back with it; and only the row that
-	 * still holds the value of this request.
+	 * goes at the end of PHP then, after every other function there, and after a
+	 * transaction the request left open is rolled back (roll_back_left() of the
+	 * runs and of the pairs), as that would take the removal back with it; and
+	 * only the row that still holds the value of this request.
 	 *
 	 * @param string $name  Option name.
 	 * @param string $value What lock() gave.
@@ -1196,8 +1196,10 @@ final class AB_MCP_Sync_Order {
 			}
 		};
 		$last = static function () use ( &$held, $free ): void {
-			if ( $held ) {
-				$GLOBALS['wpdb']->query( 'ROLLBACK' );
+			foreach ( $held ? array( 'AB_MCP_Sync_Run', 'AB_MCP_Sync_Pairs' ) : array() as $class ) {
+				if ( class_exists( $class, false ) ) {
+					$class::roll_back_left();
+				}
 			}
 			$free();
 		};

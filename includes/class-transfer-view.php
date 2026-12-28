@@ -2022,17 +2022,6 @@ final class AB_MCP_Transfer_View {
 	}
 
 	/**
-	 * What stays live as the server ended two requests of an Undo in it.
-	 *
-	 * @param int $n How many changes.
-	 * @return string
-	 */
-	private static function ended_said( $n ) {
-		/* translators: 1: changes that are still live, 2: the button «Undo» beside the sentence. */
-		return sprintf( _n( '%1$d change is still live, because the server ended the request twice while it was being undone. Click %2$s to try it again.', '%1$d changes are still live, because the server ended the request twice while they were being undone. Click %2$s to try them again.', $n, 'alphabridge-mcp' ), $n, self::undo_word() );
-	}
-
-	/**
 	 * The end of an Undo (D), from its numbers (undo_said()): sentence 14
 	 * only where changed, later, gone, rest, unread and findings are 0, it was
 	 * not held and it came to its end (undone: one whose first request ended
@@ -2099,7 +2088,8 @@ final class AB_MCP_Transfer_View {
 			$said[] = sprintf( _n( '%d change is still there because your live site uses it now. More settings → Takeover shows where. Once nothing uses it, click Undo again.', '%d changes are still there because your live site uses them now. More settings → Takeover shows where. Once nothing uses them, click Undo again.', $used, 'alphabridge-mcp' ), $used );
 		}
 		if ( $ended > 0 ) {
-			$said[] = self::ended_said( $ended );
+			/* translators: 1: changes that are still live, 2: the button «Undo» beside the sentence. */
+			$said[] = sprintf( _n( '%1$d change is still live, because the server ended the request twice while it was being undone. Click %2$s to try it again.', '%1$d changes are still live, because the server ended the request twice while they were being undone. Click %2$s to try them again.', $ended, 'alphabridge-mcp' ), $ended, self::undo_word() );
 		}
 		if ( $partly > 0 ) {
 			/* translators: %d: changes not undone in full. */
@@ -4193,7 +4183,7 @@ final class AB_MCP_Transfer_View {
 				}
 				$parts[] = self::part_text( $part );
 			}
-			$finding = isset( $result['message'] ) && is_string( $result['message'] ) ? $result['message'] : ( 'ended' === ( $result['for'] ?? null ) ? self::ended_said( 1 ) : '' );
+			$finding = isset( $result['message'] ) && is_string( $result['message'] ) ? $result['message'] : '';
 			$html   .= '<tr><td>' . esc_html( (string) $step['seq'] ) . '</td><td>' . esc_html( trim( $what ) ) . '</td><td>' . esc_html( self::step_state( $step['state'] ) ) . '</td><td>' . esc_html( implode( '; ', $parts ) ) . '</td><td>' . esc_html( $finding ) . '</td></tr>';
 		}
 		$html .= '</tbody></table></div>';
