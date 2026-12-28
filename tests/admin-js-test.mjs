@@ -1617,13 +1617,14 @@ for ( const kind of [ 'back', 'remove' ] ) {
  * (R3a): one question, one answer for both. ---- */
 const SHARE_NEW  = '<section class="ab-card ab-share" id="ab-copy-share">new</section>';
 const POINTS_NEW = '<section class="ab-card ab-rp" id="ab-restore-points">new</section>';
+const POINTS_GO  = '<section class="ab-card ab-rp" id="ab-restore-points"><p data-ab-rp-going="Unklar.">Zurück …</p></section>';
 // One that is shared, with what its button copies and the seconds left; the card the page has copies x.
 const shareCard = ( copy, left ) => `<section class="ab-card ab-share" id="ab-copy-share"><button class="ab-copy" data-copy="${ copy }" data-left="${ left }">x</button></section>`;
 
 // The card that leads back to a copy that is not connected any more (copy_lost_html()): the button in it copies the address of the live site.
 const SHARE_LOST = '<section class="ab-card ab-share ab-share--lost" id="ab-copy-share" data-ab-lost="1">lost</section>';
 
-function runShare( { due = false, fetch = true, auto = null, fetching = null, left = '100', lost = false, points = false } = {} ) {
+function runShare( { due = false, fetch = true, auto = null, fetching = null, left = '100', lost = false, points = false, going = false } = {} ) {
 	const listeners = {};
 	const sent      = [];
 	const pending   = [];
@@ -1666,15 +1667,17 @@ function runShare( { due = false, fetch = true, auto = null, fetching = null, le
 	// The card «Restore points» under it, null for none: with «Check again», ✕ of a point and its question, «Save this state»; every one put there anew.
 	let under   = null;
 	const placed = [];
-	const below  = () => {
+	const below  = ( goes ) => {
 		const again = node( 'FORM', { class: 'ab-share__again', action: 'https://example.test/wp-admin/admin-post.php' }, [ node( 'INPUT', { name: 'action', value: 'ab_mcp_copy_board' } ), node( 'INPUT', { name: '_wpnonce', value: 'n-board' } ), node( 'INPUT', { name: 'card', value: 'points' } ), node( 'BUTTON', { type: 'submit' } ) ] );
 		const cross = node( 'FORM', { class: 'ab-rp__remove', id: 'ab-rp-remove-a' }, [ node( 'BUTTON', { type: 'submit', class: 'ab-rp__open' } ) ] );
 		const yes   = node( 'BUTTON', { type: 'submit', name: 'confirm' } );
 		const ask   = node( 'DIV', { class: 'ab-rp__ask' }, [ yes ] );
 		const save  = node( 'FORM', { class: 'ab-rp__save' }, [ node( 'BUTTON', { type: 'submit' } ) ] );
 		const note  = node( 'SPAN', { class: 'ab-share__note', 'data-checking': 'Wird geprüft …', 'data-working': 'Wird ausgeführt …' } );
+		const line  = node( 'P', { class: 'ab-rp__state', 'data-ab-rp-going': 'Unklar.' } );
+		line.textContent = 'Zurück …';
 		ask.hidden  = true;
-		under       = { el: node( 'SECTION', { id: 'ab-restore-points', class: 'ab-card ab-rp' }, [ cross, ask, save, again, note ] ), again, cross, ask, yes, save, note };
+		under       = { el: node( 'SECTION', { id: 'ab-restore-points', class: 'ab-card ab-rp' }, [ ...( goes ? [ line ] : [] ), cross, ask, save, again, note ] ), again, cross, ask, yes, save, note, line };
 	};
 	const draw  = ( marked ) => {
 		const step  = node( 'FORM', { class: 'ab-preview__share' }, [ node( 'BUTTON', { type: 'submit' } ) ] );
@@ -1687,7 +1690,7 @@ function runShare( { due = false, fetch = true, auto = null, fetching = null, le
 		code.value  = code.defaultValue = '';
 		const el    = lost ? node( 'SECTION', { id: 'ab-copy-share', class: 'ab-card ab-share', 'data-ab-lost': '1', ...( marked ? { 'data-ab-share-due': '1' } : {} ) }, [ node( 'DIV', { class: 'ab-field' }, [ node( 'BUTTON', { type: 'button', class: 'ab-btn ab-copy', 'data-copy': 'live' } ) ] ), save, again, note ] ) : node( 'SECTION', { id: 'ab-copy-share', class: 'ab-card ab-share', ...( marked ? { 'data-ab-share-due': '1' } : {} ) }, [ node( 'LABEL', { class: 'ab-share__field ab-field' }, [ node( 'INPUT', { class: 'ab-select ab-share__link' } ) ] ), node( 'LABEL', { class: 'ab-share__field ab-field' }, [ pass ] ), node( 'P', {}, [ copy ] ), step, again, note ] );
 		Object.defineProperty( el, 'outerHTML', { set( html ) { puts.push( html ); draw( false ); } } );
-		el.insertAdjacentHTML = ( where, html ) => { placed.push( [ where, html ] ); below(); };
+		el.insertAdjacentHTML = ( where, html ) => { placed.push( [ where, html ] ); below( html.includes( 'data-ab-rp-going' ) ); };
 		current = { el, step, again, copy, note, code, save };
 	};
 	const say      = auto ? node( 'SPAN', { 'data-ab-auto-say': auto } ) : null;
@@ -1719,7 +1722,7 @@ function runShare( { due = false, fetch = true, auto = null, fetching = null, le
 		},
 	};
 	draw( due );
-	if ( points ) { below(); }
+	if ( points ) { below( going ); }
 	const window = {
 		abMcpAdmin: { ajaxUrl: '', nonce: 'n', screen: 'staging', stagingAnchors: [], stagingUrl: '' },
 		location: { hash: '', replace() {}, reload() { pages.push( 'reload' ); } },
@@ -2093,6 +2096,45 @@ function runShare( { due = false, fetch = true, auto = null, fetching = null, le
 	// Without fetch «Check again» of the card goes to the server.
 	const plain = runShare( { fetch: false, points: true } );
 	assert.equal( plain.fire( 'submit', plain.points.again ), false );
+	cases++;
+}
+
+{
+	// R3b: while the copy goes back to a point, it is asked again by itself until it says what came of it.
+	const page = runShare( { due: true, points: true, left: '9000' } );
+	await page.answer( { html: SHARE_NEW, points: POINTS_GO, later: false } );
+	await page.wait( 19000 );
+	assert.equal( page.sent.length, 1, 'not at once' );
+	await page.wait( 2000 );
+	assert.deepEqual( [ page.sent.length, page.sent[ 1 ].fields.due ], [ 2, '1' ] );
+	await page.answer( { html: SHARE_NEW, points: POINTS_NEW, later: false } );
+	await page.wait( 900000 );
+	assert.deepEqual( [ page.sent.length, page.placed.at( -1 )[ 1 ] ], [ 2, POINTS_NEW ], 'then no more' );
+	cases++;
+}
+{
+	// Never for ever, whatever comes back, also where the page opens with it: at the end the card says that the end is not known and what to click. «Check again» begins anew.
+	for ( const [ name, answer ] of [ [ 'it still goes', { html: SHARE_NEW, points: POINTS_GO, later: false } ], [ 'no answer', null ], [ 'a sign-in page', new SyntaxError( 'not JSON' ) ], [ 'the lock is held', { html: '', points: '', later: true } ] ] ) {
+		const page = runShare( { points: true, going: true, left: '90000' } );
+		assert.equal( page.sent.length, 0, name );
+		for ( let i = 1; i <= 20; i++ ) {
+			assert.equal( page.points.line.textContent, 'Zurück …', name );
+			await page.wait( 21000 );
+			assert.equal( page.sent.length, i, name );
+			await page.answer( answer );
+		}
+		await page.wait( 900000 );
+		assert.deepEqual( [ page.sent.length, page.points.line.textContent, page.points.again.children[ 3 ].disabled ], [ 20, 'Unklar.', false ], name );
+		page.fire( 'submit', page.points.again );
+		await page.answer( { html: SHARE_NEW, points: POINTS_GO, later: false } );
+		assert.equal( page.points.line.textContent, 'Zurück …', name );
+		await page.wait( 21000 );
+		assert.equal( page.sent.length, 22, name );
+	}
+	// Without fetch nothing can ask: the sentence stands after the first pause.
+	const plain = runShare( { fetch: false, points: true, going: true } );
+	await plain.wait( 21000 );
+	assert.equal( plain.points.line.textContent, 'Unklar.' );
 	cases++;
 }
 

@@ -3168,7 +3168,9 @@ final class AB_MCP_Sync_Pickup {
 	/**
 	 * A row of OPTION_BOARD as it stands now: from the second its sharing
 	 * names as its end on it is private, as on the copy, and without the
-	 * password; and a restore point goes at its end.
+	 * password; and a restore point goes at its end. Where the copy was going
+	 * back to one when it was heard last, longer ago than that can take, what
+	 * came of it is not known (points_unclear).
 	 *
 	 * @param array $found The row.
 	 * @return array
@@ -3180,6 +3182,10 @@ final class AB_MCP_Sync_Pickup {
 			$found['board']['until']  = 0;
 			$found['board']['ended']  = $until;
 			$found['share_password']  = '';
+		}
+		if ( 'going' === ( $found['board']['points']['back'] ?? '' ) && $found['at'] <= time() - AB_MCP_Restore_Points::BACK_SECONDS ) {
+			$found['board']['points']['back'] = '';
+			$found['points_unclear']          = true;
 		}
 		if ( isset( $found['board']['points'] ) ) {
 			$found['board']['points']['points'] = array_values( array_filter( $found['board']['points']['points'], static fn( array $point ) => 0 === $point['expires'] || $point['expires'] > time() ) );

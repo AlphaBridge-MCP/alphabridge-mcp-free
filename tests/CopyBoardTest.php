@@ -3139,8 +3139,18 @@ final class CopyBoardTest extends TestCase {
 		self::assertSame( array( false, false ), $flags(), 'It said so just now.' );
 		self::asked_ago( AB_MCP_Sync_Pickup::BOARD_READ + 1 );
 		self::assertSame( array( false, true ), $flags(), 'While the copy goes back, the page asks for the end of it.' );
+		$mark = 'data-ab-rp-going="' . self::UNCLEAR . '"';
+		self::assertSame( array( 1, array() ), array( substr_count( self::points_card(), $mark ), self::said( self::points_card() ) ) );
+		// The copy is not heard again: no going back takes longer than this.
+		$this->copy_answers( $timeout, null, false );
+		AB_MCP_Sync_Pickup::ask_board();
+		update_option( AB_MCP_Sync_Pickup::OPTION_BOARD, array_merge( get_option( AB_MCP_Sync_Pickup::OPTION_BOARD ), array( 'at' => time() - Points::BACK_SECONDS ) ), false );
+		self::assertTrue( $flags()[0] );
+		$card = self::points_card();
+		self::assertSame( array( 0, array( self::UNCLEAR ) ), array( substr_count( $card, $mark ), self::said( $card ) ), 'The card does not say for ever that the copy goes back.' );
+		self::assertStringNotContainsString( 'Going back to ', self::text( $card ) );
 		$this->copy_answers( 200, self::went( '', '', null, array( 'back' => 'done', 'back_time' => 1766001000, 'written' => 2 ) ) );
-		AB_MCP_Sync_Pickup::ask_board( '', '', null, true );
+		AB_MCP_Sync_Pickup::ask_board();
 		self::asked_ago( AB_MCP_Sync_Pickup::BOARD_READ + 1 );
 		self::assertSame( array( array( false, false ), 'done' ), array( $flags(), AB_MCP_Sync_Pickup::copy_board()['board']['points']['back'] ) );
 

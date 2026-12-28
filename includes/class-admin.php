@@ -6367,7 +6367,7 @@ class AB_MCP_Admin {
 				? esc_html__( 'Go back to a restore point to undo changes made on this copy since then.', 'alphabridge-mcp' )
 				: esc_html__( 'Go back to a restore point to undo changes made on the copy since then.', 'alphabridge-mcp' )
 		) . '</p>';
-		$html .= self::restore_points_outcome( $list );
+		$html .= self::restore_points_outcome( $list, '' !== $live );
 		if ( $list['first'] ) {
 			// B5 after Codex: the first point could not be set.
 			$html .= '<p class="ab-rp__state">' . esc_html__( 'The first restore point of this copy could not be saved. Reload this page. If this message stays, reload it again later.', 'alphabridge-mcp' ) . '</p>';
@@ -6447,16 +6447,19 @@ class AB_MCP_Admin {
 	 * result of its run (it rolled back, or its process ended); else
 	 * sentence 30 (nothing stayed) or 32 with the numbers of the stored
 	 * result. Nothing before the first run, and after a point saved by
-	 * hand.
+	 * hand. While the copy goes back, the page of the live site asks it again
+	 * by itself, and says what stands in the mark where no answer comes
+	 * (data-ab-rp-going, admin.js).
 	 *
 	 * @param array $list AB_MCP_Copy_Board::points().
+	 * @param bool  $live Whether the card stands on the live site.
 	 * @return string HTML, escaped.
 	 */
-	private static function restore_points_outcome( array $list ) {
+	private static function restore_points_outcome( array $list, $live ) {
 		$when = self::check_datetime( $list['back_time'] );
 		if ( 'going' === $list['back'] ) {
 			/* translators: %s: date and time of the restore point. */
-			return '<p class="ab-rp__state" role="status">' . esc_html( sprintf( __( 'Going back to %s …', 'alphabridge-mcp' ), $when ) ) . '</p>';
+			return '<p class="ab-rp__state" role="status"' . ( $live ? ' data-ab-rp-going="' . esc_attr( self::share_said( 'unclear' ) ) . '"' : '' ) . '>' . esc_html( sprintf( __( 'Going back to %s …', 'alphabridge-mcp' ), $when ) ) . '</p>';
 		}
 		if ( 'failed' === $list['back'] ) {
 			return '<p class="ab-rp__state">' . esc_html__( 'Going back did not work. Nothing was changed. Try again under AlphaBridge → Staging.', 'alphabridge-mcp' ) . '</p>';
