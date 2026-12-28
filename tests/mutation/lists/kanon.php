@@ -978,6 +978,15 @@ return array(
 		'expect'  => '/testWhatStillNamesTheCopyAfterTheRewriteDoesNotGo/',
 	),
 	array(
+		'id'      => 'kanon/theme-template-no-measure',
+		'clause'  => 'theme_measure(): a name that names a template, a page, a menu or an image makes no measure',
+		'file'    => $r,
+		'search'  => ' && array() === array_intersect( self::THEME_NAMES, $words );',
+		'replace' => ';',
+		'run'     => $unit_theme,
+		'expect'  => '/testAMeasureGoesAsItIsAndANumberByItsPair/',
+	),
+	array(
 		'id'      => 'kanon/rewrite-value-object',
 		'clause'  => 'rewrite_value(): a value with an object is not rewritten',
 		'file'    => $r,

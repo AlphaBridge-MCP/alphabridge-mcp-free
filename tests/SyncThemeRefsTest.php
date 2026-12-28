@@ -216,6 +216,74 @@ final class SyncThemeRefsTest extends TestCase {
 		self::assertSame( '', AB_MCP_Sync_Refs::upload_file( $uploads . '/a.jpg', null ), 'Where the uploads are is not known.' );
 	}
 
+	/* --------------------------------------------- numbers and measures */
+
+	/** What the numbers 7 and 50 name on the copy: a new page, and a new post. */
+	private const NEW = array( 'whole' => true, 'at' => array( 'post' => array( 7 => array( 'type' => 'page', 'name' => 'neu' ), 50 => array( 'type' => 'post', 'name' => 'neu' ) ) ) );
+
+	public function testAMeasureGoesAsItIsAndANumberByItsPair(): void {
+		// 50 is a new post on the copy: a radius of 50 all the same.
+		self::assertSame( 50, self::written( 'button-radius', 50, array(), self::NEW ) );
+		self::assertSame( array( 'desktop' => array( 'top' => '50', 'left' => 7 ) ), self::written( 'container-padding', array( 'desktop' => array( 'top' => '50', 'left' => 7 ) ), array(), self::NEW ) );
+		self::assertSame( '{"fontSize":50}', self::written( 'schrift', '{"fontSize":50}', array(), self::NEW ) );
+		// In a field nobody knows the number may be that post.
+		self::assertSame( array( array( 'space' => 'post', 'id' => 50 ) ), self::written( 'beitrag', 50, array(), self::NEW ) );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 50 ) ), self::written( 'scroll', array( 'top' => 50 ), array(), self::NEW ) );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 7 ) ), self::written( 'einstellung', '{"x":{"ziel":"7"}}', array(), self::NEW ) );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 50 ) ), self::written( 'footer_template_size', 50, array(), self::NEW ), 'A field that names a template is no measure.' );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 12 ) ), self::written( 'bild', 12 ), 'It has another number here.' );
+		self::assertSame( 9, self::written( 'spalten', 9, array(), self::NEW ), 'It names nothing on the copy.' );
+		self::assertSame( array( array( 'space' => '', 'id' => 9 ) ), self::written( 'spalten', 9, array(), array() ), 'What it names there is not known.' );
+	}
+
+	public function testATemplateAPageOrAMenuOfAThemeGoesByItsPair(): void {
+		$on = array( 'whole' => true, 'at' => array( 'post' => array_fill_keys( array( 20, 21, 22, 77 ), array( 'type' => '', 'name' => '' ) ), 'term' => array( 5 => array( 'type' => 'menu', 'name' => 'a' ) ) ) );
+		self::assertSame( '210', self::written( 'ocean_header_template', '21', array(), $on ) );
+		self::assertSame( 200, self::written( 'op_portfolio_page', 20, array(), $on ) );
+		self::assertSame( '50', self::written( 'ocean_center_header_left_menu', '5', array(), $on ) );
+		self::assertSame( '0', self::written( 'ocean_header_template', '0', array(), $on ) );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 77 ) ), self::written( 'ocean_header_template', '77', array(), $on ), 'No pair.' );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 22 ) ), self::written( 'op_portfolio_page', '22', array(), $on ), 'Its counterpart lies in the trash.' );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 21 ) ), self::written( 'ocean_header_template', '21' ), 'Deleted on the copy, whatever its old pair says.' );
+		self::assertSame( array( array( 'space' => 'spelling', 'id' => 0 ) ), self::written( 'ocean_header_template', '021', array(), $on ) );
+	}
+
+	/** @return array<string,array{0:string,1:mixed,2:string,3:int}> */
+	public static function numbers(): array {
+		return array(
+			'a radius'                       => array( 'button-radius', 50, 'measure', 0 ),
+			'a word in camel case'           => array( 'btn.borderRadius', '12', 'measure', 0 ),
+			'below a field of a measure'     => array( 'container_padding.tablet.right', 12, 'measure', 0 ),
+			'a duration'                     => array( 'animationDuration', 300, 'measure', 0 ),
+			'the size of an image'           => array( 'header_image_size', 12, 'unknown', 0 ),
+			'the width of a page'            => array( 'page2_width', 12, 'unknown', 0 ),
+			'posts'                          => array( 'postsSize', 12, 'unknown', 0 ),
+			'an id'                          => array( 'widthID', 12, 'unknown', 0 ),
+			'a side alone'                   => array( 'scroll.top', 12, 'unknown', 0 ),
+			'a word that holds one'          => array( 'resized', 12, 'unknown', 0 ),
+			'an image with a pair'           => array( 'custom_logo', 12, 'mapped', 120 ),
+			'an image without one'           => array( 'custom_logo', 77, 'unmapped', 77 ),
+			'an image, whose pair is a page' => array( 'custom_logo', 20, 'unmapped', 20 ),
+			'a template'                     => array( 'ocean_footer_widgets_template', '21', 'mapped', 210 ),
+			'a menu'                         => array( 'ocean_center_header_left_menu', '5', 'mapped', 50 ),
+			'a menu, never a post'           => array( 'ocean_center_header_left_menu', '12', 'unmapped', 12 ),
+			'in another spelling'            => array( 'custom_logo', '012', 'unmapped', 0 ),
+			'nothing'                        => array( 'custom_logo', '', 'none', 0 ),
+			'no number'                      => array( 'beitrag', 'rot', 'none', 0 ),
+			'a list of numbers'              => array( 'beitrag', '12, 13', 'unknown', 0 ),
+		);
+	}
+
+	#[DataProvider( 'numbers' )]
+	public function testWhatANumberInASettingOfAThemeIs( string $at, $value, string $is, int $id ): void {
+		self::assertSame( array( 'is' => $is, 'id' => $id ), AB_MCP_Sync_Refs::theme_number( 'theme_mods_ocean', $at, $value, self::plan()['map'] ) );
+	}
+
+	public function testANumberWhoseRowIsNotReadIsNotTakenForNone(): void {
+		$GLOBALS['wpdb']->fails = 'wp_posts';
+		self::assertSame( array( 'is' => 'unread', 'id' => 0 ), AB_MCP_Sync_Refs::theme_number( 'theme_mods_ocean', 'custom_logo', 12, self::plan()['map'] ) );
+	}
+
 	/* ------------------------------------------------- the last barrier */
 
 	/** @return array<string,array{0:array<string,string>,1:mixed,2:bool}> */

@@ -205,6 +205,37 @@ final class AB_MCP_Sync_Refs {
 	);
 
 	/**
+	 * The settings of a theme whose number is a template, a page or a menu, by
+	 * the row that holds them, as THEME_IMAGES: each with the kinds of post it
+	 * may name, or with the taxonomy. Read in OceanWP 4.3.0: the templates of
+	 * oceanwp_wpml_template_mods() (inc/helpers.php), the menu left of a
+	 * centred logo (inc/customizer/options/header.php) and the page of the
+	 * portfolio (inc/breadcrumbs.php).
+	 */
+	const THEME_POSTS = array(
+		'theme_mods_*' => array(
+			'ocean_top_bar_template'                => array( 'oceanwp_library', 'page' ),
+			'ocean_top_bar_social_alt'              => array( 'oceanwp_library', 'page' ),
+			'ocean_top_bar_social_alt_template'     => array( 'oceanwp_library', 'page' ),
+			'ocean_header_template'                 => array( 'oceanwp_library', 'page' ),
+			'ocean_custom_nav_template'             => array( 'oceanwp_library', 'page' ),
+			'ocean_vertical_header_template'        => array( 'oceanwp_library', 'page' ),
+			'ocean_vertical_header_bottom_template' => array( 'oceanwp_library', 'page' ),
+			'ocean_menu_social_template'            => array( 'oceanwp_library', 'page' ),
+			'ocean_footer_widgets_template'         => array( 'oceanwp_library', 'page' ),
+			'ocean_error_page_template'             => array( 'oceanwp_library', 'page' ),
+			'ocean_center_header_left_menu'         => 'nav_menu',
+			'op_portfolio_page'                     => array( 'page' ),
+		),
+	);
+
+	/** The words in the name of a setting of a theme, or of a field in it, by which its number is a measure (theme_number()). */
+	const THEME_MEASURES = array( 'radius', 'size', 'width', 'height', 'spacing', 'padding', 'margin', 'weight', 'opacity', 'duration' );
+
+	/** The words by which it is none, whatever else the name says: such a field may name an object. */
+	const THEME_NAMES = array( 'template', 'page', 'post', 'menu', 'image', 'logo', 'id' );
+
+	/**
 	 * The numeric attributes of core blocks that are plain numbers, from
 	 * the block.json of each block in WordPress 7.1.3 (type number or
 	 * integer), without the references of BLOCKS and without UNMAPPED.
@@ -950,11 +981,11 @@ final class AB_MCP_Sync_Refs {
 
 	/**
 	 * A setting of a theme as this site writes it: the addresses of the copy
-	 * are those of this site, the images of THEME_IMAGES and the ids an
-	 * address names go through their pairs, a text with a tag, a block or a
+	 * are those of this site, the numbers of THEME_IMAGES and THEME_POSTS and
+	 * the ids an address names go through their pairs, a text with a tag, a block or a
 	 * shortcode is the content of a text widget, with the locks of one. The
 	 * address of an image goes only where its pair has exactly that file
-	 * here. Where anything has no counterpart, or the value still names the
+	 * here, a number by theme_number(). Where anything has no counterpart, or the value still names the
 	 * copy after all that (names_copy()), missing says so, and a caller
 	 * writes nothing.
 	 *
@@ -1080,14 +1111,22 @@ final class AB_MCP_Sync_Refs {
 			return $mine ? serialize( $new ) : $value; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- the form it had.
 		}
 		// A text that begins as a number does is read as one (absint()); an address never does.
-		if ( self::theme_image( $row, $at ) && ( ! is_string( $value ) || 1 === preg_match( '/^\s*[+-]?\.?\d/', $value ) ) ) {
-			return self::theme_id( $at, $value, $plan, $changed );
-		}
-		if ( ! is_string( $value ) ) {
-			return $value;
+		$target = self::theme_target( $row, $at );
+		if ( null !== $target && ( ! is_string( $value ) || 1 === preg_match( '/^\s*[+-]?\.?\d/', $value ) ) ) {
+			return self::theme_id( $row, $at, $value, $target['space'], $plan, $changed );
 		}
 		if ( self::theme_content( $value ) ) {
 			return self::theme_text( $value, $plan, $changed );
+		}
+		// The numbers nobody knows, also those in a JSON text by their places there: a measure names nothing.
+		$acc = AB_MCP_Sync_Canon::acc();
+		self::note_possible( $acc, $value, $at );
+		if ( array() !== $acc['deep'] ) {
+			self::miss( $plan, 'value' );
+		}
+		self::theme_stays( array_column( array_filter( $acc['possible'], static fn( $one ): bool => ! self::theme_measure( $one['at'] ) ), 'value' ), $plan );
+		if ( ! is_string( $value ) ) {
+			return $value;
 		}
 		$mine    = false;
 		$new     = self::rewrite_text( $value, $plan, array(), $mine, 1 === preg_match( '#^(?:https?:)?/[^\s<>"\']*\z#i', $value ), self::is_css( $at ) );
@@ -1097,30 +1136,120 @@ final class AB_MCP_Sync_Refs {
 	}
 
 	/**
-	 * The number of an image: that of its counterpart here, which must be an
-	 * image. One the line of the copy does not name as a reference is
-	 * deleted there, whatever its pair still says.
+	 * What the number of a setting of a theme names by THEME_IMAGES and
+	 * THEME_POSTS, as AB_MCP_Sync_Field_Refs::here() asks for it.
 	 *
+	 * @param string $row The option that holds the setting.
+	 * @param string $at  The setting, and after it the path in its value.
+	 * @return array{space:string,type?:string,types?:string[]}|null Null where no table knows the place.
+	 */
+	private static function theme_target( $row, $at ) {
+		if ( self::theme_image( $row, $at ) ) {
+			return array(
+				'space' => 'post',
+				'types' => array( 'attachment' ),
+			);
+		}
+		$kinds = self::THEME_POSTS[ 0 === strpos( $row, 'theme_mods_' ) ? 'theme_mods_*' : $row ][ $at ] ?? null;
+		if ( null === $kinds ) {
+			return null;
+		}
+		return is_array( $kinds ) ? array(
+			'space' => 'post',
+			'types' => $kinds,
+		) : array(
+			'space' => 'term',
+			'type'  => $kinds,
+		);
+	}
+
+	/**
+	 * Whether a number is a measure by the name of its setting or of a field
+	 * in it: one of THEME_MEASURES as a word and none of THEME_NAMES, in the
+	 * singular or the plural. A side (top, right, bottom, left) is one only
+	 * below such a name, never by itself.
+	 *
+	 * @param string $at The setting, and after it the path in its value.
+	 * @return bool
+	 */
+	private static function theme_measure( $at ) {
+		$words = preg_split( '/[^a-z]+/', strtolower( (string) preg_replace( '/(?<=[a-z0-9])(?=[A-Z])/', '-', $at ) ) );
+		$words = array_merge( $words, array_map( static fn( $word ): string => rtrim( $word, 's' ), $words ) );
+		return array() !== array_intersect( self::THEME_MEASURES, $words ) && array() === array_intersect( self::THEME_NAMES, $words );
+	}
+
+	/**
+	 * What a number in a setting of a theme is. By the tables first, whatever
+	 * the name says: a template is no measure.
+	 *
+	 * @param string $row   The option that holds the setting.
+	 * @param string $at    The setting, and after it the path in its value, with dots.
+	 * @param mixed  $value The value there.
+	 * @param array  $map   space => id on the copy => id here.
+	 * @return array{is:string,id:int} is: none (no number, or 0), measure,
+	 *               mapped (id: here, an object of the right kind), unmapped
+	 *               (id: on the copy, 0 where its spelling is none), unknown
+	 *               (AB_MCP_Sync_Field_Refs::stays() says whether it goes), or
+	 *               unread where the row here could not be read.
+	 */
+	public static function theme_number( $row, $at, $value, array $map ) {
+		require_once __DIR__ . '/class-sync-field-refs.php';
+		$is     = static fn( $what, $id = 0 ): array => array(
+			'is' => $what,
+			'id' => (int) $id,
+		);
+		$target = self::theme_target( (string) $row, (string) $at );
+		if ( null === $target ) {
+			return $is( array() === self::numbers( $value ) ? 'none' : ( self::theme_measure( $at ) ? 'measure' : 'unknown' ) );
+		}
+		$id = AB_MCP_Sync_Canon::id_spelling( $value );
+		if ( 0 === $id ) {
+			return $is( 'none' );
+		}
+		$live = (int) ( $map[ $target['space'] ][ (int) $id ] ?? 0 );
+		$here = $live > 0 ? AB_MCP_Sync_Field_Refs::here( $target, $live ) : false;
+		if ( null === $here ) {
+			return $is( 'unread' );
+		}
+		return $here ? $is( 'mapped', $live ) : $is( 'unmapped', $id );
+	}
+
+	/**
+	 * The number of an image, a template, a page or a menu: that of its
+	 * counterpart here. One that names nothing on the copy any more goes
+	 * nowhere, whatever its pair still says: an image the line of the copy
+	 * does not name as a reference, another object its whole list does not
+	 * hold.
+	 *
+	 * @param string $row     The option.
 	 * @param string $at      The setting and the path in it.
 	 * @param mixed  $value   The number.
-	 * @param array  $plan    plan() with images and named.
+	 * @param string $space   post or term.
+	 * @param array  $plan    plan() with images, hits and named.
 	 * @param bool   $changed Set when anything changed.
 	 * @return mixed
 	 */
-	private static function theme_id( $at, $value, array &$plan, &$changed ) {
-		$id = (int) AB_MCP_Sync_Canon::id_spelling( $value );
-		if ( $id > 0 && ! in_array( $id, $plan['named'][ 'theme_mod:' . $at ] ?? array(), true ) ) {
-			self::miss( $plan, 'post', $id );
+	private static function theme_id( $row, $at, $value, $space, array &$plan, &$changed ) {
+		$is    = self::theme_number( $row, $at, $value, $plan['map'] );
+		$id    = (int) AB_MCP_Sync_Canon::id_spelling( $value );
+		$image = self::theme_image( $row, $at );
+		if ( 'none' === $is['is'] ) {
 			return $value;
 		}
-		$new = self::rewrite_id( 'post', $value, $plan, $changed );
-		if ( $id > 0 && isset( $plan['map']['post'][ $id ] ) ) {
-			$here = AB_MCP_Sync_Field_Refs::here( array( 'types' => array( 'attachment' ) ), (int) $new );
-			if ( true !== $here ) {
-				self::miss( $plan, null === $here ? 'unread' : 'post', null === $here ? 0 : $id );
-			}
-			$plan['images'][ $id ] = (int) $new;
+		if ( 'unread' === $is['is'] || 0 === $id ) {
+			self::miss( $plan, 0 === $id ? 'spelling' : 'unread' );
+			return $value;
 		}
+		$gone = $image ? ! in_array( $id, $plan['named'][ 'theme_mod:' . $at ] ?? array(), true ) : ! empty( $plan['hits']['whole'] ) && ! isset( $plan['hits']['at'][ $space ][ $id ] );
+		if ( $gone || 'mapped' !== $is['is'] ) {
+			self::miss( $plan, $space, $id );
+			return $value;
+		}
+		if ( $image ) {
+			$plan['images'][ $id ] = $is['id'];
+		}
+		$new     = is_string( $value ) ? (string) $is['id'] : $is['id'];
+		$changed = $changed || $new !== $value;
 		return $new;
 	}
 
