@@ -1157,6 +1157,14 @@ Ablehnung entsteht, nennt sie den Weg.
   (`code( 'checked', … )`); geschlossen wird nur, wo die neue Fassung am Ziel
   und die alte ganz in der Sicherung oder die alte am Ziel belegt ist (die
   Marke schliesst), sonst bleibt der Lauf `interrupted` (G-5-15).
+- **Ausnahme davon, nur im «Undo» von «Diesen Stand live stellen»:** Endete die
+  Anfrage, während sie ein vom Klick herausgenommenes Menü zurücklegte, wird der
+  Schritt `failed` mit `again` statt `unclear` (`AB_MCP_Sync_Revert::menu_again()`),
+  und das nächste «Undo» legt zurück, was fehlt, denn der Schreiber des Menüs
+  ergänzt nur (`take_in()`). Steht an seiner Position inzwischen ein anderes Menü,
+  oder hat jemand einen schon zurückgelegten Eintrag geändert, schreibt es nichts,
+  und der Schritt bleibt offen. Wer den Lauf unter «Übernahme» als geprüft
+  schliesst, bekommt wie bisher `unclear`.
 - Die Erfassung je Lauf (Momente M2 und M8): `calls` zählt jeden Aufruf ab
   der bestätigten Anlage (Anlage, Schritte, Statusabfragen, Wiederholungen),
   `duration` ist `closed − created`. Vorschau-Aufrufe vor der Anlage zählen

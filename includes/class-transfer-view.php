@@ -1728,14 +1728,14 @@ final class AB_MCP_Transfer_View {
 
 	/**
 	 * Of a menu deleted on the copy that a widget or a content of this site still
-	 * shows, each by its name (AB_MCP_Sync_Out::menu_shown()); where nothing does
+	 * shows, each by its name (AB_MCP_Sync_Out::shown_here()); where nothing does
 	 * any more, as a menu that stays for no reason of its own.
 	 *
 	 * @param int $live The menu here.
 	 * @return string Plain text.
 	 */
 	private static function menu_used_text( $live ) {
-		$by = array_values( array_unique( array_filter( array_map( static fn( array $one ): string => self::change_word( $one + array( 'ref' => (string) $one['live'] ) ), (array) ( AB_MCP_Sync_Out::menu_shown( $live )['by'] ?? array() ) ) ) ) );
+		$by = array_values( array_unique( array_filter( array_map( static fn( array $one ): string => self::change_word( $one + array( 'ref' => (string) $one['live'] ) ), AB_MCP_Sync_Out::shown_here( $live, true ) ) ) ) );
 		/* translators: %s: what shows it on the live site, by kind and name, separated by commas (page “About us”, widget “Text” in “Footer”). */
 		return array() === $by ? self::out_text( 'other' ) : sprintf( __( 'Stays on the live site, because it is still used there: %s. Take it out of there, then click Put this state live again.', 'alphabridge-mcp' ), self::words_list( array_slice( $by, 0, self::USED ), count( $by ) ) );
 	}

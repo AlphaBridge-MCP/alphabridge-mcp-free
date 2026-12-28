@@ -116,7 +116,7 @@ final class AB_MCP_Sync_Out {
 	/** What the writer of one of SITE, or of the menus, has beside its seam: what of this site shows it (used(), menu_shown()). */
 	const USERS = 'users';
 
-	/** @var array<int,array[]> By number here what shows one of SITE that stays, as once_gone() found it last in this request (shown_here()). */
+	/** @var array<int|string,array[]> By number here what shows one of SITE that stays, as once_gone() found it last in this request, and by menu and number that of a menu, as out_of() did (shown_here()). */
 	private static $shown = array();
 
 	/** How an object a click brings back lies on this site (back of its entry): in the trash, or deleted for good. */
@@ -314,16 +314,18 @@ final class AB_MCP_Sync_Out {
 	}
 
 	/**
-	 * What of this site shows one of SITE that stays, for the sentence that names
-	 * it: as the question of this request found it with all the click writes and
-	 * takes along (once_gone()), so that it names nothing the click sees to; else
-	 * what shows it now (used()).
+	 * What of this site shows one of SITE, or a menu, that stays, for the sentence
+	 * that names it: as the question of this request found it with all the click
+	 * writes and takes along (once_gone(), out_of()), so that it names nothing the
+	 * click sees to; else what shows it now (used(), menu_shown()).
 	 *
-	 * @param int $live_id The post here.
-	 * @return array[] by of used().
+	 * @param int  $live_id The post here, or the menu.
+	 * @param bool $menu    Whether it is a menu.
+	 * @return array[] by of used() or menu_shown().
 	 */
-	public static function shown_here( $live_id ) {
-		return self::$shown[ (int) $live_id ] ?? self::used( (int) $live_id )['by'] ?? array();
+	public static function shown_here( $live_id, $menu = false ) {
+		$id = (int) $live_id;
+		return self::$shown[ $menu ? "menu $id" : $id ] ?? ( $menu ? self::menu_shown( $id ) : self::used( $id ) )['by'] ?? array();
 	}
 
 	/**
@@ -622,7 +624,7 @@ final class AB_MCP_Sync_Out {
 	 * @param array<string,array<int,mixed>> $goes By kind and number here, what is written or goes with it; of a menu its own items, also for the step.
 	 * @param string                  $there   Of a menu its number on the copy, as menu_shown() takes it.
 	 * @param array                   $after   Of a menu what the click does beside it, as menu_shown() takes it.
-	 * @return array{key:string,text:string}|null key: unread, right, default, language, under, menu or used; of a menu items or shown.
+	 * @return array{key:string,text:string,by?:array[]}|null key: unread, right, default, language, under, menu or used; of a menu items or shown, the last with by of menu_shown().
 	 */
 	public static function holds( $kind, $subtype, $live_id, array $goes = array(), $there = '', array $after = array() ) {
 		$id     = (int) $live_id;
@@ -669,7 +671,7 @@ final class AB_MCP_Sync_Out {
 		}
 		if ( array() !== $shown['by'] ) {
 			/* translators: %s: what stays and needs it, as the tools name it, separated by commas (post 12, menu_item 5, term 3); at most ten. */
-			return $answer( 'shown', sprintf( __( 'Something that stays on this site still needs it (%s), so it is not taken out.', 'alphabridge-mcp' ), implode( ', ', array_map( static fn( array $one ): string => $one['kind'] . ' ' . $one['live'], array_slice( $shown['by'], 0, 10 ) ) ) ) );
+			return $answer( 'shown', sprintf( __( 'Something that stays on this site still needs it (%s), so it is not taken out.', 'alphabridge-mcp' ), implode( ', ', array_map( static fn( array $one ): string => $one['kind'] . ' ' . $one['live'], array_slice( $shown['by'], 0, 10 ) ) ) ) ) + array( 'by' => $shown['by'] );
 		}
 		return $shown['later'] ? $unread : null;
 	}
@@ -882,6 +884,9 @@ final class AB_MCP_Sync_Out {
 				$held = self::holds( $kind, $entries[ $key ]['subtype'] ?? null, $id, array() === $own ? $with : $own, self::there( $entries[ $key ] ), $after );
 				if ( null !== $held ) {
 					$out[ $key ] = self::HOLDS[ $held['key'] ] ?? 'other';
+					if ( isset( $held['by'] ) ) {
+						self::$shown[ "menu $id" ] = $held['by'];
+					}
 					unset( $goes[ $key ], $with[ $kind ][ $id ] );
 					$with['menu_item'] = array_diff_key( $with['menu_item'] ?? array(), $own['menu_item'] ?? array() );
 				}

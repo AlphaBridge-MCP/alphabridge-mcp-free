@@ -832,6 +832,45 @@ final class AB_MCP_Sync_Revert {
 	}
 
 	/**
+	 * The step of an open way back that a request which ended left begun, where it
+	 * was laying a menu in again that a click took out (op remove): failed and open
+	 * for the next «Undo» (again, takes_back()), as its writer lays in only what is
+	 * missing (take_in()), so the live site does not stay without its navigation;
+	 * the way back goes on with its other steps. Any other step left begun stays as
+	 * it is: no put back is repeated.
+	 *
+	 * @param int $run_id The run of the way back.
+	 * @return true|WP_Error
+	 */
+	public static function menu_again( $run_id ) {
+		return AB_MCP_Sync_Run::under_lock(
+			static function () use ( $run_id ) {
+				$run   = AB_MCP_Sync_Run::get( (int) $run_id );
+				$steps = AB_MCP_Sync_Run::steps( (int) $run_id );
+				if ( ! is_array( $run ) || ! is_array( $steps ) ) {
+					return is_wp_error( $run ) ? $run : ( is_wp_error( $steps ) ? $steps : true );
+				}
+				$begun = array_values( array_filter( $steps, static fn( array $step ): bool => 'begun' === $step['state'] ) );
+				$took  = 1 === count( $begun ) && 'revert' === $begun[0]['op'] && in_array( $run['state'], array( 'reverting', 'interrupted' ), true ) ? AB_MCP_Sync_Run::wrote( $run, $begun[0] ) : null;
+				$of    = is_array( $took ) ? (array) ( $took['record']['parts']['object'] ?? array() ) : array();
+				if ( 'menu' !== ( $of['kind'] ?? null ) || 'remove' !== ( $of['op'] ?? null ) ) {
+					return true;
+				}
+				/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on this site, 3: what went wrong (one or more whole sentences). */
+				$said = sprintf( __( 'The way back began to lay the %1$s %2$s in again and did not end as it was before the run: %3$s Check it in wp-admin; what its writer kept of it is in the backup of the step that took it out.', 'alphabridge-mcp' ), 'menu', self::live_ref_of( $of ), __( 'it does not read as it was before the run.', 'alphabridge-mcp' ) );
+				return AB_MCP_Sync_Run::transaction(
+					static function () use ( $run, $begun, $said ) {
+						$open = AB_MCP_Sync_Run::update_step( (int) $run['run_id'], (int) $begun[0]['seq'], array( 'state' => 'failed', 'result' => array( 'message' => $said, 'again' => true ) ), 'begun' );
+						return is_wp_error( $open ) || 'interrupted' !== $run['state'] ? $open : AB_MCP_Sync_Run::set_state( (int) $run['run_id'], 'interrupted', 'reverting' );
+					}
+				);
+			},
+			/* translators: %d: run number. */
+			sprintf( __( 'Run %d takes no step of its way back.', 'alphabridge-mcp' ), (int) $run_id )
+		);
+	}
+
+	/**
 	 * Leave steps out of a way back that is open: each step of it still
 	 * planned that takes back one of $forward (what a person changed on this
 	 * site since the way back was planned, as the entrance of «Put this state
