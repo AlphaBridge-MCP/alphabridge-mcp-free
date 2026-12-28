@@ -1216,6 +1216,50 @@ final class SyncReportTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: a menu a person deleted on the staging site that differs here from the
+	 * base of its pair goes where it only lacks positions other menus have now (given),
+	 * and its entry names those. Asked are the menus the staging site has there as
+	 * well: one that reads alike on both sites, and one here as the last click left it,
+	 * also where the staging site changed it since. Not one this site changed, one left
+	 * as the copy was made, one deleted on the staging site, nor one without a pair.
+	 * Where the answer is none, or nobody is asked, it counts as changed here. One
+	 * without a note of its deletion counts as unchanged and stays with its lock.
+	 * Sonst: the list says somebody changed the menu here, which only the click did, or
+	 * a menu goes that somebody of this site changed.
+	 */
+	public function testAMenuThatOnlyGaveItsPositionToOneOfTheStagingSiteIsUnchangedHere(): void {
+		$gone  = array( 'post_status' => 'trash', 'modified' => 1700 );
+		$clone = array( 'base_origin' => 'clone' );
+		$push  = array( 'base_origin' => 'push' );
+		$says  = static function ( array $s, array $l, array $over, ?array $by, bool $note = true ) use ( $gone, $clone ): array {
+			$asked = array();
+			$given = null === $by ? null : static function ( ...$args ) use ( &$asked, $by ): ?array {
+				$asked[] = $args;
+				return array() === $by ? null : $by;
+			};
+			$staging = array_merge( $note ? array( $gone + self::menu( '5', 'main', 't' ) ) : array(), $s );
+			$pairs   = array( self::pair( 1, 'menu', '15', '5', 'active', $clone ), self::pair( 2, 'menu', '17', '7', 'active', $over ) );
+			$r       = self::with_entrance( array( 'menu_item', 'menu' ), static fn(): array => AB_MCP_Sync_Decision::report( $staging, array_merge( array( self::menu( '15', 'main', 'l1' ) ), $l ), $pairs, static fn(): bool => true, array(), array(), null, null, $given ) );
+			$entry   = array_values( array_filter( $r['entries'], static fn( array $e ): bool => 'menu' === $e['kind'] && 15 === (int) $e['live']['ref'] ) )[0];
+			return array( $entry['result'], $entry['action'], $entry['sides']['live'], $entry['given'] ?? null, $asked );
+		};
+		$asks  = array( array( '15', self::h( 'l1' ), self::h( 'l0' ), array( '17' ) ) );
+		$goes  = array( 'deleted_on_staging', 'remove', 'unchanged', array( '17' ), $asks );
+		$stays = static fn( array $asked ): array => array( 'deleted_against_changed_live', 'keep', 'changed', null, $asked );
+		$there = self::menu( '7', 'neu', 'n' );
+		$here  = self::menu( '17', 'neu', 'n' );
+		self::assertSame( $goes, $says( array( $there ), array( $here ), $clone, array( '17' ) ), 'Alike on both sites.' );
+		self::assertSame( $goes, $says( array( self::menu( '7', 'umbenannt', 's1' ) ), array( self::menu( '17', 'neu', 'l0' ) ), $push, array( '17' ) ), 'As the last click left it.' );
+		self::assertSame( $stays( $asks ), $says( array( $there ), array( $here ), $clone, array() ), 'Another difference.' );
+		self::assertSame( $stays( array() ), $says( array( $there ), array( $here ), $clone, null ), 'Nobody asked.' );
+		self::assertSame( $stays( array() ), $says( array( self::menu( '7', 'umbenannt', 's1' ) ), array( self::menu( '17', 'neu', 'l0' ) ), $clone, array( '17' ) ), 'As the copy was made.' );
+		self::assertSame( $stays( array() ), $says( array( self::menu( '7', 'neu', 's0' ) ), array( self::menu( '17', 'neu', 'l1' ) ), $push, array( '17' ) ), 'Changed here.' );
+		self::assertSame( $stays( array() ), $says( array( $gone + self::menu( '7', 'neu', 't' ) ), array( self::menu( '17', 'neu', 'l0' ) ), $push, array( '17' ) ), 'Deleted on the staging site.' );
+		self::assertSame( $stays( array() ), $says( array( self::menu( '8', 'neu', 'n' ) ), array( self::menu( '18', 'neu', 'n' ) ), $push, array( '18' ) ), 'Without a pair.' );
+		self::assertSame( array( 'deleted_on_staging', 'locked', 'unchanged', array( '17' ), $asks ), $says( array( $there ), array( $here ), $clone, array( '17' ), false ), 'Without a note.' );
+	}
+
+	/**
 	 * L1-3, Regel 9. Prüft: where the entrance takes widgets out of an area, an
 	 * area without one of its widgets goes, also where that widget lies with
 	 * the inactive ones of the staging site or in an area that is gone there;

@@ -2433,7 +2433,7 @@ final class AB_MCP_Put_Live {
 			$stays  = array();
 			foreach ( array_diff_key( (array) $e['pro']['list'], (array) $e['goal'], $e['took'], $pro ) as $key => $one ) {
 				$bound = is_array( $one['bound'] ?? null ) ? self::pro_bound( (string) $key, $one, $now, $source ) : null;
-				$here  = is_array( $bound ) && 'live' === self::since( $one['bound'], AB_MCP_Put_Live_Theme::given_up( $one['bound'], $bound, $e['pro']['list'], $pro ) );
+				$here  = is_array( $bound ) && 'live' === self::since( $one['bound'], AB_MCP_Put_Live_Theme::given_up( $one['bound'], $bound, $e['pro']['list'], $pro, self::TRASH === ( $one[ self::LINE ] ?? null ) ) );
 				if ( self::TRASH === ( $one[ self::LINE ] ?? null ) ) {
 					if ( ! AB_MCP_Sync_Out::here( $one['kind'], (int) $one['live']['ref'] ) ) {
 						// Gone from this site by another hand.
@@ -4190,7 +4190,7 @@ final class AB_MCP_Put_Live {
 		if ( ! AB_MCP_Put_Live_Theme::goes( self::$asked, $key ) ) {
 			return false;
 		}
-		$now  = AB_MCP_Put_Live_Theme::given_up( $was, $now, self::$asked, self::$made );
+		$now  = AB_MCP_Put_Live_Theme::given_up( $was, $now, self::$asked, self::$made, self::TRASH === ( self::$asked[ $key ][ self::LINE ] ?? null ) );
 		$unit = self::pro_unit( $key, $entry );
 		if ( '' !== $unit && '' === (string) ( $was['ref'] ?? '' ) && isset( self::$made[ $key ] ) ) {
 			if ( '' === (string) $now['ref'] || $now['staging'] !== ( $was['staging'] ?? null ) || ( $now['live']['files'] ?? null ) !== ( $was['staging']['files'] ?? null ) ) {

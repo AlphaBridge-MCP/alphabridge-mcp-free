@@ -135,15 +135,30 @@ final class AB_MCP_Put_Live_Theme {
 	/**
 	 * What the click binds of a menu now, where a menu of its list that it
 	 * wrote since gave a position up: that one counts as held as before, for
-	 * nothing there is replaced.
+	 * nothing there is replaced. And a menu that goes out of this site is as the
+	 * question bound it where it lacks only positions menus of the list have now
+	 * that the click wrote since: it broke off between the two.
 	 *
 	 * @param array $was  What the question bound.
 	 * @param array $now  The same read now.
 	 * @param array $list The list of the click.
 	 * @param array $made What the click wrote so far, by key.
+	 * @param bool  $goes Whether it goes out of this site.
 	 * @return array
 	 */
-	public static function given_up( array $was, array $now, array $list, array $made ) {
+	public static function given_up( array $was, array $now, array $list, array $made, $goes = false ) {
+		if ( $goes && isset( $now['places'] ) && '' !== $now['live'] && $now['live'] !== $was['live'] ) {
+			require_once __DIR__ . '/sync/class-sync-proposal.php';
+			$menus = array();
+			foreach ( array_intersect_key( $list, $made ) as $one ) {
+				$pair    = 'menu' === ( $one['kind'] ?? '' ) ? AB_MCP_Sync_Pairs::find_staging( self::source_id(), 'menu', (string) ( $one['staging']['ref'] ?? '' ) ) : null;
+				$menus[] = is_array( $pair ) ? (string) $pair['live_ref'] : '';
+			}
+			$menus = array_filter( $menus );
+			if ( array() !== $menus && null !== AB_MCP_Sync_Proposal::given( (string) $now['ref'], $now['live'], $was['live'], $menus ) ) {
+				$now['live'] = $was['live'];
+			}
+		}
 		foreach ( (array) ( $now['places'] ?? array() ) as $place => $menu ) {
 			$before = (int) ( $was['places'][ $place ] ?? 0 );
 			if ( 0 !== $menu || 0 === $before ) {

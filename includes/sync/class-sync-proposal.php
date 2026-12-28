@@ -273,6 +273,9 @@ final class AB_MCP_Sync_Proposal {
 	/** Seconds of the budget of a call kept for working out the proposal. */
 	const RESERVE = 15;
 
+	/** Positions of other menus given() tries at most: each more doubles its work. */
+	const PLACES = 10;
+
 	/** Objects of the production inventory one call reads at most (AB_MCP_Sync_Export::OBJECTS). */
 	const LIMIT = 4000;
 
@@ -1001,6 +1004,51 @@ final class AB_MCP_Sync_Proposal {
 			$out[ $object['kind'] . "\0" . $object['ref'] ] = is_array( $read ) && isset( $read['hash'] ) ? (string) $read['hash'] : 'gone';
 		}
 		return $out;
+	}
+
+	/**
+	 * Which of these menus of this site have now the positions a menu here lacks
+	 * against the base of its pair; null where that is not all it differs in. The
+	 * base is a hash: the form of the menu now, with positions of theirs added, has
+	 * it only where the menu had just those. Read fresh, the pair stays as it is.
+	 *
+	 * @param string   $ref   The menu.
+	 * @param string   $hash  Its hash as the caller has it: another one now, and nothing is said.
+	 * @param string   $base  The base of its pair here.
+	 * @param string[] $menus The other menus.
+	 * @return string[]|null
+	 */
+	public static function given( $ref, $hash, $base, array $menus ) {
+		$source = self::inventory_source();
+		$kind   = AB_MCP_Sync_Db_Kinds::for_pair( 'menu' );
+		if ( is_wp_error( $source ) || null === $kind ) {
+			return null;
+		}
+		$read = static function ( $ref ) use ( $kind, $source ) {
+			$one = $kind->canonical( array( 'kind' => 'menu', 'ref' => (string) $ref, 'source' => $source ) );
+			return is_array( $one ) && ! empty( $one['complete'] ) && is_string( $one['hash'] ?? null ) && is_array( $one['form']['locations']['~set'] ?? null ) ? $one : null;
+		};
+		$own  = $read( $ref );
+		if ( null === $own || ! hash_equals( (string) $hash, $own['hash'] ) ) {
+			return null;
+		}
+		$has = $own['form']['locations']['~set'];
+		$at  = array();
+		foreach ( $menus as $menu ) {
+			$at += array_fill_keys( $read( $menu )['form']['locations']['~set'] ?? array(), (string) $menu );
+		}
+		$at     = array_diff_key( $at, array_flip( $has ) );
+		$places = array_map( 'strval', array_keys( $at ) );
+		// Each choice of them once; a theme has a handful.
+		for ( $n = 1; count( $places ) <= self::PLACES && $n < 1 << count( $places ); $n++ ) {
+			$back              = array_filter( $places, static fn( int $i ): bool => 0 !== ( $n & 1 << $i ), ARRAY_FILTER_USE_KEY );
+			$form              = $own['form'];
+			$form['locations'] = AB_MCP_Sync_Canon::set( array_merge( $has, array_values( $back ) ) );
+			if ( hash_equals( (string) $base, AB_MCP_Sync_Canon::hash( $form ) ) ) {
+				return array_values( array_unique( array_intersect_key( $at, array_flip( $back ) ) ) );
+			}
+		}
+		return null;
 	}
 
 	/**

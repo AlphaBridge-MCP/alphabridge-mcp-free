@@ -1587,7 +1587,9 @@ final class AB_MCP_Sync_Push {
 	 * remove besides only where the object is as the base of its pair here
 	 * (base_live): a report older than the last alignment of the pair could
 	 * have compared it in a state the pair no longer holds as its base, and
-	 * taking it out would lose that difference (Codex on F6/F7, 3). A post or
+	 * taking it out would lose that difference (Codex on F6/F7, 3); of a menu
+	 * but for the positions the menus have still that the report names (given).
+	 * A post or
 	 * page for the trash besides only where that base is still one a run or
 	 * the copy set (AB_MCP_Sync_Out::ORIGINS), never one a person confirmed.
 	 *
@@ -1623,7 +1625,7 @@ final class AB_MCP_Sync_Push {
 			return new WP_Error( 'ab_mcp_sync_push_pair', sprintf( __( 'The pair %1$d of entry %2$d is %3$s since the report, and only an active pair is written over. Make a new report (wp_site_diff) and plan again.', 'alphabridge-mcp' ), (int) $item['pair_id'], $n, $pair['state'] ) );
 		}
 		$based = ! ( AB_MCP_Sync_Out::step( $item ) || AB_MCP_Sync_Out::removes( $item ) ) || in_array( $pair['base_origin'] ?? null, AB_MCP_Sync_Out::ORIGINS, true );
-		if ( 'remove' === $item['op'] && ! hash_equals( (string) $pair['base_live'], (string) $hash ) ) {
+		if ( 'remove' === $item['op'] && ! hash_equals( (string) $pair['base_live'], (string) $hash ) && ( ! isset( $item['given'] ) || null === AB_MCP_Sync_Proposal::given( $item['live_ref'], $hash, $pair['base_live'], (array) $item['given'] ) ) ) {
 			$based = false;
 		}
 		if ( ! $based ) {
@@ -1771,7 +1773,7 @@ final class AB_MCP_Sync_Push {
 				'choice'      => null,
 				'action'      => 'remove',
 				'identity'    => is_array( $entry['live']['identity'] ?? null ) ? $entry['live']['identity'] : array(),
-			) + ( 'menu' === $entry['kind'] ? array( 'with' => array_values( (array) ( $entry['with'] ?? array() ) ) ) : array() ),
+			) + ( 'menu' === $entry['kind'] ? array( 'with' => array_values( (array) ( $entry['with'] ?? array() ) ) ) + array_intersect_key( $entry, array( 'given' => true ) ) : array() ),
 		);
 	}
 
