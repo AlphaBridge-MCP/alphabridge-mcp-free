@@ -716,6 +716,28 @@ final class AB_MCP_Put_Live {
 	}
 
 	/**
+	 * Whether the server ended a request of the «Undo» of a click in the middle
+	 * of a change with which its next step goes on
+	 * (AB_MCP_Sync_Revert::begun_again()), so that the card has the way past it
+	 * (AB_MCP_Transfer::card_leads()): the open run is the way back of a run of
+	 * it, and the step left begun none of the code. Reads only.
+	 *
+	 * @param array $e The entry.
+	 * @return bool
+	 */
+	private static function broke_back( array $e ) {
+		if ( 'undone' !== $e['phase'] || (int) $e['undone'] > 0 || ! is_array( $e['undo'] ) ) {
+			return false;
+		}
+		$run = AB_MCP_Sync_Run::open_run();
+		if ( ! is_array( $run ) || 'interrupted' !== $run['state'] || 'revert' !== $run['type'] || ! in_array( (int) $run['run_id'], array_map( 'intval', array_column( (array) ( $e['undo']['runs'] ?? array() ), 'way' ) ), true ) ) {
+			return false;
+		}
+		$steps = AB_MCP_Sync_Run::steps( (int) $run['run_id'] );
+		return is_array( $steps ) && null !== AB_MCP_Sync_Revert::left_begun( $run, $steps );
+	}
+
+	/**
 	 * The click of the person who looked at her live site after a request
 	 * ended in the middle of a change (broke()): closes that run as checked
 	 * (AB_MCP_Transfer::close_checked()), only where it is still the very
@@ -960,7 +982,7 @@ final class AB_MCP_Put_Live {
 				$e['goal'][ $key ] = array_intersect_key( self::bound( $parts[ $key ], $source ), $live ) + $e['goal'][ $key ];
 			} elseif ( isset( $one['bound'] ) ) {
 				// One the question did not find here is the one the click made since: its pair names it.
-				$made                              = empty( $one['live']['ref'] ) && is_array( $pair ) ? array( 'live' => array( 'ref' => (int) $pair['live_ref'] ) ) : array();
+				$made                              = empty( $one['live']['ref'] ) && is_array( $pair ) ? array( 'live' => array( 'ref' => 'theme_mod' === $kind ? (string) $pair['live_ref'] : (int) $pair['live_ref'] ) ) : array();
 				$e['pro']['list'][ $key ]['bound'] = array_intersect_key( (array) self::pro_bound( $key, $made + $one, $in, $source ), $live ) + $one['bound'];
 			}
 		}
@@ -4868,7 +4890,8 @@ final class AB_MCP_Put_Live {
 	 * request of it in the middle of a change (broke()): print, half, and
 	 * what, that change as AB_MCP_Transfer_View::change_word() names it (null
 	 * where the step is of none); such a click stands still, whether it noted
-	 * that already or not.
+	 * that already or not. way, whether it ended one of its «Undo» so
+	 * (broke_back()).
 	 *
 	 * @param array      $e  The entry.
 	 * @param array|null $in The entrance of the person.
@@ -4893,6 +4916,7 @@ final class AB_MCP_Put_Live {
 			// What the «Undo» beside it is bound to (undo_locked()).
 			'ends'   => null === $broke ? '' : $broke['print'],
 			'alone'  => self::alone(),
+			'way'    => self::broke_back( $e ),
 			'broke'  => null === $broke || 'take' !== $e['phase'] ? null : array(
 				'print' => $broke['print'],
 				'half'  => $broke['half'],

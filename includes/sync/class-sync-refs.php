@@ -439,7 +439,7 @@ final class AB_MCP_Sync_Refs {
 			return;
 		}
 		// Deeper than it is read: the text's own place is incomplete.
-		if ( ( is_array( $inner ) || is_string( $inner ) ) && ! self::note_tree( $acc, $inner, (string) $at, $layers + 1, 0 ) ) {
+		if ( ( is_array( $inner ) || is_string( $inner ) || is_int( $inner ) ) && ! self::note_tree( $acc, $inner, (string) $at, $layers + 1, 0 ) ) {
 			AB_MCP_Sync_Canon::too_deep( $acc, $at );
 		}
 	}
@@ -1119,7 +1119,7 @@ final class AB_MCP_Sync_Refs {
 			return self::theme_id( $row, $at, $value, $target['space'], $plan, $changed );
 		}
 		if ( self::theme_content( $value ) ) {
-			return self::theme_text( $value, $plan, $changed );
+			return self::theme_text( $at, $value, $plan, $changed );
 		}
 		// A JSON text is written as one text, its addresses alone: what a place in it asks for beyond that stays.
 		$json = is_string( $value ) ? AB_MCP_Sync_Canon::json_text( $value ) : null;
@@ -1213,7 +1213,7 @@ final class AB_MCP_Sync_Refs {
 	 * @param string $at The setting, and after it the path in its value.
 	 * @return bool
 	 */
-	private static function theme_measure( $at ) {
+	public static function theme_measure( $at ) {
 		$words = preg_split( '/[^a-z]+/', strtolower( (string) preg_replace( '/(?<=[a-z0-9])(?=[A-Z])/', '-', $at ) ) );
 		$words = array_merge( $words, array_map( static fn( $word ): string => rtrim( $word, 's' ), $words ) );
 		return array() !== array_intersect( self::THEME_MEASURES, $words ) && array() === array_intersect( self::THEME_NAMES, $words );
@@ -1299,14 +1299,16 @@ final class AB_MCP_Sync_Refs {
 	 * widget. The locks the copy sets on such a widget are asked here, since
 	 * the line of a setting has none for its texts: a spelling that is not
 	 * rewritten, and a number nobody knows that names an object there
-	 * (AB_MCP_Sync_Field_Refs::stays()).
+	 * (AB_MCP_Sync_Field_Refs::stays()). An image it names by its address is
+	 * asked as one in a rule of CSS is (theme_files()).
 	 *
+	 * @param string $at      The setting and the path in it.
 	 * @param string $text    Text.
-	 * @param array  $plan    plan() with hits.
+	 * @param array  $plan    plan() with images, hits and named.
 	 * @param bool   $changed Set when anything changed.
 	 * @return string
 	 */
-	private static function theme_text( $text, array &$plan, &$changed ) {
+	private static function theme_text( $at, $text, array &$plan, &$changed ) {
 		$acc = AB_MCP_Sync_Canon::acc();
 		self::content( $text, $plan, $acc, 'widget_area', '' );
 		if ( array() !== $acc['locks'] || array() !== $acc['spelling'] || array() !== $acc['deep'] ) {
@@ -1316,6 +1318,7 @@ final class AB_MCP_Sync_Refs {
 		$out             = self::rewrite_content( $text, $plan );
 		$plan['missing'] = array_merge( $plan['missing'], $out['missing'] );
 		$changed         = $changed || $out['changed'];
+		self::theme_files( $at, $out['content'], $out['changed'], $plan, true );
 		return $out['content'];
 	}
 
@@ -1340,16 +1343,18 @@ final class AB_MCP_Sync_Refs {
 	/**
 	 * Whether the images a text names by their addresses are here: the one the
 	 * text is the address of by its pair, with exactly that file; one inside a
-	 * text (a rule of CSS) by its file, which must be that of a counterpart.
+	 * text (a rule of CSS, a content) by its file, which must be that of a
+	 * counterpart, or of a size of it.
 	 *
-	 * @param string $at   The setting and the path in it.
-	 * @param string $text The text, rewritten.
-	 * @param bool   $mine Whether the rewrite changed it.
-	 * @param array  $plan plan() with images and named.
+	 * @param string $at      The setting and the path in it.
+	 * @param string $text    The text, rewritten.
+	 * @param bool   $mine    Whether the rewrite changed it.
+	 * @param array  $plan    plan() with images and named.
+	 * @param bool   $content Whether it is a content (theme_text()), which is never an address as a whole.
 	 */
-	private static function theme_files( $at, $text, $mine, array &$plan ) {
+	private static function theme_files( $at, $text, $mine, array &$plan, $content = false ) {
 		$text  = str_replace( '\\/', '/', $text );
-		$named = $plan['named'][ 'theme_mod:' . $at ] ?? array();
+		$named = $content ? array() : $plan['named'][ 'theme_mod:' . $at ] ?? array();
 		// From the root of a site, nobody rewrites it: it names the file here, which may be another one.
 		$root = 1 === preg_match( '#(?<![A-Za-z0-9_.~/%:=-])/(?!/)[^?\#\s"\'()<>]*\.(?!php\b)[a-z0-9]{2,5}\b#i', $text );
 		// One of no site of the plan names an image of the copy only where its line says so (uploads both sites share).
@@ -1362,7 +1367,7 @@ final class AB_MCP_Sync_Refs {
 			$text = (string) preg_replace_callback( '#(?<![A-Za-z0-9_.~/%:=-])' . preg_quote( $folder, '#' ) . '#', static fn(): string => $uploads . '/', $text );
 		}
 		// A page is no file: an address with a number names it (rewrite_text()).
-		$whole = 1 === preg_match( '#^(?:https?://[^/?\#\s]+)?/(?!/)[^?\#\s]*\.(?!php\b)[a-z0-9]{2,5}(?:[?\#]\S*)?\z#i', $text );
+		$whole = ! $content && 1 === preg_match( '#^(?:https?://[^/?\#\s]+)?/(?!/)[^?\#\s]*\.(?!php\b)[a-z0-9]{2,5}(?:[?\#]\S*)?\z#i', $text );
 		if ( null === $uploads ) {
 			// Where they are is not known: a file may be one of them, an address of a page is none.
 			if ( $whole || 1 === preg_match( '#\.(?:jpe?g|png|gif|webp|avif|svg|ico)\b#i', $text ) ) {
@@ -1370,7 +1375,7 @@ final class AB_MCP_Sync_Refs {
 			}
 			return;
 		}
-		$file = self::upload_file( $text, $uploads );
+		$file = $content ? '' : self::upload_file( $text, $uploads );
 		if ( '' !== $file || ( $whole && array() !== $named ) ) {
 			$id   = $named[0] ?? 0;
 			$here = $id > 0 ? self::mapped_id( $plan, 'post', $id ) : null;
@@ -1390,7 +1395,7 @@ final class AB_MCP_Sync_Refs {
 		$base = preg_quote( (string) preg_replace( '#^https?:#i', '', $uploads ), '#' );
 		preg_match_all( '#' . $base . '/([^?\#\s"\'()<>\\\\;,]+)#i', $text, $m );
 		foreach ( array_unique( $m[1] ) as $one ) {
-			$found = AB_MCP_Sync_Rows::attachments_of( $one );
+			$found = self::attachments_with( $one );
 			$id    = 1 === count( (array) $found ) ? array_search( $found[0], array_map( 'intval', $plan['map']['post'] ?? array() ), true ) : false;
 			if ( false === $id ) {
 				self::miss( $plan, null === $found ? 'unread' : 'post' );
@@ -1398,6 +1403,38 @@ final class AB_MCP_Sync_Refs {
 			}
 			$plan['images'][ (int) $id ] = $found[0];
 		}
+	}
+
+	/**
+	 * The attachments with a file: as their own, or else as one of the sizes
+	 * WordPress made of it (photo-300x200.jpg, also of photo-scaled.jpg), which
+	 * a text names as often.
+	 *
+	 * @param string $file Relative to the uploads.
+	 * @return int[]|null As AB_MCP_Sync_Rows::attachments_of().
+	 */
+	private static function attachments_with( $file ) {
+		$found = AB_MCP_Sync_Rows::attachments_of( $file );
+		if ( array() !== $found || 1 !== preg_match( '/^(.+)-[0-9]+x[0-9]+(\.[a-z0-9]+)\z/i', $file, $m ) ) {
+			return $found;
+		}
+		require_once __DIR__ . '/class-sync-media.php';
+		foreach ( array( '', '-scaled' ) as $end ) {
+			$of = AB_MCP_Sync_Rows::attachments_of( $m[1] . $end . $m[2] );
+			if ( null === $of ) {
+				return null;
+			}
+			foreach ( $of as $id ) {
+				$list = AB_MCP_Sync_Media::list_here( $id );
+				if ( null === $list ) {
+					return null;
+				}
+				if ( in_array( $file, array_column( $list['files'], 'path' ), true ) ) {
+					$found[] = $id;
+				}
+			}
+		}
+		return $found;
 	}
 
 	/**

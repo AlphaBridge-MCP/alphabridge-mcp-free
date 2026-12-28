@@ -284,6 +284,8 @@ final class SyncMediaUseTest extends TestCase {
 		wp_insert_post( array( 'post_type' => 'revision', 'post_status' => 'inherit', 'post_parent' => $post, 'post_content' => $link ) );
 		set_transient( 'plugin_liste', array( $link, $id ) );
 		update_option( 'ab_mcp_merkt', array( $link, $id ) );
+		update_option( 'astra_partials_config_cache', array( 'settings' => array( 'astra-settings[logo]' => array( 'default' => $link, 'id' => $id ) ) ) );
+		update_option( 'theme_mods_altes-theme', array( 'knopf_radius' => $id, 'rand-padding' => array( 'desktop' => (string) $id ) ) );
 		$this->table( 'yoast_indexable', 'id int unsigned NOT NULL PRIMARY KEY', $link );
 		$this->table( 'yoast_seo_links', 'id int unsigned NOT NULL PRIMARY KEY', $link );
 		self::assertSame( 'none', self::state( $id ) );
@@ -305,6 +307,10 @@ final class SyncMediaUseTest extends TestCase {
 			'the number at a term'                => array( static fn( int $id ) => add_term_meta( (int) get_option( 'default_category' ), 'thumbnail_id', (string) $id ) ),
 			'the number at a user'                => array( static fn( int $id ) => add_user_meta( get_current_user_id(), 'avatar', (string) $id ) ),
 			'the number in an option'             => array( static fn( int $id ) => update_option( 'plugin_x', array( 'logo' => $id ) ) ),
+			'the numbers of a gallery with a width' => array( static fn( int $id ) => update_option( 'theme_mods_altes-theme', array( 'full_width_gallery' => array( $id ) ) ) ),
+			'one of a list with such a name'      => array( static fn( int $id ) => update_option( 'theme_mods_altes-theme', array( 'full_width_slides' => array( $id, 7 ) ) ) ),
+			'a list under the name of a measure'  => array( static fn( int $id ) => update_option( 'theme_mods_altes-theme', array( 'full_width_slides' => $id . ',7' ) ) ),
+			'the number of a measure of a logo'   => array( static fn( int $id ) => update_option( 'theme_mods_altes-theme', array( 'logo_width' => $id ) ) ),
 			'the number in a setting of a theme'  => array( static fn( int $id ) => update_option( 'theme_mods_altes-theme', array( 'eigenes_bild' => $id ) ) ),
 			'the number in a widget of a plugin'  => array( static fn( int $id ) => update_option( 'widget_plugin', array( 2 => array( 'bild' => $id ) ) ) ),
 			'a block of a plugin'                 => array( static fn( int $id ) => self::post( "<!-- wp:plugin/bild {\"mediaId\":$id} /-->" ) ),

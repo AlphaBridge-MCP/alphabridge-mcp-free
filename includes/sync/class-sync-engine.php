@@ -4786,13 +4786,14 @@ final class AB_MCP_Sync_Engine {
 		}
 		$all_back = $put['all_back'];
 		$state    = empty( $object['trash'] ) ? null : ( $put['parts'][0]['state'] ?? null );
-		$untrash  = 'restored' === $state || ( 'unchanged' === $state && ! empty( $object['left'] ) ) || ( 'unclear' === $state && 'trash' !== ( AB_MCP_Sync_Rows::post( (int) $live_id )['post_status'] ?? 'trash' ) );
+		$again    = ! empty( $step['parts']['resumed'] );
+		$untrash  = 'restored' === $state || ( 'unchanged' === $state && ( $again || ! empty( $object['left'] ) ) ) || ( 'unclear' === $state && 'trash' !== ( AB_MCP_Sync_Rows::post( (int) $live_id )['post_status'] ?? 'trash' ) );
 		if ( $untrash ) {
 			// Out of the trash by this step, also where its row then reads other
 			// than the backup: what belongs to it beside its row.
 			$all_back = AB_MCP_Sync_Out::returned( $object, $live_id, $ctx['source'] ) && $all_back;
 		}
-		$laid = AB_MCP_Sync_Out::TRASHED === ( $object['back'] ?? null ) && 'restored' === ( array_column( $outcomes, 'state', 'part' )['row'] ?? null );
+		$laid = AB_MCP_Sync_Out::TRASHED === ( $object['back'] ?? null ) && in_array( array_column( $outcomes, 'state', 'part' )['row'] ?? null, $again ? array( 'restored', 'unchanged' ) : array( 'restored' ), true );
 		if ( $laid ) {
 			// Into the trash again, from where the step brought it back.
 			$all_back = AB_MCP_Sync_Out::laid_again( $live_id, (array) $object['notes'] ) && $all_back;
@@ -4833,8 +4834,9 @@ final class AB_MCP_Sync_Engine {
 		if ( ! $all_back ) {
 			// Why it stays, for the line of the Undo (AB_MCP_Sync_Revert::admit()):
 			// put_back() says it; where every part went back, its pair or what
-			// the run made in it holds it.
-			$result['stays'] = array() !== $made ? 'failed' : ( $put['stays'] ?? 'failed' );
+			// the run made in it holds it. Of a part a request that ended
+			// left half back nobody says that a person changed it.
+			$result['stays'] = array() !== $made || $again ? 'failed' : ( $put['stays'] ?? 'failed' );
 		}
 		if ( array() !== $made ) {
 			$result['rest'] = self::rest( array( 'kind' => $object['kind'], 'staging_ref' => $object['staging_ref'] ), $live_id ) + array( 'made' => $made );
@@ -5188,10 +5190,13 @@ final class AB_MCP_Sync_Engine {
 	 * a page keeps the person who wrote it on the copy, and that first part
 	 * holds its author. 0 where none was made, or the journal does not say
 	 * where to look; -1 where there is one of its type since, but none, or more
-	 * than one, reads so: whether it is that of the step is not known. Reads only.
+	 * than one, reads so: whether it is that of the step is not known. A setting
+	 * of the theme has no number but its name, which the step had before it
+	 * wrote: it was not here then, so one that reads as the step was to write it
+	 * is its own, and of any other that is not known. Reads only.
 	 *
 	 * @param array $step The step.
-	 * @return int
+	 * @return int|string The number, or the name of a setting of the theme.
 	 */
 	public static function made_of( array $step ) {
 		global $wpdb;
@@ -5201,6 +5206,11 @@ final class AB_MCP_Sync_Engine {
 		$w       = self::writer_of( $journal );
 		if ( null === $w || 'create' !== ( $object['op'] ?? null ) || isset( $object['live_ref'] ) || ! is_array( $journal['backup'] ?? null ) || ! is_string( $first['target'] ?? null ) || ! isset( $object['after']['posts'], $object['after']['terms'] ) ) {
 			return 0;
+		}
+		if ( 'theme_mod' === ( $object['kind'] ?? null ) ) {
+			$now = $w::current( (string) $object['staging_ref'] );
+			$own = is_array( $now ) && hash_equals( $first['target'], (string) $w::part_hash( $now, (string) $first['part'] ) );
+			return $own ? (string) $object['staging_ref'] : ( null === $now ? 0 : -1 );
 		}
 		$type = (string) $w::subtype_of( $object );
 		if ( ! in_array( $object['kind'] ?? null, array( 'term', 'menu' ), true ) ) {
@@ -5476,6 +5486,14 @@ final class AB_MCP_Sync_Engine {
 		$seq     = (int) $step['seq'];
 		$journal = $took['record']['parts'];
 		$object  = $journal['object'];
+		$asks    = 'trash_out' === $how ? __( 'Its writer did not end as the way back asks: the object is neither in the trash with what it held kept first, nor left whole outside it.', 'alphabridge-mcp' ) : __( 'Its writer did not end as the way back asks: the object is neither gone with what it held kept first, nor left whole.', 'alphabridge-mcp' );
+		if ( ! empty( $step['parts']['resumed'] ) ) {
+			// The request that ended had kept what it held, and it is out already.
+			$out = self::out_read( $w, $live_id, true, (array) ( $step['parts']['kept'] ?? array() ), $asks, 'trash_out' === $how );
+			if ( ! isset( $out['unclear'] ) ) {
+				return $out;
+			}
+		}
 		$covers  = $w::guard_of( $live_id, $w::subtype_of( $object ) );
 		$guard   = AB_MCP_Sync_Guard::begin( $run_id, $seq, $covers['posts'], $covers['taxonomies'], isset( $covers['options'] ) ? $covers['options'] : array(), $covers['terms'], false );
 		$backup  = is_wp_error( $guard ) ? $guard : AB_MCP_Sync_Backup::get( $took['run'], $journal['backup'] );
@@ -5488,7 +5506,6 @@ final class AB_MCP_Sync_Engine {
 			/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on this site, 3: step number. */
 			return sprintf( __( 'The %1$s %2$s no longer hashes to the target of step %3$d (changed since it was written, or not readable whole).', 'alphabridge-mcp' ), $object['kind'], $live_id, (int) $took['record']['seq'] );
 		}
-		$asks = 'trash_out' === $how ? __( 'Its writer did not end as the way back asks: the object is neither in the trash with what it held kept first, nor left whole outside it.', 'alphabridge-mcp' ) : __( 'Its writer did not end as the way back asks: the object is neither gone with what it held kept first, nor left whole.', 'alphabridge-mcp' );
 		return self::kept_out( $run_id, $seq, $live_id, $w, $journal + array( 'takes' => array( (string) $live_id ) ), $backup, $asks, $covers, is_array( $step['parts'] ) ? $step['parts'] : array(), 'kept', $how );
 	}
 
@@ -5516,7 +5533,7 @@ final class AB_MCP_Sync_Engine {
 		if ( null !== $why ) {
 			return $why;
 		}
-		$kept = array();
+		$kept = 'kept' === $key ? (array) ( $parts['kept'] ?? array() ) : array();
 		$keep = static function ( array $data ) use ( $run_id, $seq, &$kept, $parts, $key ) {
 			$ref = AB_MCP_Sync_Backup::put( $run_id, sprintf( 'step-%04d-out-%d', $seq, count( $kept ) + 1 ), $data );
 			if ( is_wp_error( $ref ) ) {
@@ -5722,11 +5739,16 @@ final class AB_MCP_Sync_Engine {
 		$covers = self::with_covered( $w::guard_of( $live_id, $w::subtype_of( $object ) ), $object );
 		$guard  = AB_MCP_Sync_Guard::begin( $run_id, $seq, $covers['posts'], $covers['taxonomies'], isset( $covers['options'] ) ? $covers['options'] : array(), $covers['terms'], false );
 		$now    = is_wp_error( $guard ) ? $guard : $w::current( $live_id );
-		if ( null !== $now && ( ! $menu || is_wp_error( $now ) ) ) {
+		// Laid in whole already by the request that ended (resumed): only the pair and the step are left.
+		// Not known of a term that was on objects in the trash: its own rows do not say whether it is on them again.
+		$alone = array() === (array) ( end( $data )['objects'] ?? array() );
+		$reads = is_array( $now ) && ! $menu && $alone && ! empty( $step['parts']['resumed'] ) ? $w::live_hash( $live_id, $ctx['source'] ) : null;
+		$laid  = null !== $reads && isset( $object['before'] ) && hash_equals( (string) $object['before'], (string) $reads );
+		if ( null !== $now && ! $laid && ( ! $menu || is_wp_error( $now ) ) ) {
 			/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on this site, 3: step number. */
 			return self::fail_step( $run_id, $seq, 'begun', is_wp_error( $now ) ? $now->get_error_message() : sprintf( __( 'The %1$s %2$s is there, again since step %3$d took it out, or still where that step did not end: nothing is laid over it. Check it in wp-admin.', 'alphabridge-mcp' ), $object['kind'], $live_id, $from ) );
 		}
-		$done = $w::take_in( $live_id, $journal, $data );
+		$done = $laid ? true : $w::take_in( $live_id, $journal, $data );
 		$hash = $w::live_hash( $live_id, $ctx['source'] );
 		if ( is_string( $done ) && ( $menu || null === $w::current( $live_id ) ) ) {
 			/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on this site, 3: why (one or more whole sentences). */

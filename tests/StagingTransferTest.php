@@ -625,6 +625,8 @@ final class StagingTransferTest extends TestCase {
 			'no copy connected, with «Undo»'                   => array( $click( array( 'alone' => 'a' ) + $undo ), false, true ),
 			'no copy connected, no «Undo»'                     => array( $click( array( 'alone' => 'a' ) ), false, false ),
 			'an «Undo» the server ended, a copy connected'     => array( $click( array( 'broke' => null ) + $undo ), false, false ),
+			'an «Undo» that goes on with its way back'         => array( $click( array( 'ends' => '', 'broke' => null, 'way' => true ) + $undo ), false, true ),
+			'the same, while another person puts live'         => array( $click( array( 'ends' => '', 'broke' => null, 'way' => true ) + $undo ), true, false ),
 			'another person puts live now'                     => array( $click( $undo ), true, false ),
 			'a run of a tool or of another person: not of hers' => array( $click( array( 'ends' => '', 'broke' => null ) + $undo ), false, false ),
 			'no click of hers'                                 => array( null, false, false ),

@@ -101,6 +101,14 @@ final class AB_MCP_Sync_Media_Use {
 	const IMAGE_OPTIONS = array( 'site_logo' );
 	const PLAIN_OPTIONS = array( 'mailserver_port', 'user_count' );
 
+	/**
+	 * Options in which a theme keeps what its Customizer shows, copied from its
+	 * settings with their values: no page reads them, and the theme makes them
+	 * anew as the Customizer opens, so an image out of the settings would seem
+	 * in use for good. Read in Astra 4.14.5 (prepare_customizer_javascript_configs()).
+	 */
+	const THEME_COPIES = array( 'astra_partials_config_cache' );
+
 	/** Settings of a theme the core keeps there, with numbers that are no image. */
 	const PLAIN_THEME = array( 'custom_css_post_id', 'nav_menu_locations' );
 
@@ -447,7 +455,7 @@ final class AB_MCP_Sync_Media_Use {
 		foreach ( $this->rows( $wpdb->options, 'option_id', array( 'option_name', 'option_value' ), $where ) as $row ) {
 			$name = (string) $row['option_name'];
 			$raw  = (string) $row['option_value'];
-			if ( ! $this->hit( array( $raw ) ) || AB_MCP_Sync_Exclusions::option( $name ) ) {
+			if ( ! $this->hit( array( $raw ) ) || in_array( $name, self::THEME_COPIES, true ) || AB_MCP_Sync_Exclusions::option( $name ) ) {
 				continue;
 			}
 			$place  = self::place( 'option', $name, '' );
@@ -500,7 +508,10 @@ final class AB_MCP_Sync_Media_Use {
 	}
 
 	/**
-	 * The settings of a theme, of any that ever ran here.
+	 * The settings of a theme, of any that ever ran here. A measure by its name
+	 * (AB_MCP_Sync_Refs::theme_measure()) is no image, where it is one number,
+	 * not one of a list and none of a gallery: a site with few objects has
+	 * images with the numbers 10 or 20, as a theme has sizes.
 	 *
 	 * @param string $name  The option that holds them.
 	 * @param string $raw   The row.
@@ -512,7 +523,7 @@ final class AB_MCP_Sync_Media_Use {
 			$this->doubts( $this->numbers( $raw ), $place );
 			return;
 		}
-		$is_image = static fn( $path ) => AB_MCP_Sync_Refs::theme_image( $name, $path );
+		$is_image = static fn( $path ) => AB_MCP_Sync_Refs::theme_image( $name, $path ) ? true : ( AB_MCP_Sync_Refs::theme_measure( $path ) && 1 !== preg_match( '/galler|\.\d+\z/i', $path ) ? null : false );
 		foreach ( is_array( $read['value'] ) ? $read['value'] : array( '' => $read['value'] ) as $key => $value ) {
 			if ( ! in_array( (string) $key, self::PLAIN_THEME, true ) && ! AB_MCP_Sync_Kinds::theme_never( $key ) ) {
 				$this->by_name( is_string( $value ) ? $value : serialize( $value ), array( 'at' => (string) $key ) + $place ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- the setting as the row stores it.
@@ -678,7 +689,7 @@ final class AB_MCP_Sync_Media_Use {
 	 * @param mixed              $value Value.
 	 * @param array              $place Place.
 	 * @param int                $own   See value().
-	 * @param bool|null|callable $sure  Whether a number is an image, or what says so by its path; null: only the texts are read.
+	 * @param bool|null|callable $sure  Whether a number is an image, or what says so by its path (null there: it is none); null: only the texts are read.
 	 * @param string             $path  Its path.
 	 * @param int                $depth Depth.
 	 */
@@ -700,8 +711,11 @@ final class AB_MCP_Sync_Media_Use {
 		}
 		if ( is_int( $value ) || is_float( $value ) || is_string( $value ) ) {
 			$text = (string) $value;
-			foreach ( null === $sure ? array() : $this->listed( $text ) as $n ) {
-				$this->add( is_callable( $sure ) ? (bool) $sure( $path ) : $sure, $n, $place );
+			$is   = is_callable( $sure ) ? $sure( $path ) : $sure;
+			// A measure is one number: several in a text are a list, whatever its name says.
+			$is = null === $is && null !== $sure && 1 !== preg_match( '/^\s*[0-9]+\s*\z/', $text ) ? false : $is;
+			foreach ( null === $is ? array() : $this->listed( $text ) as $n ) {
+				$this->add( $is, $n, $place );
 			}
 		}
 		if ( ! is_string( $value ) ) {

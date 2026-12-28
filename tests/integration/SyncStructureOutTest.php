@@ -352,7 +352,7 @@ final class SyncStructureOutTestTermWriter extends SyncStructureOutTestWriter {
 			return 'Something on this site still uses it (post ' . implode( ', post ', $used ) . '), so it stays.';
 		}
 		$rows           = self::rows( array( 'terms' => "term_id = $id", 'term_taxonomy' => "term_id = $id", 'termmeta' => "term_id = $id" ) );
-		$rows['before'] = array() === $with ? array() : self::rows( array( 'term_relationships' => 'object_id IN ( ' . implode( ', ', $with ) . ' )' ) )['term_relationships'];
+		$rows['objects'] = array() === $with ? array() : self::rows( array( 'term_relationships' => 'object_id IN ( ' . implode( ', ', $with ) . ' )' ) )['term_relationships'];
 		$keep( $rows );
 		return true === wp_delete_term( $id, $rows['term_taxonomy'][0]['taxonomy'] );
 	}
@@ -369,10 +369,10 @@ final class SyncStructureOutTestTermWriter extends SyncStructureOutTestWriter {
 				$wpdb->insert( $wpdb->$table, $one );
 			}
 		}
-		foreach ( array_unique( array_column( $kept[0]['before'], 'object_id' ) ) as $post ) {
+		foreach ( array_unique( array_column( $kept[0]['objects'], 'object_id' ) ) as $post ) {
 			$wpdb->delete( $wpdb->term_relationships, array( 'object_id' => $post ) );
 		}
-		foreach ( $kept[0]['before'] as $one ) {
+		foreach ( $kept[0]['objects'] as $one ) {
 			$wpdb->insert( $wpdb->term_relationships, $one );
 		}
 		wp_cache_flush();
@@ -713,6 +713,55 @@ final class SyncStructureOutTest extends TestCase {
 		$back = self::back( (int) $status['run_id'] );
 		self::assertSame( 'closed_reverted', $back['state'], (string) wp_json_encode( $back['steps'] ) );
 		self::assertSame( $was, self::rows_a() );
+	}
+
+	/**
+	 * Prüft: a category deleted on the copy went out of the live site, and the
+	 * server ends the request of the way back right after its writer laid the
+	 * category in, before the journal says so. The way back goes on with that
+	 * step without a page in between, finds the category as it was, and closes
+	 * as reverted, row by row. One a person changed in between stays as it is
+	 * and is named; so is one that was on a post in the trash, as its rows do
+	 * not say whether it is on that post again.
+	 * Sonst: «Undo» says that a change could not be undone, though it was; or
+	 * it lays the old category over the work of a person; or it says that all
+	 * is as before, and the post in the trash lost its category.
+	 */
+	#[\PHPUnit\Framework\Attributes\TestWith( array( false ) )]
+	#[\PHPUnit\Framework\Attributes\TestWith( array( true ) )]
+	#[\PHPUnit\Framework\Attributes\TestWith( array( false, true ) )]
+	public function testACategoryThatIsBackAlreadyIsNoFindingWhereTheRequestEndedThen( bool $changed, bool $used = false ): void {
+		$term = (int) wp_insert_term( 'Aktionen', 'category', array( 'slug' => 'aktionen' ) )['term_id'];
+		if ( $used ) {
+			wp_trash_post( self::live( 'on_a', 'post', 'rabatt', array( 'post_category' => array( $term ) ) ) );
+		}
+		self::live( 'a_copy' );
+		$was = self::rows_a();
+		self::deleted_on_copy( $term );
+		$run   = (int) self::run_of( array( 'term', $term ) )['run_id'];
+		$args  = array( 'action' => 'plan', 'run_id' => $run );
+		$plan  = self::gated( 'wp_site_revert', $args );
+		$way   = (int) self::gated( 'wp_site_revert', $args + array( 'confirm_token' => $plan['confirm_token'] ) )['run_id'];
+		$steps = \AB_MCP_Sync_Run::steps( $way );
+		$took  = \AB_MCP_Sync_Run::wrote( \AB_MCP_Sync_Run::get( $way ), $steps[0] );
+		$kept  = array_map( static fn( $ref ) => \AB_MCP_Sync_Backup::get( $took['run'], $ref ), $took['record']['parts']['out'] );
+		self::assertTrue( \AB_MCP_Sync_Run::update_step( $way, (int) $steps[0]['seq'], array( 'state' => 'begun' ), 'planned' ) );
+		self::assertTrue( SyncStructureOutTestTermWriter::take_in( $term, $took['record']['parts'], $kept ) );
+		if ( $changed ) {
+			wp_update_term( $term, 'category', array( 'name' => 'Von Hand' ) );
+		}
+
+		self::assertTrue( \AB_MCP_Sync_Revert::begun_again( $way ) );
+		for ( $i = 0; $i < 4 && ! in_array( \AB_MCP_Sync_Run::get( $way )['state'], \AB_MCP_Sync_Schema::CLOSED, true ); $i++ ) {
+			$next = self::gated( 'wp_site_revert', array( 'action' => 'next', 'run_id' => $way ) );
+			self::assertIsArray( $next, is_wp_error( $next ) ? $next->get_error_message() : '' );
+		}
+		wp_cache_flush();
+		self::assertSame( $changed || $used ? 'closed_findings' : 'closed_reverted', \AB_MCP_Sync_Run::get( $way )['state'], (string) wp_json_encode( \AB_MCP_Sync_Run::steps( $way ) ) );
+		self::assertSame( $changed ? 'Von Hand' : 'Aktionen', get_term( $term )->name );
+		if ( ! $changed ) {
+			self::assertSame( $was, self::rows_a() );
+		}
 	}
 
 	/** What the plan locks of these objects of A chosen together: by kind and number the key. */

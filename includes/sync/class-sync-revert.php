@@ -832,35 +832,64 @@ final class AB_MCP_Sync_Revert {
 	}
 
 	/**
-	 * The step of an open way back that a request which ended left begun, where it
-	 * was laying a menu in again that a click took out (op remove): failed and open
-	 * for the next «Undo» (again, takes_back()), as its writer lays in only what is
-	 * missing (take_in()), so the live site does not stay without its navigation;
-	 * the way back goes on with its other steps. Any other step left begun stays as
-	 * it is: no put back is repeated.
+	 * The step begun_again() goes on with, and the object of the step it takes
+	 * back: the one step left begun of an open way back, not one of the code.
+	 * Reads only.
+	 *
+	 * @param array   $run   The run of the way back.
+	 * @param array[] $steps Its steps.
+	 * @return array{0:array,1:array}|null Null for none.
+	 */
+	public static function left_begun( array $run, array $steps ) {
+		$begun = array_values( array_filter( $steps, static fn( array $step ): bool => 'begun' === $step['state'] ) );
+		$took  = 1 === count( $begun ) && 'revert' === $begun[0]['op'] && in_array( $run['state'], array( 'reverting', 'interrupted' ), true ) ? AB_MCP_Sync_Run::wrote( $run, $begun[0] ) : null;
+		$of    = is_array( $took ) ? (array) ( $took['record']['parts']['object'] ?? array() ) : array();
+		return isset( $of['kind'], $of['op'] ) ? array( $begun[0], $of ) : null;
+	}
+
+	/**
+	 * The step of an open way back that a request which ended left begun, for the
+	 * «Undo» of a person that goes on with it. It begins once more (planned, with
+	 * resumed): a part goes back only where it holds what its step wrote, and
+	 * one that is back already counts as back, so nothing is written twice; of a
+	 * new object that is gone by then see AB_MCP_Sync_Engine::take_out(). Once
+	 * more only: ended there again, the step is unclear, as a close as checked
+	 * leaves it, and the way back goes on with its other steps. Where it was
+	 * laying a menu in again that a click took out (op remove), it is failed and
+	 * open for the next «Undo» (again, takes_back()), as its writer lays in only
+	 * what is missing (take_in()), so the live site does not stay without its
+	 * navigation. A step of the code stays as it is: its files need their proof.
 	 *
 	 * @param int $run_id The run of the way back.
 	 * @return true|WP_Error
 	 */
-	public static function menu_again( $run_id ) {
+	public static function begun_again( $run_id ) {
 		return AB_MCP_Sync_Run::under_lock(
 			static function () use ( $run_id ) {
+				// Settled first: where no page was asked for since, the run does not say yet that a request ended in it.
 				$run   = AB_MCP_Sync_Run::get( (int) $run_id );
+				$run   = is_array( $run ) ? AB_MCP_Sync_Run::settle( $run ) : $run;
 				$steps = AB_MCP_Sync_Run::steps( (int) $run_id );
 				if ( ! is_array( $run ) || ! is_array( $steps ) ) {
 					return is_wp_error( $run ) ? $run : ( is_wp_error( $steps ) ? $steps : true );
 				}
-				$begun = array_values( array_filter( $steps, static fn( array $step ): bool => 'begun' === $step['state'] ) );
-				$took  = 1 === count( $begun ) && 'revert' === $begun[0]['op'] && in_array( $run['state'], array( 'reverting', 'interrupted' ), true ) ? AB_MCP_Sync_Run::wrote( $run, $begun[0] ) : null;
-				$of    = is_array( $took ) ? (array) ( $took['record']['parts']['object'] ?? array() ) : array();
-				if ( 'menu' !== ( $of['kind'] ?? null ) || 'remove' !== ( $of['op'] ?? null ) ) {
+				$left = self::left_begun( $run, $steps );
+				if ( null === $left ) {
 					return true;
 				}
-				/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on this site, 3: what went wrong (one or more whole sentences). */
-				$said = sprintf( __( 'The way back began to lay the %1$s %2$s in again and did not end as it was before the run: %3$s Check it in wp-admin; what its writer kept of it is in the backup of the step that took it out.', 'alphabridge-mcp' ), 'menu', self::live_ref_of( $of ), __( 'it does not read as it was before the run.', 'alphabridge-mcp' ) );
+				list( $begun, $of ) = $left;
+				if ( 'menu' === $of['kind'] && 'remove' === $of['op'] ) {
+					/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on this site, 3: what went wrong (one or more whole sentences). */
+					$said = sprintf( __( 'The way back began to lay the %1$s %2$s in again and did not end as it was before the run: %3$s Check it in wp-admin; what its writer kept of it is in the backup of the step that took it out.', 'alphabridge-mcp' ), 'menu', self::live_ref_of( $of ), __( 'it does not read as it was before the run.', 'alphabridge-mcp' ) );
+					$set  = array( 'state' => 'failed', 'result' => array( 'message' => $said, 'again' => true ) );
+				} elseif ( empty( $begun['parts']['resumed'] ) ) {
+					$set = array( 'state' => 'planned', 'parts' => array( 'resumed' => true ) + (array) $begun['parts'] );
+				} else {
+					$set = array( 'state' => 'unclear', 'result' => array( 'closed_checked_by' => get_current_user_id(), 'click' => 'back' ) );
+				}
 				return AB_MCP_Sync_Run::transaction(
-					static function () use ( $run, $begun, $said ) {
-						$open = AB_MCP_Sync_Run::update_step( (int) $run['run_id'], (int) $begun[0]['seq'], array( 'state' => 'failed', 'result' => array( 'message' => $said, 'again' => true ) ), 'begun' );
+					static function () use ( $run, $begun, $set ) {
+						$open = AB_MCP_Sync_Run::update_step( (int) $run['run_id'], (int) $begun['seq'], $set, 'begun' );
 						return is_wp_error( $open ) || 'interrupted' !== $run['state'] ? $open : AB_MCP_Sync_Run::set_state( (int) $run['run_id'], 'interrupted', 'reverting' );
 					}
 				);

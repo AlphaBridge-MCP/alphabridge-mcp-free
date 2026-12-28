@@ -1158,8 +1158,20 @@ Ablehnung entsteht, nennt sie den Weg.
   und die alte ganz in der Sicherung oder die alte am Ziel belegt ist (die
   Marke schliesst), sonst bleibt der Lauf `interrupted` (G-5-15).
 - **Ausnahme davon, nur im «Undo» von «Diesen Stand live stellen»:** Endete die
-  Anfrage, während sie ein vom Klick herausgenommenes Menü zurücklegte, wird der
-  Schritt `failed` mit `again` statt `unclear` (`AB_MCP_Sync_Revert::menu_again()`),
+  Anfrage in einem Schritt des Rückwegs, macht das «Undo» selbst weiter, ohne
+  «Als geprüft schliessen» (`AB_MCP_Sync_Revert::begun_again()`,
+  `AB_MCP_Transfer::card_leads()`): Der Schritt beginnt noch einmal (`planned`
+  mit `resumed`). Geschrieben wird dabei nichts zweimal, denn ein Teil geht nur
+  zurück, wo er noch hält, was der Lauf schrieb, und einer, der schon zurück
+  ist, gilt als zurück. Ein neues Objekt, das schon draussen ist, gilt als
+  draussen, wenn der Schritt vorher sicherte, was es hielt (`kept`). Ein Teil,
+  den die Anfrage halb zurücklegte, bleibt, und die Karte zählt ihn als nicht
+  ganz zurückgenommen, nie als von jemandem geändert. Endet dieselbe Anfrage
+  dort ein zweites Mal, wird der Schritt `unclear`, und der Rückweg geht mit
+  den übrigen weiter. Schritte des Codes bleiben wie bisher beim geprüften
+  Schliessen.
+  Legte sie ein vom Klick herausgenommenes Menü zurück, wird der
+  Schritt `failed` mit `again` statt `unclear`,
   und das nächste «Undo» legt zurück, was fehlt, denn der Schreiber des Menüs
   ergänzt nur (`take_in()`). Bis dahin behält das Menü, das seine Position nahm,
   sie samt seinen Einträgen (`AB_MCP_Sync_Out::items_out()`). Steht an seiner Position inzwischen ein anderes Menü,
@@ -1203,7 +1215,10 @@ Ablehnung entsteht, nennt sie den Weg.
   erster Teil dem Soll gleicht, wem immer es gehört (der erste Teil hält den
   Verfasser); sonst bleibt es liegen, und die Karte zählt
   es als nicht ganz zurückgenommen (auch dann, wenn seither irgendjemand
-  eines derselben Art anlegte und der Schritt keines). Sein Paar, wenn der
+  eines derselben Art anlegte und der Schritt keines). Eine Einstellung des
+  Themes hat keine Nummer, sondern einen Namen, den der Schritt vorher kennt:
+  Steht dort genau sein Soll, ist sie seine; steht dort anderes, ist es nicht
+  bekannt, und die Karte zählt sie. Sein Paar, wenn der
   Schritt es noch anlegte, geht mit (`pair_of()`: beide Nummern und der Lauf). Dateien, die weder die alte noch die neue Fassung ganz sind,
   bleiben, wie sie sind; einen leeren Platz füllt nur eine Sicherung, die
   belegt ganz ist.
