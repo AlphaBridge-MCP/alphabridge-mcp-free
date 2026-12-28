@@ -715,6 +715,49 @@ final class SyncStructureOutTest extends TestCase {
 		self::assertSame( $was, self::rows_a() );
 	}
 
+	/**
+	 * Prüft: a category deleted on the copy went out of the live site, and the
+	 * server ends the request of the way back right after its writer laid the
+	 * category in, before the journal says so. The way back goes on with that
+	 * step without a page in between, finds the category as it was, and closes
+	 * as reverted, row by row. One a person changed in between stays as it is
+	 * and is named.
+	 * Sonst: «Undo» says that a change could not be undone, though it was; or
+	 * it lays the old category over the work of a person.
+	 */
+	#[\PHPUnit\Framework\Attributes\TestWith( array( false ) )]
+	#[\PHPUnit\Framework\Attributes\TestWith( array( true ) )]
+	public function testACategoryThatIsBackAlreadyIsNoFindingWhereTheRequestEndedThen( bool $changed ): void {
+		$term = (int) wp_insert_term( 'Aktionen', 'category', array( 'slug' => 'aktionen' ) )['term_id'];
+		self::live( 'a_copy' );
+		$was = self::rows_a();
+		self::deleted_on_copy( $term );
+		$run   = (int) self::run_of( array( 'term', $term ) )['run_id'];
+		$args  = array( 'action' => 'plan', 'run_id' => $run );
+		$plan  = self::gated( 'wp_site_revert', $args );
+		$way   = (int) self::gated( 'wp_site_revert', $args + array( 'confirm_token' => $plan['confirm_token'] ) )['run_id'];
+		$steps = \AB_MCP_Sync_Run::steps( $way );
+		$took  = \AB_MCP_Sync_Run::wrote( \AB_MCP_Sync_Run::get( $way ), $steps[0] );
+		$kept  = array_map( static fn( $ref ) => \AB_MCP_Sync_Backup::get( $took['run'], $ref ), $took['record']['parts']['out'] );
+		self::assertTrue( \AB_MCP_Sync_Run::update_step( $way, (int) $steps[0]['seq'], array( 'state' => 'begun' ), 'planned' ) );
+		self::assertTrue( SyncStructureOutTestTermWriter::take_in( $term, $took['record']['parts'], $kept ) );
+		if ( $changed ) {
+			wp_update_term( $term, 'category', array( 'name' => 'Von Hand' ) );
+		}
+
+		self::assertTrue( \AB_MCP_Sync_Revert::begun_again( $way ) );
+		for ( $i = 0; $i < 4 && ! in_array( \AB_MCP_Sync_Run::get( $way )['state'], \AB_MCP_Sync_Schema::CLOSED, true ); $i++ ) {
+			$next = self::gated( 'wp_site_revert', array( 'action' => 'next', 'run_id' => $way ) );
+			self::assertIsArray( $next, is_wp_error( $next ) ? $next->get_error_message() : '' );
+		}
+		wp_cache_flush();
+		self::assertSame( $changed ? 'closed_findings' : 'closed_reverted', \AB_MCP_Sync_Run::get( $way )['state'], (string) wp_json_encode( \AB_MCP_Sync_Run::steps( $way ) ) );
+		self::assertSame( $changed ? 'Von Hand' : 'Aktionen', get_term( $term )->name );
+		if ( ! $changed ) {
+			self::assertSame( $was, self::rows_a() );
+		}
+	}
+
 	/** What the plan locks of these objects of A chosen together: by kind and number the key. */
 	private static function locked( array $report, array ...$of ): array {
 		$args = array( 'action' => 'plan', 'report_id' => $report['report_id'], 'select' => array_map( static fn( array $one ): int => (int) self::entry_for( $report, ...$one )['n'], $of ) );
