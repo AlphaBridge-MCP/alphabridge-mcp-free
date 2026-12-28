@@ -2,7 +2,7 @@
 Contributors: cultureclub
 Tags: claude, chatgpt, mcp, mcp-server, ai-assistant
 Requires at least: 6.5
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.0
 Stable tag: 4.10.2
 License: GPLv2 or later
