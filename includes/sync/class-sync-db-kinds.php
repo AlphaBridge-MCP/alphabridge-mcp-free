@@ -358,10 +358,60 @@ abstract class AB_MCP_Sync_Db_Kind implements AB_MCP_Sync_Kind {
 			return array();
 		}
 		$read = AB_MCP_Sync_Canon::unserialized( $row['value'] );
+		if ( ! $read['ok'] && 0 === strpos( (string) $name, 'theme_mods_' ) && self::header_rows() ) {
+			$read = AB_MCP_Sync_Canon::theme_row( $row['value'] );
+		}
 		if ( ! $read['ok'] ) {
 			return null;
 		}
 		return is_array( $read['value'] ) ? $read['value'] : array();
+	}
+
+	/** @var bool Whether the site this one reads for announced that it writes rows of a theme with a header image (for_header_rows()). */
+	private static $header_rows = false;
+
+	/**
+	 * Whether the menus and the additional CSS, which have their place in the
+	 * row of the settings of a theme, are read where that row holds a header
+	 * image, which WordPress stores as an object (AB_MCP_Sync_Canon::
+	 * theme_row()). Only where the row can be written like that as well: the
+	 * writers of this site say it (the rule header_rows() of both), as an
+	 * older AlphaBridge Pro refuses such a row in the middle of its run; the
+	 * copy, which mostly has none, reads it for a live site that announced it
+	 * (AB_MCP_Sync_Order::HEADER_ROWS). Else both stay as not read whole.
+	 *
+	 * @return bool
+	 */
+	public static function header_rows() {
+		if ( self::$header_rows ) {
+			return true;
+		}
+		require_once __DIR__ . '/class-sync-engine.php';
+		foreach ( array( 'menu', 'custom_css' ) as $kind ) {
+			$ask = array( AB_MCP_Sync_Engine::writer( $kind, '' ), 'header_rows' );
+			if ( null === $ask[0] || ! is_callable( $ask ) || true !== call_user_func( $ask ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Run something that reads this site for a live site that announced whether
+	 * it writes such rows (header_rows()).
+	 *
+	 * @param bool     $open Whether it announced it.
+	 * @param callable $run  What reads.
+	 * @return mixed What it gives.
+	 */
+	public static function for_header_rows( $open, callable $run ) {
+		$was               = self::$header_rows;
+		self::$header_rows = true === $open;
+		try {
+			return $run();
+		} finally {
+			self::$header_rows = $was;
+		}
 	}
 
 	/**

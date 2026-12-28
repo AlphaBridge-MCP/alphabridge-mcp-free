@@ -57,6 +57,14 @@ final class PutLiveCopyFetcher {
 	}
 }
 
+/** A writer as a newer Pro has it for what shares the row of a theme: it writes that row beside a header image. */
+final class PutLiveCopyHeaderWriter extends PutLiveTestAreaWriter {
+
+	public static function header_rows() {
+		return true;
+	}
+}
+
 final class PutLiveCopyTest extends TestCase {
 
 	use SyncMediaHelpers {
@@ -2256,8 +2264,51 @@ final class PutLiveCopyTest extends TestCase {
 
 		self::b( array( array( 'op' => 'theme_mod', 'name' => 'header_textcolor', 'value' => 'c0392b' ) ) );
 		self::assertSame( array( array( 'header_textcolor' ), $stay + 1 ), self::theme_named() );
-		self::assertSame( array( '1 other item' ), self::stayed()[ $said ] ?? null, 'The sentence with their number, without their names.' );
+		self::assertSame( array( 'theme setting “Header Text Color”' ), self::stayed()[ $said ] ?? null, 'By the name WordPress shows for it.' );
 		self::assertSame( '333333', get_theme_mod( 'header_textcolor' ) );
+	}
+
+	/**
+	 * Prüft: beside a header image the menus and the additional CSS of the
+	 * theme are read whole on both sites where the writers of this site say
+	 * that they write such a row. Where they do not, as in an older AlphaBridge
+	 * Pro, or there is none, both stay without a pair, as before.
+	 * Sonst: an older Pro gets a row to write that it cannot read, or the menus
+	 * of a site with a header image never go live.
+	 */
+	#[TestWith( array( 'writes' ) )]
+	#[TestWith( array( 'older' ) )]
+	#[TestWith( array( 'none' ) )]
+	public function testMenusAndCssOpenBesideAHeaderImageWhereThisSiteWritesThem( string $pro ): void {
+		require_once ABSPATH . 'wp-admin/includes/class-custom-image-header.php';
+		$image = self::upload_a( 'kopf.jpg', 'image/jpeg', self::jpeg( 100, 25, array( 20, 90, 200 ) ) );
+		( new \Custom_Image_Header( '__return_null' ) )->set_header_image( array( 'attachment_id' => $image, 'url' => wp_get_attachment_url( $image ), 'height' => 25, 'width' => 100 ) );
+		$menu = wp_create_nav_menu( 'Hauptmenue' );
+		self::assertIsInt( $menu );
+		set_theme_mod( 'nav_menu_locations', array( 'primary' => $menu ) );
+		self::assertInstanceOf( \WP_Post::class, wp_update_custom_css_post( 'body { color: red; }' ) );
+		require_once AB_MCP_DIR . 'includes/sync/class-sync-engine.php';
+		$table = new \ReflectionProperty( \AB_MCP_Sync_Writers::class, 'writers' );
+		$kept  = $table->getValue();
+		try {
+			foreach ( 'none' === $pro ? array() : array( 'menu', 'custom_css' ) as $kind ) {
+				self::assertTrue( \AB_MCP_Sync_Writers::register( $kind, \AB_MCP_Sync_Writers::WHOLE, 'writes' === $pro ? PutLiveCopyHeaderWriter::class : PutLiveTestMenuWriter::class ) );
+			}
+			self::a_copy();
+			self::fetched();
+		} finally {
+			$table->setValue( null, $kept );
+		}
+		$is = array();
+		foreach ( self::of( SyncPickupPairsTest::class, 'entries' ) as $entry ) {
+			if ( in_array( $entry['kind'], array( 'menu', 'custom_css' ), true ) ) {
+				$is[ $entry['kind'] ] = $entry['result'];
+			}
+		}
+		ksort( $is );
+		self::assertSame( array_fill_keys( array( 'custom_css', 'menu' ), 'writes' === $pro ? 'equal' : 'new_both' ), $is );
+		self::assertSame( 'writes' === $pro, is_array( self::pair_of( 'menu', (string) $menu ) ), 'A pair only where both are read whole.' );
+		self::assertInstanceOf( \stdClass::class, unserialize( (string) AB_MCP_IT_Sites::option_row( 'a', 'theme_mods_' . get_stylesheet() )['option_value'] )['header_image_data'], 'The case, untouched.' );
 	}
 
 	/**

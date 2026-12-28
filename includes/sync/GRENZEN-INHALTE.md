@@ -828,11 +828,10 @@ verschieden den Anfangsstand. Was bleibt und warum:
   (`AB_MCP_Sync_Kinds::THEME_ROWS`; Astra, GeneratePress, die Palette von
   Kadence). Jedes Feld zählt wie eine andere Theme-Einstellung, eine Palette
   als Ganzes. Zu einem Theme ausserhalb der Tabelle schweigt die Karte wie zur
-  Option eines Plugins. Sie schweigt auch, wo niemand weiss, wer ein Feld ohne
-  Paar geändert hat: ohne Anfangsstand (Kopie mit Verbindungscode), wenn der
-  Anfangsstand die Option noch als Ganzes kennt (Kopie von vor diesem Teil;
-  Abhilfe ist eine neue Kopie) oder sie beim Erstellen der Kopie nicht lesbar
-  war. Und mit einem Paar wie ohne, wenn das Theme auf der Live-Website nicht
+  Option eines Plugins. Weiss niemand, wer ein Feld ohne Paar geändert hat
+  (Kopie mit Verbindungscode; ein Anfangsstand, der die Option noch als Ganzes
+  kennt oder sie nicht lesen konnte), nennt sie es mit genau diesem Satz. Sie
+  schweigt, mit einem Paar wie ohne, wenn das Theme auf der Live-Website nicht
   oder nicht mehr läuft (nach seinem Ordner; ein umbenannter Ordner zählt
   nicht).
 - Ohne Einstellungen ist ein Theme, wenn die Zeile fehlt oder lesbar ist und
@@ -870,8 +869,14 @@ verschieden den Anfangsstand. Was bleibt und warum:
   gibt (`AB_MCP_Sync_Canon::theme_row()`). Jedes andere Objekt in den
   Theme-Einstellungen sperrt die Zeile weiter ganz, und die Karte schweigt zu
   allen ihren Einstellungen. Die Menüs und das zusätzliche CSS einer solchen
-  Website bleiben gesperrt wie zuvor. Ein neues Kopfbild zählt als zwei
-  Änderungen: die Adresse und die Daten dazu.
+  Website werden nur gelesen, wenn die Schreiber der Live-Website sagen, dass sie
+  eine solche Zeile schreiben (Regel `header_rows()` am Schreiber der Menüs und
+  des CSS, `AB_MCP_Sync_Db_Kind::header_rows()`). Die Kopie, die meist kein Pro
+  hat, liest sie, wenn die Live-Website das beim Abholen ankündigt
+  (`AB_MCP_Sync_Order::HEADER_ROWS`). Sonst bleiben sie gesperrt wie zuvor: mit
+  einem älteren Pro, mit einer Kopie einer älteren Fassung, und wo eine KI das
+  Paket selbst holt (`wp_site_export` kennt die Ankündigung nicht). Ein neues
+  Kopfbild zählt als zwei Änderungen: die Adresse und die Daten dazu.
 - Bilder in den Theme-Einstellungen: Welche Zahl ein Bild ist, sagt eine
   Tabelle (`AB_MCP_Sync_Refs::THEME_IMAGES`), nach dem Namen der Einstellung,
   nicht nach dem Theme. Verglichen wird dort das Bild (seine Datei und
