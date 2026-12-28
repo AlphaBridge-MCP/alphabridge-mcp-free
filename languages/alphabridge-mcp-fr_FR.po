@@ -6159,6 +6159,9 @@ msgstr "Parties"
 msgid "Finding"
 msgstr "Constat"
 
+msgid "The server ended the request twice in this step."
+msgstr "Le serveur a interrompu la requête deux fois à cette étape."
+
 #, php-format
 msgid "undo step %1$d of no. %2$d: %3$s"
 msgstr "annuler l’étape %1$d du nº %2$d : %3$s"

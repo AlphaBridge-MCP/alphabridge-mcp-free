@@ -6159,6 +6159,9 @@ msgstr "Teile"
 msgid "Finding"
 msgstr "Befund"
 
+msgid "The server ended the request twice in this step."
+msgstr "Der Server beendete die Anfrage bei diesem Schritt zweimal."
+
 #, php-format
 msgid "undo step %1$d of no. %2$d: %3$s"
 msgstr "Schritt %1$d von Nr. %2$d rückgängig: %3$s"

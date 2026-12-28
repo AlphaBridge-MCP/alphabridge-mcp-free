@@ -6159,6 +6159,9 @@ msgstr "Partes"
 msgid "Finding"
 msgstr "Incidencia"
 
+msgid "The server ended the request twice in this step."
+msgstr "El servidor cortó la petición dos veces en este paso."
+
 #, php-format
 msgid "undo step %1$d of no. %2$d: %3$s"
 msgstr "deshacer el paso %1$d del n.º %2$d: %3$s"
