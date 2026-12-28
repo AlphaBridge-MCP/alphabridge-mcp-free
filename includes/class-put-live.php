@@ -184,7 +184,7 @@ final class AB_MCP_Put_Live {
 	 * And prepare( $report_id ), asked once a report is fetched, before
 	 * listed(): what that needs over the report and takes much memory, found and
 	 * kept; true where it was found only now, so the next request asks the
-	 * question where little memory is left (prepares(), tight()).
+	 * question where little memory is left (prepares()).
 	 */
 	const SEAM = array( 'names', 'listed', 'step', 'runs', 'accept_back' );
 
@@ -306,18 +306,6 @@ final class AB_MCP_Put_Live {
 
 	/** @var int The files one round brings; a test sets it smaller. */
 	public static $round_files = self::ROUND_FILES;
-
-	/**
-	 * Bytes of memory that have to be left after a fetching for the same request
-	 * to go on over what it brought: the report read, the question, the
-	 * Customizer of a theme (measured with the two thousand settings of a starter
-	 * template: 40 MB). With less the next request does it, which begins without
-	 * what the fetching used (tight()).
-	 */
-	const ROOM = 67108864;
-
-	/** @var int The memory that has to be left; a test sets it greater. */
-	public static $room = self::ROOM;
 
 	/** @var array|null While a step of a click fetches, the entry of that click (fetch(), fetches()); else null. */
 	private static $fetching = null;
@@ -1363,7 +1351,7 @@ final class AB_MCP_Put_Live {
 			return $said;
 		}
 		$entries[ $at ]['moved'] = time();
-		if ( ! self::fetched() || ( $fetches && self::tight() ) || ( self::prepares() && self::tight() ) ) {
+		if ( ! self::fetched() || ( $fetches && AB_MCP_Sync_Resources::tight() ) || ( self::prepares() && AB_MCP_Sync_Resources::tight() ) ) {
 			self::save( $entries );
 			return '';
 		}
@@ -1495,7 +1483,7 @@ final class AB_MCP_Put_Live {
 			return self::round( $entries, $at, $now );
 		}
 		// Where little memory is left, the next request does the first step without what the question took.
-		return $fetched || self::tight() ? '' : self::pro_go( $entries, $at, null, $now );
+		return $fetched || AB_MCP_Sync_Resources::tight() ? '' : self::pro_go( $entries, $at, null, $now );
 	}
 
 	/**
@@ -2044,7 +2032,7 @@ final class AB_MCP_Put_Live {
 					break;
 				}
 				$entries[ $at ] = $e;
-				if ( ! self::fetched() || ( $fetched && self::tight() ) ) {
+				if ( ! self::fetched() || ( $fetched && AB_MCP_Sync_Resources::tight() ) ) {
 					break;
 				}
 				$entries[ $at ]['fetch'] = false;
@@ -4569,17 +4557,6 @@ final class AB_MCP_Put_Live {
 	}
 
 	/**
-	 * Whether this request has too little memory left for more than its
-	 * fetching (ROOM). No limit, or one that does not read, is room enough.
-	 *
-	 * @return bool
-	 */
-	private static function tight() {
-		$limit = AB_MCP_Sync_Resources::bytes_of( (string) ini_get( 'memory_limit' ) );
-		return $limit > 0 && $limit - memory_get_usage( true ) < self::$room;
-	}
-
-	/**
 	 * Whether the entrance found something over the report only now that its
 	 * list needs and that takes much memory (its voluntary method prepare(),
 	 * beside SEAM); it keeps it, so another request need not.
@@ -4594,7 +4571,7 @@ final class AB_MCP_Put_Live {
 	/**
 	 * A step of a fetching for the click: it brings the contents of what the
 	 * click can take next (leaves()). None where it is done already and the
-	 * request before left the rest to this one (tight()).
+	 * request before left the rest to this one (AB_MCP_Sync_Resources::tight()).
 	 *
 	 * @param array       $e       The entry.
 	 * @param bool        $begin   Whether the fetching begins.

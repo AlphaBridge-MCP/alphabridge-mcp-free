@@ -200,6 +200,8 @@ final class AB_MCP_Sync_Report {
 			AB_MCP_Protected_Store::remove( 'reports', $gid );
 			return $put;
 		}
+		// The report reads both anew: not held twice.
+		unset( $staging, $env );
 		return self::step(
 			array(
 				'gid'   => $gid,

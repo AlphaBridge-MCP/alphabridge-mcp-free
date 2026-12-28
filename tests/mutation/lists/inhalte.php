@@ -885,7 +885,7 @@ return array(
 		'id'      => 'inhalte/late-yes-own-request',
 		'clause'  => 'begin(): no step of an entrance in the request that fetched',
 		'file'    => 'includes/class-put-live.php',
-		'search'  => "return \$fetched || self::tight() ? '' : self::pro_go( \$entries, \$at, null, \$now );",
+		'search'  => "return \$fetched || AB_MCP_Sync_Resources::tight() ? '' : self::pro_go( \$entries, \$at, null, \$now );",
 		'replace' => "return self::pro_go( \$entries, \$at, null, \$now );",
 		'run'     => $it( 'PutLiveTest', 'testALateYesWithAnEntranceBindsItsList' ),
 		'expect'  => '/testALateYesWithAnEntranceBindsItsList/',

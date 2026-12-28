@@ -762,7 +762,8 @@ final class AB_MCP_Sync_Pickup {
 	}
 
 	/**
-	 * Steps of the pickup for BUDGET seconds.
+	 * Steps of the pickup for BUDGET seconds, one alone where little memory is
+	 * left (AB_MCP_Sync_Resources::tight()).
 	 *
 	 * @param array         $state   State.
 	 * @param object|null   $fetcher See begin().
@@ -805,7 +806,7 @@ final class AB_MCP_Sync_Pickup {
 					return $step;
 				}
 				$first = false;
-			} while ( 'done' !== $state['stage'] && false !== $step && self::now() < $until );
+			} while ( 'done' !== $state['stage'] && false !== $step && self::now() < $until && ! AB_MCP_Sync_Resources::tight() );
 		} finally {
 			self::$names = null;
 		}
