@@ -582,6 +582,17 @@ final class AB_MCP_Put_Live {
 	}
 
 	/**
+	 * Is a click or the Undo of one under way, of whoever it is (runs())? What
+	 * a writer leaves for the time after it, such as a file the theme makes of
+	 * its settings, waits until none is. Reads only.
+	 *
+	 * @return bool
+	 */
+	public static function at_work() {
+		return array() !== array_filter( self::entries(), array( __CLASS__, 'runs' ) );
+	}
+
+	/**
 	 * The refusal of a click that would begin, or go on after a stop or a
 	 * rest, while the copy goes back to a restore point (going) or gives no
 	 * word whether it did (unclear): what the click takes over would change
