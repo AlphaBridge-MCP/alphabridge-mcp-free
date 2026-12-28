@@ -2170,8 +2170,9 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 	}
 
 	/**
-	 * Whether a value holds a text that may be an address (upload_named()):
-	 * for every other one nobody asks where the uploads are.
+	 * Whether a value holds a text that may be an address (upload_named()),
+	 * also one packed in a text (structure() unpacks it): for every other one
+	 * nobody asks where the uploads are.
 	 *
 	 * @param mixed $value A setting.
 	 * @return bool
@@ -2182,7 +2183,7 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 				return true;
 			}
 		}
-		return is_string( $value ) && 0 === stripos( $value, 'http' );
+		return is_string( $value ) && false !== stripos( $value, 'http' );
 	}
 
 	/**

@@ -622,7 +622,7 @@ final class SyncCanonTest extends TestCase {
 
 	/**
 	 * Prüft, one setting of a theme asked by its ref: it reads as the
-	 * inventory lists it, in the row of WordPress and in an option of a theme,
+	 * inventory lists it, with the image it names, in the row of WordPress and in an option of a theme,
 	 * and nothing is asked about any other setting of that row, here the image
 	 * of a background. Once the row holds another value, that one is read.
 	 * One the row does not have, or below an option that is one setting, is
@@ -630,24 +630,27 @@ final class SyncCanonTest extends TestCase {
 	 * Sonst: red at af995f31, a row with 2,000 settings is read 2,000 times.
 	 */
 	public function testOneSettingOfAThemeIsReadWithoutTheOthersOfItsRow(): void {
-		set_theme_mod( 'background_image', (string) \AB_MCP_Sync_Rows::uploads_url() . '/2026/12/grund.jpg' );
+		$image = wp_insert_attachment( array( 'post_mime_type' => 'image/jpeg', 'post_title' => 'Grund' ), '2026/12/grund.jpg' );
 		set_theme_mod( 'zz_farbe', 'rot' );
+		set_theme_mod( 'zz_paket', serialize( array( 'bild' => \AB_MCP_Sync_Rows::uploads_url() . '/2026/12/grund.jpg' ) ) );
+		set_theme_mod( 'background_image', (string) \AB_MCP_Sync_Rows::uploads_url() . '/2026/12/grund.jpg' );
 		set_theme_mod( '7', 'eine Zahl als Name' );
 		update_option( 'astra-settings', array( 'zz-farbe' => 'rot', 'zz-rand' => array( 'desktop' => 4 ) ) );
 		update_option( 'astra-color-palettes', array( 'palettes' => array( '#111111' ) ) );
 		$source = static fn(): array => AB_MCP_Sync_Inventory::source( AB_MCP_IT_Sync_Steps::addresses() );
 		$read   = static function ( string $ref ) use ( $source ) {
 			$one = AB_MCP_Sync_Db_Kinds::for_pair( 'theme_mod' )->canonical( array( 'kind' => 'theme_mod', 'ref' => $ref, 'source' => $source() ) );
-			return is_wp_error( $one ) ? $one->get_error_code() : array( $one['hash'], $one['identity'], array_column( $one['locks'], 'key' ), $one['complete'] );
+			return is_wp_error( $one ) ? $one->get_error_code() : array( $one['hash'], $one['identity'], array_column( $one['locks'], 'key' ), $one['complete'], array_column( $one['refs'], 'id' ) );
 		};
 		$listed = array();
 		foreach ( AB_MCP_Sync_Inventory::run( $source() )['objects'] as $object ) {
 			if ( 'theme_mod' === $object['kind'] ) {
-				$listed[ $object['ref'] ] = array( $object['hash'], $object['identity'], array_column( $object['locks'], 'key' ), $object['complete'] );
+				$listed[ $object['ref'] ] = array( $object['hash'], $object['identity'], array_column( $object['locks'], 'key' ), $object['complete'], array_column( $object['refs'], 'id' ) );
 			}
 		}
 		$own = get_stylesheet() . '/';
-		self::assertSame( array(), array_diff( array( $own . '7', $own . 'background_image', $own . 'zz_farbe', 'option:astra-color-palettes', 'option:astra-settings/zz-farbe', 'option:astra-settings/zz-rand' ), array_keys( $listed ) ), 'The case.' );
+		self::assertSame( array(), array_diff( array( $own . '7', $own . 'background_image', $own . 'zz_farbe', $own . 'zz_paket', 'option:astra-color-palettes', 'option:astra-settings/zz-farbe', 'option:astra-settings/zz-rand' ), array_keys( $listed ) ), 'The case.' );
+		self::assertSame( array( array( $image ), array( $image ), array() ), array( $listed[ $own . 'background_image' ][4], $listed[ $own . 'zz_paket' ][4], $listed[ $own . 'zz_farbe' ][4] ), 'The image goes with the setting that names it, also in a packed text.' );
 		foreach ( $listed as $ref => $one ) {
 			self::assertSame( $one, $read( (string) $ref ), (string) $ref );
 		}
