@@ -367,8 +367,8 @@ abstract class AB_MCP_Sync_Db_Kind implements AB_MCP_Sync_Kind {
 		return is_array( $read['value'] ) ? $read['value'] : array();
 	}
 
-	/** @var bool Whether the site this one reads for announced that it writes rows of a theme with a header image (for_header_rows()). */
-	private static $header_rows = false;
+	/** @var bool|null Whether the site this one reads for announced that it writes rows of a theme with a header image (for_header_rows()); null where it reads for itself. */
+	private static $header_rows = null;
 
 	/**
 	 * Whether the menus and the additional CSS, which have their place in the
@@ -377,14 +377,15 @@ abstract class AB_MCP_Sync_Db_Kind implements AB_MCP_Sync_Kind {
 	 * theme_row()). Only where the row can be written like that as well: the
 	 * writers of this site say it (the rule header_rows() of both), as an
 	 * older AlphaBridge Pro refuses such a row in the middle of its run; the
-	 * copy, which mostly has none, reads it for a live site that announced it
-	 * (AB_MCP_Sync_Order::HEADER_ROWS). Else both stay as not read whole.
+	 * copy reads it for a live site that announced it (AB_MCP_Sync_Order::
+	 * HEADER_ROWS), whatever writers the copy has itself. Else both stay as not
+	 * read whole.
 	 *
 	 * @return bool
 	 */
 	public static function header_rows() {
-		if ( self::$header_rows ) {
-			return true;
+		if ( null !== self::$header_rows ) {
+			return self::$header_rows;
 		}
 		require_once __DIR__ . '/class-sync-engine.php';
 		foreach ( array( 'menu', 'custom_css' ) as $kind ) {

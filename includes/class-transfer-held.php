@@ -186,8 +186,9 @@ final class AB_MCP_Transfer_Held {
 	 *               fatal error is among its findings, whatever is; unsure,
 	 *               whether the check did not run whole (ordinary new lines of
 	 *               the log are read, so they alone say nothing of that), also
-	 *               where the run left a draft (draft()), as the click goes on
-	 *               over it.
+	 *               where the run left a draft (draft()) or objects its check
+	 *               before the first write refused, as the click goes on over
+	 *               them.
 	 */
 	public static function came_to( array $run, $steps = null ) {
 		$out = array(
@@ -203,7 +204,8 @@ final class AB_MCP_Transfer_Held {
 		$whole = is_array( $steps );
 		$draft = false;
 		foreach ( $whole ? $steps : array() as $step ) {
-			$draft = $draft || ( is_array( $step ) && self::draft( $step ) > 0 );
+			// A run that left a draft, or what its check before the first write refused, went on over it.
+			$draft = $draft || ( is_array( $step ) && ( self::draft( $step ) > 0 || ( 'check' === ( $step['op'] ?? null ) && ! empty( $step['result']['fell'] ) ) ) );
 			$whole = $whole && is_array( $step ) && ! isset( $step['unread'] ) && 'done' === ( $step['state'] ?? null ) && 'revert' !== ( $step['op'] ?? null );
 			$check = 'verify' === ( $step['op'] ?? null ) && is_array( $step['result'] ?? null ) ? $step['result'] : $check;
 		}

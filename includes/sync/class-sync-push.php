@@ -1377,7 +1377,8 @@ final class AB_MCP_Sync_Push {
 	 * The items of a plan without those that are whole only together with an
 	 * entry refused before the run (AB_MCP_Sync_Engine::falls()), as the check
 	 * before the first write leaves them: no run writes half of it. What refers
-	 * to a refused entry is found by that check.
+	 * to a refused entry is found by that check. Nothing waits for its order
+	 * here (order): the plan orders what goes on after this.
 	 *
 	 * @param array[] $items   Items by entry number.
 	 * @param array[] $refused The items refused, by entry number, each with the identity of its entry.
@@ -1390,9 +1391,11 @@ final class AB_MCP_Sync_Push {
 		foreach ( $items + $refused as $n => $item ) {
 			$all[] = array( 'seq' => (int) $n ) + $item;
 		}
-		$fell   = array_diff_key( AB_MCP_Sync_Engine::falls( $all, array(), AB_MCP_Sync_Engine::wholes( $all, $lines, $map ), array_keys( $refused ) ), $refused );
+		$wholes = AB_MCP_Sync_Engine::wholes( $all, $lines, $map );
+		$fell   = array_diff_key( array_diff( AB_MCP_Sync_Engine::falls( $all, array(), $wholes, array_keys( $refused ) ), array( 'order' ) ), $refused );
 		$locked = array();
 		foreach ( array_intersect_key( $items, $fell ) as $n => $item ) {
+			$for      = array_filter( array_keys( $refused ), static fn( $one ): bool => array() !== array_intersect( $wholes[ (int) $one ] ?? array(), $wholes[ (int) $n ] ?? array() ) );
 			$locked[] = array(
 				'n'       => (int) $n,
 				'kind'    => (string) $item['kind'],
@@ -1400,7 +1403,7 @@ final class AB_MCP_Sync_Push {
 				'action'  => (string) $item['action'],
 				'result'  => '',
 				/* translators: %d: entry number of the report. */
-				'reason'  => sprintf( __( 'It refers to entry %d, which is locked.', 'alphabridge-mcp' ), (int) array_key_first( $refused ) ),
+				'reason'  => sprintf( __( 'It refers to entry %d, which is locked.', 'alphabridge-mcp' ), (int) ( reset( $for ) ?: array_key_first( $refused ) ) ),
 				'stage'   => null,
 			);
 		}

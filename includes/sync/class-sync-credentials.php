@@ -104,8 +104,8 @@ final class AB_MCP_Sync_Credentials {
 	/** Of a word in a longer text at least so many signs, for KEY_SPELLING: «xoxo» in a sentence is none. */
 	const KEY_IN_TEXT = 16;
 
-	/** A word before one of these endings is the name of a file. */
-	const FILE_ENDING = '/^\.(?:jpe?g|png|gif|webp|avif|svg|ico|bmp|mp4|webm|mov|mp3|ogg|pdf|css|js|woff2?|ttf|otf|eot|json|html?|php)(?![A-Za-z0-9])/i';
+	/** A word before one of these endings is the name of a file: of an image, a film, a font, a style or a script, not of an address that answers with data. */
+	const FILE_ENDING = '/^\.(?:jpe?g|png|gif|webp|avif|svg|ico|bmp|mp4|webm|mov|mp3|ogg|pdf|css|js|woff2?|ttf|otf|eot)(?![A-Za-z0-9])/i';
 
 	/**
 	 * The spellings of a key in a text, independent of its structure: the
@@ -655,7 +655,7 @@ final class AB_MCP_Sync_Credentials {
 	 * @param string      $name  The name of this field; '' for one of a list.
 	 * @param mixed       $value Value.
 	 * @param string[]    $extra Extra names.
-	 * @param string|null $under The name of a key above it, null for none.
+	 * @param string|null $under The name of the key next above it, null for none.
 	 * @param int         $depth Depth.
 	 * @return bool
 	 */
@@ -663,7 +663,7 @@ final class AB_MCP_Sync_Credentials {
 		if ( $depth > AB_MCP_Sync_Canon::MAX_DEPTH ) {
 			return true;
 		}
-		$under = $under ?? ( self::names_key( $name, $extra ) ? $name : null );
+		$under = self::names_key( $name, $extra ) ? $name : $under;
 		if ( is_string( $value ) ) {
 			$read   = is_serialized( $value ) ? AB_MCP_Sync_Canon::unserialized( $value ) : null;
 			$packed = null === $read ? self::json( $value ) : ( $read['ok'] ? $read['value'] : false );
@@ -713,8 +713,11 @@ final class AB_MCP_Sync_Credentials {
 	}
 
 	/**
-	 * Whether a name is that of a key: one of KEY_WORDS in it, or it names a
-	 * credential (names_credential()).
+	 * Whether a name is that of a key: one of KEY_WORDS in it, a word of a
+	 * license (AB_MCP_Sync_Kinds::THEME_NEVER_IN), or it names a credential
+	 * (names_credential()). Fields of a license are taken out of a setting
+	 * before (theme_kept()); one inside a text, packed or as JSON, is not, so
+	 * it holds the whole setting.
 	 *
 	 * @param string   $name  Name.
 	 * @param string[] $extra Extra names.
@@ -724,6 +727,11 @@ final class AB_MCP_Sync_Credentials {
 		$words = '_' . implode( '_', self::name_words( $name ) ) . '_';
 		foreach ( self::KEY_WORDS as $word ) {
 			if ( false !== strpos( $words, '_' . $word . '_' ) ) {
+				return true;
+			}
+		}
+		foreach ( AB_MCP_Sync_Kinds::THEME_NEVER_IN as $word ) {
+			if ( false !== stripos( $name, $word ) ) {
 				return true;
 			}
 		}

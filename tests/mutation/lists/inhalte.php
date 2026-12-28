@@ -1120,7 +1120,7 @@ return array(
 		'id'      => 'inhalte/theme-key-by-value-only',
 		'clause'  => 'looks_like_key(): the name of a key holds the setting, whatever its value',
 		'file'    => 'includes/sync/class-sync-credentials.php',
-		'search'  => "\$under = \$under ?? ( self::names_key( \$name, \$extra ) ? \$name : null );",
+		'search'  => "\$under = self::names_key( \$name, \$extra ) ? \$name : \$under;",
 		'replace' => "\$under = null;",
 		'run'     => $it( 'SyncContentTest', 'testNoValueOfASettingInAnOptionOfAThemeIsInAPackage' ),
 		'expect'  => '/Postillion4715/',
