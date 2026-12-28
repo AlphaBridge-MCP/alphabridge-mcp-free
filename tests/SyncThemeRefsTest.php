@@ -20,6 +20,7 @@ use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../includes/sync/class-sync-refs.php';
 require_once __DIR__ . '/../includes/sync/class-sync-field-refs.php';
+require_once __DIR__ . '/../includes/sync/class-sync-post-writer.php';
 
 /**
  * The rows of the live site: its options, its posts (type, status, file) and
@@ -197,9 +198,9 @@ final class SyncThemeRefsTest extends TestCase {
 		self::assertSame( array( array( 'space' => 'post', 'id' => 77 ) ), self::written( 'footer_text', '[gallery ids="77"]' ) );
 		// A number nobody knows in a shortcode: the lock of the content, by what it names on the copy.
 		self::assertSame( '[acme box="7"]', self::written( 'footer_text', '[acme box="7"]' ) );
-		self::assertSame( array( array( 'space' => 'post', 'id' => 12 ) ), self::written( 'footer_text', '[acme box="12"]' ) );
+		self::assertSame( array( array( 'space' => 'number', 'id' => 12 ) ), self::written( 'footer_text', '[acme box="12"]' ) );
 		$new = array( 'whole' => true, 'at' => array( 'post' => array( 7 => array( 'type' => 'page', 'name' => 'neu' ) ) ) );
-		self::assertSame( array( array( 'space' => 'post', 'id' => 7 ) ), self::written( 'footer_text', '[acme box="7"]', array(), $new ) );
+		self::assertSame( array( array( 'space' => 'number', 'id' => 7 ) ), self::written( 'footer_text', '[acme box="7"]', array(), $new ) );
 		self::assertSame( array( 7 ), AB_MCP_Sync_Refs::theme_numbers( array( 'a' => '[acme box="7"]', 'b' => '9' ) ), 'What the plan asks the copy for beside the numbers of the fields.' );
 		// Two references in a spelling that is not rewritten as the core reads it.
 		self::assertContains( array( 'space' => 'spelling', 'id' => 0 ), self::written( 'footer_text', '[gallery ids="012"]' ) );
@@ -227,13 +228,16 @@ final class SyncThemeRefsTest extends TestCase {
 		self::assertSame( array( 'desktop' => array( 'top' => '50', 'left' => 7 ) ), self::written( 'container-padding', array( 'desktop' => array( 'top' => '50', 'left' => 7 ) ), array(), self::NEW ) );
 		self::assertSame( '{"fontSize":50}', self::written( 'schrift', '{"fontSize":50}', array(), self::NEW ) );
 		// In a field nobody knows the number may be that post.
-		self::assertSame( array( array( 'space' => 'post', 'id' => 50 ) ), self::written( 'beitrag', 50, array(), self::NEW ) );
-		self::assertSame( array( array( 'space' => 'post', 'id' => 50 ) ), self::written( 'scroll', array( 'top' => 50 ), array(), self::NEW ) );
-		self::assertSame( array( array( 'space' => 'post', 'id' => 7 ) ), self::written( 'einstellung', '{"x":{"ziel":"7"}}', array(), self::NEW ) );
-		self::assertSame( array( array( 'space' => 'post', 'id' => 50 ) ), self::written( 'footer_template_size', 50, array(), self::NEW ), 'A field that names a template is no measure.' );
-		self::assertSame( array( array( 'space' => 'post', 'id' => 12 ) ), self::written( 'bild', 12 ), 'It has another number here.' );
+		self::assertSame( array( array( 'space' => 'number', 'id' => 50 ) ), self::written( 'beitrag', 50, array(), self::NEW ) );
+		self::assertSame( array( array( 'space' => 'number', 'id' => 50 ) ), self::written( 'scroll', array( 'top' => 50 ), array(), self::NEW ) );
+		self::assertSame( array( array( 'space' => 'number', 'id' => 7 ) ), self::written( 'einstellung', '{"x":{"ziel":"7"}}', array(), self::NEW ) );
+		self::assertSame( array( array( 'space' => 'number', 'id' => 50 ) ), self::written( 'footer_template_size', 50, array(), self::NEW ), 'A field that names a template is no measure.' );
+		self::assertSame( array( array( 'space' => 'number', 'id' => 12 ) ), self::written( 'bild', 12 ), 'It has another number here.' );
 		self::assertSame( 9, self::written( 'spalten', 9, array(), self::NEW ), 'It names nothing on the copy.' );
-		self::assertSame( array( array( 'space' => '', 'id' => 9 ) ), self::written( 'spalten', 9, array(), array() ), 'What it names there is not known.' );
+		// The click still brings post 50: the number stays another one, so it is never named as waiting for it.
+		$out = AB_MCP_Sync_Refs::rewrite_theme( 'theme_mods_ocean', 'beitrag', 50, array(), self::NEW, self::plan() );
+		self::assertSame( $out['missing'], \AB_MCP_Sync_Post_Writer::unresolved( $out['missing'], array( 'post' => array( 50 => true ) ) ) );
+		self::assertSame( array( array( 'space' => 'number', 'id' => 9 ) ), self::written( 'spalten', 9, array(), array() ), 'What it names there is not known.' );
 	}
 
 	public function testATemplateAPageOrAMenuOfAThemeGoesByItsPair(): void {

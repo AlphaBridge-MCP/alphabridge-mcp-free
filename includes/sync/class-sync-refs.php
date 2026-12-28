@@ -997,6 +997,7 @@ final class AB_MCP_Sync_Refs {
 	 * @param array  $plan  plan(), with map and addresses of the copy and of this site.
 	 * @return array{value:mixed,changed:bool,missing:array,images:array<int,int>}
 	 *               missing: space and id, as rewrite_content() names them, and
+	 *               number for one nobody knows that names something else here,
 	 *               address where it still names the copy, unread where a row
 	 *               could not be read; images: id on the copy => id here.
 	 */
@@ -1064,7 +1065,7 @@ final class AB_MCP_Sync_Refs {
 	 * Note what has no counterpart.
 	 *
 	 * @param array  $plan  plan().
-	 * @param string $space post, term, spelling, value, address or unread.
+	 * @param string $space post, term, number, spelling, value, address or unread.
 	 * @param int    $id    Id on the copy, 0 for none.
 	 */
 	private static function miss( array &$plan, $space, $id = 0 ) {
@@ -1280,7 +1281,8 @@ final class AB_MCP_Sync_Refs {
 
 	/**
 	 * Note the numbers nobody knows that name another object here than on the
-	 * copy, or none (AB_MCP_Sync_Field_Refs::stays()).
+	 * copy, or none (AB_MCP_Sync_Field_Refs::stays()), as space number: since
+	 * nobody rewrites them, no pair the same click still makes brings them.
 	 *
 	 * @param int[] $numbers Numbers.
 	 * @param array $plan    plan() with hits.
@@ -1290,7 +1292,9 @@ final class AB_MCP_Sync_Refs {
 		if ( null === $stays ) {
 			self::miss( $plan, 'unread' );
 		}
-		$plan['missing'] = array_merge( $plan['missing'], (array) $stays );
+		foreach ( (array) $stays as $one ) {
+			self::miss( $plan, 'number', $one['id'] );
+		}
 	}
 
 	/**
