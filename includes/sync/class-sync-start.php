@@ -1248,12 +1248,14 @@ final class AB_MCP_Sync_Start {
 	 * A setting of a theme in an option of its own (AB_MCP_Sync_Kinds::
 	 * THEME_ROWS) that differs is among them also where nobody can say who
 	 * changed it (tells()), and where this site does not run that theme: the
-	 * person would be sent to settings that are not here.
+	 * person would be sent to settings that are not here. That, and what is no
+	 * setting at all (AB_MCP_Sync_Kinds::theme_never()), holds with a pair as
+	 * well (never); of the others the base of a pair says more.
 	 *
 	 * @param string  $source_id The source of the confirmed key.
 	 * @param array[] $copy      The lines of the copy.
 	 * @param array[] $live      The lines of this site.
-	 * @return array<string,true> By kind|ref on the copy.
+	 * @return array<string,true|string> By kind|ref on the copy; never: also with a pair.
 	 */
 	public static function as_began( $source_id, array $copy, array $live ) {
 		$read = static function ( array $lines ): array {
@@ -1277,7 +1279,7 @@ final class AB_MCP_Sync_Start {
 		$out  = array();
 		foreach ( $read( $copy ) as $key => $line ) {
 			if ( 'theme_mod' === $line['kind'] && AB_MCP_Sync_Kinds::theme_never( AB_MCP_Sync_Post_Writer::bytes( $line['identity']['theme_mod'] ?? '' ) ) ) {
-				$out[ $as( $key ) ] = true; // No setting: a copy of an older version still sends it.
+				$out[ $as( $key ) ] = 'never'; // No setting: a copy of an older version still sends it.
 				continue;
 			}
 			$there = $here[ $key ] ?? array();
@@ -1303,10 +1305,48 @@ final class AB_MCP_Sync_Start {
 			$row  = 0 === strpos( $key, "theme_mod\0" ) ? AB_MCP_Sync_Kinds::theme_row_of( substr( $key, strlen( "theme_mod\0" ) ) ) : 'theme_mods_';
 			if ( 0 !== strpos( $row, 'theme_mods_' ) ) {
 				$runs = $runs ?? (string) ( AB_MCP_Sync_Rows::option( 'template' )['value'] ?? '' );
-				$ours = $runs === ( AB_MCP_Sync_Kinds::THEME_ROWS[ $row ]['theme'] ?? null ) && self::tells( $state, $row, $key );
+				if ( $runs !== ( AB_MCP_Sync_Kinds::THEME_ROWS[ $row ]['theme'] ?? null ) ) {
+					$out[ $as( $key ) ] = 'never';
+					continue;
+				}
+				$ours = self::tells( $state, $row, $key );
 			}
 			if ( ! $ours || ( $state[ $key ]['hash'] ?? null ) === $hash ) {
 				$out[ $as( $key ) ] = true;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * The settings of a theme the copy has, this site had when the copy was
+	 * made and has no more, and no pair names: none of them is new on the copy
+	 * (AB_MCP_Sync_Decision::match_item()). By the state alone, never by
+	 * as_began(), which says what the card counts and leaves out some of them.
+	 *
+	 * @param string  $source_id The source of the confirmed key.
+	 * @param array[] $copy      The lines of the copy.
+	 * @param array[] $live      The lines of this site.
+	 * @param array[] $pairs     The pairs of the source.
+	 * @return array<string,string|null> By ref the hash the setting had then; null where it was not read whole.
+	 */
+	public static function settings_removed( $source_id, array $copy, array $live, array $pairs ) {
+		$refs = static function ( array $lines, $field ): array {
+			$out = array();
+			foreach ( $lines as $line ) {
+				if ( 'theme_mod' === ( $line['kind'] ?? null ) && isset( $line[ $field ] ) ) {
+					$out[ AB_MCP_Sync_Post_Writer::bytes( $line[ $field ] ) ] = true;
+				}
+			}
+			return $out;
+		};
+		$only  = array_diff_key( $refs( $copy, 'ref' ), $refs( $live, 'ref' ), $refs( $pairs, 'staging_ref' ) );
+		$bound = array() === $only ? array() : self::row( self::OPTION );
+		$state = '' !== (string) $source_id && $source_id === ( $bound['source_id'] ?? null ) ? (array) self::state( $bound ) : array();
+		$out   = array();
+		foreach ( array_keys( $only ) as $ref ) {
+			if ( isset( $state[ "theme_mod\0" . $ref ] ) ) {
+				$out[ $ref ] = $state[ "theme_mod\0" . $ref ]['hash'];
 			}
 		}
 		return $out;
@@ -1354,7 +1394,8 @@ final class AB_MCP_Sync_Start {
 	 * (late_done()). Of pages and posts only those removed on the copy before
 	 * the first fetching, as the newest report still proves (removed_on()):
 	 * without the entrance into the trash of this site they got none
-	 * (counts()). Empty while the state is whole, and where it, or its row,
+	 * (counts()). Of the settings of a theme every one: a version before gave
+	 * them none. Empty while the state is whole, and where it, or its row,
 	 * does not read: then the next fetching asks again.
 	 *
 	 * @param string $source_id The source of the confirmed key.
@@ -1374,11 +1415,12 @@ final class AB_MCP_Sync_Start {
 	}
 
 	/**
-	 * Whether a line of late() is still the base of its page or post: the copy
-	 * just fetched has it in its trash, it counts (counts()), and on this site
-	 * it is as it was then, by its hash and by the time of its last save. One
-	 * taken out of the trash here since, or saved, has another time, though it
-	 * may read as before: it stays. The one rule for the stage pairs, which asks
+	 * Whether a line of late() is still the base of its object. A setting of a
+	 * theme is, as long as it counts (counts()): no click wrote one since. A
+	 * page or post, where the copy just fetched has it in its trash, it
+	 * counts, and on this site it is as it was then, by its hash and by the
+	 * time of its last save. One taken out of the trash here since, or saved,
+	 * has another time, though it may read as before: it stays. The one rule for the stage pairs, which asks
 	 * it once the entrance is there, and for what the page says of it before
 	 * (AB_MCP_Transfer::with_pro()).
 	 *
@@ -1388,20 +1430,23 @@ final class AB_MCP_Sync_Start {
 	 * @return bool
 	 */
 	public static function counts_late( array $was, $copy, $live ) {
+		if ( 'theme_mod' === $was['kind'] ) {
+			return self::counts( $was, $copy, $live );
+		}
 		return 'trash' === ( $copy['post_status'] ?? null ) && self::counts( $was, $copy, $live, true )
 			&& $was['hash'] === ( $live['hash'] ?? null )
 			&& null !== $was['modified'] && $was['modified'] === ( $live['modified'] ?? null );
 	}
 
 	/**
-	 * The stage pairs is through with late() of a kind: never again for this copy.
+	 * The stage pairs is through with late() of these kinds: never again for this copy.
 	 *
-	 * @param string $source_id The source of the confirmed key.
-	 * @param string $kind      Pair kind.
+	 * @param string   $source_id The source of the confirmed key.
+	 * @param string[] $kinds     Pair kinds.
 	 */
-	public static function late_done( $source_id, $kind ) {
+	public static function late_done( $source_id, array $kinds ) {
 		$done = (array) ( self::row( self::OPTION )['late'] ?? array() );
-		self::note_of( $source_id, array( 'late' => array_values( array_unique( array_merge( $done, array( $kind ) ) ) ) ) );
+		self::note_of( $source_id, array( 'late' => array_values( array_unique( array_merge( $done, $kinds ) ) ) ) );
 	}
 
 	/**

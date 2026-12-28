@@ -1018,6 +1018,85 @@ final class SyncReportTest extends TestCase {
 		self::assertSame( AB_MCP_Sync_Decision::WORDS['only_staging'], self::report( array( $one( 'option', $is ) ), array() )['entries'][0]['words'] );
 	}
 
+	/**
+	 * Prüft, a locked setting of a theme with a pair, changed on the copy or
+	 * on both sites: the words say so, and no more. Without the lock, and of
+	 * another kind, as before.
+	 * Sonst: red at af995f31, «taken over» or «a person chooses» stands beside
+	 * the lock that keeps both from it.
+	 */
+	public function testALockedSettingOfAThemeWithAPairIsNotCalledTakenOver(): void {
+		$is   = array( array( 'at' => 'theme_mod', 'key' => 'theme_mod:*', 'stage' => 'Z8d', 'reason' => 'x' ) );
+		$word = static function ( string $kind, string $live, array $lock ): string {
+			$one = static fn( string $state ): array => self::line( $kind, 'eins/farbe', array( 'name' => 'eins/farbe' ), self::h( $state ), array( 'locks' => $lock ) );
+			return self::decided( array( $one( 's1' ) ), array( $one( $live ) ), self::pair( 7, $kind, 'eins/farbe', 'eins/farbe' ) )['words'];
+		};
+		foreach ( array( 'l0' => 'changed_on_staging', 'l1' => 'conflict' ) as $live => $result ) {
+			self::assertSame( AB_MCP_Sync_Decision::UNIT_WORDS[ $result ], $word( 'theme_mod', $live, $is ) );
+			self::assertSame( AB_MCP_Sync_Decision::WORDS[ $result ], $word( 'theme_mod', $live, array() ) );
+			self::assertSame( AB_MCP_Sync_Decision::WORDS[ $result ], $word( 'option', $live, $is ) );
+		}
+	}
+
+	/**
+	 * Prüft, a setting of a theme one site did not read whole (an image it
+	 * names could not be asked for): it is not compared, without a pair and
+	 * with one, on either site. An object of another kind as before.
+	 * Sonst: red at af995f31, it differs, and the card names it as a change of
+	 * the copy.
+	 */
+	public function testASettingOfAThemeNotReadWholeIsNotCompared(): void {
+		$one  = static fn( string $kind, string $state, bool $whole ): array => self::line( $kind, 'eins/bild', array( 'name' => 'eins/bild' ), self::h( $state ), array( 'complete' => $whole, 'unread' => $whole ? array() : array( 'postmeta' ) ) );
+		$pair = array( self::pair( 7, 'theme_mod', 'eins/bild', 'eins/bild' ) );
+		foreach ( array( 's' => 'The staging site did not', 'l' => 'This site did not' ) as $side => $why ) {
+			foreach ( array( array(), $pair ) as $pairs ) {
+				$entry = self::report( array( $one( 'theme_mod', 's1', 's' !== $side ) ), array( $one( 'theme_mod', 'l0', 'l' !== $side ) ), $pairs )['entries'][0];
+				self::assertSame( array( 'not_compared', 'none' ), array( $entry['result'], $entry['action'] ), $side );
+				self::assertStringStartsWith( $why, $entry['reason'] );
+			}
+			self::assertSame( 'new_both', self::report( array( $one( 'option', 's1', 's' !== $side ) ), array( $one( 'option', 'l0', 'l' !== $side ) ) )['entries'][0]['result'] );
+		}
+	}
+
+	/**
+	 * Prüft, a setting of a theme with a pair that the copy does not have: it
+	 * is called deleted there only where the copy sent all its options in one
+	 * package; over two it is not compared, as nothing says that both came.
+	 * Sonst: a setting nobody removed is called removed.
+	 */
+	public function testAMissingSettingOfAThemeIsNotCalledDeletedOverTwoPackages(): void {
+		$line = self::line( 'theme_mod', 'eins/farbe', array( 'name' => 'theme_mods_eins', 'theme_mod' => 'farbe' ), self::h( 'l0' ) );
+		$pair = self::pair( 7, 'theme_mod', 'eins/farbe', 'eins/farbe' );
+		self::assertSame( 'not_compared', self::decided( array(), array( $line ), $pair, static fn( string $kind ): bool => 'theme_mod' !== $kind )['result'] );
+		self::assertSame( 'deleted_on_staging', self::decided( array(), array( $line ), $pair )['result'] );
+	}
+
+	/**
+	 * Prüft, a setting of a theme only the copy has, of which the state it
+	 * began from says that this site had it: this site removed it, so it is
+	 * never new there; the copy left it as it was, changed it since, or
+	 * nobody can tell, where it was not read then. One the state does not
+	 * name is new, and so is an object of another kind.
+	 * Sonst: red at af995f31, the entry says create, and a click could bring
+	 * back what the person removed.
+	 */
+	public function testASettingOfAThemeThisSiteRemovedIsNeverCreated(): void {
+		$one   = static fn( string $kind, string $name ): array => self::line( $kind, 'eins/' . $name, array( 'name' => 'eins/' . $name ), self::h( $name ) );
+		$then  = array( 'eins/gleich' => self::h( 'gleich' ), 'eins/anders' => self::h( 'damals' ), 'eins/ungelesen' => null );
+		$lines = array_map( static fn( string $name ): array => $one( 'theme_mod', $name ), array( 'gleich', 'anders', 'ungelesen', 'neu' ) );
+		$r     = AB_MCP_Sync_Decision::report( array_merge( $lines, array( $one( 'option', 'gleich' ) ) ), array(), array(), static fn(): bool => true, array(), array(), null, null, null, $then );
+		$is    = static function ( string $kind, string $name ) use ( $r ): array {
+			$entry = self::of( $r, $kind, 'eins/' . $name );
+			return array( $entry['result'], $entry['action'], $entry['row'], $entry['sides'], self::keys( $entry ) );
+		};
+		$sides = static fn( string $there, string $here ): array => array( 'staging' => $there, 'live' => $here );
+		self::assertSame( array( 'deleted_live', 'none', 8, $sides( 'unchanged', 'deleted' ), array() ), $is( 'theme_mod', 'gleich' ) );
+		self::assertSame( array( 'deleted_live_changed_staging', 'keep', 9, $sides( 'changed', 'deleted' ), array( '*:restore_deleted' ) ), $is( 'theme_mod', 'anders' ) );
+		self::assertSame( array( 'not_compared', 'none', null, $sides( 'not_compared', 'deleted' ), array() ), $is( 'theme_mod', 'ungelesen' ) );
+		self::assertSame( array( 'only_staging', 'create' ), array_slice( $is( 'theme_mod', 'neu' ), 0, 2 ) );
+		self::assertSame( array( 'only_staging', 'create' ), array_slice( $is( 'option', 'gleich' ), 0, 2 ) );
+	}
+
 	/** @return array<string,array{0:string,1:string|null}> The option of the settings, and the setting; null for one that is a setting as a whole. */
 	public static function themeSettings(): array {
 		return array(
@@ -1048,6 +1127,7 @@ final class SyncReportTest extends TestCase {
 				$entry = self::of( $r, 'theme_mod', $ref );
 				self::assertSame( array( 'not_compared', 'none' ), array( $entry['result'], $entry['action'] ), "Unreadable on the $site site, pair: $state." );
 				self::assertStringContainsString( 'a value that does not unpack', $entry['reason'] );
+				self::assertSame( array( 'staging' => 'not_compared', 'live' => 'not_compared' ), $entry['sides'] );
 				self::assertSame( 'live' === $site ? 'only_staging' : 'only_live', self::of( $r, 'theme_mod', 'zwei/farbe' )['result'], 'Of another option.' );
 			}
 		}

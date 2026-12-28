@@ -1281,8 +1281,9 @@ final class AB_MCP_Transfer {
 				$why = 'pair' === $action && ! in_array( $why, array( 'equal', 'differs', 'uncertain' ), true ) ? 'other' : $why;
 				// What the click of Free leaves of the copy, and what with Pro would go (Pz of «Pro-Klick»);
 				// of the pages, posts and images those deleted here, which no click brings back, and those removed there, which none deletes;
-				// no setting the copy still has as it began (AB_MCP_Sync_Start::as_began()); with a pair the base of that pair says it.
-				$stays               = is_array( $entry ) && ! $silent && ( ! isset( $began[ self::key_of( $entry ) ] ) || ! empty( $entry['pair']['id'] ) ) && ( ! $own || $removed || ( 'deleted_live_changed_staging' === $result && empty( $entry['back'] ) ) ) ? self::stayed( $entry ) : 0;
+				// no setting the copy still has as it began (AB_MCP_Sync_Start::as_began()); with a pair the base of that pair says it, but never of one nobody could set here.
+				$same                = is_array( $entry ) ? $began[ self::key_of( $entry ) ] ?? null : null;
+				$stays               = is_array( $entry ) && ! $silent && ( null === $same || ( 'never' !== $same && ! empty( $entry['pair']['id'] ) ) ) && ( ! $own || $removed || ( 'deleted_live_changed_staging' === $result && empty( $entry['back'] ) ) ) ? self::stayed( $entry ) : 0;
 				$out['put']['stay'] += $stays > 0 ? 1 : 0;
 				// Every piece of the whole report, as pieces() lists it.
 				$key    = $own ? self::key_of( $entry ) : '';
@@ -1508,6 +1509,9 @@ final class AB_MCP_Transfer {
 		$action = $entry['action'] ?? null;
 		if ( 'language' === ( $entry['subtype'] ?? null ) ) {
 			return 2 === $stays && 'waits' !== $action && self::pro_takes( $entry ) ? 'pro' : 'language';
+		}
+		if ( 'theme_mod' === $kind && 'deleted_live_changed_staging' === $result ) {
+			return ''; // A setting has no trash to bring it back from: the person sets it here again.
 		}
 		if ( 'deleted_live_changed_staging' === $result && ( 'environment' !== $kind || in_array( $entry['subtype'] ?? null, AB_MCP_Sync_Decision::SWAPPED, true ) ) ) {
 			return 'gone';
@@ -1762,7 +1766,7 @@ final class AB_MCP_Transfer {
 	 */
 	private static function pairs_without() {
 		$writers = AB_MCP_Sync_Writers::all();
-		$out     = array_fill_keys( array( 'menu', 'menu_item', 'widget_area', 'custom_css', 'option' ), array() );
+		$out     = array_fill_keys( array( 'menu', 'menu_item', 'widget_area', 'custom_css', 'option', 'theme_mod' ), array() );
 		$out    += array(
 			'post' => array_keys( $writers['post'] ?? array() ),
 			'term' => array_merge( AB_MCP_Sync_Pickup::PAIRS_TERMS, array_keys( $writers['term'] ?? array() ) ),
@@ -1939,6 +1943,10 @@ final class AB_MCP_Transfer {
 		}
 		$action = (string) ( $entry['action'] ?? '' );
 		$result = $entry['result'] ?? null;
+		// A setting of a theme the copy has no more: that it is missing never says that a person removed it.
+		if ( 'theme_mod' === ( $entry['kind'] ?? null ) && in_array( $result, self::REMOVED, true ) ) {
+			return 0;
+		}
 		// An area the copy has no more is no change of a person only where another theme runs there.
 		if ( 'widget_area' === ( $entry['kind'] ?? null ) && ( ! empty( $entry['other_theme'] ) || self::unseen_area( $entry ) ) ) {
 			return 0;

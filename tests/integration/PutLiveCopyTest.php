@@ -1710,15 +1710,45 @@ final class PutLiveCopyTest extends TestCase {
 		self::assertContains( 'setting “Permalink structure”', $named()[0], 'Without the state.' );
 	}
 
-	/** After a fetching, the settings of the theme the card counts as changes of the copy, and how many changes it counts in all. */
-	private static function theme_named(): array {
-		self::fetched();
+	/**
+	 * After a fetching, the settings of the theme the card counts as changes
+	 * of the copy, and how many changes it counts in all. $gone: those among
+	 * them the live site removed, whose reason sends the person there.
+	 */
+	private static function theme_named( array $gone = array(), ?object $fetcher = null ): array {
+		self::fetched( $fetcher );
 		$put  = AB_MCP_Transfer::entrance( (string) AB_MCP_Sync_Anchor::active()['source_id'] )['unpaired']['put'];
-		$list = array_filter( $put['names'], static fn( array $one ): bool => 'theme_mod' === $one['kind'] );
-		$refs = array_map( static fn( string $key ): string => str_replace( array( 'theme_mod|' . get_stylesheet() . '/', 'theme_mod|' ), '', $key ), array_keys( $list ) );
-		sort( $refs );
-		self::assertSame( array() === $refs ? array() : array( 'theme' ), array_values( array_unique( array_column( $list, 'why' ) ) ) );
+		$list = array();
+		foreach ( $put['names'] as $key => $one ) {
+			if ( 'theme_mod' === $one['kind'] ) {
+				$list[ str_replace( array( 'theme_mod|' . get_stylesheet() . '/', 'theme_mod|' ), '', $key ) ] = $one['why'];
+			}
+		}
+		ksort( $list );
+		$refs = array_keys( $list );
+		self::assertSame( array_combine( $refs, array_map( static fn( string $ref ): string => in_array( $ref, $gone, true ) ? '' : 'theme', $refs ) ), $list );
 		return array( $refs, $put['stay'] );
+	}
+
+	/** The entries of the report on the card for the settings of the theme, by their name: result and action. */
+	private static function theme_entries(): array {
+		$out = array();
+		foreach ( self::of( SyncPickupPairsTest::class, 'entries' ) as $entry ) {
+			if ( 'theme_mod' === $entry['kind'] ) {
+				$out[ str_replace( get_stylesheet() . '/', '', (string) ( $entry['staging']['ref'] ?? $entry['live']['ref'] ) ) ] = array( $entry['result'], $entry['action'] );
+			}
+		}
+		return $out;
+	}
+
+	/** The pairs of the settings of the theme discarded as on the page, so the next fetching gives them none: only the state the copy began from says then who changed one. */
+	private static function theme_unpaired(): void {
+		$source = (string) AB_MCP_Sync_Anchor::active()['source_id'];
+		foreach ( AB_MCP_Sync_Pairs::page_source_shown( $source, 0, AB_MCP_Sync_Pairs::PER_PAGE )['pairs'] as $pair ) {
+			if ( 'theme_mod' === $pair['kind'] ) {
+				self::assertIsString( AB_MCP_Transfer::discard( (int) $pair['id'], (string) \AB_MCP_Sync_Pairs_Tool::state_shown( $pair ) ) );
+			}
+		}
 	}
 
 	/**
@@ -1726,8 +1756,9 @@ final class PutLiveCopyTest extends TestCase {
 	 * the live site changed or removed since the copy was made is no change of
 	 * the copy and is not named; one changed on the copy is, also where the
 	 * live site changed it too, and one set on the copy for the first time. The
-	 * same after a click, when the state the copy began from is used up.
-	 * Without that state nothing says which site changed it, and it is named.
+	 * same after a click, when the state the copy began from is used up, and
+	 * where a person discarded their pairs, by that state. Without that state
+	 * and without a pair nothing says which site changed it, and it is named.
 	 * Sonst: red at 2a3db685, the list tells the person to set on the live
 	 * site what they have just changed there.
 	 */
@@ -1757,6 +1788,9 @@ final class PutLiveCopyTest extends TestCase {
 		self::assertSame( 'Auf der Kopie geändert.', self::text_a( $page ) );
 		self::assertSame( $there, $named(), 'After a click.' );
 
+		self::theme_unpaired();
+		self::assertSame( $there, $named(), 'By the state alone.' );
+		self::assertNull( self::pair_of( 'theme_mod', get_stylesheet() . '/zz_live' ), 'The case.' );
 		delete_option( AB_MCP_Sync_Start::OPTION );
 		self::assertSame( array( array( 'zz_beide', 'zz_kopie', 'zz_live', 'zz_live_weg', 'zz_neu' ), $stay + 5 ), $named(), 'Without the state.' );
 	}
@@ -1819,8 +1853,8 @@ final class PutLiveCopyTest extends TestCase {
 	 * by itself, and its palette as one; the same after a click. A setting
 	 * that holds a script, one with the name of a credential and what the
 	 * theme notes for itself are not named, nor the palette of a theme that
-	 * does not run. Without the state the copy began from nothing says who
-	 * changed one, and none is named.
+	 * does not run. Without its pair and the state the copy began from nothing
+	 * says who changed one, and none is named.
 	 * Sonst: red at ceb9af60, the card is silent about a colour of Astra
 	 * changed on the copy.
 	 */
@@ -1852,6 +1886,8 @@ final class PutLiveCopyTest extends TestCase {
 		self::assertSame( $there, self::theme_named(), 'After a click.' );
 		self::assertSame( 'rot', get_option( 'astra-settings' )['zz-kopie'], 'Nothing of it goes live.' );
 
+		self::theme_unpaired();
+		self::assertSame( $there, self::theme_named(), 'By the state alone.' );
 		delete_option( AB_MCP_Sync_Start::OPTION );
 		self::assertSame( array( array(), $stay ), self::theme_named(), 'Without the state.' );
 	}
@@ -1859,8 +1895,9 @@ final class PutLiveCopyTest extends TestCase {
 	/**
 	 * Prüft, a copy that runs another theme than the live site: a setting of
 	 * that theme changed there is not named, as nobody can set it on the live
-	 * site; once the live site runs it, it is. The palette of Kadence, a text
-	 * of JSON, is one setting.
+	 * site, though its pair says that the copy changed it; once the live site
+	 * runs it, it is, and no more once the live site runs another one. The
+	 * palette of Kadence, a text of JSON, is one setting.
 	 * Sonst: the list sends the person to settings the live site does not have.
 	 */
 	public function testASettingInAnOptionOfAThemeIsNamedOnlyWhereTheLiveSiteRunsThatTheme(): void {
@@ -1873,35 +1910,121 @@ final class PutLiveCopyTest extends TestCase {
 		self::a_copy();
 		self::set_on_the_copy( array( 'template' => 'astra', 'stylesheet' => 'astra', 'astra-settings' => array( 'zz-farbe' => 'gelb', 'zz-neu' => 'gelb' ), 'kadence_global_palette' => self::palette( '#c0392b', true ) ) );
 		self::assertSame( array(), self::theme_named()[0], 'Astra runs only on the copy.' );
+		self::assertNotNull( self::pair_of( 'theme_mod', 'option:astra-settings/zz-farbe' ), 'The case.' );
 		self::runs_theme( 'astra' );
 		self::assertSame( array( 'option:astra-settings/zz-farbe', 'option:astra-settings/zz-neu' ), self::theme_named()[0] );
 		self::runs_theme( 'kadence' );
-		self::assertSame( array( 'option:kadence_global_palette' ), self::theme_named()[0] );
+		self::assertSame( array( 'option:kadence_global_palette' ), self::theme_named()[0], 'Astra runs there no more.' );
 	}
 
 	/**
 	 * Prüft, a copy connected with a pairing code, so without a state it began
-	 * from: a colour of Astra that is the same on both sites at the first
-	 * fetching and that only the live site changes after it is not named; nor
-	 * is one the copy changed, as nothing says who did.
-	 * Sonst: the card calls a change of the live site one of the copy.
+	 * from: a setting of the theme, in the row of WordPress and in that of
+	 * Astra, that is the same on both sites at the first fetching has its pair
+	 * from then on, so one only the live site changes is not named and one the
+	 * copy changes is. One that differs at the first fetching has none: that
+	 * in the row of WordPress is named, that of Astra is not, as nothing says
+	 * who changed it. One only the copy has is new there.
+	 * Sonst: red at af995f31, the card calls a change of the live site one of
+	 * the copy.
 	 */
-	public function testWithoutAStateNoSettingInAnOptionOfAThemeIsNamed(): void {
+	public function testASettingOfTheThemeThatIsTheSameAtTheFirstFetchingHasItsPair(): void {
 		self::runs_theme( 'astra' );
-		update_option( 'astra-settings', array( 'zz-farbe' => 'rot', 'zz-rand' => 'rot' ) );
+		$had = array( 'zz-live' => 'rot', 'zz-kopie' => 'rot', 'zz-anders' => 'rot' );
+		foreach ( $had as $name => $value ) {
+			set_theme_mod( $name, $value );
+		}
+		update_option( 'astra-settings', $had );
 		self::copied( AB_MCP_IT_Sites::url( 'b' ) );
 		self::pair();
-		$named = static function (): array {
-			self::fetched( new SyncPickupTestFetcher( array(), true ) );
-			$put = AB_MCP_Transfer::entrance( (string) AB_MCP_Sync_Anchor::active()['source_id'] )['unpaired']['put'];
-			return array( array_keys( array_filter( $put['names'], static fn( array $one ): bool => 'theme_mod' === $one['kind'] ) ), $put['stay'] );
-		};
-		$at_first = $named();
-		self::assertSame( array(), $at_first[0] );
-		update_option( 'astra-settings', array( 'zz-farbe' => 'blau', 'zz-rand' => 'rot' ) );
-		self::assertSame( $at_first, $named(), 'Changed on the live site only.' );
-		self::set_on_the_copy( array( 'astra-settings' => array( 'zz-farbe' => 'rot', 'zz-rand' => 'gelb' ) ) );
-		self::assertSame( $at_first, $named(), 'Changed on the copy as well.' );
+		$there = static fn( array $over ) => self::b(
+			array(
+				array( 'op' => 'update_option', 'name' => 'theme_mods_astra', 'value' => $over + $had ),
+				array( 'op' => 'update_option', 'name' => 'astra-settings', 'value' => $over + $had ),
+			)
+		);
+		$named = static fn(): array => self::theme_named( array(), new SyncPickupTestFetcher( array(), true ) );
+		$there( array( 'zz-anders' => 'gelb' ) );
+		list( $refs, $stay ) = $named();
+		self::assertSame( array( 'zz-anders' ), $refs, 'Different at the first fetching.' );
+
+		set_theme_mod( 'zz-live', 'blau' );
+		update_option( 'astra-settings', array( 'zz-live' => 'blau' ) + $had );
+		self::assertSame( array( array( 'zz-anders' ), $stay ), $named(), 'Changed on the live site only.' );
+
+		$there( array( 'zz-anders' => 'gelb', 'zz-kopie' => 'gelb', 'zz-neu' => 'gelb' ) );
+		self::assertSame( array( array( 'option:astra-settings/zz-kopie', 'zz-anders', 'zz-kopie', 'zz-neu' ), $stay + 3 ), $named(), 'Changed on the copy as well.' );
+		self::assertSame( array( 'only_staging', 'locked' ), self::theme_entries()['zz-neu'] ?? null, 'New on the copy.' );
+		self::assertSame( 'active', self::pair_of( 'theme_mod', 'astra/zz-live' )['state'] ?? null );
+		self::assertNotContains( 'theme_mod', array_column( AB_MCP_Transfer::view()['pairs']['pairs'], 'kind' ), 'The list of the pairs names none: nothing here writes them.' );
+	}
+
+	/**
+	 * Prüft, a copy whose first fetching a version made that gave the settings
+	 * of the theme no pair: the next fetching gives each its pair with what it
+	 * was when the copy was made as its base, once, so what each site changed
+	 * between the two is told apart, also once that state is gone.
+	 * Sonst: red at af995f31, no pair; or one with what both are now as its
+	 * base, and a change made before is told by nothing.
+	 */
+	public function testTheSettingsOfTheThemeAreMadeUpForFromTheStateTheCopyBeganFrom(): void {
+		foreach ( array( 'zz_live', 'zz_kopie', 'zz_gleich' ) as $name ) {
+			set_theme_mod( $name, 'rot' );
+		}
+		self::a_copy();
+		self::fetched();
+		$began = self::pair_of( 'theme_mod', get_stylesheet() . '/zz_live' )['base_live'] ?? null;
+		self::assertIsString( $began );
+		// As the version before left it: no pair of a setting of the theme, and nothing noted of them.
+		$GLOBALS['wpdb']->delete( \AB_MCP_Sync_Schema::table( 'pairs' ), array( 'kind' => 'theme_mod' ) );
+		$bound = get_option( AB_MCP_Sync_Start::OPTION );
+		self::assertSame( array( true, true ), array( isset( $bound['dates'] ), in_array( 'theme_mod', $bound['late'] ?? array(), true ) ) );
+		update_option( AB_MCP_Sync_Start::OPTION, array_diff_key( $bound, array( 'late' => 1 ) ) );
+
+		set_theme_mod( 'zz_live', 'blau' );
+		self::b( array( array( 'op' => 'theme_mod', 'name' => 'zz_kopie', 'value' => 'gelb' ) ) );
+		self::assertSame( array( 'zz_kopie' ), self::theme_named()[0] );
+		$pair = self::pair_of( 'theme_mod', get_stylesheet() . '/zz_live' );
+		self::assertSame( array( $began, $began, 'clone' ), array( $pair['base_live'] ?? null, $pair['base_staging'] ?? null, $pair['base_origin'] ?? null ), 'The base of then.' );
+		self::assertContains( 'theme_mod', get_option( AB_MCP_Sync_Start::OPTION )['late'] ?? array(), 'Once.' );
+		delete_option( AB_MCP_Sync_Start::OPTION );
+		self::assertSame( array( 'zz_kopie' ), self::theme_named()[0], 'By the pairs alone.' );
+	}
+
+	/**
+	 * Prüft, settings of the theme the live site had when the copy was made
+	 * and removed since: none of them is new on the copy, whatever the copy
+	 * has. One with a pair and two without (the copy lacked them at the first
+	 * fetching): the one the copy left as it was is no change, the two it
+	 * changed stay, and the person sets them on the live site. One the live
+	 * site never had is new there. One the copy has no more is not named, with
+	 * its pair as well.
+	 * Sonst: red at af995f31, the entry says that it is created here, so a
+	 * click could bring back what the person removed.
+	 */
+	public function testASettingOfTheThemeTheLiveSiteRemovedIsNotNewOnTheCopy(): void {
+		$row = 'theme_mods_' . get_stylesheet();
+		$had = array( 'zz_paar' => 'rot', 'zz_gleich' => 'rot', 'zz_anders' => 'rot', 'zz_weg' => 'rot' );
+		foreach ( $had as $name => $value ) {
+			set_theme_mod( $name, $value );
+		}
+		self::a_copy();
+		$there = (array) maybe_unserialize( AB_MCP_IT_Sites::option_row( 'b', $row )['option_value'] );
+		self::set_on_the_copy( array( $row => array_diff_key( $there, array( 'zz_gleich' => 1, 'zz_anders' => 1 ) ) ) );
+		list( $refs, $stay ) = self::theme_named();
+		self::assertSame( array(), $refs, 'One the copy lacks is not called removed.' );
+		foreach ( array( 'zz_paar', 'zz_gleich', 'zz_anders' ) as $name ) {
+			remove_theme_mod( $name );
+		}
+		self::set_on_the_copy( array( $row => array( 'zz_paar' => 'gelb', 'zz_anders' => 'gelb', 'zz_neu' => 'gelb' ) + array_diff_key( $there, array( 'zz_weg' => 1 ) ) ) );
+		$gone = array( 'zz_anders', 'zz_paar' );
+		self::assertSame( array( array( 'zz_anders', 'zz_neu', 'zz_paar' ), $stay + 3 ), self::theme_named( $gone ) );
+		$is = self::theme_entries();
+		self::assertSame( array( 'deleted_live', 'none' ), $is['zz_gleich'] ?? null, 'As the copy began.' );
+		self::assertSame( array( 'deleted_live_changed_staging', 'keep' ), $is['zz_anders'] ?? null, 'Changed on the copy.' );
+		self::assertSame( array( 'only_staging', 'locked' ), $is['zz_neu'] ?? null, 'New on the copy.' );
+		self::assertSame( array( 'deleted_on_staging', 'locked' ), $is['zz_weg'] ?? null, 'Missing on the copy, with its pair.' );
+		self::assertArrayHasKey( 'Please make this change directly on the live site.', self::stayed() );
 	}
 
 	/**
@@ -1964,10 +2087,11 @@ final class PutLiveCopyTest extends TestCase {
 	/**
 	 * Prüft, a site whose row of the settings of the theme does not read (a
 	 * plugin stored an object in it), on the live site and on the copy: the
-	 * card names no setting of it, with the state the copy began from and
-	 * without; once the row reads again it names the one changed on the copy.
-	 * A row that reads and holds no settings is one without any: what the
-	 * copy has is new there.
+	 * card names no setting of it, though its pair says that the copy changed
+	 * it, nor without a pair and the state the copy began from; once the row
+	 * reads again it names the one changed on the copy. A row that reads and
+	 * holds no settings is one without any: the live site removed them, and
+	 * where nothing says so what the copy has is new there.
 	 * Sonst: red at 66f06ee3, every setting of the copy is named where the
 	 * row of the live site does not read, or none where that row is a text.
 	 */
@@ -1981,6 +2105,7 @@ final class PutLiveCopyTest extends TestCase {
 		$there( $with( 'blau' ) );
 		self::assertSame( array( 'zz_eins' ), self::theme_named()[0] );
 		self::theme_row_a( $with( 'rot', $bad ) );
+		self::assertNotNull( self::pair_of( 'theme_mod', get_stylesheet() . '/zz_eins' ), 'The case.' );
 		self::assertSame( array(), self::theme_named()[0], 'Not read on the live site.' );
 		$there( $with( 'blau', $bad ) );
 		self::assertSame( array(), self::theme_named()[0], 'On neither.' );
@@ -1990,8 +2115,9 @@ final class PutLiveCopyTest extends TestCase {
 		$there( $with( 'blau' ) );
 		foreach ( array( '', 'kein Array', 'b:0;', 'a:0:{}' ) as $none ) {
 			self::theme_row_a( $none );
-			self::assertSame( array( 'zz_eins' ), self::theme_named()[0], 'No settings on the live site: ' . $none );
+			self::assertSame( array( 'zz_eins' ), self::theme_named( array( 'zz_eins' ) )[0], 'No settings on the live site: ' . $none );
 		}
+		self::theme_unpaired();
 		delete_option( AB_MCP_Sync_Start::OPTION );
 		self::assertSame( array( 'zz_eins', 'zz_zwei' ), self::theme_named()[0], 'Both are only on the copy.' );
 		self::theme_row_a( $with( 'rot', $bad ) );
@@ -2043,9 +2169,9 @@ final class PutLiveCopyTest extends TestCase {
 	 * on either, and a background only the live site finds among its images
 	 * (wp-config.php of site B names another address than its contents, so
 	 * the file is none of its uploads). None of them is named, with the state
-	 * the copy began from; without it only the one whose number is another
-	 * image on each site is, as nothing says then which of the two was set
-	 * last.
+	 * the copy began from and with their pairs; without both only the one whose
+	 * number is another image on each site is, as nothing says then which of
+	 * the two was set last.
 	 * Sonst: red at e0d32f31, every one of them is named as a setting
 	 * changed on the copy.
 	 */
@@ -2058,6 +2184,8 @@ final class PutLiveCopyTest extends TestCase {
 		set_theme_mod( 'background_image', wp_get_attachment_url( $image( 'grund', 140 ) ) );
 		self::a_copy();
 		self::assertSame( array(), self::theme_named()[0], 'As the copy began.' );
+		self::theme_unpaired();
+		self::assertSame( array(), self::theme_named()[0], 'As the copy began, by the state alone.' );
 
 		$edited = (string) preg_replace( '/\.jpg\z/', '-e1766000000.jpg', (string) get_attached_file( $ids['custom_logo'] ) );
 		self::assertNotFalse( file_put_contents( $edited, self::jpeg( 40, 40, array( 20, 90, 20 ) ) ) );
@@ -2066,7 +2194,13 @@ final class PutLiveCopyTest extends TestCase {
 		self::b( array( array( 'op' => 'delete_post', 'post' => $ids['header_video'] ), array( 'op' => 'delete_post', 'post' => $ids['header_sticky_logo'] ) ) );
 		wp_delete_attachment( $ids['header_sticky_logo'], true );
 		self::assertSame( array(), self::theme_named()[0] );
+		delete_option( AB_MCP_Sync_Pickup::OPTION_APART );
+		$bound = get_option( AB_MCP_Sync_Start::OPTION );
+		update_option( AB_MCP_Sync_Start::OPTION, array_diff_key( $bound, array( 'late' => 1 ) ) );
+		self::assertSame( array(), self::theme_named()[0], 'With their pairs again.' );
+		self::assertNotNull( self::pair_of( 'theme_mod', get_stylesheet() . '/custom_logo' ), 'The case.' );
 
+		self::theme_unpaired();
 		delete_option( AB_MCP_Sync_Start::OPTION );
 		self::assertSame( array( 'custom_logo' ), self::theme_named()[0], 'Without the state.' );
 	}
@@ -2224,7 +2358,8 @@ final class PutLiveCopyTest extends TestCase {
 		foreach ( array( $gone, $image ) as $id ) {
 			self::assertStringContainsString( '<a href="' . esc_url( admin_url( 'post.php?post=' . $id . '&action=edit' ) ) . '">', $html, 'The way to this very one.' );
 		}
-		self::assertSame( array( 'source_id', 'dates', 'removed' ), array_keys( (array) self::row_a( AB_MCP_Sync_Start::OPTION ) ), 'Used up: only its times are asked.' );
+		self::assertSame( array( 'source_id', 'dates', 'removed', 'late' ), array_keys( (array) self::row_a( AB_MCP_Sync_Start::OPTION ) ), 'Used up: only its times are asked.' );
+		self::assertSame( array( 'theme_mod' ), self::row_a( AB_MCP_Sync_Start::OPTION )['late'], 'The pages wait for the click that takes them; the settings of the theme are through.' );
 		self::assertSame( array( self::row_a( AB_MCP_Sync_Start::OPTION )['dates'] ), self::kept_states()[0] );
 
 		self::b( array( array( 'op' => 'update_post', 'args' => array( 'ID' => $trash, 'post_status' => 'publish', 'post_name' => 'papierkorb' ) ) ) );

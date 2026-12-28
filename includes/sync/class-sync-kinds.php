@@ -799,7 +799,7 @@ final class AB_MCP_Sync_Kinds {
 	 * such an option as a whole (without a key): of theme_mods_<stylesheet>
 	 * the stylesheet, of any other option its name with option: before it,
 	 * which no folder of a theme is called. The one place of this form;
-	 * theme_row_of() is its way back.
+	 * theme_row_of() and theme_key_of() are its way back.
 	 *
 	 * @param string      $row The option.
 	 * @param string|null $key The setting.
@@ -819,6 +819,16 @@ final class AB_MCP_Sync_Kinds {
 	public static function theme_row_of( $ref ) {
 		$of = explode( '/', (string) $ref, 2 )[0];
 		return 0 === strpos( $of, 'option:' ) ? substr( $of, strlen( 'option:' ) ) : 'theme_mods_' . $of;
+	}
+
+	/**
+	 * The setting a ref of theme_ref() names; null for the option as a whole.
+	 *
+	 * @param string $ref Ref.
+	 * @return string|null
+	 */
+	public static function theme_key_of( $ref ) {
+		return explode( '/', (string) $ref, 2 )[1] ?? null;
 	}
 
 	/**

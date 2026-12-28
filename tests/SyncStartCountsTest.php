@@ -57,7 +57,8 @@ final class SyncStartCountsTest extends TestCase {
 	/**
 	 * Prüft, a copy of an older version sends what WordPress notes in the
 	 * settings of a theme for itself (sidebars_widgets) as a setting: it is no
-	 * change of the copy, whether this site has a state or not.
+	 * change of the copy, whether this site has a state or not, nor with a
+	 * pair (never).
 	 * Sonst: red at 566b2a89, the card names it until the copy is updated.
 	 */
 	#[RunInSeparateProcess]
@@ -65,7 +66,7 @@ final class SyncStartCountsTest extends TestCase {
 	public function testWhatAThemeNotesForItselfIsNoChangeAlsoFromAnOlderCopy(): void {
 		require_once __DIR__ . '/../includes/sync/class-sync-order.php'; // As in testWhatAClickNamedIsKeptForItsSourceOnly().
 		$line = static fn( string $name ): array => array( 'kind' => 'theme_mod', 'ref' => 'eins/' . $name, 'identity' => array( 'name' => 'theme_mods_eins', 'theme_mod' => $name ), 'complete' => true, 'hash' => 'x' );
-		self::assertSame( array( 'theme_mod|eins/sidebars_widgets' => true ), AB_MCP_Sync_Start::as_began( '', array( $line( 'sidebars_widgets' ), $line( 'zz_farbe' ) ), array() ) );
+		self::assertSame( array( 'theme_mod|eins/sidebars_widgets' => 'never' ), AB_MCP_Sync_Start::as_began( '', array( $line( 'sidebars_widgets' ), $line( 'zz_farbe' ) ), array() ) );
 	}
 
 	/**
@@ -531,9 +532,32 @@ final class SyncStartCountsTest extends TestCase {
 	}
 
 	/**
+	 * Prüft, a setting of a theme that is the same on both sites: it gets its
+	 * pair though it is locked, where that is the one lock each of them has.
+	 * With any other lock, on a line or on the entry, it gets none, nor does an
+	 * object of another kind with that lock.
+	 * Sonst: a setting nobody may read as it stands gets a base.
+	 */
+	public function testASettingOfAThemeIsPairedWithItsOwnLockAndNoOther(): void {
+		$own  = array( 'at' => 'theme_mod', 'key' => 'theme_mod:*', 'stage' => 'Z8d', 'reason' => 'x' );
+		$more = array( 'at' => 'theme_mod:farbe', 'key' => '*:php_object', 'stage' => 'Z8d', 'reason' => 'x' );
+		$same = static function ( string $kind, array $there, array $here, array $entry ): ?string {
+			$line = static fn( array $locks ): array => array( 'kind' => $kind, 'ref' => 'blogname', 'identity' => array( 'name' => 'blogname' ), 'canon' => \AB_MCP_Sync_Canon::VERSION, 'hash' => 'x', 'mapped' => 'x', 'complete' => true, 'locks' => $locks, 'places' => array() );
+			$one  = array( 'kind' => $kind, 'subtype' => '', 'action' => 'pair', 'proposal' => 'equal', 'staging' => array( 'ref' => 'blogname' ), 'live' => array( 'ref' => 'blogname' ), 'locks' => $entry );
+			return AB_MCP_Sync_Pickup::same( $one, $line( $there ), $line( $here ), array( 'hash' => 'x', 'identity' => array( 'name' => 'blogname' ), 'status' => '' ), false );
+		};
+		self::assertSame( 'active', $same( 'theme_mod', array( $own ), array( $own ), array( $own ) ) );
+		self::assertSame( 'active', $same( 'option', array(), array(), array() ), 'The case.' );
+		self::assertNull( $same( 'theme_mod', array( $own, $more ), array( $own ), array( $own ) ), 'Another one on the copy.' );
+		self::assertNull( $same( 'theme_mod', array( $own ), array( $own, $more ), array( $own ) ), 'Another one here.' );
+		self::assertNull( $same( 'theme_mod', array( $own ), array( $own ), array( $own, $more ) ), 'Another one of the entry.' );
+		self::assertNull( $same( 'option', array( $own ), array( $own ), array( $own ) ), 'An option.' );
+	}
+
+	/**
 	 * Prüft: a setting a person sets in everyday work gets a pair; the form
-	 * of the addresses, a setting of a plugin and a theme mod never; every
-	 * name of the list is a setting the takeover knows.
+	 * of the addresses and a setting of a plugin never; every name of the list
+	 * is a setting the takeover knows. Of a theme every setting.
 	 * Sonst: what a tool that copies sites sets by itself goes live.
 	 */
 	public function testOnlySettingsOfEverydayWorkGetAPair(): void {
@@ -542,7 +566,7 @@ final class SyncStartCountsTest extends TestCase {
 		foreach ( array( 'permalink_structure', 'category_base', 'tag_base', 'blog_public', 'siteurl', 'home', 'wpstg_settings', 'auto_update_core_major' ) as $name ) {
 			self::assertFalse( $takes( $name ), $name );
 		}
-		self::assertFalse( $takes( 'eins/header_textcolor', 'theme_mod' ) );
+		self::assertTrue( $takes( 'eins/header_textcolor', 'theme_mod' ) );
 		self::assertSame( array(), array_diff( AB_MCP_Sync_Option_Schema::EVERYDAY, array_keys( AB_MCP_Sync_Option_Schema::CORE ) ) );
 	}
 }

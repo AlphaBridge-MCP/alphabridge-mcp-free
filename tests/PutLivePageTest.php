@@ -1012,6 +1012,8 @@ final class PutLivePageTest extends TestCase {
 			'a page deleted there'          => array( 'gone', $entry( 'post', 'keep', 'deleted_live_changed_staging', $page ), 1 ),
 			'a plugin deleted there'        => array( 'gone', $unit( 'plugin', 'keep', 'deleted_live_changed_staging' ), 1 ),
 			'a language file deleted there' => array( 'language', $unit( 'language', 'keep', 'deleted_live_changed_staging' ), 1 ),
+			'a setting of the theme removed on the live site' => array( '', $entry( 'theme_mod', 'keep', 'deleted_live_changed_staging' ), 1 ),
+			'a setting of the theme changed on both' => array( 'theme', $entry( 'theme_mod', 'locked', 'conflict' ), 1 ),
 			'a page removed'                => array( 'removed', $entry( 'post', 'locked', 'deleted_on_staging', $page ), 1 ),
 			'an image removed, changed there' => array( 'removed', $entry( 'attachment', 'keep', 'deleted_against_changed_live' ), 1 ),
 			'a menu removed'                => array( 'removed', $entry( 'menu', 'locked', 'deleted_on_staging' ), 1 ),
@@ -1067,6 +1069,9 @@ final class PutLivePageTest extends TestCase {
 			self::assertSame( $one[0], \AB_MCP_Transfer::why_stays( $one[1], $one[2] ), $case );
 		}
 		// WordPress updates itself on the live site: no change of the copy. A copy newer than the live site gives no report at all.
+		foreach ( array( 'locked' => 'deleted_on_staging', 'keep' => 'deleted_against_changed_live' ) as $action => $result ) {
+			self::assertSame( array( 0, 1 ), array( \AB_MCP_Transfer::stayed( $entry( 'theme_mod', $action, $result ) ), \AB_MCP_Transfer::stayed( $entry( 'menu', $action, $result ) ) ), 'A setting of the theme the copy has no more.' );
+		}
 		self::assertSame( array( 0, 1 ), array( \AB_MCP_Transfer::stayed( $unit( 'core', 'none', 'differs', 'wordpress' ) ), \AB_MCP_Transfer::stayed( $unit( 'core', 'none', 'differs', 'locale' ) ) ) );
 	}
 
