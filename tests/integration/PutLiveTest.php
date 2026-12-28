@@ -7159,6 +7159,19 @@ final class PutLiveTest extends TestCase {
 
 	/* ------------------------------------------ «Undo» without a report */
 
+	/** The page a step of the card opens: its HTML, and in $fetch the form of the fetching below it. */
+	private static function page_after( ?string &$fetch = null ): string {
+		$_GET = array( 'ab_notice' => 'put_live' );
+		try {
+			$transfer = AB_MCP_Transfer::view();
+			$html     = (string) ( new \ReflectionMethod( \AB_MCP_Admin::class, 'transfer_pickup_html' ) )->invokeArgs( new \AB_MCP_Admin(), array( &$transfer ) );
+			$fetch    = (string) ( new \ReflectionMethod( \AB_MCP_Admin::class, 'transfer_fetch_html' ) )->invokeArgs( new \AB_MCP_Admin(), array( &$transfer ) );
+			return $html;
+		} finally {
+			$_GET = array();
+		}
+	}
+
 	/** The card of the click on the page «Staging» a day later, when the last report holds no more: its HTML, '' for none; $step: the page a step of the card opens; $fetch: the form of the fetching below it. */
 	private static function a_day_later( bool $step = false, ?string &$fetch = null ): string {
 		\AB_MCP_Sync_Report::$clock = static fn(): int => time() + DAY_IN_SECONDS + MINUTE_IN_SECONDS;
@@ -8506,9 +8519,11 @@ final class PutLiveTest extends TestCase {
 	 * Prüft: the server ends the check of the copy twice at the same place, in
 	 * the comparing or in the making of the question. The next step ends the
 	 * click with the sentence that says why and what helps, nothing went live,
-	 * and the button stands without its mark. A new click begins anew, and once
+	 * and the button stands without its mark; the page that says so does not go
+	 * on with the fetching by itself. A new click begins anew, and once
 	 * the server lets it through, the question stands.
-	 * Sonst: red at 8f98e60a, «Checking the copy…» stands and nothing says why.
+	 * Sonst: red at 8f98e60a, «Checking the copy…» stands and nothing says why;
+	 * at 6cfcd837 the sentence goes with the next request of the page.
 	 */
 	#[TestWith( array( 'report' ) )]
 	#[TestWith( array( 'done' ) )]
@@ -8529,9 +8544,32 @@ final class PutLiveTest extends TestCase {
 			$html = AB_MCP_Transfer_View::put_html( AB_MCP_Transfer::view(), $said->get_error_message(), false );
 			self::assertStringContainsString( self::CHECK_ENDED, self::text( $html ) );
 			self::assertStringNotContainsString( ' data-ab-auto="put', $html );
+			AB_MCP_Transfer::keep_outcome( $said );
+			$html = self::page_after( $fetch );
+			self::assertStringContainsString( self::CHECK_ENDED, self::text( $html ) );
+			self::assertStringNotContainsString( ' data-ab-auto="', $fetch, 'The page that says it does not go on into the same end by itself.' );
 		}
 		self::assertSame( array( 'n' => 1, 'm' => 0 ), self::asked()['count'] );
 		self::assertSame( $runs, self::runs() );
+	}
+
+	/**
+	 * Prüft: the server ends the check while it writes pairs in one transaction:
+	 * nothing of them is kept, and the locks of the fetching and of the click go
+	 * with the request all the same.
+	 * Sonst: red at 6cfcd837, the database takes the removal of the locks back
+	 * with the transaction, and every click for up to five minutes says that a
+	 * fetch is already running.
+	 */
+	public function testACheckTheServerEndsInATransactionGivesItsLocksBack(): void {
+		global $wpdb;
+		self::new_pages( 1 );
+		$wpdb->query( 'DELETE FROM `' . AB_MCP_Sync_Schema::table( 'pairs' ) . "` WHERE kind = 'term'" ); // phpcs:ignore WordPress.DB
+		self::checked_until( static fn(): bool => 'pairs' === ( AB_MCP_Sync_Pickup::state()['stage'] ?? null ) );
+		$end = self::request_ended( array( array( 'call' => 'AB_MCP_Put_Live::step', 'args' => array( '', '', true ) ) ), 'INSERT', array( AB_MCP_Sync_Schema::table( 'pairs' ) ) );
+		self::assertNull( $end );
+		self::assertSame( array( null, null ), array( \AB_MCP_IT_Sites::option_row( 'a', AB_MCP_Sync_Pickup::OPTION_LOCK ), \AB_MCP_IT_Sites::option_row( 'a', AB_MCP_Transfer_All::LOCK ) ) );
+		self::checked_until( static fn(): bool => 'confirm' === ( self::click_now()['phase'] ?? null ) );
 	}
 
 	/**

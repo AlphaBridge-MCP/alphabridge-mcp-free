@@ -114,6 +114,9 @@ final class AB_MCP_Put_Live {
 	 */
 	const OPTION = 'ab_mcp_put_live';
 
+	/** The refusal of a check the server ended twice at one place (check()). */
+	const CHECK_ENDED = 'ab_mcp_put_live_check_ended';
+
 	/** @var bool Whether this request goes on with a click (ended_here()) and is not at its end (came_through()). */
 	private static $goes = false;
 
@@ -1363,9 +1366,9 @@ final class AB_MCP_Put_Live {
 			self::save( $entries );
 			return $limit > 0
 				/* translators: 1: the memory limit of PHP in MB, 2: the button «Put this state live». */
-				? new WP_Error( 'ab_mcp_put_live_check_ended', sprintf( __( 'Checking the copy stopped twice before its end. This site has too little memory for it: PHP allows it only %1$d MB. Nothing changed on your live site. Raise the memory limit of PHP (memory_limit) in the settings of your hosting, then click “%2$s” again.', 'alphabridge-mcp' ), (int) round( $limit / MB_IN_BYTES ), $button ) )
+				? new WP_Error( self::CHECK_ENDED, sprintf( __( 'Checking the copy stopped twice before its end. This site has too little memory for it: PHP allows it only %1$d MB. Nothing changed on your live site. Raise the memory limit of PHP (memory_limit) in the settings of your hosting, then click “%2$s” again.', 'alphabridge-mcp' ), (int) round( $limit / MB_IN_BYTES ), $button ) )
 				/* translators: %s: the button «Put this state live». */
-				: new WP_Error( 'ab_mcp_put_live_check_ended', sprintf( __( 'Checking the copy stopped twice before its end. This usually means that this site has too little memory for it. Nothing changed on your live site. Raise the memory limit of PHP (memory_limit) in the settings of your hosting, then click “%s” again.', 'alphabridge-mcp' ), $button ) );
+				: new WP_Error( self::CHECK_ENDED, sprintf( __( 'Checking the copy stopped twice before its end. This usually means that this site has too little memory for it. Nothing changed on your live site. Raise the memory limit of PHP (memory_limit) in the settings of your hosting, then click “%s” again.', 'alphabridge-mcp' ), $button ) );
 		}
 		$fetches = $begin || ! self::fetched();
 		$said    = self::fetch( $entries[ $at ], $begin, $fetcher );

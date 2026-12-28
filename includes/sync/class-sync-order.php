@@ -1178,8 +1178,9 @@ final class AB_MCP_Sync_Order {
 	/**
 	 * A lock of lock() that goes with this request at the latest. A request the
 	 * server ends (its time or its memory is used up) runs no finally: the lock
-	 * goes at the end of PHP then, after every other function there, so that no
-	 * transaction it rolls back takes the removal back, and only the row that
+	 * goes at the end of PHP then, after every other function there, and after
+	 * what the request had begun in the database and not committed is rolled
+	 * back, as that would take the removal back with it; and only the row that
 	 * still holds the value of this request.
 	 *
 	 * @param string $name  Option name.
@@ -1194,9 +1195,15 @@ final class AB_MCP_Sync_Order {
 				$held = false;
 			}
 		};
+		$last = static function () use ( &$held, $free ): void {
+			if ( $held ) {
+				$GLOBALS['wpdb']->query( 'ROLLBACK' );
+			}
+			$free();
+		};
 		register_shutdown_function(
-			static function () use ( $free ): void {
-				register_shutdown_function( $free );
+			static function () use ( $last ): void {
+				register_shutdown_function( $last );
 			}
 		);
 		return $free;

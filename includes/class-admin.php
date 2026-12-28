@@ -4304,9 +4304,11 @@ class AB_MCP_Admin {
 		$put = self::put_outcome( $transfer );
 		if ( null !== $put ) {
 			// Where only the small card says the end of an «Undo», once, no
-			// fetching begins by itself on this page (transfer_fetch_html()).
+			// fetching begins by itself on this page (transfer_fetch_html());
+			// nor where the server ended the check of the copy twice, as it
+			// would go on into the same end.
 			if ( is_array( $transfer['put'] ?? null ) ) {
-				$transfer['put']['ended'] = ! self::whole_card( $transfer, (string) $put['text'] ) && AB_MCP_Transfer_View::put_ended( $transfer );
+				$transfer['put']['ended'] = AB_MCP_Put_Live::CHECK_ENDED === ( $put['code'] ?? '' ) || ( ! self::whole_card( $transfer, (string) $put['text'] ) && AB_MCP_Transfer_View::put_ended( $transfer ) );
 			}
 		}
 		return $this->copy_ready_html( $transfer, $pair, null === $put ? '' : (string) $put['text'], null === $put || ! empty( $put['ok'] ), null !== $put ) . ( null !== $lage && 'none' !== $lage['state'] ? $this->place_html( $lage ) : '' );

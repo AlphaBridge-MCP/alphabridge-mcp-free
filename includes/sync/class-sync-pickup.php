@@ -532,7 +532,8 @@ final class AB_MCP_Sync_Pickup {
 	 * The files in the protected store of the package the pickup goes on
 	 * with ($state['current']) that arrived so far: a part of a package that
 	 * arrives moves the pickup on, though its state stays the same until the
-	 * package is complete (Behebung S5). 0 where none goes on or none
+	 * package is complete (Behebung S5). While the report is made, its parts
+	 * so far, for the same reason. 0 where none goes on or none
 	 * arrived, -1 where the store cannot be read. Reads only; the import as
 	 * it is.
 	 *
@@ -541,10 +542,14 @@ final class AB_MCP_Sync_Pickup {
 	 */
 	private static function arrived( array $state ) {
 		$id = is_array( $state['current'] ?? null ) ? (string) ( $state['current']['package_id'] ?? '' ) : '';
-		if ( '' === $id ) {
+		if ( '' === $id && ( 'report' !== $state['stage'] || ! is_string( $state['report_id'] ?? null ) ) ) {
 			return 0;
 		}
 		self::load();
+		if ( '' === $id ) {
+			$files = AB_MCP_Protected_Store::files( 'reports', $state['report_id'] );
+			return is_wp_error( $files ) ? -1 : count( $files );
+		}
 		$groups = AB_MCP_Protected_Store::groups( 'in' );
 		if ( is_wp_error( $groups ) ) {
 			return -1;

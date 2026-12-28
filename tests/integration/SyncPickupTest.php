@@ -193,6 +193,37 @@ final class SyncPickupTest extends TestCase {
 
 	/* ------------------------------------------------------------ T5-4 */
 
+	/**
+	 * Prüft: the report reads this site over several requests, each a part of
+	 * it: each moves the print of the pickup, though its state stays the same.
+	 * Sonst: a large site whose requests the server ends, each a part further,
+	 * counts as standing still.
+	 */
+	public function testEachPartOfAReportMovesThePrint(): void {
+		self::pair();
+		$t                                = 0.0;
+		AB_MCP_Sync_Pickup::$clock        = static function () use ( &$t ) {
+			return $t += 30.0;
+		};
+		\AB_MCP_Sync_Report::$env_lines = 6;
+		try {
+			$fetcher = new SyncPickupTestFetcher();
+			$said    = AB_MCP_Sync_Pickup::begin( true, $fetcher );
+			$prints  = array();
+			for ( $i = 0; $i < 60 && is_string( $said ) && 'done' !== ( AB_MCP_Sync_Pickup::state()['stage'] ?? null ); $i++ ) {
+				if ( 'report' === AB_MCP_Sync_Pickup::state()['stage'] ) {
+					$prints[] = AB_MCP_Sync_Pickup::footprint();
+				}
+				$said = AB_MCP_Sync_Pickup::go_on( $fetcher );
+			}
+		} finally {
+			\AB_MCP_Sync_Report::$env_lines = null;
+		}
+		self::assertIsString( $said, is_wp_error( $said ) ? $said->get_error_message() : '' );
+		self::assertGreaterThan( 3, count( $prints ), 'The report took several requests.' );
+		self::assertSame( $prints, array_values( array_unique( $prints ) ) );
+	}
+
 	public function testOneClickAndContinueFetchTheInventoryAndReckonTheReportOfThePerson(): void {
 		self::pair();
 		self::herbstfest();
