@@ -56,8 +56,7 @@ class AB_MCP_Security {
 
 		// 1. WordPress capability.
 		if ( ! empty( $def['capability'] ) && ! current_user_can( $def['capability'] ) ) {
-			$user  = wp_get_current_user();
-			$login = is_object( $user ) && isset( $user->user_login ) && '' !== (string) $user->user_login ? (string) $user->user_login : '#' . (int) $user_id;
+			// «The account of this connection», not its username: nobody asked for that.
 			return new WP_Error(
 				'ab_mcp_forbidden',
 				AB_MCP_Guidance::compose(
@@ -68,9 +67,8 @@ class AB_MCP_Security {
 						$def['capability']
 					),
 					sprintf(
-						/* translators: 1: user name of the account, 2: capability */
-						__( 'To allow it, ask an administrator to give the account "%1$s" a role with the capability "%2$s" under Users, or connect the app again with an account that has it, such as an administrator.', 'alphabridge-mcp' ),
-						$login,
+						/* translators: %s: capability */
+						__( 'To allow it, ask an administrator to give the account of this connection a role with the capability "%s" under Users, or connect the app again with an account that has it, such as an administrator.', 'alphabridge-mcp' ),
 						$def['capability']
 					),
 					admin_url( 'users.php' )

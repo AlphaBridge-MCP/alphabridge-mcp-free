@@ -55,7 +55,7 @@ final class CopyPrivateTest extends TestCase {
 		self::connected();
 		self::assertTrue( Preview::arrive( 3 ) );
 		self::closed();
-		self::assertSame( array( 'user_id' => 3, 'user_login' => 'user3', 'source' => Preview::SOURCE_COPY ), Preview::summary()['set_by'] );
+		self::assertSame( array( 'user_id' => 3, 'source' => Preview::SOURCE_COPY ), Preview::summary()['set_by'] );
 		self::assertSame( 0, Preview::state()['ended'], 'Never shared.' );
 		self::assertTrue( Preview::disable( 3, Preview::SOURCE_FORM )['changed'] );
 		self::assertSame( '1', $GLOBALS['ab_test_options']['blog_public'] );

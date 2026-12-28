@@ -270,12 +270,12 @@ final class AIConnectionPageTest extends TestCase {
 
 		$claude = self::one( $x, 'ab-panel-claude' );
 		$steps  = $x->query( './/div[contains(@class, "ab-step")]/h3', $claude );
-		self::assertSame( array( '1Copy this address', '2Open Claude', '3Say yes here' ), array( self::text( $steps->item( 0 ) ), self::text( $steps->item( 1 ) ), self::text( $steps->item( 2 ) ) ) );
-		self::assertStringContainsString( 'Claude will ask for it.', $claude->textContent );
-		self::assertStringContainsString( 'Click Connect there and paste the address.', $claude->textContent );
+		self::assertSame( array( '1Check this site', '2Open AlphaBridge in Claude and click the button next to its name', '3Say yes here' ), array( self::text( $steps->item( 0 ) ), self::text( $steps->item( 1 ) ), self::text( $steps->item( 2 ) ) ) );
+		self::assertStringContainsString( 'The button checks your site and remembers its address, so you do not have to type it.', $claude->textContent );
+		self::assertStringContainsString( 'There you see this address again: confirm it.', $claude->textContent );
 		self::assertStringContainsString( 'Claude brings you back to this page. One click and it is connected.', $claude->textContent );
 		self::assertSame( 1, $x->query( './/input[@value="https://example.test"]', $claude )->length, 'The address of the site, to copy.' );
-		self::assertSame( 1, $x->query( './/a[@href="https://claude.ai/directory/alphabridge"]', $claude )->length, '«Open Claude» leads into the directory, as before.' );
+		self::assertSame( 1, $x->query( './/a[@href="' . \AB_MCP_Connect_Notice::start_url() . '"]', $claude )->length, '«Connect Claude» leads to the hub, which checks the site.' );
 		// «Directly» second, in Claude's part, with the sign-in on.
 		$text = $claude->textContent;
 		self::assertIsInt( strpos( $text, 'Directly' ) );

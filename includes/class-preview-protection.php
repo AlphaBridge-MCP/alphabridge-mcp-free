@@ -1587,7 +1587,8 @@ class AB_MCP_Preview_Protection {
 	}
 
 	/**
-	 * What the tool and the settings page report about the state; inherited
+	 * What the tool and the settings page report about the state; set_by
+	 * names the account by its number, never by its username; inherited
 	 * true where a protection is stored that does not apply here (state()).
 	 * Never the password.
 	 *
@@ -1609,9 +1610,8 @@ class AB_MCP_Preview_Protection {
 		);
 		if ( $state['on'] ) {
 			$out['set_by'] = array(
-				'user_id'    => $state['user_id'],
-				'user_login' => $state['user_login'],
-				'source'     => $state['source'],
+				'user_id' => $state['user_id'],
+				'source'  => $state['source'],
 			);
 		}
 		if ( $state['inherited'] ) {

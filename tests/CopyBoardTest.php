@@ -2293,7 +2293,7 @@ final class CopyBoardTest extends TestCase {
 		$open = self::xpath( $card )->query( '//div[contains(@class, "notice")]//a' );
 		self::assertSame( 1, $open->length, 'With the link to it.' );
 		self::assertStringStartsWith( 'Open the copy', trim( $open->item( 0 )->textContent ) );
-		self::assertSame( array( self::COPY . '/', '_blank', 'noopener' ), array( $open->item( 0 )->getAttribute( 'href' ), $open->item( 0 )->getAttribute( 'target' ), $open->item( 0 )->getAttribute( 'rel' ) ) );
+		self::assertSame( array( self::COPY . '/', '_blank', 'noopener noreferrer' ), array( $open->item( 0 )->getAttribute( 'href' ), $open->item( 0 )->getAttribute( 'target' ), $open->item( 0 )->getAttribute( 'rel' ) ) );
 		self::assertStringContainsString( self::PRIVATE, self::text( $card ) );
 
 		// This site cannot store what the copy said.

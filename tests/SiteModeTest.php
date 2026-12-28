@@ -1697,12 +1697,14 @@ final class SiteModeTest extends TestCase {
 	}
 
 	/**
-	 * Claude asks for the site's address, and the settings page has a button
-	 * to copy it; what there is not to copy is the endpoint or a token.
+	 * The button «Connect Claude» takes the site's address along, and the
+	 * settings page has one to copy it, for an empty address field; what
+	 * there is not to copy is the endpoint or a token.
 	 */
 	public function testTheReadmeSaysWhatToCopyWhenConnectingFromClaude(): void {
 		$readme = (string) file_get_contents( dirname( __DIR__ ) . '/readme.txt' );
-		self::assertStringContainsString( "Enter your site's address and approve on your own site's login-protected consent screen. There is no endpoint or token to copy", $readme );
+		self::assertStringContainsString( 'It checks your site and remembers its address.', $readme );
+		self::assertStringContainsString( "click the button next to its name and approve on your own site's login-protected consent screen. There is no endpoint or token to copy", $readme );
 		self::assertStringNotContainsString( 'no address or token to copy', $readme );
 		self::assertStringContainsString( "this site's address to copy", $readme, 'Screenshot 1.' );
 	}

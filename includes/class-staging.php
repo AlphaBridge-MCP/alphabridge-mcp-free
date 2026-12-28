@@ -1250,7 +1250,9 @@ class AB_MCP_Staging {
 	/* ----------------------------------------------------------- report */
 
 	/**
-	 * Who, when and where of a part, as the tool and the route report it.
+	 * Who, when and where of a part, as the tool and the route report it: the
+	 * account by its number, never by its username, which nobody asked for
+	 * (wp_get_user names it).
 	 *
 	 * @param array $part        Stored part.
 	 * @param bool  $with_source Whether to name the source.
@@ -1258,9 +1260,8 @@ class AB_MCP_Staging {
 	 */
 	private static function who_out( array $part, $with_source = true ) {
 		$out = array(
-			'user_id'    => $part['user_id'],
-			'user_login' => $part['user_login'],
-			'at'         => $part['at'] > 0 ? gmdate( 'Y-m-d\TH:i:s\Z', $part['at'] ) : '',
+			'user_id' => $part['user_id'],
+			'at'      => $part['at'] > 0 ? gmdate( 'Y-m-d\TH:i:s\Z', $part['at'] ) : '',
 		);
 		if ( $with_source ) {
 			$out['source'] = $part['source'];
