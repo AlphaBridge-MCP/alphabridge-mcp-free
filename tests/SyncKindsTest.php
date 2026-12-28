@@ -769,7 +769,7 @@ final class SyncKindsTest extends TestCase {
 
 	/** Prüft, what a theme or WordPress notes in the settings of a theme for itself is none a person set: by its name at any depth, a license in every spelling. */
 	public function testWhatAThemeNotesForItselfIsNoSettingOfAPerson(): void {
-		foreach ( array( 'theme-auto-version', 'is_theme_queue_running', 'initial_version', 'sidebars_widgets', 'wp_classic_sidebars', 'license', 'zz_license_status', 'zzLicenseKey', 'licence_ok', 'envato_purchase_code' ) as $name ) {
+		foreach ( array( 'theme-auto-version', 'is_theme_queue_running', 'initial_version', 'astra_font_url', 'sidebars_widgets', 'wp_classic_sidebars', 'license', 'zz_license_status', 'zzLicenseKey', 'licence_ok', 'envato_purchase_code' ) as $name ) {
 			self::assertTrue( AB_MCP_Sync_Kinds::theme_never( $name ), $name );
 		}
 		foreach ( array( 'custom_logo', 'version', 'theme_auto_version', 'sidebar', 'zz_purchase', 0, '' ) as $name ) {
