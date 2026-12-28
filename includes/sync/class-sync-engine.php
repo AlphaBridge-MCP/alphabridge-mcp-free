@@ -718,7 +718,9 @@ final class AB_MCP_Sync_Engine {
 
 	/**
 	 * The lines of the packages of objects of a run, by kind NUL staging
-	 * ref, each checked for its report; and the objects held here.
+	 * ref, each checked for its report; and the objects held here. Of the
+	 * settings of a theme only those an object of the plan names, where it has
+	 * its objects (AB_MCP_Sync_Report::light() says why).
 	 *
 	 * @param array $run Run.
 	 * @return array{lines:array,held:array<string,string>}|WP_Error
@@ -728,6 +730,8 @@ final class AB_MCP_Sync_Engine {
 		$lines = array();
 		$held  = array();
 		$media = array();
+		$named = isset( $plan['objects'] ) ? array_fill_keys( array_map( static fn( array $one ): string => (string) $one['staging_ref'], array_filter( (array) $plan['objects'], static fn( $one ): bool => is_array( $one ) && 'theme_mod' === ( $one['kind'] ?? null ) && isset( $one['staging_ref'] ) ) ), true ) : null;
+		$needs = null === $named ? null : static fn( array $line ): ?array => 'theme_mod' !== ( $line['kind'] ?? null ) || ( isset( $line['ref'] ) && isset( $named[ AB_MCP_Sync_Post_Writer::bytes( $line['ref'] ) ] ) ) ? $line : null;
 		foreach ( isset( $plan['packages'] ) && is_array( $plan['packages'] ) ? $plan['packages'] : array() as $package_id ) {
 			// A package of media (branch 10): its index of files, by the
 			// attachment of the staging site and the path; its bytes are read
@@ -750,7 +754,7 @@ final class AB_MCP_Sync_Engine {
 				}
 				continue;
 			}
-			$taken = AB_MCP_Sync_Import::taken( $package_id, 'objects' );
+			$taken = AB_MCP_Sync_Import::taken( $package_id, 'objects', null, $needs );
 			if ( is_wp_error( $taken ) ) {
 				return $taken;
 			}

@@ -263,13 +263,14 @@ final class AB_MCP_Sync_Report {
 	 * WordPress on the staging site its manifests name (the highest, where
 	 * an update ran between two packages of a series).
 	 *
-	 * @param string[] $packages Package ids.
+	 * @param string[]      $packages Package ids.
+	 * @param callable|null $needs    What the caller needs of a line, never less than kind and ref (AB_MCP_Sync_Import::taken()).
 	 * @return array|WP_Error compose() and wordpress.
 	 */
-	public static function packages( array $packages ) {
+	public static function packages( array $packages, ?callable $needs = null ) {
 		$taken = array();
 		foreach ( $packages as $id ) {
-			$one = AB_MCP_Sync_Import::taken( $id );
+			$one = AB_MCP_Sync_Import::taken( $id, 'inventory', null, $needs );
 			if ( is_wp_error( $one ) ) {
 				return self::refusal( $one->get_error_code(), $one->get_error_message(), '', self::ANCHOR_TRUST );
 			}
@@ -281,6 +282,18 @@ final class AB_MCP_Sync_Report {
 		}
 		$staging['wordpress'] = self::wordpress_of( $taken );
 		return $staging;
+	}
+
+	/**
+	 * A line of packages() for a reader that needs of a setting of a theme its
+	 * hash alone: a starter template sets two thousand, and each line whole would
+	 * take the memory of a small host.
+	 *
+	 * @param array $line The line.
+	 * @return array
+	 */
+	public static function light( array $line ) {
+		return 'theme_mod' === ( $line['kind'] ?? null ) ? array_intersect_key( $line, array_flip( array( 'kind', 'ref', 'hash' ) ) ) : $line;
 	}
 
 	/**

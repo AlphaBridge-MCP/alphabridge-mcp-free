@@ -1107,7 +1107,8 @@ final class AB_MCP_Transfer {
 	/**
 	 * The packages of objects the person fetched for the report, read once for
 	 * the page (AB_MCP_Sync_Engine::lines()); none where there are none, or
-	 * where they do not read. Reads only.
+	 * where they do not read. Without the settings of a theme, which have no
+	 * title there. Reads only.
 	 *
 	 * @param array $found AB_MCP_Sync_Report::find(), done.
 	 * @return array
@@ -1117,7 +1118,10 @@ final class AB_MCP_Transfer {
 		$packages = AB_MCP_Sync_Import::own_for( $hash );
 		$lines    = is_array( $packages ) && array() !== $packages ? AB_MCP_Sync_Engine::lines(
 			array(
-				'plan'        => array( 'packages' => $packages ),
+				'plan'        => array(
+					'packages' => $packages,
+					'objects'  => array(),
+				),
 				'report_hash' => $hash,
 			)
 		) : array();

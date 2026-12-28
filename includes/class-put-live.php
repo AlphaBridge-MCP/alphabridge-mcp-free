@@ -180,6 +180,11 @@ final class AB_MCP_Put_Live {
 	 * (past()), whose pairs that left unclear or never made: step, it goes on
 	 * with the next request; end, it is over. An entrance without it leaves a
 	 * run the server ended as before: no click goes past it (broke()).
+	 *
+	 * And prepare( $report_id ), asked once a report is fetched, before
+	 * listed(): what that needs over the report and takes much memory, found and
+	 * kept; true where it was found only now, so the next request asks the
+	 * question where little memory is left (prepares(), tight()).
 	 */
 	const SEAM = array( 'names', 'listed', 'step', 'runs', 'accept_back' );
 
@@ -278,6 +283,9 @@ final class AB_MCP_Put_Live {
 	/** @var array<string,true> What that click wrote so far, by key (its took; confirmed(), K5). */
 	private static $made = array();
 
+	/** @var array|null The report that step goes over (report of entrance()), read once for all confirmed() is asked in it. */
+	private static $over = null;
+
 	/** @var array[] What context() read of a report, by report and source (one at a time). */
 	private static $context = array();
 
@@ -298,6 +306,18 @@ final class AB_MCP_Put_Live {
 
 	/** @var int The files one round brings; a test sets it smaller. */
 	public static $round_files = self::ROUND_FILES;
+
+	/**
+	 * Bytes of memory that have to be left after a fetching for the same request
+	 * to go on over what it brought: the report read, the question, the
+	 * Customizer of a theme (measured with the two thousand settings of a starter
+	 * template: 40 MB). With less the next request does it, which begins without
+	 * what the fetching used (tight()).
+	 */
+	const ROOM = 67108864;
+
+	/** @var int The memory that has to be left; a test sets it greater. */
+	public static $room = self::ROOM;
 
 	/** @var array|null While a step of a click fetches, the entry of that click (fetch(), fetches()); else null. */
 	private static $fetching = null;
@@ -1335,14 +1355,15 @@ final class AB_MCP_Put_Live {
 	 * @return string|WP_Error
 	 */
 	private static function check( array $entries, $at, $fetcher, $begin ) {
-		$said = self::fetch( $entries[ $at ], $begin, $fetcher );
+		$fetches = $begin || ! self::fetched();
+		$said    = self::fetch( $entries[ $at ], $begin, $fetcher );
 		if ( is_wp_error( $said ) ) {
 			unset( $entries[ $at ] );
 			self::save( $entries );
 			return $said;
 		}
 		$entries[ $at ]['moved'] = time();
-		if ( ! self::fetched() ) {
+		if ( ! self::fetched() || ( $fetches && self::tight() ) || ( self::prepares() && self::tight() ) ) {
 			self::save( $entries );
 			return '';
 		}
@@ -1473,7 +1494,8 @@ final class AB_MCP_Put_Live {
 		if ( ! is_array( $entries[ $at ]['pro'] ) ) {
 			return self::round( $entries, $at, $now );
 		}
-		return $fetched ? '' : self::pro_go( $entries, $at, null, $now );
+		// Where little memory is left, the next request does the first step without what the question took.
+		return $fetched || self::tight() ? '' : self::pro_go( $entries, $at, null, $now );
 	}
 
 	/**
@@ -2015,14 +2037,14 @@ final class AB_MCP_Put_Live {
 				}
 				$e['fetch']        = true;
 				$e['pro']['fetch'] = false;
+				$fetched           = $begin || ! self::fetched();
 				$said              = self::fetch( $e, $begin, $fetcher );
-				$fetched           = true;
 				if ( is_wp_error( $said ) ) {
 					$entries[ $at ] = self::stopped( $e, $said->get_error_message() );
 					break;
 				}
 				$entries[ $at ] = $e;
-				if ( ! self::fetched() ) {
+				if ( ! self::fetched() || ( $fetched && self::tight() ) ) {
 					break;
 				}
 				$entries[ $at ]['fetch'] = false;
@@ -2170,11 +2192,13 @@ final class AB_MCP_Put_Live {
 			// confirmed() answers for the list of this click while its step goes on (F4).
 			self::$asked = $click['list'];
 			self::$made  = $click['took'];
+			self::$over  = is_array( $in ) ? array( 'report' => $in['report'] ) : null;
 			try {
 				$said = $class::step( (string) $part, $click, $keep );
 			} finally {
 				self::$asked = null;
 				self::$made  = array();
+				self::$over  = null;
 			}
 			$entries[ $at ]['pro']['begins'] = 0;
 		}
@@ -4141,7 +4165,7 @@ final class AB_MCP_Put_Live {
 		$id = (string) $in['report']['report_id'] . '|' . (string) $active['source_id'];
 		if ( ! isset( self::$context[ $id ] ) ) {
 			$found = AB_MCP_Sync_Report::find( (string) $in['report']['report_id'], (string) $active['source_id'] );
-			$lines = is_array( $found ) ? AB_MCP_Sync_Report::packages( (array) $found['head']['packages'] ) : null;
+			$lines = is_array( $found ) ? AB_MCP_Sync_Report::packages( (array) $found['head']['packages'], array( 'AB_MCP_Sync_Report', 'light' ) ) : null;
 			if ( ! is_array( $lines ) ) {
 				return null;
 			}
@@ -4373,7 +4397,7 @@ final class AB_MCP_Put_Live {
 		$key    = self::pro_key( $entry );
 		$was    = self::$asked[ $key ]['bound'] ?? null;
 		$source = null;
-		$now    = '' === $key || ! is_array( $was ) ? null : self::pro_bound( $key, $entry, self::entrance(), $source );
+		$now    = '' === $key || ! is_array( $was ) ? null : self::pro_bound( $key, $entry, self::$over ?? self::entrance(), $source );
 		if ( ! is_array( $now ) ) {
 			return false;
 		}
@@ -4545,8 +4569,32 @@ final class AB_MCP_Put_Live {
 	}
 
 	/**
+	 * Whether this request has too little memory left for more than its
+	 * fetching (ROOM). No limit, or one that does not read, is room enough.
+	 *
+	 * @return bool
+	 */
+	private static function tight() {
+		$limit = AB_MCP_Sync_Resources::bytes_of( (string) ini_get( 'memory_limit' ) );
+		return $limit > 0 && $limit - memory_get_usage( true ) < self::$room;
+	}
+
+	/**
+	 * Whether the entrance found something over the report only now that its
+	 * list needs and that takes much memory (its voluntary method prepare(),
+	 * beside SEAM); it keeps it, so another request need not.
+	 *
+	 * @return bool
+	 */
+	private static function prepares() {
+		$id = AB_MCP_Sync_Report::mine();
+		return is_string( $id ) && null !== self::$entrance && method_exists( self::$entrance, 'prepare' ) && true === call_user_func( array( self::$entrance, 'prepare' ), $id );
+	}
+
+	/**
 	 * A step of a fetching for the click: it brings the contents of what the
-	 * click can take next (leaves()).
+	 * click can take next (leaves()). None where it is done already and the
+	 * request before left the rest to this one (tight()).
 	 *
 	 * @param array       $e       The entry.
 	 * @param bool        $begin   Whether the fetching begins.
@@ -4554,6 +4602,9 @@ final class AB_MCP_Put_Live {
 	 * @return mixed As AB_MCP_Sync_Pickup::begin() and go_on().
 	 */
 	private static function fetch( array $e, $begin, $fetcher ) {
+		if ( ! $begin && self::fetched() ) {
+			return '';
+		}
 		self::$fetching = $e;
 		try {
 			return $begin ? AB_MCP_Sync_Pickup::begin( true, $fetcher, self::namer() ) : AB_MCP_Sync_Pickup::go_on( $fetcher, self::namer() );
