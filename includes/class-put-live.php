@@ -674,6 +674,23 @@ final class AB_MCP_Put_Live {
 	}
 
 	/**
+	 * Whether the server ended a request of the «Undo» of a click in the middle
+	 * of a change: the open run is the way back of a run of it. Its next step
+	 * goes on with that change (AB_MCP_Transfer_All::put_back()), so the card has
+	 * the way past it (AB_MCP_Transfer::card_leads()). Reads only.
+	 *
+	 * @param array $e The entry.
+	 * @return bool
+	 */
+	private static function broke_back( array $e ) {
+		if ( 'undone' !== $e['phase'] || (int) $e['undone'] > 0 || ! is_array( $e['undo'] ) ) {
+			return false;
+		}
+		$run = AB_MCP_Sync_Run::open_run();
+		return is_array( $run ) && 'interrupted' === $run['state'] && 'revert' === $run['type'] && in_array( (int) $run['run_id'], array_map( 'intval', array_column( (array) ( $e['undo']['runs'] ?? array() ), 'way' ) ), true );
+	}
+
+	/**
 	 * The click of the person who looked at her live site after a request
 	 * ended in the middle of a change (broke()): closes that run as checked
 	 * (AB_MCP_Transfer::close_checked()), only where it is still the very
@@ -4826,7 +4843,8 @@ final class AB_MCP_Put_Live {
 	 * request of it in the middle of a change (broke()): print, half, and
 	 * what, that change as AB_MCP_Transfer_View::change_word() names it (null
 	 * where the step is of none); such a click stands still, whether it noted
-	 * that already or not.
+	 * that already or not. way, whether it ended one of its «Undo» so
+	 * (broke_back()).
 	 *
 	 * @param array      $e  The entry.
 	 * @param array|null $in The entrance of the person.
@@ -4851,6 +4869,7 @@ final class AB_MCP_Put_Live {
 			// What the «Undo» beside it is bound to (undo_locked()).
 			'ends'   => null === $broke ? '' : $broke['print'],
 			'alone'  => self::alone(),
+			'way'    => self::broke_back( $e ),
 			'broke'  => null === $broke || 'take' !== $e['phase'] ? null : array(
 				'print' => $broke['print'],
 				'half'  => $broke['half'],

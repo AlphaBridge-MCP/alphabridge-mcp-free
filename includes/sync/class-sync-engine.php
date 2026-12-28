@@ -4786,13 +4786,14 @@ final class AB_MCP_Sync_Engine {
 		}
 		$all_back = $put['all_back'];
 		$state    = empty( $object['trash'] ) ? null : ( $put['parts'][0]['state'] ?? null );
-		$untrash  = 'restored' === $state || ( 'unchanged' === $state && ! empty( $object['left'] ) ) || ( 'unclear' === $state && 'trash' !== ( AB_MCP_Sync_Rows::post( (int) $live_id )['post_status'] ?? 'trash' ) );
+		$again    = ! empty( $step['parts']['resumed'] );
+		$untrash  = 'restored' === $state || ( 'unchanged' === $state && ( $again || ! empty( $object['left'] ) ) ) || ( 'unclear' === $state && 'trash' !== ( AB_MCP_Sync_Rows::post( (int) $live_id )['post_status'] ?? 'trash' ) );
 		if ( $untrash ) {
 			// Out of the trash by this step, also where its row then reads other
 			// than the backup: what belongs to it beside its row.
 			$all_back = AB_MCP_Sync_Out::returned( $object, $live_id, $ctx['source'] ) && $all_back;
 		}
-		$laid = AB_MCP_Sync_Out::TRASHED === ( $object['back'] ?? null ) && 'restored' === ( array_column( $outcomes, 'state', 'part' )['row'] ?? null );
+		$laid = AB_MCP_Sync_Out::TRASHED === ( $object['back'] ?? null ) && in_array( array_column( $outcomes, 'state', 'part' )['row'] ?? null, $again ? array( 'restored', 'unchanged' ) : array( 'restored' ), true );
 		if ( $laid ) {
 			// Into the trash again, from where the step brought it back.
 			$all_back = AB_MCP_Sync_Out::laid_again( $live_id, (array) $object['notes'] ) && $all_back;
@@ -4833,8 +4834,9 @@ final class AB_MCP_Sync_Engine {
 		if ( ! $all_back ) {
 			// Why it stays, for the line of the Undo (AB_MCP_Sync_Revert::admit()):
 			// put_back() says it; where every part went back, its pair or what
-			// the run made in it holds it.
-			$result['stays'] = array() !== $made ? 'failed' : ( $put['stays'] ?? 'failed' );
+			// the run made in it holds it. Of a part a request that ended
+			// left half back nobody says that a person changed it.
+			$result['stays'] = array() !== $made || $again ? 'failed' : ( $put['stays'] ?? 'failed' );
 		}
 		if ( array() !== $made ) {
 			$result['rest'] = self::rest( array( 'kind' => $object['kind'], 'staging_ref' => $object['staging_ref'] ), $live_id ) + array( 'made' => $made );
@@ -5484,6 +5486,14 @@ final class AB_MCP_Sync_Engine {
 		$seq     = (int) $step['seq'];
 		$journal = $took['record']['parts'];
 		$object  = $journal['object'];
+		$asks    = 'trash_out' === $how ? __( 'Its writer did not end as the way back asks: the object is neither in the trash with what it held kept first, nor left whole outside it.', 'alphabridge-mcp' ) : __( 'Its writer did not end as the way back asks: the object is neither gone with what it held kept first, nor left whole.', 'alphabridge-mcp' );
+		if ( ! empty( $step['parts']['resumed'] ) ) {
+			// The request that ended had kept what it held, and it is out already.
+			$out = self::out_read( $w, $live_id, true, (array) ( $step['parts']['kept'] ?? array() ), $asks, 'trash_out' === $how );
+			if ( ! isset( $out['unclear'] ) ) {
+				return $out;
+			}
+		}
 		$covers  = $w::guard_of( $live_id, $w::subtype_of( $object ) );
 		$guard   = AB_MCP_Sync_Guard::begin( $run_id, $seq, $covers['posts'], $covers['taxonomies'], isset( $covers['options'] ) ? $covers['options'] : array(), $covers['terms'], false );
 		$backup  = is_wp_error( $guard ) ? $guard : AB_MCP_Sync_Backup::get( $took['run'], $journal['backup'] );
@@ -5496,7 +5506,6 @@ final class AB_MCP_Sync_Engine {
 			/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on this site, 3: step number. */
 			return sprintf( __( 'The %1$s %2$s no longer hashes to the target of step %3$d (changed since it was written, or not readable whole).', 'alphabridge-mcp' ), $object['kind'], $live_id, (int) $took['record']['seq'] );
 		}
-		$asks = 'trash_out' === $how ? __( 'Its writer did not end as the way back asks: the object is neither in the trash with what it held kept first, nor left whole outside it.', 'alphabridge-mcp' ) : __( 'Its writer did not end as the way back asks: the object is neither gone with what it held kept first, nor left whole.', 'alphabridge-mcp' );
 		return self::kept_out( $run_id, $seq, $live_id, $w, $journal + array( 'takes' => array( (string) $live_id ) ), $backup, $asks, $covers, is_array( $step['parts'] ) ? $step['parts'] : array(), 'kept', $how );
 	}
 
@@ -5524,7 +5533,7 @@ final class AB_MCP_Sync_Engine {
 		if ( null !== $why ) {
 			return $why;
 		}
-		$kept = array();
+		$kept = 'kept' === $key ? (array) ( $parts['kept'] ?? array() ) : array();
 		$keep = static function ( array $data ) use ( $run_id, $seq, &$kept, $parts, $key ) {
 			$ref = AB_MCP_Sync_Backup::put( $run_id, sprintf( 'step-%04d-out-%d', $seq, count( $kept ) + 1 ), $data );
 			if ( is_wp_error( $ref ) ) {

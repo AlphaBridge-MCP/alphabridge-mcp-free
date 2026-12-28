@@ -872,14 +872,20 @@ final class AB_MCP_Transfer {
 	 * (AB_MCP_Transfer_View::interrupted_line()) nor «Takeover»
 	 * (interrupted_html()) names a second one: it is a run of her click, and
 	 * the card has the button that goes on, or «Undo» where its files are only
-	 * half here or where no copy is connected. Not so for a run of a tool or of
-	 * another person, nor while another person puts live.
+	 * half here or where no copy is connected; or the way back of a run of a
+	 * click of hers, with which its «Undo» goes on (way). Not so for a run of a
+	 * tool or of another person, nor while another person puts live.
 	 *
 	 * @param array|null $put AB_MCP_Put_Live::shown().
 	 * @return bool
 	 */
 	public static function card_leads( $put ) {
 		$click = is_array( $put['click'] ?? null ) ? $put['click'] : array();
+		foreach ( array( $click + array( 'mine' => true ), $put['line'] ?? null, $put['back'] ?? null ) as $line ) {
+			if ( ! empty( $line['way'] ) && ! empty( $line['mine'] ) && empty( $put['other'] ) ) {
+				return ! empty( $line['undo']['can'] ) || ! empty( $line['undo']['open'] );
+			}
+		}
 		if ( '' === (string) ( $click['ends'] ?? '' ) ) {
 			return false;
 		}

@@ -1158,8 +1158,20 @@ Ablehnung entsteht, nennt sie den Weg.
   und die alte ganz in der Sicherung oder die alte am Ziel belegt ist (die
   Marke schliesst), sonst bleibt der Lauf `interrupted` (G-5-15).
 - **Ausnahme davon, nur im «Undo» von «Diesen Stand live stellen»:** Endete die
-  Anfrage, während sie ein vom Klick herausgenommenes Menü zurücklegte, wird der
-  Schritt `failed` mit `again` statt `unclear` (`AB_MCP_Sync_Revert::menu_again()`),
+  Anfrage in einem Schritt des Rückwegs, macht das «Undo» selbst weiter, ohne
+  «Als geprüft schliessen» (`AB_MCP_Sync_Revert::begun_again()`,
+  `AB_MCP_Transfer::card_leads()`): Der Schritt beginnt noch einmal (`planned`
+  mit `resumed`). Geschrieben wird dabei nichts zweimal, denn ein Teil geht nur
+  zurück, wo er noch hält, was der Lauf schrieb, und einer, der schon zurück
+  ist, gilt als zurück. Ein neues Objekt, das schon draussen ist, gilt als
+  draussen, wenn der Schritt vorher sicherte, was es hielt (`kept`). Ein Teil,
+  den die Anfrage halb zurücklegte, bleibt, und die Karte zählt ihn als nicht
+  ganz zurückgenommen, nie als von jemandem geändert. Endet dieselbe Anfrage
+  dort ein zweites Mal, wird der Schritt `unclear`, und der Rückweg geht mit
+  den übrigen weiter. Schritte des Codes bleiben wie bisher beim geprüften
+  Schliessen.
+  Legte sie ein vom Klick herausgenommenes Menü zurück, wird der
+  Schritt `failed` mit `again` statt `unclear`,
   und das nächste «Undo» legt zurück, was fehlt, denn der Schreiber des Menüs
   ergänzt nur (`take_in()`). Bis dahin behält das Menü, das seine Position nahm,
   sie samt seinen Einträgen (`AB_MCP_Sync_Out::items_out()`). Steht an seiner Position inzwischen ein anderes Menü,
