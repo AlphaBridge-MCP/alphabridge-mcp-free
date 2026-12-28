@@ -2610,9 +2610,13 @@ final class AB_MCP_Put_Live {
 		$held += array_map( static fn( array $one ): array => $one['held'], (array) ( $listed['front'] ?? array() ) );
 		foreach ( array_intersect_key( $held, $names ) as $key => $why ) {
 			if ( 'menu:place' === ( $why['lock'] ?? null ) ) {
-				// Its place is taken with the click, unless one left the menu that takes it. That visitors still need it comes before any other reason.
-				$by                   = array_flip( $why['facts']['by'] );
-				$why['lock']          = array() !== $by && array() === array_intersect_key( $by, $open ) ? 'menu:next' : 'menu:place';
+				// Its place is taken with the click, unless one left the menu that takes it. That visitors still need it comes before any other reason,
+				// but where its place is taken, what shows it there does: once deleted, that would be empty.
+				$by          = array_flip( $why['facts']['by'] );
+				$why['lock'] = array() !== $by && array() === array_intersect_key( $by, $open ) ? 'menu:next' : 'menu:place';
+				if ( 'menu:next' === $why['lock'] && 'menu_used' === ( $names[ $key ]['out'] ?? null ) ) {
+					continue;
+				}
 				$names[ $key ]['why'] = 'removed';
 			}
 			$names[ $key ]['held'] = $why;
@@ -3785,12 +3789,14 @@ final class AB_MCP_Put_Live {
 	 * @param array $put   put of AB_MCP_Transfer::unpaired().
 	 * @param array $list  listed() list.
 	 * @param array $keeps listed() keeps.
-	 * @param array $front listed() front: a menu whose place another one takes stays for that before any other reason, as in the list (own_menus()).
+	 * @param array $front listed() front: a menu whose place another one takes stays for that before any other reason, as in the list (own_menus(), remains()).
 	 * @return array<string,array{kind:string,subtype:string,live:string,line:string,why:string}>
 	 */
 	private static function trash_said( array $put, array $list, array $keeps, array $front ) {
 		$out   = array();
 		$place = array_filter( $front, static fn( $one ): bool => 'menu:place' === ( $one['held']['lock'] ?? null ) );
+		// Taken with this click: what still shows it there comes first.
+		$place = array_filter( $place, static fn( $one, $key ): bool => array() === $one['held']['facts']['by'] || 'menu_used' !== ( $put['names'][ $key ]['out'] ?? null ), ARRAY_FILTER_USE_BOTH );
 		foreach ( array_intersect_key( $put['names'] ?? array(), (array) ( $put['trash'] ?? array() ) ) as $key => $one ) {
 			$goes        = self::TRASH === ( $list[ $key ][ self::LINE ] ?? null );
 			$out[ $key ] = array(
