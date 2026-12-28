@@ -8565,13 +8565,21 @@ final class PutLiveTest extends TestCase {
 	#[TestWith( array( false ) )]
 	public function testACheckThatGetsOnGoesOnThoughTheServerEndsItsRequests( bool $each ): void {
 		self::new_pages( 1 );
-		$ends = 0;
+		$ends  = 0;
+		$noted = null;
+		// What a request notes of itself, as it comes to its end.
+		add_action(
+			'delete_transient_' . AB_MCP_Put_Live::ENDS,
+			static function () use ( &$noted ): void {
+				$noted = get_transient( AB_MCP_Put_Live::ENDS );
+			}
+		);
 		self::checked_until(
-			static function () use ( &$ends, $each ): bool {
+			static function () use ( &$ends, &$noted, $each ): bool {
 				if ( 'check' === ( self::click_now()['phase'] ?? null ) ) {
 					if ( $each || 'report' === AB_MCP_Sync_Pickup::state()['stage'] ) {
 						// Ended after its last step was kept, before it came to its end.
-						update_option( AB_MCP_Put_Live::OPTION_ENDS, array( 'open' => true ) + (array) get_option( AB_MCP_Put_Live::OPTION_ENDS ), false );
+						set_transient( AB_MCP_Put_Live::ENDS, $noted, HOUR_IN_SECONDS );
 						++$ends;
 					}
 					return false;
@@ -8579,7 +8587,9 @@ final class PutLiveTest extends TestCase {
 				return true;
 			}
 		);
+		remove_all_actions( 'delete_transient_' . AB_MCP_Put_Live::ENDS );
 		self::assertGreaterThan( $each ? 2 : 0, $ends );
+		self::assertFalse( get_transient( AB_MCP_Put_Live::ENDS ), 'Nothing of it stays once a request came to its end.' );
 		self::assertSame( 'confirm', self::click_now()['phase'] ?? null );
 	}
 

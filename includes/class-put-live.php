@@ -114,8 +114,8 @@ final class AB_MCP_Put_Live {
 	 */
 	const OPTION = 'ab_mcp_put_live';
 
-	/** Option: how many requests of the click that goes on the server ended in a row, and where (ended_here()). */
-	const OPTION_ENDS = 'ab_mcp_put_live_ends';
+	/** Transient: how many requests of the click that goes on the server ended in a row, and where (ended_here()); gone with each that came to its end. */
+	const ENDS = 'ab_mcp_put_live_ends';
 
 	/** @var bool Whether this request goes on with a click (ended_here()) and is not at its end (came_through()). */
 	private static $goes = false;
@@ -1412,7 +1412,7 @@ final class AB_MCP_Put_Live {
 	 * How many requests in a row the server ended (its time or its memory was
 	 * used up) at the place where this one goes on with the click, while the
 	 * copy is checked (check()) or it goes live (locked()): kept beside the
-	 * clicks (OPTION_ENDS) before this one does anything, so that the next one
+	 * clicks (ENDS) before this one does anything, so that the next one
 	 * knows; came_through() says at the end of a request that it was none of
 	 * them. A click that got on since (place()) begins to count anew.
 	 *
@@ -1422,13 +1422,12 @@ final class AB_MCP_Put_Live {
 	private static function ended_here( array $e ) {
 		$was   = self::ends();
 		$place = self::place( $e );
-		$ended = ! $was['open'] || $was['click'] !== (string) $e['id'] ? 0 : ( $place === $was['place'] ? $was['ended'] + 1 : 1 );
+		$ended = $was['click'] !== (string) $e['id'] ? 0 : ( $place === $was['place'] ? $was['ended'] + 1 : 1 );
 		self::keep_ends(
 			array(
 				'click'  => (string) $e['id'],
 				'place'  => $place,
 				'ended'  => $ended,
-				'open'   => true,
 				'memory' => 0,
 				'limit'  => 1 === $ended || ( $ended > 1 && $was['limit'] > 0 ) ? $was['memory'] : 0,
 			)
@@ -1468,24 +1467,24 @@ final class AB_MCP_Put_Live {
 	private static function came_through() {
 		if ( self::$goes ) {
 			self::$goes = false;
-			self::keep_ends( array( 'ended' => 0, 'open' => false ) + self::ends() );
+			delete_transient( self::ENDS );
 		}
 	}
 
 	/**
 	 * What ended_here() kept: the click, the place, how many requests ended there
-	 * in a row, and whether one is at it now; memory, the memory limit in bytes
+	 * in a row; memory, the memory limit in bytes
 	 * the last one that ended used up (note_end(), 0 where it ended otherwise),
 	 * and limit, that of the last of those counted where each of them did.
 	 *
-	 * @return array{click:string,place:string,ended:int,open:bool,memory:int,limit:int}
+	 * @return array{click:string,place:string,ended:int,memory:int,limit:int}
 	 */
 	private static function ends() {
-		return (array) get_option( self::OPTION_ENDS, array() ) + array(
+		$kept = get_transient( self::ENDS );
+		return ( is_array( $kept ) ? $kept : array() ) + array(
 			'click'  => '',
 			'place'  => '',
 			'ended'  => 0,
-			'open'   => false,
 			'memory' => 0,
 			'limit'  => 0,
 		);
@@ -1495,7 +1494,7 @@ final class AB_MCP_Put_Live {
 	 * @param array $ends As ends().
 	 */
 	private static function keep_ends( array $ends ) {
-		update_option( self::OPTION_ENDS, $ends, false );
+		set_transient( self::ENDS, $ends, HOUR_IN_SECONDS );
 	}
 
 	/**

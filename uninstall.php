@@ -205,7 +205,6 @@ $ab_mcp_options = array(
 	// «Put this state live» in the card «Your staging copy is ready» (P,
 	// AB_MCP_Put_Live::OPTION): the clicks with their rounds.
 	'ab_mcp_put_live',
-	'ab_mcp_put_live_ends',
 );
 
 // The protected store of the takeover (Z8): the folders of this installation
