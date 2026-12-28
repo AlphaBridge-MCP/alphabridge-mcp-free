@@ -87,12 +87,14 @@ db_up() {
 		echo "local: port $db_port is taken by another process; set AB_IT_DB_PORT" >&2
 		exit 1
 	fi
+	# Its log would take 96 MB, empty: up to 16 of these run in the memory of one machine.
+	local log_size=--innodb-log-file-size=16M
 	if [ ! -d "$datadir/mysql" ]; then
 		mariadb-install-db --no-defaults --datadir="$datadir" --tmpdir="$tmpdir" --auth-root-authentication-method=normal \
-			--skip-test-db >"$root/log/mariadb-install.log" 2>&1
+			--skip-test-db $log_size >"$root/log/mariadb-install.log" 2>&1
 	fi
 	mariadbd --no-defaults --datadir="$datadir" --port="$db_port" --bind-address=127.0.0.1 --tmpdir="$tmpdir" \
-		--socket=mysqld.sock --skip-grant-tables --pid-file="$pidfile" \
+		--socket=mysqld.sock --skip-grant-tables --pid-file="$pidfile" $log_size \
 		--log-error="$root/log/mariadb.err" >/dev/null 2>&1 &
 	local started=$!
 	for _ in $(seq 1 60); do
