@@ -1203,7 +1203,10 @@ Ablehnung entsteht, nennt sie den Weg.
   erster Teil dem Soll gleicht, wem immer es gehört (der erste Teil hält den
   Verfasser); sonst bleibt es liegen, und die Karte zählt
   es als nicht ganz zurückgenommen (auch dann, wenn seither irgendjemand
-  eines derselben Art anlegte und der Schritt keines). Sein Paar, wenn der
+  eines derselben Art anlegte und der Schritt keines). Eine Einstellung des
+  Themes hat keine Nummer, sondern einen Namen, den der Schritt vorher kennt:
+  Steht dort genau sein Soll, ist sie seine; steht dort anderes, ist es nicht
+  bekannt, und die Karte zählt sie. Sein Paar, wenn der
   Schritt es noch anlegte, geht mit (`pair_of()`: beide Nummern und der Lauf). Dateien, die weder die alte noch die neue Fassung ganz sind,
   bleiben, wie sie sind; einen leeren Platz füllt nur eine Sicherung, die
   belegt ganz ist.

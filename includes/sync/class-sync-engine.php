@@ -5188,10 +5188,13 @@ final class AB_MCP_Sync_Engine {
 	 * a page keeps the person who wrote it on the copy, and that first part
 	 * holds its author. 0 where none was made, or the journal does not say
 	 * where to look; -1 where there is one of its type since, but none, or more
-	 * than one, reads so: whether it is that of the step is not known. Reads only.
+	 * than one, reads so: whether it is that of the step is not known. A setting
+	 * of the theme has no number but its name, which the step had before it
+	 * wrote: it was not here then, so one that reads as the step was to write it
+	 * is its own, and of any other that is not known. Reads only.
 	 *
 	 * @param array $step The step.
-	 * @return int
+	 * @return int|string The number, or the name of a setting of the theme.
 	 */
 	public static function made_of( array $step ) {
 		global $wpdb;
@@ -5201,6 +5204,11 @@ final class AB_MCP_Sync_Engine {
 		$w       = self::writer_of( $journal );
 		if ( null === $w || 'create' !== ( $object['op'] ?? null ) || isset( $object['live_ref'] ) || ! is_array( $journal['backup'] ?? null ) || ! is_string( $first['target'] ?? null ) || ! isset( $object['after']['posts'], $object['after']['terms'] ) ) {
 			return 0;
+		}
+		if ( 'theme_mod' === ( $object['kind'] ?? null ) ) {
+			$now = $w::current( (string) $object['staging_ref'] );
+			$own = is_array( $now ) && hash_equals( $first['target'], (string) $w::part_hash( $now, (string) $first['part'] ) );
+			return $own ? (string) $object['staging_ref'] : ( null === $now ? 0 : -1 );
 		}
 		$type = (string) $w::subtype_of( $object );
 		if ( ! in_array( $object['kind'] ?? null, array( 'term', 'menu' ), true ) ) {

@@ -1720,10 +1720,10 @@ final class AB_MCP_Sync_Run {
 			if ( '' !== $click ) {
 				$set['result']['click'] = $click;
 			}
-			if ( $made < 0 ) {
+			if ( -1 === $made ) {
 				$set['result']['unsure'] = true;
 			}
-			if ( $made > 0 ) {
+			if ( is_string( $made ) || $made > 0 ) {
 				$set['parts']                       = $step['parts'];
 				$set['parts']['object']['live_ref'] = (string) $made;
 			}
