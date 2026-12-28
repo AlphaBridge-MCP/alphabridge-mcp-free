@@ -229,6 +229,22 @@ final class SyncThemeRefsTest extends TestCase {
 		self::assertContains( array( 'space' => 'spelling', 'id' => 0 ), self::written( 'footer_text', '[gallery ids="012"]' ) );
 	}
 
+	/** In a text of JSON only addresses are written: what its place asks for beyond that stays with its whole setting. */
+	public function testWhatATextOfJsonHoldsBeyondAddressesStays(): void {
+		$stays = array( array( 'space' => 'value', 'id' => 0 ) );
+		$link  = '{"text":"<b>Rot<\/b>","url":"https:\/\/staging.test\/a\/","rows":[{"icon":"fa-x","note":"[acme]"}]}';
+		self::assertSame( str_replace( 'staging.test', 'www.live.test', $link ), self::written( 'features', $link ) );
+		self::assertSame( '{"text":"[acme box=\\"7\\"]"}', self::written( 'features', '{"text":"[acme box=\\"7\\"]"}' ), 'A number that names nothing on either site.' );
+		self::assertContains( $stays[0], self::written( 'features', '{"text":"[gallery ids=\\"12,13\\"]"}' ) );
+		self::assertContains( $stays[0], self::written( 'features', (string) json_encode( array( array( 'text' => json_encode( array( 'a' => '<!-- wp:image {"id":12} /-->' ) ) ) ) ) ), 'One text of JSON in another.' );
+		$packed = static fn( string $url ): string => (string) json_encode( array( 'a' => serialize( array( 'u' => $url ) ) ) );
+		self::assertSame( $packed( 'rot' ), self::written( 'features', $packed( 'rot' ) ) );
+		self::assertContains( $stays[0], self::written( 'features', $packed( 'https://staging.test/a/' ) ), 'Its lengths would no longer be right.' );
+		// A number a table knows, whatever else its place is called.
+		$astra = AB_MCP_Sync_Refs::rewrite_theme( 'astra-settings', 'hero-size', '{"background-media":12}', array(), self::NOTHING, self::plan() );
+		self::assertContains( $stays[0], $astra['missing'] );
+	}
+
 	public function testTheAddressOfAFileIsReadWithoutItsQuery(): void {
 		$uploads = 'https://staging.test/wp-content/uploads';
 		foreach ( array( '', '?v=2', '#oben', '?a=1#b' ) as $behind ) {

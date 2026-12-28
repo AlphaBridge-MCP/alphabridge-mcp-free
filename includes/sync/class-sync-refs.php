@@ -1119,6 +1119,12 @@ final class AB_MCP_Sync_Refs {
 		if ( self::theme_content( $value ) ) {
 			return self::theme_text( $value, $plan, $changed );
 		}
+		// A JSON text is written as one text, its addresses alone: what a place in it asks for beyond that stays.
+		$json = is_string( $value ) ? AB_MCP_Sync_Canon::json_text( $value ) : null;
+		if ( null !== $json && false !== $json && self::theme_json_stays( $row, $at, $json, $plan, $depth + 1, $layer + 1 ) ) {
+			self::miss( $plan, 'value' );
+			return $value;
+		}
 		// The numbers nobody knows, also those in a JSON text by their places there: a measure names nothing.
 		$acc = AB_MCP_Sync_Canon::acc();
 		self::note_possible( $acc, $value, $at );
@@ -1134,6 +1140,38 @@ final class AB_MCP_Sync_Refs {
 		$changed = $changed || $mine;
 		self::theme_files( $at, $new, $mine, $plan );
 		return $new;
+	}
+
+	/**
+	 * Whether a JSON text holds something that would be written otherwise by
+	 * itself than as a part of that text (theme_value()): content with a
+	 * reference, a packed text whose lengths change, a number a table knows.
+	 *
+	 * @param string $row   The option.
+	 * @param string $at    The setting and the path in it.
+	 * @param mixed  $value The text decoded, or a value in it.
+	 * @param array  $plan  plan() with images, hits and named; nothing is noted in it.
+	 * @param int    $depth Depth.
+	 * @param int    $layer Texts unpacked above.
+	 * @return bool
+	 */
+	private static function theme_json_stays( $row, $at, $value, array $plan, $depth, $layer ) {
+		if ( is_array( $value ) ) {
+			foreach ( $value as $key => $one ) {
+				if ( self::theme_json_stays( $row, $at . '.' . $key, $one, $plan, $depth + 1, $layer ) ) {
+					return true;
+				}
+			}
+			return false;
+		}
+		if ( ! self::theme_content( $value ) && ( ! is_string( $value ) || ! is_serialized( $value ) ) && null === self::theme_target( $row, $at ) ) {
+			$json = is_string( $value ) ? AB_MCP_Sync_Canon::json_text( $value ) : null;
+			return is_array( $json ) && self::theme_json_stays( $row, $at, $json, $plan, $depth + 1, $layer + 1 );
+		}
+		$plan['missing'] = array();
+		$none            = false;
+		$own             = self::theme_value( $row, $at, $value, $plan, $none, $depth, $layer );
+		return array() !== $plan['missing'] || $own !== ( is_string( $value ) ? self::rewrite_text( $value, $plan, array(), $none ) : $value );
 	}
 
 	/**
