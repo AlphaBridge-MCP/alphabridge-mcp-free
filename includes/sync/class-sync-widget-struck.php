@@ -116,6 +116,30 @@ final class AB_MCP_Sync_Widget_Struck {
 		return 1 === preg_match( '/^(.+)-\d+\z/', (string) $id, $m ) && ! in_array( $m[1], AB_MCP_Sync_Refs::CORE_WIDGETS, true );
 	}
 
+	/**
+	 * Whether the type of a widget of this site is one of the theme that runs
+	 * here, or of its parent: by the file its code is in.
+	 *
+	 * @param string $id Its id.
+	 * @return bool
+	 */
+	public static function of_theme( $id ) {
+		$callback = $GLOBALS['wp_registered_widgets'][ $id ]['callback'] ?? null;
+		try {
+			$code = is_array( $callback ) ? new ReflectionClass( $callback[0] ) : new ReflectionFunction( $callback );
+			$file = (string) realpath( (string) $code->getFileName() );
+		} catch ( Throwable $e ) {
+			return false;
+		}
+		foreach ( array( get_stylesheet_directory(), get_template_directory() ) as $folder ) {
+			$folder = realpath( $folder );
+			if ( false !== $folder && 0 === strpos( $file, $folder . DIRECTORY_SEPARATOR ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** @return string[] The ids noted. */
 	private static function noted() {
 		return array_values( array_filter( (array) get_option( self::OPTION, array() ), 'is_string' ) );

@@ -675,6 +675,11 @@ final class SyncSafeCallsTest extends TestCase {
 		),
 		'class-sync-widget-struck.php' => array(
 			'AB_MCP_Staging::record'      => array( 1, 'classic_screen(): whether this site is a confirmed staging copy; the role, no value the takeover compares or hashes.' ),
+			'->getFileName'               => array( 1, 'of_theme(): the file the code of a type of widget is in; no stored value.' ),
+			'new ReflectionClass'         => array( 1, 'of_theme(): the same, of a class.' ),
+			'new ReflectionFunction'      => array( 1, 'of_theme(): the same, of a function.' ),
+			'get_stylesheet_directory'    => array( 1, 'of_theme(): the folder of the theme that runs here; no stored value compared or hashed.' ),
+			'get_template_directory'      => array( 1, 'of_theme(): the folder of its parent; no stored value compared or hashed.' ),
 			'get_option'                  => array( 3, 'noted(), has_settings() and classic_screen(): the ids noted before, whether the settings of one widget are there, and the lists the widgets screen is about to read; only ids come of it, no value the takeover compares or hashes (the inventory reads its rows itself, AB_MCP_Sync_Rows).' ),
 			'update_option'               => array( 1, 'stored(): the ids of the widgets WordPress took out of their areas, a row of its own, not autoloaded; no content.' ),
 			'wp_get_sidebars_widgets'     => array( 1, 'classic_screen(): the lists of the request read anew for the screen that opens; nothing kept.' ),

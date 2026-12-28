@@ -1741,6 +1741,36 @@ final class SyncStructureOutTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: the copy runs another theme. A widget of a plugin WordPress took
+	 * out there stays here, as the list says; one of the theme that runs here
+	 * is not said to stay, for it goes with its theme, and it counts as
+	 * nothing. The one change that stays is the theme.
+	 * Sonst: the list promises a widget that is gone after the «Yes».
+	 */
+	#[\PHPUnit\Framework\Attributes\TestWith( array( false ) )]
+	#[\PHPUnit\Framework\Attributes\TestWith( array( true ) )]
+	public function testAWidgetOfTheThemeTheCopyRunsNoMoreIsNotSaidToStay( bool $of_theme ): void {
+		self::with_the_widget_of_a_plugin();
+		require_once __DIR__ . '/support/widget-ways.php';
+		$folder = static fn(): string => __DIR__ . '/support';
+		try {
+			ab_it_widget_plugin();
+			self::b( array( array( 'op' => 'update_option', 'name' => 'stylesheet', 'value' => 'twentytwentyone' ), array( 'op' => 'update_option', 'name' => 'template', 'value' => 'twentytwentyone' ) ) );
+			self::assertSame( 'nowhere', self::widgets_b( 'ab_it_widget_theme', 'acme-2' ) );
+			if ( $of_theme ) {
+				add_filter( 'stylesheet_directory', $folder );
+			}
+			self::assertSame( array( 'names' => array(), 'goes' => false, 'stay' => 1, 'said' => $of_theme ? array() : array( self::TAKEN_OUT ) ), self::asked_of_widgets() );
+		} finally {
+			remove_filter( 'stylesheet_directory', $folder );
+			unregister_widget( 'AB_IT_Acme_Widget' );
+			unset( $GLOBALS['wp_registered_widgets']['acme-2'] );
+			unregister_sidebar( 'sidebar-1' );
+			delete_option( 'widget_acme' );
+		}
+	}
+
+	/**
 	 * Prüft: the plugin is on again and the widgets screen lays the widget
 	 * with the inactive ones: it still stays here. A person who moves it back
 	 * into the area has it as before, its area goes with its new order; from

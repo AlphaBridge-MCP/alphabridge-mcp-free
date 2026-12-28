@@ -714,6 +714,16 @@ final class AB_MCP_Sync_Report {
 			if ( 'widget_area' === $entry['kind'] && 'deleted_on_staging' === $entry['result'] ) {
 				$report['entries'][ $i ]['other_theme'] = true;
 			}
+			// A widget of the theme that runs here goes with it as well, for WordPress takes it out here once the other one runs: nobody is told that it stays.
+			if ( isset( $entry['struck'] ) ) {
+				$stay = array_values( array_filter( $entry['struck']['widgets'], static fn( string $id ): bool => ! AB_MCP_Sync_Widget_Struck::of_theme( $id ) ) );
+				if ( array() !== $stay ) {
+					$report['entries'][ $i ]['struck']['widgets'] = $stay;
+				} else {
+					unset( $report['entries'][ $i ]['struck'] );
+					$report['entries'][ $i ] += $entry['struck']['alone'] ? array( 'other_theme' => true ) : array();
+				}
+			}
 		}
 		foreach ( $environment['entries'] as $entry ) {
 			$report['entries'][] = array( 'n' => ++$n ) + $entry;
