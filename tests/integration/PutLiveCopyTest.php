@@ -1726,7 +1726,7 @@ final class PutLiveCopyTest extends TestCase {
 		}
 		ksort( $list );
 		$refs = array_keys( $list );
-		self::assertSame( array_combine( $refs, array_map( static fn( string $ref ): string => in_array( $ref, $gone, true ) ? '' : 'theme', $refs ) ), $list );
+		self::assertSame( array_combine( $refs, array_map( static fn( string $ref ): string => in_array( $ref, $gone, true ) ? '' : ( in_array( self::theme_entries()[ $ref ][1], array( 'locked', 'pair' ), true ) ? 'theme' : 'pro' ), $refs ) ), $list, 'One a run writes goes with Pro; one that is locked, or that nobody knows who changed, does not.' );
 		return array( $refs, $put['stay'] );
 	}
 
@@ -1954,7 +1954,7 @@ final class PutLiveCopyTest extends TestCase {
 
 		$there( array( 'zz-anders' => 'gelb', 'zz-kopie' => 'gelb', 'zz-neu' => 'gelb' ) );
 		self::assertSame( array( array( 'option:astra-settings/zz-kopie', 'zz-anders', 'zz-kopie', 'zz-neu' ), $stay + 3 ), $named(), 'Changed on the copy as well.' );
-		self::assertSame( array( 'only_staging', 'locked' ), self::theme_entries()['zz-neu'] ?? null, 'New on the copy.' );
+		self::assertSame( array( 'only_staging', 'create' ), self::theme_entries()['zz-neu'] ?? null, 'New on the copy.' );
 		self::assertSame( 'active', self::pair_of( 'theme_mod', 'astra/zz-live' )['state'] ?? null );
 		self::assertNotContains( 'theme_mod', array_column( AB_MCP_Transfer::view()['pairs']['pairs'], 'kind' ), 'The list of the pairs names none: nothing here writes them.' );
 	}
@@ -2022,7 +2022,7 @@ final class PutLiveCopyTest extends TestCase {
 		$is = self::theme_entries();
 		self::assertSame( array( 'deleted_live', 'none' ), $is['zz_gleich'] ?? null, 'As the copy began.' );
 		self::assertSame( array( 'deleted_live_changed_staging', 'keep' ), $is['zz_anders'] ?? null, 'Changed on the copy.' );
-		self::assertSame( array( 'only_staging', 'locked' ), $is['zz_neu'] ?? null, 'New on the copy.' );
+		self::assertSame( array( 'only_staging', 'create' ), $is['zz_neu'] ?? null, 'New on the copy.' );
 		self::assertSame( array( 'deleted_on_staging', 'locked' ), $is['zz_weg'] ?? null, 'Missing on the copy, with its pair.' );
 		self::assertArrayHasKey( 'Please make this change directly on the live site.', self::stayed() );
 	}
@@ -2155,7 +2155,7 @@ final class PutLiveCopyTest extends TestCase {
 		$locks = array();
 		foreach ( self::of( SyncPickupPairsTest::class, 'entries' ) as $entry ) {
 			if ( 'theme_mod' === $entry['kind'] ) {
-				$locks[ str_replace( get_stylesheet() . '/', '', $entry['live']['ref'] ) ] = array_values( array_unique( array_column( $entry['locks'], 'key' ) ) );
+				$locks[ str_replace( get_stylesheet() . '/', '', $entry['live']['ref'] ) ] = array_values( array_unique( array_column( $entry['locks'] ?? array(), 'key' ) ) );
 			}
 		}
 		ksort( $locks );
@@ -2222,12 +2222,12 @@ final class PutLiveCopyTest extends TestCase {
 		self::assertStringContainsString( 's:17:"header_image_data";O:8:"stdClass":', $row, 'The case, on the copy as well.' );
 		list( $refs, $stay ) = self::theme_named();
 		self::assertSame( array(), $refs );
-		$said = 'The click does not take over the settings of your theme. If you changed one on the copy, set it on the live site yourself, under Appearance → Customize.';
+		$said = 'AlphaBridge Pro takes these live with the same click. Without Pro, make these changes directly on the live site.';
 		self::assertArrayNotHasKey( $said, self::stayed() );
 
 		self::b( array( array( 'op' => 'theme_mod', 'name' => 'header_textcolor', 'value' => 'c0392b' ) ) );
 		self::assertSame( array( array( 'header_textcolor' ), $stay + 1 ), self::theme_named() );
-		self::assertSame( array(), self::stayed()[ $said ] ?? null, 'The sentence, without a list of the settings.' );
+		self::assertSame( array( '1 other item' ), self::stayed()[ $said ] ?? null, 'The sentence with their number, without their names.' );
 		self::assertSame( '333333', get_theme_mod( 'header_textcolor' ) );
 	}
 

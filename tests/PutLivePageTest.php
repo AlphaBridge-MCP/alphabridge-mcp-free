@@ -1068,6 +1068,16 @@ final class PutLivePageTest extends TestCase {
 		) as $case => $one ) {
 			self::assertSame( $one[0], \AB_MCP_Transfer::why_stays( $one[1], $one[2] ), $case );
 		}
+		// An open setting of the theme: Pro takes it, but no version of it that has no writer of them.
+		$open = array( $entry( 'theme_mod', 'take_over', 'changed_on_staging' ), $entry( 'theme_mod', 'create', 'only_staging' ) );
+		$why  = static fn(): array => array_map( static fn( array $one ): string => \AB_MCP_Transfer::why_stays( $one, \AB_MCP_Transfer::stayed( $one ) ), $open );
+		self::assertSame( array( 'pro', 'pro' ), $why(), 'Without Pro.' );
+		self::assertTrue( AB_MCP_Put_Live::admit( PutLivePageTestEntrance::class ) );
+		try {
+			self::assertSame( array( 'theme', 'theme' ), $why(), 'The entrance alone.' );
+		} finally {
+			AB_MCP_Put_Live::admit( null );
+		}
 		// WordPress updates itself on the live site: no change of the copy. A copy newer than the live site gives no report at all.
 		foreach ( array( 'locked' => 'deleted_on_staging', 'keep' => 'deleted_against_changed_live' ) as $action => $result ) {
 			self::assertSame( array( 0, 1 ), array( \AB_MCP_Transfer::stayed( $entry( 'theme_mod', $action, $result ) ), \AB_MCP_Transfer::stayed( $entry( 'menu', $action, $result ) ) ), 'A setting of the theme the copy has no more.' );
