@@ -91,6 +91,9 @@ final class AB_MCP_Sync_Credentials {
 	/** A color as a setting of a theme stores it. */
 	const COLOR = '/^(?:#[0-9a-f]{3,8}|(?:rgb|rgba|hsl|hsla)\([0-9.,%\/ a-z]*\)|var\(\s*--[a-z0-9_-]{1,80}\s*\))\z/i';
 
+	/** A value that only switches something, whatever its name says (googleFontApi: 1): one digit, or one of these words. */
+	const SWITCHES = '/^(?:[0-9]|on|off|yes|no|true|false|enabled?|disabled?|none)\z/i';
+
 	/** How the keys of known services begin or end, as a whole word. */
 	const KEY_SPELLING = '/^(?:AIza|sk_|pk_|AKIA|ghp_|xox|SG\.|EAA|eyJ)|-us[0-9]{1,2}\z/';
 
@@ -634,11 +637,12 @@ final class AB_MCP_Sync_Credentials {
 	/**
 	 * Whether a setting of a theme looks like a key of a service or a
 	 * password: by its name or that of a field below it (KEY_WORDS, and what
-	 * names a credential), whatever stands there but nothing, yes and no, and
-	 * a color where the name says so too (COLOR_WORDS); or by a value, also one
-	 * inside a longer text (key_value()). A number is no exception: some keys
-	 * are digits. Such a setting never leaves its site. In doubt it is one: it
-	 * stays on the copy then, and the page names it.
+	 * names a credential), whatever stands there but nothing, yes and no, a
+	 * switch (SWITCHES, of a license never) and a color where the name says so
+	 * too (COLOR_WORDS); or by a value, also one inside a longer text
+	 * (key_value()). A longer number is no exception: some keys are digits.
+	 * Such a setting never leaves its site. In doubt it is one: it stays on the
+	 * copy then, and the page names it.
 	 *
 	 * @param string        $name  The setting.
 	 * @param mixed         $value Its value, unpacked.
@@ -695,6 +699,9 @@ final class AB_MCP_Sync_Credentials {
 			return false;
 		}
 		if ( null !== $under ) {
+			if ( is_scalar( $value ) && 1 === preg_match( self::SWITCHES, (string) $value ) && ! self::names_license( $under ) ) {
+				return false;
+			}
 			return ! is_string( $value ) || 1 !== preg_match( self::COLOR, trim( $value ) ) || array() === array_intersect( self::COLOR_WORDS, self::name_words( $under ) );
 		}
 		return is_string( $value ) && self::key_value( $value, $extra );
@@ -730,12 +737,22 @@ final class AB_MCP_Sync_Credentials {
 				return true;
 			}
 		}
+		return self::names_license( $name ) || self::names_credential( $name, $extra );
+	}
+
+	/**
+	 * Whether a name is one of a license (AB_MCP_Sync_Kinds::THEME_NEVER_IN).
+	 *
+	 * @param string $name Name.
+	 * @return bool
+	 */
+	private static function names_license( $name ) {
 		foreach ( AB_MCP_Sync_Kinds::THEME_NEVER_IN as $word ) {
 			if ( false !== stripos( $name, $word ) ) {
 				return true;
 			}
 		}
-		return self::names_credential( $name, $extra );
+		return false;
 	}
 
 	/**
