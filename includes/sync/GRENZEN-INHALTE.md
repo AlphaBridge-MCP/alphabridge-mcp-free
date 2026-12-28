@@ -794,7 +794,8 @@ verschieden den Anfangsstand. Was bleibt und warum:
   (`KEY_WORDS`), und der Wert, auch in einem längeren Text. Lieber zu viel: Eine
   Zahl unter einem solchen Namen bleibt auch, eine Farbe nur, wenn der Name keine
   nennt. Ein langes gemischtes Wort in einem Text bleibt ebenfalls, ausser es ist
-  ein Dateiname. An den 1942 Feldern einer Astra-Startvorlage trifft es keines.
+  ein Dateiname oder steht in der Pfadangabe eines SVG-Symbols (`SVG_PATH`: nur
+  die Zeichen eines Pfads, vom ersten Befehl an). An den 1942 Feldern einer Astra-Startvorlage trifft es keines.
 - Schwärzt eine Website die ganze Option ihres Themes (`ab_mcp_redact_keys`),
   zählt sie als ein Zugangsdatum: Kein Feld daraus wird genannt oder verglichen.
 - Theme-Einstellungen bekommen beim Holen je Feld ein Paar, offen oder nur mit

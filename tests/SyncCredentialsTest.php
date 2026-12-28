@@ -150,6 +150,29 @@ final class SyncCredentialsTest extends TestCase {
 		self::assertTrue( AB_MCP_Sync_Credentials::looks_like_key( 'zz_kunde', 'abc', array( 'zz_kunde' ) ) );
 	}
 
+	/**
+	 * Prüft: a setting with the symbol of an SVG in its HTML, whose path is of
+	 * whole numbers, is no key, as it stands or in a data address; one with a key
+	 * beside that symbol is, and so is one whose attribute d holds a key, by its
+	 * other letters or without the command every path begins with.
+	 * Sonst: the HTML of a header with a symbol stays on the copy.
+	 */
+	public function testThePathOfASymbolIsNoKeyAndHidesNone(): void {
+		$path = 'M504 256c0-137-111-248-248-248S8 119 8 256s111 248 248 248 248-111 248-248z';
+		$svg  = static fn( string $d, string $more = '' ): string => '<p>Hallo' . $more . '</p><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path d="' . $d . '"/></svg>';
+		$key  = 'AIza' . 'SyZitronenfalter4711Admiral0815';
+		$is   = static fn( string $value ): bool => AB_MCP_Sync_Credentials::looks_like_key( 'zz_kopf', $value );
+		$data = static fn( string $html ): string => '.a{background:url("data:image/svg+xml,' . rawurlencode( $html ) . '")}';
+		foreach ( array( 'raw' => static fn( string $html ): string => $html, 'data' => $data ) as $how => $as ) {
+			self::assertFalse( $is( $as( $svg( $path ) ) ), $how );
+			self::assertFalse( $is( $as( str_replace( '"', "'", $svg( $path ) ) ) ), $how );
+			self::assertTrue( $is( $as( $svg( $path, ' ' . $key ) ) ), $how . ', a key beside it' );
+			self::assertTrue( $is( $as( $svg( $key ) ) ), $how . ', a key in d' );
+			self::assertTrue( $is( $as( $svg( 'M1 2' . $key ) ) ), $how . ', a key behind a path' );
+			self::assertTrue( $is( $as( $svg( '4c8s15z16h23q42a48L15m16C23' ) ) ), $how . ', no path without its first command' );
+		}
+	}
+
 	public function testB9IsCountedAndLeftOutMixedLocks(): void {
 		$acc = AB_MCP_Sync_Canon::acc();
 		self::assertFalse( AB_MCP_Sync_Credentials::note( $acc, 'post', 'meta:api_key', AB_MCP_Sync_Credentials::unit( 'api_key', 'x' ) ) );

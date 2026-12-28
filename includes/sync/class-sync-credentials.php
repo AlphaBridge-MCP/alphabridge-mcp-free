@@ -94,6 +94,13 @@ final class AB_MCP_Sync_Credentials {
 	/** How the keys of known services begin or end, as a whole word. */
 	const KEY_SPELLING = '/^(?:AIza|sk_|pk_|AKIA|ghp_|xox|SG\.|EAA|eyJ)|-us[0-9]{1,2}\z/';
 
+	/**
+	 * The path of a symbol in an SVG: the attribute d with nothing but the
+	 * commands of a path, from the first (M or m) on, digits, points, commas,
+	 * signs and space; also as a data address holds it, percent-encoded.
+	 */
+	const SVG_PATH = '~(?:(?<![\w-])|(?<=%20))d(?:=|%3D)(\\\\?["\']|%22|%27)[Mm](?:[MmLlHhVvCcSsQqTtAaZz0-9.,+\s-]|%(?:20|2C|2B|2D|09|0A|0D))*+\1~';
+
 	/** Of a word in a longer text at least so many signs, for KEY_SPELLING: «xoxo» in a sentence is none. */
 	const KEY_IN_TEXT = 16;
 
@@ -728,7 +735,8 @@ final class AB_MCP_Sync_Credentials {
 	 * the name of a field in it (FLAT_KEYS) that is that of a key; and each of
 	 * its words, in every decoding (decodings()): one of a known service of
 	 * KEY_IN_TEXT signs or more, or a long one (long_key()), but the name of a
-	 * file. A raster image written into the text is none.
+	 * file. A raster image written into the text is none, nor the path of a
+	 * symbol (SVG_PATH), in any of its decodings.
 	 *
 	 * @param string   $text  Text.
 	 * @param string[] $extra Extra names.
@@ -744,6 +752,8 @@ final class AB_MCP_Sync_Credentials {
 			return true;
 		}
 		foreach ( $variants as $variant ) {
+			// Where the pattern gives up, the text counts as it is.
+			$variant = preg_replace( self::SVG_PATH, 'd=""', $variant ) ?? $variant;
 			foreach ( self::FLAT_KEYS as $pattern ) {
 				preg_match_all( $pattern, $variant, $names );
 				foreach ( $names[1] as $name ) {

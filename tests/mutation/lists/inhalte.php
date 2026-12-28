@@ -1125,4 +1125,22 @@ return array(
 		'run'     => $it( 'SyncContentTest', 'testNoValueOfASettingInAnOptionOfAThemeIsInAPackage' ),
 		'expect'  => '/Postillion4715/',
 	),
+	array(
+		'id'      => 'inhalte/theme-key-in-a-path',
+		'clause'  => 'SVG_PATH: only the letters of a path stand in the path of a symbol, a key in its place is one',
+		'file'    => 'includes/sync/class-sync-credentials.php',
+		'search'  => "[Mm](?:[MmLlHhVvCcSsQqTtAaZz0-9.,+",
+		'replace' => "(?:[A-Za-z0-9.,+",
+		'run'     => $unit( 'SyncCredentialsTest', 'testThePathOfASymbolIsNoKeyAndHidesNone' ),
+		'expect'  => '/a key in d/',
+	),
+	array(
+		'id'      => 'inhalte/one-refusal-stays-alone',
+		'clause'  => 'run_check(): what this site refuses stays alone, the others of its run and the rest of the click go',
+		'file'    => 'includes/sync/class-sync-engine.php',
+		'search'  => "\$single   = isset( \$plan['selection'][ AB_MCP_Sync_Single::MODE ] );",
+		'replace' => "\$single   = true;",
+		'run'     => $it( 'SyncRemoveTest', 'testASettingThisSiteRefusesStaysAndTheRestOfTheClickGoesLive' ),
+		'expect'  => '/Failed asserting that two arrays are identical/',
+	),
 );
