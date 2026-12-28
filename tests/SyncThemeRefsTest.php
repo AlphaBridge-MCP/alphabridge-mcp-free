@@ -203,6 +203,10 @@ final class SyncThemeRefsTest extends TestCase {
 		foreach ( array( '/kontakt/', '/wp-content/themes/ocean/a.jpg', 'x/wp-content/uploads/2026/12/neu.jpg', '10px/1.5' ) as $other ) {
 			self::assertSame( $other, self::written( 'button_url', $other ), $other );
 		}
+		$else = 'https://bilder.test/?src=' . $file . 'neu.jpg';
+		self::assertSame( $else, self::written( 'button_url', $else ), 'Inside the address of another site it names nothing here.' );
+		$GLOBALS['wpdb']->option['upload_path'] = 'wp-content/medien';
+		self::assertSame( array( array( 'space' => 'post', 'id' => 12 ) ), self::written( 'background_image', $file . 'kopf.jpg', array( self::image( 'background_image', 12 ) ) ), 'The uploads of this site are elsewhere: the file would not be there.' );
 		$GLOBALS['wpdb']->option['upload_url_path'] = 'https://bilder.live.test';
 		self::assertSame( '/a.jpg', self::written( 'background_image', '/a.jpg' ), 'From the root of this site nothing leads to uploads elsewhere.' );
 	}

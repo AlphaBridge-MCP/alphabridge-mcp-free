@@ -1349,7 +1349,7 @@ final class AB_MCP_Sync_Refs {
 		$text  = str_replace( '\\/', '/', $text );
 		$named = $plan['named'][ 'theme_mod:' . $at ] ?? array();
 		// From the root of a site, nobody rewrites it: it names the file here, which may be another one.
-		$root = 1 === preg_match( '#(?<![A-Za-z0-9_.~/%:-])/(?!/)[^?\#\s"\'()<>]*\.(?!php\b)[a-z0-9]{2,5}\b#i', $text );
+		$root = 1 === preg_match( '#(?<![A-Za-z0-9_.~/%:=-])/(?!/)[^?\#\s"\'()<>]*\.(?!php\b)[a-z0-9]{2,5}\b#i', $text );
 		// One of no site of the plan names an image of the copy only where its line says so (uploads both sites share).
 		if ( array() === $named && ! $mine && ! $root ) {
 			return;
@@ -1357,10 +1357,10 @@ final class AB_MCP_Sync_Refs {
 		$uploads = AB_MCP_Sync_Rows::uploads_url();
 		$folder  = self::upload_path( $uploads );
 		if ( $root && '' !== $folder ) {
-			$text = (string) preg_replace_callback( '#(?<![A-Za-z0-9_.~/%:-])' . preg_quote( $folder, '#' ) . '#', static fn(): string => $uploads . '/', $text );
+			$text = (string) preg_replace_callback( '#(?<![A-Za-z0-9_.~/%:=-])' . preg_quote( $folder, '#' ) . '#', static fn(): string => $uploads . '/', $text );
 		}
 		// A page is no file: an address with a number names it (rewrite_text()).
-		$whole = 1 === preg_match( '#^https?://[^/?\#\s]+/[^?\#\s]*\.(?!php\b)[a-z0-9]{2,5}(?:[?\#]\S*)?\z#i', $text );
+		$whole = 1 === preg_match( '#^(?:https?://[^/?\#\s]+)?/(?!/)[^?\#\s]*\.(?!php\b)[a-z0-9]{2,5}(?:[?\#]\S*)?\z#i', $text );
 		if ( null === $uploads ) {
 			// Where they are is not known: a file may be one of them, an address of a page is none.
 			if ( $whole || 1 === preg_match( '#\.(?:jpe?g|png|gif|webp|avif|svg|ico)\b#i', $text ) ) {
