@@ -1817,6 +1817,9 @@ class AB_MCP_Sync_Kind_Custom_Css extends AB_MCP_Sync_Db_Kind {
  */
 class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 
+	/** The row theme_row() unpacked last, as stored and unpacked; null for none. */
+	private static $theme_row = null;
+
 	/** @return string */
 	public function kind() {
 		return 'option';
@@ -2054,16 +2057,17 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 	 * a whole. None where the row reads and holds no settings; the row alone,
 	 * by its name, where it does not read.
 	 *
-	 * @param array $row    Row.
-	 * @param array $source Source.
+	 * @param array       $row    Row.
+	 * @param array       $source Source.
+	 * @param string|null $only   The one key to read; null for all of them.
 	 * @return array[]
 	 */
-	protected function theme_mods( array $row, array $source ) {
+	protected function theme_mods( array $row, array $source, $only = null ) {
 		$name  = (string) $row['name'];
 		$own   = AB_MCP_Sync_Kinds::THEME_ROWS[ $name ] ?? null;
 		$whole = null !== $own && $own['whole'];
 		$acc   = AB_MCP_Sync_Canon::acc();
-		$read  = AB_MCP_Sync_Canon::theme_row( $row['value'] );
+		$read  = self::theme_row( (string) $row['value'] );
 		$value = $read['value'];
 		if ( $read['ok'] && ( $whole ? in_array( $value, array( false, '' ), true ) : ! is_array( $value ) ) ) {
 			return array(); // WordPress reads it as a theme without settings (get_theme_mods()).
@@ -2077,8 +2081,8 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 			return array( $result );
 		}
 		$out     = array();
-		$uploads = AB_MCP_Sync_Rows::uploads_url();
-		$all     = $whole ? array( $name => $value ) : $value;
+		$uploads = null;
+		$all     = $whole ? array( $name => $value ) : ( null === $only ? $value : array_intersect_key( $value, array( $only => true ) ) );
 		foreach ( $all as $key => $value ) {
 			// The keys of other kinds are those of theme_mods_<stylesheet> only.
 			$answer = AB_MCP_Sync_Kinds::theme_mod( null === $own ? (string) $key : '*' );
@@ -2102,8 +2106,9 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 				continue;
 			}
 			// After the credential check, which reads the value whole.
-			$value = AB_MCP_Sync_Kinds::theme_kept( $value );
-			$form  = AB_MCP_Sync_Canon::structure( $value, $source['ctx'], $acc, 'option', 'theme_mod:' . $key, self::leaf( $name, (string) $key, $acc, $uploads ) );
+			$value   = AB_MCP_Sync_Kinds::theme_kept( $value );
+			$uploads = $uploads ?? ( self::holds_address( $value ) ? (string) AB_MCP_Sync_Rows::uploads_url() : null );
+			$form    = AB_MCP_Sync_Canon::structure( $value, $source['ctx'], $acc, 'option', 'theme_mod:' . $key, self::leaf( $name, (string) $key, $acc, $uploads ) );
 			// The net over the raw value, after the readers of the key.
 			AB_MCP_Sync_Net::check( $acc, $mark, 'option', 'theme_mod:' . $key, $value, $source['ctx'] );
 			$result           = AB_MCP_Sync_Canon::finish( 'theme_mod', $ref, $is, $is + array( 'value' => $form ), $acc );
@@ -2111,6 +2116,21 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 			$out[]            = $result;
 		}
 		return $out;
+	}
+
+	/**
+	 * A row of settings of a theme unpacked (AB_MCP_Sync_Canon::theme_row()).
+	 * The one unpacked last is kept: whoever asks for its settings one by one
+	 * unpacks it once, as long as its bytes stay the same.
+	 *
+	 * @param string $raw As stored.
+	 * @return array{ok:bool,value:mixed,why:string}
+	 */
+	private static function theme_row( $raw ) {
+		if ( null === self::$theme_row || self::$theme_row[0] !== $raw ) {
+			self::$theme_row = array( $raw, AB_MCP_Sync_Canon::theme_row( $raw ) );
+		}
+		return self::$theme_row[1];
 	}
 
 	/**
@@ -2150,6 +2170,22 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 	}
 
 	/**
+	 * Whether a value holds a text that may be an address (upload_named()):
+	 * for every other one nobody asks where the uploads are.
+	 *
+	 * @param mixed $value A setting.
+	 * @return bool
+	 */
+	private static function holds_address( $value ) {
+		foreach ( is_array( $value ) ? $value : array() as $one ) {
+			if ( self::holds_address( $one ) ) {
+				return true;
+			}
+		}
+		return is_string( $value ) && 0 === stripos( $value, 'http' );
+	}
+
+	/**
 	 * The file a text names where the whole text is its address under the
 	 * uploads of this site, http and https alike, without a query or a
 	 * fragment; '' for any other value, and where the uploads are not known.
@@ -2167,8 +2203,9 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 	}
 
 	/**
-	 * One setting of a theme by its ref, as theme_mods() lists it; null where
-	 * the option it names holds none (AB_MCP_Sync_Kinds::option()).
+	 * One setting of a theme by its ref, as theme_mods() lists it, and only
+	 * that one read; null where the option it names holds none
+	 * (AB_MCP_Sync_Kinds::option()).
 	 *
 	 * @param string $ref    AB_MCP_Sync_Kinds::theme_ref().
 	 * @param array  $source Source.
@@ -2185,7 +2222,7 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 			$acc['unread'][] = 'options';
 			return AB_MCP_Sync_Canon::finish( 'theme_mod', $ref, array(), array(), $acc );
 		}
-		foreach ( $this->theme_mods( array( 'name' => $name, 'value' => $row['value'] ), $source ) as $result ) {
+		foreach ( $this->theme_mods( array( 'name' => $name, 'value' => $row['value'] ), $source, AB_MCP_Sync_Kinds::theme_key_of( $ref ) ) as $result ) {
 			if ( $result['ref'] === $ref ) {
 				return $result;
 			}
