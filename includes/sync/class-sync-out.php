@@ -116,6 +116,9 @@ final class AB_MCP_Sync_Out {
 	/** What the writer of one of SITE, or of the menus, has beside its seam: what of this site shows it (used(), menu_shown()). */
 	const USERS = 'users';
 
+	/** @var array<int,array[]> By number here what shows one of SITE that stays, as once_gone() found it last in this request (shown_here()). */
+	private static $shown = array();
+
 	/** How an object a click brings back lies on this site (back of its entry): in the trash, or deleted for good. */
 	const TRASHED = 'trashed';
 	const DELETED = 'deleted';
@@ -306,7 +309,21 @@ final class AB_MCP_Sync_Out {
 				$goes[ (int) $one['live'] ] = true;
 			}
 		} while ( array() !== $out['stays'] && count( $out['goes'] ) > $was );
+		self::$shown = array_column( array_map( static fn( $key ): array => array( (int) $of[ $key ]['live'], $out['stays'][ $key ]['by'] ), array_keys( $out['stays'] ) ), 1, 0 ) + self::$shown;
 		return $out;
+	}
+
+	/**
+	 * What of this site shows one of SITE that stays, for the sentence that names
+	 * it: as the question of this request found it with all the click writes and
+	 * takes along (once_gone()), so that it names nothing the click sees to; else
+	 * what shows it now (used()).
+	 *
+	 * @param int $live_id The post here.
+	 * @return array[] by of used().
+	 */
+	public static function shown_here( $live_id ) {
+		return self::$shown[ (int) $live_id ] ?? self::used( (int) $live_id )['by'] ?? array();
 	}
 
 	/**
