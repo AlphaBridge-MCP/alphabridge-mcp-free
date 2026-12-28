@@ -573,7 +573,7 @@ return array(
 		'id'      => 'karte/journal-finding',
 		'clause'  => 'journal_html(): the finding of a step',
 		'file'    => $vw,
-		'search'  => "\t\t\t\$finding = isset( \$result['message'] ) && is_string( \$result['message'] ) ? \$result['message'] : '';",
+		'search'  => "\t\t\t\$finding = isset( \$result['message'] ) && is_string( \$result['message'] ) ? \$result['message'] : ( 'ended' === ( \$result['for'] ?? null ) ? self::ended_said( 1 ) : '' );",
 		'replace' => "\t\t\t\$finding = '';",
 		'run'     => $unit( 'StagingTransferTest', 'testTheJournalShowsTheOutcomeOfAStepOfTheWayBackAsTheToolReportsIt' ),
 		'expect'  => '/testTheJournalShowsTheOutcomeOfAStepOfTheWayBackAsTheToolReportsIt/',
