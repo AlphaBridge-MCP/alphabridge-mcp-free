@@ -1568,7 +1568,10 @@ Ablehnung entsteht, nennt sie den Weg.
   Startseite, die zwei Felder des Kopfbilds, zwei Widget-Bereiche, zwischen denen
   ein Widget verschoben wurde. Bleibt ein Menü, warten auch die andern Menüs und
   alles, was der Lauf entfernt (`order`): Der Klick nimmt sie in der nächsten
-  Runde, die KI plant dafür neu. Ein solcher Lauf schliesst mit Befunden, weil
+  Runde, die KI plant dafür neu. Was nur auf ein Ziel wartet, das ein späterer Lauf
+  bringen kann (`WAITING`: eine neue Seite, die auf ihre eigene neue Vorlage
+  wartet), fragt der Klick in der nächsten Runde nochmals (`waits`); alles andere
+  versucht er in diesem Klick nicht mehr. Ein solcher Lauf schliesst mit Befunden, weil
   Schritte übersprungen sind. Bleibt nichts übrig, und beim Lauf eines einzelnen
   Stücks, bricht er ab wie zuvor. Was erst der Schritt selbst ablehnt, reisst
   nur mit, was von ihm abhängt, nicht die Gruppen.

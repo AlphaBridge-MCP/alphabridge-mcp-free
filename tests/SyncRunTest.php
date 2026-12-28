@@ -3169,6 +3169,22 @@ final class SyncRunTest extends TestCase {
 		self::assertSame( array( 8 => 'own' ), self::fallen( $items, array( 8 ), array(), $lines, $map ) );
 	}
 
+	/** What stays only for a target another run may bring waits; what is held for good, and what hangs on that, does not. */
+	public function testWhatHasNoTargetYetWaitsAndWhatIsRefusedStays(): void {
+		$items = array( self::object( 2, 'option', 'show_on_front' ), self::object( 3, 'option', 'page_on_front' ), self::object( 4, 'option', 'posts_per_page' ), self::object( 5, 'post', '12' ), self::object( 6, 'post', '13' ) );
+		$fell  = static function ( array $locks, array $depends = array() ) use ( $items ): array {
+			$findings = array_map( static fn( $seq, $lock ): array => array( 'seq' => $seq ) + ( null === $lock ? array() : array( 'lock' => $lock ) ), array_keys( $locks ), $locks );
+			return self::sorted( AB_MCP_Sync_Engine::falls_for( $items, $depends, AB_MCP_Sync_Engine::wholes( $items, array( 'lines' => array() ), array() ), $findings ) );
+		};
+		self::assertSame( array( 2 => 'waits', 3 => 'waits' ), $fell( array( 3 => 'option:reference_unmapped' ) ) );
+		self::assertSame( array( 2 => 'waits', 3 => 'waits' ), $fell( array( 3 => 'option:page_unpublished' ) ) );
+		self::assertSame( array( 2 => 'waits', 3 => 'waits', 4 => 'own' ), $fell( array( 3 => 'option:reference_unmapped', 4 => 'option:sanitizer' ) ) );
+		// One of the home page is refused for good: the other is not asked again without it.
+		self::assertSame( array( 2 => 'own', 3 => 'own' ), $fell( array( 3 => 'option:reference_unmapped', 2 => 'option:sanitizer' ) ) );
+		self::assertSame( array( 5 => 'waits', 6 => 'waits' ), $fell( array( 5 => 'post:reference_unmapped' ), array( 6 => array( 5 ) ) ) );
+		self::assertSame( array( 5 => 'own', 6 => 'with' ), $fell( array( 5 => null ), array( 6 => array( 5 ) ) ) );
+	}
+
 	/** The plan leaves out with a refused entry what is whole only together with it, as the check does. */
 	public function testThePlanLeavesOutTheRestOfWhatIsWholeOnlyTogether(): void {
 		$with  = static function ( array $items, array $refused, array $lines = array() ): array {

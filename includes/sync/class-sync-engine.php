@@ -156,6 +156,9 @@ final class AB_MCP_Sync_Engine {
 	/** Bytes of one read of the error log. */
 	const LOG_CHUNK = 65536;
 
+	/** The locks of the check before the first write another run may dissolve (falls_for()): the target is not here yet, or is not published here yet. */
+	const WAITING = '/(?::reference_unmapped|^option:page_unpublished)\z/';
+
 	/** The clock: a callable returning seconds (float), null for microtime(). Set by tests only. */
 	public static $clock = null;
 
@@ -1013,7 +1016,7 @@ final class AB_MCP_Sync_Engine {
 				if ( is_wp_error( $steps ) ) {
 					return $steps;
 				}
-				$fell           = self::falls( $items, array_column( $steps, 'depends', 'seq' ), self::wholes( $items, $lines, $known['map'] ), array_column( $findings, 'seq' ) );
+				$fell           = self::falls_for( $items, array_column( $steps, 'depends', 'seq' ), self::wholes( $items, $lines, $known['map'] ), $findings );
 				$result['fell'] = $fell;
 				$at             = 0;
 			}
@@ -1146,6 +1149,31 @@ final class AB_MCP_Sync_Engine {
 				}
 			}
 		} while ( $was !== $fell );
+		return $fell;
+	}
+
+	/**
+	 * falls() for the findings of a check, with waits in place of own and with
+	 * where nothing holds the step but what another run may bring (WAITING):
+	 * a target this site does not have yet, or a page that is not published
+	 * here yet. A click asks for those again in its next round.
+	 *
+	 * @param array[]             $items    The objects of the plan.
+	 * @param array<int,int[]>    $depends  The steps each waits for, by seq.
+	 * @param array<int,string[]> $wholes   wholes().
+	 * @param array[]             $findings The findings, each with seq and lock.
+	 * @return array<int,string> By seq.
+	 */
+	public static function falls_for( array $items, array $depends, array $wholes, array $findings ) {
+		$fell = self::falls( $items, $depends, $wholes, array_column( $findings, 'seq' ) );
+		$firm = array_filter( $findings, static fn( array $one ): bool => 1 !== preg_match( self::WAITING, (string) ( $one['lock'] ?? '' ) ) );
+		if ( count( $firm ) === count( $findings ) ) {
+			return $fell;
+		}
+		$held = array_diff( self::falls( $items, $depends, $wholes, array_column( $firm, 'seq' ) ), array( 'order' ) );
+		foreach ( array_diff_key( array_diff( $fell, array( 'order' ) ), $held ) as $seq => $how ) {
+			$fell[ $seq ] = 'waits';
+		}
 		return $fell;
 	}
 
