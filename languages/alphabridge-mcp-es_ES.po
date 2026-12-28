@@ -367,9 +367,6 @@ msgstr "Claude Code y scripts"
 msgid "Claude Code, scripts and other clients"
 msgstr "Claude Code, scripts y otros clientes"
 
-msgid "Claude asks for your site’s address."
-msgstr "Claude te pide la dirección de tu sitio."
-
 msgid "Claude.ai connects via a URL that embeds the token in its path. This is currently switched off, so no connector URL is offered yet."
 msgstr "Claude.ai se conecta mediante una URL que lleva el token en su ruta. Esto está desactivado ahora mismo, así que todavía no se ofrece ninguna URL del conector."
 
@@ -382,9 +379,6 @@ msgstr "Vaciar las cachés"
 
 msgid "Clear log"
 msgstr "Vaciar el registro"
-
-msgid "Click Connect, enter this address"
-msgstr "Haz clic en «Connect» e introduce esta dirección"
 
 msgid "Code editor"
 msgstr "Editor de código"
@@ -1053,17 +1047,11 @@ msgstr "Como metadatos de usuario solo están disponibles los campos de perfil e
 msgid "Only the first %d elements are listed; raise max_elements (up to 2000) for more."
 msgstr "Solo se enumeran los primeros %d elementos; aumenta max_elements (hasta 2000) para ver más."
 
-msgid "Open AlphaBridge in Claude’s directory"
-msgstr "Abre AlphaBridge en el directorio de Claude"
-
 msgid "Open ChatGPT"
 msgstr "Abrir ChatGPT"
 
 msgid "Open ChatGPT’s plugins"
 msgstr "Abre los plugins de ChatGPT"
-
-msgid "Open Claude’s directory"
-msgstr "Abrir el directorio de Claude"
 
 msgid "Open Cursor’s MCP settings (for all projects: ~/.cursor/mcp.json), paste, save and reload the servers."
 msgstr "Abre los ajustes MCP de Cursor (para todos los proyectos: ~/.cursor/mcp.json), pega la configuración, guarda y recarga los servidores."
@@ -1526,9 +1514,6 @@ msgstr "El archivo supera el tamaño permitido (20 MB, salvo que el sitio fije o
 
 msgid "The keys in meta_altered_on_write were stored differently from the original, usually by a sanitize filter of another plugin."
 msgstr "Las claves de meta_altered_on_write se han guardado de forma distinta al original, normalmente por un filtro de saneamiento de otro plugin."
-
-msgid "The listing “AlphaBridge MCP for WordPress” opens in Claude."
-msgstr "La ficha «AlphaBridge MCP for WordPress» se abre en Claude."
 
 #, php-format
 msgid "The original is a revision, so its copy is a revision of the same post, and WordPress writes the custom fields of a revision to that post. None were copied, so the post stays as it is. To copy the page with its custom fields and layout, duplicate the post it belongs to (id %d)."
@@ -2511,7 +2496,6 @@ msgstr "Restaurado por completo, pero no se ha podido eliminar el punto de resta
 msgid "Restored. This undo point has been used up."
 msgstr "Restaurado. Este punto de restauración ya se ha usado."
 
-
 msgid "Some undo points were kept: they came from tools this token may not act on. Use a wider-scoped token to discard those too."
 msgstr "Se han conservado algunos puntos de restauración: proceden de herramientas sobre las que este token no puede actuar. Usa un token con un alcance más amplio para descartarlos también."
 
@@ -3399,3 +3383,12 @@ msgstr "«¿Qué comentarios están pendientes de aprobación?»"
 
 msgid "At the moment it can only read. To let it write as well, switch on write access."
 msgstr "Por ahora solo puede leer. Para que también pueda escribir, activa el acceso de escritura."
+
+msgid "Check this site"
+msgstr "Comprobar este sitio"
+
+msgid "Open AlphaBridge in Claude and click “Connect”"
+msgstr "Abre AlphaBridge en Claude y haz clic en «Connect»"
+
+msgid "There you see this address again. Confirm it, then approve on this site. Does an empty address field appear? Then enter this address."
+msgstr "Allí vuelves a ver esta dirección. Confírmala y después aprueba en este sitio. ¿Aparece un campo de dirección vacío? Entonces introduce esta dirección."
