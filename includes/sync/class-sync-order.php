@@ -515,7 +515,8 @@ final class AB_MCP_Sync_Order {
 	 *
 	 * @param array $order The order sheet, with bind (proven()).
 	 * @return WP_REST_Response 200, no-store: purpose, did (the step, '' for
-	 *                          none), code and, after private, page_cache
+	 *                          none), code and, after private, page_cache,
+	 *                          before going back to a point ask
 	 *                          (AB_MCP_Copy_Board::act()), and the
 	 *                          state; or 409 with a code of
 	 *                          AB_MCP_Copy_Board::REFUSED: nothing was done.
@@ -552,7 +553,7 @@ final class AB_MCP_Sync_Order {
 				'purpose' => 'copy',
 				'did'     => null === $step ? '' : $step['kind'],
 				'code'    => null === $done ? '' : $done['code'],
-			) + array_intersect_key( (array) $done, array( 'page_cache' => true ) ) + $state,
+			) + array_intersect_key( (array) $done, array( 'page_cache' => true, 'ask' => true ) ) + $state,
 			200
 		);
 		$response->header( 'Cache-Control', 'no-store' );

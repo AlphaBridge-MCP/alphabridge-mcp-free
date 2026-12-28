@@ -897,7 +897,7 @@ final class RestorePointsCardTest extends TestCase {
 		self::assertSame( $before, $this->db->row, 'Nothing was written: no «going back».' );
 		self::assertNotContains( 'take point', $this->db->locks, 'No point lock was taken.' );
 
-		// No route, no tool, no hook starts it: the handler of the card is the one caller.
+		// No tool and no hook starts it: the handler of the card does, and the step a person takes on the live site (R3b).
 		$callers = array();
 		$files   = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( dirname( __DIR__ ) . '/includes', \FilesystemIterator::SKIP_DOTS ) );
 		foreach ( $files as $file ) {
@@ -911,10 +911,14 @@ final class RestorePointsCardTest extends TestCase {
 				}
 			}
 		}
-		self::assertSame( array( 'class-admin.php' => 1 ), $callers['::back_to('] ?? array(), '«Back to» is started by the handler of the card only.' );
+		$starts = $callers['::back_to('] ?? array();
+		ksort( $starts );
+		self::assertSame( array( 'class-admin.php' => 1, 'class-copy-board.php' => 1 ), $starts, '«Back to» is started by the handler of the card, and by the step of the card on the live site.' );
 		self::assertSame( array( 'class-restore-points.php' ), array_keys( $callers['::go_back('] ?? array( 'class-restore-points.php' => 1 ) ), 'go_back() has no caller outside the restore points.' );
 		$admin = (string) file_get_contents( dirname( __DIR__ ) . '/includes/class-admin.php' );
 		self::assertMatchesRegularExpression( '/function handle_restore_point_back\(\) \{(?:(?!\n\t\}).)*AB_MCP_Restore_Points::back_to\(/s', $admin, 'In handle_restore_point_back().' );
+		$board = (string) file_get_contents( dirname( __DIR__ ) . '/includes/class-copy-board.php' );
+		self::assertMatchesRegularExpression( '/private static function back_step\((?:(?!\n\t\}).)*hash_equals\( \$now\[\'shown\'\], \$shown \)(?:(?!\n\t\}).)*ignore_user_abort\( true \);\n\t\t\t\$done = AB_MCP_Restore_Points::back_to\(/s', $board, 'In back_step(), after the question that was confirmed, and where the live site does not wait any longer too.' );
 	}
 
 	public function testWithoutTheFieldOfTheQuestionNothingHappensAndThePageAsks(): void {

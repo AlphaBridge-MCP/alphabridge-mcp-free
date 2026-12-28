@@ -1618,8 +1618,14 @@
 	 * the cards go, with the password. Where the copy is not connected any
 	 * more (data-ab-lost, copy_lost_html()), or is again, the rest of the page
 	 * is another one too, so it is loaded anew; a code that was pasted is
-	 * never lost to an answer. Without a valid answer the cards stay as they
-	 * are; without fetch every form goes to the server. ---- */
+	 * never lost to an answer. While the copy goes back to a restore point
+	 * (data-ab-rp-going), it is asked again LATER by itself, so the card says
+	 * what came of it, also after a question without an answer; at most GOING
+	 * times, longer than that can take. Then the card says what stands in the
+	 * mark: that the end is not known, and what to click; where the line says
+	 * so from the beginning, the mark is empty. Without a valid
+	 * answer the cards stay as they are; without fetch every form goes to the
+	 * server. ---- */
 	( function () {
 		var ID    = 'ab-copy-share';
 		var UNDER = 'ab-restore-points';
@@ -1630,6 +1636,9 @@
 		var SOON  = 20000;
 		var QUIET = 10000;
 		var STUCK = 90000;
+		var GOING = 20;
+		var goes  = 0;
+		var next  = null;
 		var asked = 0;
 		var out   = 0;
 		var last  = 0;
@@ -1699,9 +1708,19 @@
 			} );
 		}
 
+		// The line of the card that says that the copy goes back to a restore point, null for none.
+		function line() {
+			var under = document.getElementById( UNDER );
+			return under ? under.querySelector( '[data-ab-rp-going]' ) : null;
+		}
+
+		// While that card waits for the end of a going back its buttons are closed, so what points at it holds up nothing.
 		function busy() {
 			var does = Date.now() - last < QUIET;
 			each( function ( el ) {
+				if ( UNDER === el.id && line() && line().getAttribute( 'data-ab-rp-going' ) ) {
+					return;
+				}
 				does = does || ( document.activeElement && el.contains( document.activeElement ) ) || null !== el.querySelector( 'button:hover, a:hover' )
 					|| Array.prototype.some.call( el.querySelectorAll( '.ab-rp__ask' ), function ( q ) {
 						return ! q.hidden;
@@ -1721,6 +1740,27 @@
 			if ( p ) {
 				p.closest( 'label' ).remove();
 			}
+		}
+
+		// While the card says that the copy goes back to a restore point, its end is asked for, never without an end of its own.
+		function follow() {
+			var says = line();
+			clearTimeout( next );
+			if ( ! says ) {
+				goes = 0;
+				return;
+			}
+			if ( goes >= GOING ) {
+				says.textContent = says.getAttribute( 'data-ab-rp-going' ) || says.textContent;
+				return;
+			}
+			goes++;
+			next = setTimeout( function () {
+				if ( ! ask( true, 0 ) ) {
+					goes = GOING;
+					follow();
+				}
+			}, LATER );
 		}
 
 		// at: when the question went out; the seconds left in its answer count from there, those of the page from its load. from: the card whose «Check again» asked.
@@ -1759,6 +1799,7 @@
 				return;
 			}
 			var under = document.getElementById( UNDER );
+			var held  = due && under && document.activeElement && under.contains( document.activeElement );
 			if ( under ) {
 				under.remove();
 			}
@@ -1768,10 +1809,11 @@
 			Array.prototype.forEach.call( el.querySelectorAll( '.ab-copy[data-left]' ), function ( b ) {
 				b.setAttribute( 'data-left', parseInt( b.getAttribute( 'data-left' ), 10 ) + Math.floor( ( at - loadedAt ) / 1000 ) );
 			} );
-			var again = due ? null : ( document.getElementById( from ) || el ).querySelector( '.ab-share__again' );
+			var again = due && ! held ? null : ( document.getElementById( held ? UNDER : from ) || el ).querySelector( '.ab-share__again' );
 			if ( again ) {
 				again.querySelector( 'button' ).focus();
 			}
+			follow();
 		}
 
 		function ask( due, left, from ) {
@@ -1794,6 +1836,10 @@
 			if ( due ) {
 				body.append( 'due', '1' );
 			}
+			if ( ! due ) {
+				// The person asks: the time to wait for the end of a going back begins anew.
+				goes = 0;
+			}
 			// An answer that comes after its time, or after the next question began, ends nothing.
 			var mine   = ++asked;
 			var at     = Date.now();
@@ -1813,6 +1859,7 @@
 				lockAgain( false );
 				say( '' );
 				if ( ! answer || 'object' !== typeof answer ) {
+					follow();
 					return;
 				}
 				if ( true === answer.gone ) {
@@ -1824,9 +1871,13 @@
 						setTimeout( function () {
 							ask( due, left - 1 );
 						}, LATER );
+					} else {
+						follow();
 					}
 				} else if ( 'string' === typeof answer.html && 0 === answer.html.indexOf( '<section ' ) ) {
 					put( answer, due, mine, at, from );
+				} else {
+					follow();
 				}
 			};
 			timer = setTimeout( function () {
@@ -1900,8 +1951,8 @@
 			}, STUCK );
 		}, true );
 		setTimeout( watch, 1000 );
-		if ( null !== card().getAttribute( 'data-ab-share-due' ) ) {
-			ask( true, TRIES );
+		if ( null === card().getAttribute( 'data-ab-share-due' ) || ! ask( true, TRIES ) ) {
+			follow();
 		}
 	}() );
 }() );
