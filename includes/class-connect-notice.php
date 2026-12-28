@@ -12,6 +12,12 @@
  * «Connect» is switched off, the button would end at a refusal; the notice
  * then leads to that switch instead.
  *
+ * Once the first tool call has succeeded, the same place says what to ask,
+ * with three examples that work with write access off as well, as every site
+ * starts. Not earlier: a stored connection says that someone approved, not
+ * that the app got through. A site whose assistants worked with it before
+ * this notice existed does not see it (note_call()).
+ *
  * Each account puts a notice away for itself, on each site of a network of its
  * own: the dismissal is a user option (USER_OFF), which WordPress stores per
  * site. No «×»: WordPress's own close button only hides a notice until the
@@ -48,9 +54,33 @@ class AB_MCP_Connect_Notice {
 	const USER_OFF = 'alphabridge_mcp_notices_off';
 
 	/**
-	 * The notice before the first connection, by its name in USER_OFF.
+	 * Option: when the first tool call on this site succeeded (Unix time).
 	 */
-	const CONNECT = 'connect';
+	const OPTION_FIRST_CALL = 'ab_mcp_first_call';
+
+	/**
+	 * The notice before the first connection and the one after the first
+	 * call, by their names in USER_OFF.
+	 */
+	const CONNECT   = 'connect';
+	const CONNECTED = 'connected';
+
+	/**
+	 * Remember that a tool call succeeded, if it is the first on this site.
+	 * Called before AB_MCP_Review_Notice counts the call: what that counter
+	 * already holds, or an answered request for a review, says that this site
+	 * has been working for a while. Written once.
+	 */
+	public static function note_call() {
+		if ( get_option( self::OPTION_FIRST_CALL, 0 ) ) {
+			return;
+		}
+		$before = AB_MCP_Review_Notice::state();
+		if ( $before['first_call'] > 0 || $before['dismissed'] ) {
+			return;
+		}
+		update_option( self::OPTION_FIRST_CALL, time() );
+	}
 
 	/**
 	 * The address the button «Connect Claude» opens: the hub, with this
@@ -76,7 +106,40 @@ class AB_MCP_Connect_Notice {
 		if ( ! in_array( $from, array( 'dashboard', 'plugins' ), true ) || ! current_user_can( AB_MCP_OAuth::approve_capability() ) ) {
 			return '';
 		}
-		return AB_MCP_Auth::has_working_connection() ? '' : self::connect_html( $from );
+		return AB_MCP_Auth::has_working_connection() ? self::connected_html( $from ) : self::connect_html( $from );
+	}
+
+	/**
+	 * After the first successful call: what to ask, and, while write access
+	 * is off, where to switch it on.
+	 *
+	 * @param string $from Screen it stands on.
+	 * @return string HTML, escaped.
+	 */
+	private static function connected_html( $from ) {
+		if ( ! get_option( self::OPTION_FIRST_CALL, 0 ) || self::is_off( self::CONNECTED ) ) {
+			return '';
+		}
+		$more = '';
+		// Only an account that may open the settings can switch it on.
+		if ( ! AB_MCP_Site_Mode::is_full() && current_user_can( 'manage_options' ) ) {
+			$more = '<p>' . esc_html__( 'At the moment it can only read. To let it write as well, switch on write access.', 'alphabridge-mcp' ) . '</p>';
+		}
+		return self::notice_html(
+			self::CONNECTED,
+			$from,
+			__( 'Connected. Ask your assistant, for example:', 'alphabridge-mcp' ),
+			implode(
+				' · ',
+				array(
+					__( '“Give me an overview of this site.”', 'alphabridge-mcp' ),
+					__( '“Read my About page and suggest a better introduction.”', 'alphabridge-mcp' ),
+					__( '“Which comments are waiting for approval?”', 'alphabridge-mcp' ),
+				)
+			),
+			'' !== $more ? self::settings_button( 'ab-mode' ) : '',
+			$more
+		);
 	}
 
 	/**
@@ -133,11 +196,12 @@ class AB_MCP_Connect_Notice {
 	 * @param string $title   Plain text.
 	 * @param string $text    Plain text.
 	 * @param string $buttons HTML, already escaped.
+	 * @param string $more    A further paragraph: HTML, already escaped.
 	 * @return string HTML, escaped.
 	 */
-	private static function notice_html( $name, $from, $title, $text, $buttons ) {
+	private static function notice_html( $name, $from, $title, $text, $buttons, $more = '' ) {
 		$off = wp_nonce_url( admin_url( 'admin-post.php?action=ab_mcp_connect_dismiss&notice=' . $name . '&from=' . $from ), 'ab_mcp_connect_dismiss' );
-		return '<div class="notice notice-info ab-connect-notice"><p><strong>' . esc_html( $title ) . '</strong> ' . esc_html( $text ) . '</p><p>'
+		return '<div class="notice notice-info ab-connect-notice"><p><strong>' . esc_html( $title ) . '</strong> ' . esc_html( $text ) . '</p>' . $more . '<p>'
 			. $buttons
 			. '<a class="button-link" style="margin-left:8px;line-height:2.15" href="' . esc_url( $off ) . '">' . esc_html__( 'Dismiss', 'alphabridge-mcp' ) . '</a></p></div>';
 	}
@@ -160,7 +224,7 @@ class AB_MCP_Connect_Notice {
 	 * @param string $name Its name in USER_OFF.
 	 */
 	public static function dismiss( $name ) {
-		if ( self::CONNECT !== $name || get_current_user_id() <= 0 ) {
+		if ( ! in_array( $name, array( self::CONNECT, self::CONNECTED ), true ) || get_current_user_id() <= 0 ) {
 			return;
 		}
 		$off          = get_user_option( self::USER_OFF );

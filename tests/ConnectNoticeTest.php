@@ -23,7 +23,10 @@ use PHPUnit\Framework\TestCase;
 use AB_MCP_Admin;
 use AB_MCP_Auth;
 use AB_MCP_Connect_Notice;
+use AB_MCP_REST_Controller;
+use AB_MCP_Review_Notice;
 use AB_MCP_Settings;
+use AB_MCP_Tool_Registry;
 use AbTestExit;
 use DOMDocument;
 use DOMElement;
@@ -293,5 +296,119 @@ final class ConnectNoticeTest extends TestCase {
 		AB_MCP_Settings::set( 'oauth_enabled', false );
 		$this->log_in( 5, array( 'edit_pages' ) );
 		self::assertSame( '', $this->notice_on( 'index.php' ) );
+	}
+
+	/* ------------------------------------------------ after the first call */
+
+	/** One successful or failing tool call, as the endpoint runs it. */
+	private function call_tool( bool $works = true ): void {
+		$registry = new AB_MCP_Tool_Registry();
+		$registry->register(
+			'wp_test_read',
+			array(
+				'readonly' => true,
+				'callback' => static fn() => $works ? array( 'ok' => true ) : new \WP_Error( 'ab_mcp_test', 'No.' ),
+			)
+		);
+		$can                    = $GLOBALS['ab_test_can'];
+		$GLOBALS['ab_test_can'] = static fn(): bool => true;
+		$m                      = new \ReflectionMethod( AB_MCP_REST_Controller::class, 'tools_call' );
+		$answer                 = $m->invoke( new AB_MCP_REST_Controller( $registry ), 1, array( 'name' => 'wp_test_read', 'arguments' => array() ) );
+		$GLOBALS['ab_test_can'] = $can;
+		self::assertSame( ! $works, ! empty( $answer['result']['isError'] ), 'The call this case needs.' );
+	}
+
+	private const EXAMPLES = 'Connected. Ask your assistant, for example: “Give me an overview of this site.” · “Read my About page and suggest a better introduction.” · “Which comments are waiting for approval?”';
+
+	public function testAfterTheFirstSuccessfulCallTheNoticeSaysWhatToAsk(): void {
+		$this->connect();
+		self::assertSame( '', $this->notice_on( 'index.php' ), 'Approved, but the app has not worked with the site yet.' );
+		$this->call_tool( false );
+		self::assertSame( '', $this->notice_on( 'index.php' ), 'A refused call shows nothing works yet.' );
+
+		$this->call_tool();
+		foreach ( array( 'index.php', 'plugins.php' ) as $screen ) {
+			self::assertStringStartsWith( self::EXAMPLES, $this->text( $this->notice_on( $screen ) ), $screen );
+		}
+		self::assertSame( '', $this->notice_on( 'edit.php' ) );
+	}
+
+	public function testItNamesTheSwitchOnlyWhileTheAssistantCanOnlyRead(): void {
+		$this->connect();
+		$this->call_tool();
+
+		$html = $this->notice_on( 'index.php' );
+		self::assertSame( self::EXAMPLES, $this->text( $html ) );
+		self::assertStringContainsString( 'At the moment it can only read. To let it write as well, switch on write access.', $html );
+		self::assertSame( 'https://example.test/wp-admin/options-general.php?page=alphabridge-mcp#ab-mode', $this->link( $html, 'Open settings' )->getAttribute( 'href' ) );
+
+		AB_MCP_Settings::set( 'site_mode', 'full' );
+		$html = $this->notice_on( 'index.php' );
+		self::assertSame( self::EXAMPLES, $this->text( $html ) );
+		self::assertStringNotContainsString( 'only read', $html );
+		self::assertNull( $this->link( $html, 'Open settings' ) );
+		self::assertNotNull( $this->link( $html, 'Dismiss' ) );
+	}
+
+	public function testTheSwitchForWritingIsOnlyNamedToAnAccountThatMayUseIt(): void {
+		add_filter( 'ab_mcp_oauth_capability', static fn(): string => 'edit_pages' );
+		$this->connect();
+		$this->call_tool();
+
+		$this->log_in( 5, array( 'edit_pages' ) );
+		$html = $this->notice_on( 'index.php' );
+		self::assertSame( self::EXAMPLES, $this->text( $html ) );
+		self::assertStringNotContainsString( 'only read', $html );
+		self::assertStringNotContainsString( 'options-general.php', $html );
+
+		$this->log_in( self::ADMIN, array( 'manage_options' ) );
+		self::assertSame( '', $this->notice_on( 'index.php' ) );
+	}
+
+	public function testItGoesWithTheLastConnectionAndTheWayToOneIsBack(): void {
+		$this->connect();
+		$this->call_tool();
+		update_option( AB_MCP_Settings::OPT_TOKENS, array() );
+
+		self::assertNotNull( $this->link( $this->notice_on( 'index.php' ), 'Connect Claude' ) );
+	}
+
+	public function testEachOfTheTwoIsPutAwayOnItsOwn(): void {
+		$this->dismiss( 'connect', 'dashboard' );
+		$this->connect();
+		$this->call_tool();
+
+		$html = $this->notice_on( 'plugins.php' );
+		self::assertStringContainsString( '&notice=connected&from=plugins', $this->link( $html, 'Dismiss' )->getAttribute( 'href' ) );
+		$this->dismiss( 'connected', 'plugins' );
+		self::assertSame( '', $this->notice_on( 'plugins.php' ) );
+		$this->call_tool();
+		self::assertSame( '', $this->notice_on( 'plugins.php' ), 'Once: later calls do not bring it back.' );
+
+		update_option( AB_MCP_Settings::OPT_TOKENS, array() );
+		self::assertSame( '', $this->notice_on( 'plugins.php' ), 'The first one is still put away.' );
+	}
+
+	public function testASiteThatWorkedBeforeThisVersionIsNotToldItIsConnected(): void {
+		$this->connect();
+		update_option( AB_MCP_Review_Notice::OPTION, array( 'first_call' => 1790000000, 'calls' => 4 ) );
+		$this->call_tool();
+		self::assertSame( '', $this->notice_on( 'index.php' ) );
+	}
+
+	public function testASiteThatAnsweredTheReviewIsNotToldEither(): void {
+		// The counter may be missing where the question was put away early.
+		$this->connect();
+		AB_MCP_Review_Notice::dismiss();
+		$this->call_tool();
+		self::assertSame( '', $this->notice_on( 'index.php' ) );
+	}
+
+	public function testTheFirstCallIsRememberedOnce(): void {
+		$this->connect();
+		for ( $i = 0; $i < 5; $i++ ) {
+			$this->call_tool();
+		}
+		self::assertSame( 1, ab_test_writes( AB_MCP_Connect_Notice::OPTION_FIRST_CALL ) );
 	}
 }

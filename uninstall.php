@@ -28,6 +28,7 @@ $ab_mcp_options = array(
 	'ab_mcp_firewall',
 	'ab_mcp_review',
 	'ab_mcp_review_dismissed',
+	'ab_mcp_first_call',
 	'ab_mcp_mode_history',
 	// Undo (free since 4.9.0; the names Pro gave them): the index, its lock
 	// and the window set on Pro's screen.

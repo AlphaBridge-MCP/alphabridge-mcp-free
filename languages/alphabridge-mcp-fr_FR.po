@@ -3384,3 +3384,18 @@ msgstr "Connectez-vous pour connecter votre assistant IA."
 
 msgid "Next you choose what it may do on this site."
 msgstr "Vous choisissez ensuite ce qu'il peut faire sur ce site."
+
+msgid "Connected. Ask your assistant, for example:"
+msgstr "Connecté. Demandez par exemple à votre assistant :"
+
+msgid "“Give me an overview of this site.”"
+msgstr "« Donne-moi un aperçu de ce site. »"
+
+msgid "“Read my About page and suggest a better introduction.”"
+msgstr "« Lis ma page À propos et propose une meilleure introduction. »"
+
+msgid "“Which comments are waiting for approval?”"
+msgstr "« Quels commentaires attendent une validation ? »"
+
+msgid "At the moment it can only read. To let it write as well, switch on write access."
+msgstr "Pour le moment, il peut seulement lire. Pour qu'il puisse aussi écrire, activez l'accès en écriture."
