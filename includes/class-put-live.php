@@ -675,9 +675,10 @@ final class AB_MCP_Put_Live {
 
 	/**
 	 * Whether the server ended a request of the «Undo» of a click in the middle
-	 * of a change: the open run is the way back of a run of it. Its next step
-	 * goes on with that change (AB_MCP_Transfer_All::put_back()), so the card has
-	 * the way past it (AB_MCP_Transfer::card_leads()). Reads only.
+	 * of a change with which its next step goes on
+	 * (AB_MCP_Sync_Revert::begun_again()), so that the card has the way past it
+	 * (AB_MCP_Transfer::card_leads()): the open run is the way back of a run of
+	 * it, and the step left begun none of the code. Reads only.
 	 *
 	 * @param array $e The entry.
 	 * @return bool
@@ -687,7 +688,11 @@ final class AB_MCP_Put_Live {
 			return false;
 		}
 		$run = AB_MCP_Sync_Run::open_run();
-		return is_array( $run ) && 'interrupted' === $run['state'] && 'revert' === $run['type'] && in_array( (int) $run['run_id'], array_map( 'intval', array_column( (array) ( $e['undo']['runs'] ?? array() ), 'way' ) ), true );
+		if ( ! is_array( $run ) || 'interrupted' !== $run['state'] || 'revert' !== $run['type'] || ! in_array( (int) $run['run_id'], array_map( 'intval', array_column( (array) ( $e['undo']['runs'] ?? array() ), 'way' ) ), true ) ) {
+			return false;
+		}
+		$steps = AB_MCP_Sync_Run::steps( (int) $run['run_id'] );
+		return is_array( $steps ) && null !== AB_MCP_Sync_Revert::left_begun( $run, $steps );
 	}
 
 	/**

@@ -6467,6 +6467,7 @@ final class PutLiveTest extends TestCase {
 	private static function closed_as_checked(): void {
 		$one = AB_MCP_Transfer::view()['interrupted'];
 		self::assertIsArray( $one );
+		self::assertFalse( $one['card'], 'Of a unit of the code no other way is there: the page shows the button.' );
 		$done = AB_MCP_Transfer::close_checked( (int) $one['run']['run_id'], $one['print'], true );
 		self::assertIsString( $done, is_wp_error( $done ) ? $done->get_error_message() : '' );
 		self::assertSame( 'closed_checked', AB_MCP_Sync_Run::get( (int) $one['run']['run_id'] )['state'] );
