@@ -785,7 +785,8 @@ return array(
 		'search'  => "if ( 'theme_mod' === \$kind || in_array( \$ref,",
 		'replace' => "if ( in_array( \$ref,",
 		'run'     => $it( 'PutLiveCopyTest', 'testASettingOfTheThemeOnlyTheLiveSiteChangedIsNoChangeOfTheCopy' ),
-		'expect'  => '/Changed or removed on the live site only/',
+		// With a pair its base says it.
+		'expect'  => '/By the state alone/',
 	),
 	array(
 		'id'      => 'inhalte/as-began-image',
@@ -805,8 +806,8 @@ return array(
 		'file'    => $st,
 		'search'  => "return null !== \$state && ! isset(",
 		'replace' => "return ! isset(",
-		'run'     => $it( 'PutLiveCopyTest', 'testWithoutAStateNoSettingInAnOptionOfAThemeIsNamed' ),
-		'expect'  => '/Changed on the live site only/',
+		'run'     => $it( 'PutLiveCopyTest', 'testASettingOfTheThemeThatIsTheSameAtTheFirstFetchingHasItsPair' ),
+		'expect'  => '/Different at the first fetching/',
 	),
 	array(
 		'id'      => 'inhalte/theme-never',
@@ -1087,5 +1088,32 @@ return array(
 		'replace' => '} elseif ( false ) {',
 		'run'     => $it( 'SyncRemoveTest', 'testWithoutTheEntranceTheNumberWithProIsThatOfTheClick' ),
 		'expect'  => '/What was counted without Pro/',
+	),
+	array(
+		'id'      => 'inhalte/theme-removed-by-the-state',
+		'clause'  => 'settings_removed(): the state alone says that this site removed a setting of the theme, not what the card counts',
+		'file'    => 'includes/sync/class-sync-report.php',
+		'search'  => "AB_MCP_Sync_Start::settings_removed( \$head['source_id'], \$staging['lines'], \$live['lines'], \$pairs )",
+		'replace' => "array_fill_keys( array_map( static fn( \$key ) => substr( \$key, strlen( 'theme_mod|' ) ), array_keys( AB_MCP_Sync_Start::as_began( \$head['source_id'], \$staging['lines'], \$live['lines'] ) ) ), '' )",
+		'run'     => $it( 'PutLiveCopyTest', 'testASettingOfTheThemeTheLiveSiteRemovedIsNotNewOnTheCopy' ),
+		'expect'  => "/^\+    'zz_anders' => 'theme',/m",
+	),
+	array(
+		'id'      => 'inhalte/theme-pair-other-lock',
+		'clause'  => 'open_locks(): a setting of the theme with another lock than its own gets no pair',
+		'file'    => 'includes/sync/class-sync-pickup.php',
+		'search'  => "array( 'theme_mod:*' ) === array_values( array_unique(",
+		'replace' => "array() !== array_values( array_unique(",
+		'run'     => $unit( 'SyncStartCountsTest', 'testASettingOfAThemeIsPairedWithItsOwnLockAndNoOther' ),
+		'expect'  => '/Another one on the copy/',
+	),
+	array(
+		'id'      => 'inhalte/theme-one-setting',
+		'clause'  => 'theme_mods(): whoever asks for one setting of a theme reads that one, not the whole row',
+		'file'    => $dk,
+		'search'  => "( null === \$only ? \$value : array_intersect_key( \$value, array( \$only => true ) ) )",
+		'replace' => "\$value",
+		'run'     => $it( 'SyncCanonTest', 'testOneSettingOfAThemeIsReadWithoutTheOthersOfItsRow' ),
+		'expect'  => '/The colour asks for no image of another setting/',
 	),
 );

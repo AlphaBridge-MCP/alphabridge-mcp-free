@@ -779,35 +779,60 @@ verschieden den Anfangsstand. Was bleibt und warum:
   geändert wurde. So bleibt es auch bei der Sprache der Website, die der
   Anfangsstand nicht kennt. Hat die Einstellung ein Paar (über die KI), gilt
   dessen Grundlage, nicht der Anfangsstand.
-  Dasselbe gilt für jede Einstellung des Themes (Art `theme_mod`): Hat nur die
-  Live-Website sie geändert oder entfernt, zählt sie nicht. Auf der Kopie
-  geändert, auch wenn Live dieselbe änderte, dort neu oder ohne Anfangsstand
-  zählt sie weiter.
+  Dasselbe gilt für jede Einstellung des Themes (Art `theme_mod`) ohne Paar:
+  Hat nur die Live-Website sie geändert oder entfernt, zählt sie nicht. Auf der
+  Kopie geändert, auch wenn Live dieselbe änderte, dort neu oder ohne
+  Anfangsstand zählt sie weiter.
+- Theme-Einstellungen bekommen beim Holen je Feld ein Paar, obwohl sie gesperrt
+  sind: aus dem Anfangsstand, auch einem, den eine frühere Fassung schon
+  verbraucht hat (einmal, `AB_MCP_Sync_Start::late()`), sonst wo beide Websites
+  gleich sind. Danach sagt die Grundlage des Paars, wer ein Feld geändert hat.
+  Jede andere Sperre als die eine (`theme_mod:*`) hält das Paar zurück. Kein
+  Paar hat ein Feld, das ohne Anfangsstand schon beim ersten Holen verschieden
+  war, und eines, das die Kopie beim ersten Holen nicht hatte. Setzt die Kopie
+  ein solches später wieder, sagt der Anfangsstand, ob die Live-Website es
+  seither entfernt hat (`AB_MCP_Sync_Start::settings_removed()`); liegt er nicht
+  mehr (180 Tage), gilt es als neu.
+- Ein Feld, das die Live-Website entfernt und die Kopie geändert hat, geht nie
+  als neu. Die Karte rät, die Änderung auf der Live-Website zu machen, und nennt
+  nur die Zahl («2 other items»), nicht das Feld.
+- Haben beide Websites ein Feld gleich geändert, zählt es nicht, die Grundlage
+  des Paars bleibt aber die alte. Ändert danach nur die Live-Website es noch
+  einmal, zählt es als auf beiden geändert, bis beide wieder gleich sind.
+- Gemessen am 28.12.2026 mit 2'000 Feldern (249 KB) gegen 3: Das
+  erste Holen dauert 2,7 Sekunden länger, bei einer Kopie mit Verbindungscode
+  2,9, jedes weitere 1,2 bis 1,4, das Zeichnen der Karte 0,1.
+  Darum liest, wer ein Feld will, nur dieses: Mit der ganzen Zeile je Feld
+  brauchten schon 300 Felder 4,6 Sekunden für ihre Paare, so 0,3.
 - Themes, die Einstellungen in einer eigenen Option ablegen: Welche Option das
   ist und zu welchem Theme sie gehört, sagt eine Tabelle
   (`AB_MCP_Sync_Kinds::THEME_ROWS`; Astra, GeneratePress, die Palette von
   Kadence). Jedes Feld zählt wie eine andere Theme-Einstellung, eine Palette
   als Ganzes. Zu einem Theme ausserhalb der Tabelle schweigt die Karte wie zur
-  Option eines Plugins. Sie schweigt auch, wo niemand weiss, wer ein Feld
-  geändert hat: ohne Anfangsstand (Kopie mit Verbindungscode), wenn der
+  Option eines Plugins. Sie schweigt auch, wo niemand weiss, wer ein Feld ohne
+  Paar geändert hat: ohne Anfangsstand (Kopie mit Verbindungscode), wenn der
   Anfangsstand die Option noch als Ganzes kennt (Kopie von vor diesem Teil;
   Abhilfe ist eine neue Kopie) oder sie beim Erstellen der Kopie nicht lesbar
-  war, und wenn das Theme auf der Live-Website nicht läuft (nach seinem
-  Ordner; ein umbenannter Ordner zählt nicht).
+  war. Und mit einem Paar wie ohne, wenn das Theme auf der Live-Website nicht
+  oder nicht mehr läuft (nach seinem Ordner; ein umbenannter Ordner zählt
+  nicht).
 - Ohne Einstellungen ist ein Theme, wenn die Zeile fehlt oder lesbar ist und
   keine hält (leer, `false`, bei einer Zeile mit einzelnen Feldern auch jeder
-  Text): Die Felder der andern Website sind dann neu. Lässt sich die Zeile auf
+  Text): Die Felder der andern Website sind dann neu, ausser ein Paar oder der
+  Anfangsstand sagt, dass diese Website sie entfernt hat. Lässt sich die Zeile auf
   einer der zwei Websites nicht lesen (ein Objekt darin, beschädigt, bei einer
   Palette auch ein Text, der kein JSON ist), wird keines ihrer Felder
   verglichen, auch nicht mit einem Paar
-  (`AB_MCP_Sync_Decision::unread_rows()`).
+  (`AB_MCP_Sync_Decision::unread_rows()`). Ebenso ein einzelnes Feld, dessen
+  Bild auf einer der zwei nicht abzufragen war.
 - Was ein Theme oder WordPress unter den Einstellungen für sich notiert, ist
   keine Einstellung (`AB_MCP_Sync_Kinds::THEME_NEVER`, nach dem Namen, auch in
   einem Unterfeld; nicht in einem Text aus JSON). Ein Merker, der dort nicht
   steht und den ein Update des Themes selbst setzt, zählt mit. Der Import einer
   Startvorlage kann hunderte Änderungen zählen: Astra legte beim ersten
   Speichern einer frischen Website 1'942 Felder an.
-- Auf der Kopie entfernte Theme-Einstellungen nennt die Karte nicht. Eine
+- Auf der Kopie entfernte Theme-Einstellungen nennt die Karte nicht, auch mit
+  einem Paar nicht: Dass ein Feld fehlt, sagt nie, dass jemand es entfernte. Eine
   Kennung über 191 Zeichen, mit Steuerzeichen oder ungültigem UTF-8 wird nicht
   verglichen und nicht gezählt; bei `astra-settings` bleiben für den Namen des
   Feldes 169 Zeichen.

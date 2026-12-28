@@ -2105,6 +2105,7 @@ final class PutLiveCopyTest extends TestCase {
 		$there( $with( 'blau' ) );
 		self::assertSame( array( 'zz_eins' ), self::theme_named()[0] );
 		self::theme_row_a( $with( 'rot', $bad ) );
+		self::assertNotNull( self::pair_of( 'theme_mod', get_stylesheet() . '/zz_eins' ), 'The case.' );
 		self::assertSame( array(), self::theme_named()[0], 'Not read on the live site.' );
 		$there( $with( 'blau', $bad ) );
 		self::assertSame( array(), self::theme_named()[0], 'On neither.' );
