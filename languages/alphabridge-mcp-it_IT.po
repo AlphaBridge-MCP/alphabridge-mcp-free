@@ -3375,3 +3375,12 @@ msgstr "L'accesso con “Connect” è disattivato su questo sito. Attivalo nell
 
 msgid "Open settings"
 msgstr "Apri le impostazioni"
+
+msgid "Sign in as an administrator to connect your AI assistant."
+msgstr "Accedi come amministratore per collegare il tuo assistente IA."
+
+msgid "Sign in to connect your AI assistant."
+msgstr "Accedi per collegare il tuo assistente IA."
+
+msgid "Next you choose what it may do on this site."
+msgstr "Poi scegli che cosa può fare su questo sito."

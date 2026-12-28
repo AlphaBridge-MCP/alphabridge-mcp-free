@@ -1490,6 +1490,74 @@ class AB_MCP_OAuth {
 		add_action( 'template_redirect', array( __CLASS__, 'serve_well_known' ), 0 );
 		add_action( 'template_redirect', array( __CLASS__, 'handle_authorize' ), 0 );
 		add_action( 'rest_api_init', array( __CLASS__, 'register_routes' ) );
+		// wp-login.php is no admin screen, so this hangs here and not with
+		// the settings page.
+		add_filter( 'login_message', array( __CLASS__, 'login_message' ) );
+	}
+
+	/**
+	 * Above the login form, when signing in leads to the consent page: what
+	 * the sign-in is for and what comes next. Whoever connects an assistant
+	 * arrives here from another website and would otherwise see a bare login.
+	 * The app is not named: its name comes with the request and is not
+	 * checked yet at this point. Only a sentence; the sign-in itself stays as
+	 * it is, and a login page that does not ask for this filter goes without.
+	 *
+	 * @param string $message What stands there already.
+	 * @return string
+	 */
+	public static function login_message( $message ) {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- only decides whether a fixed sentence is shown, the way wp-login.php reads both.
+		$action = isset( $_REQUEST['action'] ) ? $_REQUEST['action'] : 'login'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- compared only.
+		$target = isset( $_REQUEST['redirect_to'] ) ? wp_unslash( $_REQUEST['redirect_to'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- compared only, in is_consent_url().
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		if ( 'login' !== $action || ! self::enabled() || ! self::is_consent_url( $target ) ) {
+			return $message;
+		}
+		$why = 'manage_options' === self::approve_capability()
+			? __( 'Sign in as an administrator to connect your AI assistant.', 'alphabridge-mcp' )
+			: __( 'Sign in to connect your AI assistant.', 'alphabridge-mcp' );
+		return $message . '<p class="message"><strong>' . esc_html( $why ) . '</strong> ' . esc_html__( 'Next you choose what it may do on this site.', 'alphabridge-mcp' ) . '</p>';
+	}
+
+	/**
+	 * Whether an address is this site's consent page: the host, port and path
+	 * of home_url() (WordPress itself may lie in another folder), and
+	 * ab_mcp_oauth=authorize among its parameters. http and https count as
+	 * the same site: behind a proxy that ends HTTPS, WordPress sees http and
+	 * builds the address to return to with it.
+	 *
+	 * @param mixed $url Address, as the request names it.
+	 * @return bool
+	 */
+	private static function is_consent_url( $url ) {
+		$to   = is_string( $url ) ? wp_parse_url( $url ) : false;
+		$home = self::site_of( (array) wp_parse_url( home_url( '/' ) ) );
+		if ( ! is_array( $to ) || '' === $home || self::site_of( $to ) !== $home ) {
+			return false;
+		}
+		parse_str( isset( $to['query'] ) ? $to['query'] : '', $args );
+		return isset( $args['ab_mcp_oauth'] ) && 'authorize' === $args['ab_mcp_oauth'];
+	}
+
+	/**
+	 * Host, port and path of an address, for comparing two of them; '' when
+	 * it is no web address.
+	 *
+	 * @param array $parts From wp_parse_url().
+	 * @return string
+	 */
+	private static function site_of( array $parts ) {
+		$ports  = array(
+			'http'  => 80,
+			'https' => 443,
+		);
+		$scheme = isset( $parts['scheme'] ) ? strtolower( $parts['scheme'] ) : '';
+		if ( ! isset( $ports[ $scheme ] ) || empty( $parts['host'] ) ) {
+			return '';
+		}
+		$port = isset( $parts['port'] ) && $ports[ $scheme ] !== $parts['port'] ? ':' . $parts['port'] : '';
+		return strtolower( $parts['host'] ) . $port . '/' . trim( isset( $parts['path'] ) ? $parts['path'] : '', '/' );
 	}
 
 	/**

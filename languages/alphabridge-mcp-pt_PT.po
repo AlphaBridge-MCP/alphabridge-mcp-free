@@ -3375,3 +3375,12 @@ msgstr "O início de sessão com «Connect» está desligado neste site. Ligue-o
 
 msgid "Open settings"
 msgstr "Abrir as definições"
+
+msgid "Sign in as an administrator to connect your AI assistant."
+msgstr "Inicie sessão como administrador para ligar o seu assistente de IA."
+
+msgid "Sign in to connect your AI assistant."
+msgstr "Inicie sessão para ligar o seu assistente de IA."
+
+msgid "Next you choose what it may do on this site."
+msgstr "Em seguida, escolhe o que ele pode fazer neste site."

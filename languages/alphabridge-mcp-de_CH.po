@@ -3375,3 +3375,12 @@ msgstr "Die Anmeldung mit «Connect» ist auf dieser Website ausgeschaltet. Scha
 
 msgid "Open settings"
 msgstr "Einstellungen öffnen"
+
+msgid "Sign in as an administrator to connect your AI assistant."
+msgstr "Melden Sie sich als Administrator an, um Ihren KI-Assistenten zu verbinden."
+
+msgid "Sign in to connect your AI assistant."
+msgstr "Melden Sie sich an, um Ihren KI-Assistenten zu verbinden."
+
+msgid "Next you choose what it may do on this site."
+msgstr "Danach wählen Sie, was er auf dieser Website darf."
