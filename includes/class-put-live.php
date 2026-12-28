@@ -114,9 +114,6 @@ final class AB_MCP_Put_Live {
 	 */
 	const OPTION = 'ab_mcp_put_live';
 
-	/** Transient: how many requests of the click that goes on the server ended in a row, and where (ended_here()); gone with each that came to its end. */
-	const ENDS = 'ab_mcp_put_live_ends';
-
 	/** @var bool Whether this request goes on with a click (ended_here()) and is not at its end (came_through()). */
 	private static $goes = false;
 
@@ -1412,7 +1409,7 @@ final class AB_MCP_Put_Live {
 	 * How many requests in a row the server ended (its time or its memory was
 	 * used up) at the place where this one goes on with the click, while the
 	 * copy is checked (check()) or it goes live (locked()): kept beside the
-	 * clicks (ENDS) before this one does anything, so that the next one
+	 * clicks (ends_key()) before this one does anything, so that the next one
 	 * knows; came_through() says at the end of a request that it was none of
 	 * them. A click that got on since (place()) begins to count anew.
 	 *
@@ -1467,8 +1464,15 @@ final class AB_MCP_Put_Live {
 	private static function came_through() {
 		if ( self::$goes ) {
 			self::$goes = false;
-			delete_transient( self::ENDS );
+			delete_transient( self::ends_key() );
 		}
+	}
+
+	/**
+	 * @return string The transient of ends(): gone with each request that came to its end, and by itself within an hour.
+	 */
+	private static function ends_key() {
+		return self::OPTION . '_ends';
 	}
 
 	/**
@@ -1480,7 +1484,7 @@ final class AB_MCP_Put_Live {
 	 * @return array{click:string,place:string,ended:int,memory:int,limit:int}
 	 */
 	private static function ends() {
-		$kept = get_transient( self::ENDS );
+		$kept = get_transient( self::ends_key() );
 		return ( is_array( $kept ) ? $kept : array() ) + array(
 			'click'  => '',
 			'place'  => '',
@@ -1494,7 +1498,7 @@ final class AB_MCP_Put_Live {
 	 * @param array $ends As ends().
 	 */
 	private static function keep_ends( array $ends ) {
-		set_transient( self::ENDS, $ends, HOUR_IN_SECONDS );
+		set_transient( self::ends_key(), $ends, HOUR_IN_SECONDS );
 	}
 
 	/**
