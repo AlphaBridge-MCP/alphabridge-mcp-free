@@ -179,9 +179,16 @@ final class SyncThemeRefsTest extends TestCase {
 		$GLOBALS['wpdb']->option['upload_url_path'] = 'https://bilder.live.test';
 		self::assertSame( array( array( 'space' => 'post', 'id' => 12 ) ), self::written( 'background_image', $file . 'kopf.jpg', array( self::image( 'background_image', 12 ) ) ) );
 		self::assertSame( 'https://www.live.test/?page_id=200', self::written( 'button_url', 'https://staging.test/?page_id=20', array( self::image( 'button_url', 20 ) ) ), 'A page is no file.' );
+		self::assertSame( 'https://www.live.test?page_id=200', self::written( 'button_url', 'https://staging.test?page_id=20', array( self::image( 'button_url', 20 ) ) ), 'The end of a host is no file either.' );
 		// Uploads both sites share: nothing to rewrite, and the image needs its pair all the same.
 		self::assertSame( 'https://bilder.live.test/2026/12/kopf.jpg', self::written( 'background_image', 'https://bilder.live.test/2026/12/kopf.jpg', array( self::image( 'background_image', 12 ) ) ) );
 		self::assertSame( array( array( 'space' => 'post', 'id' => 77 ) ), self::written( 'background_image', 'https://bilder.live.test/2026/12/neu.jpg', array( self::image( 'background_image', 77 ) ) ) );
+	}
+
+	public function testAnImageInATextIsLookedUpWhereverTheUploadsAre(): void {
+		$GLOBALS['wpdb']->option['upload_path'] = 'wp-content/medien';
+		self::assertSame( 'a{background:url(https://www.live.test/wp-content/medien/2026/12/kopf.jpg)}', self::written( 'css', 'a{background:url(https://staging.test/wp-content/medien/2026/12/kopf.jpg)}' ) );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 0 ) ), self::written( 'css', 'a{background:url(https://staging.test/wp-content/medien/2026/12/neu.jpg)}' ) );
 	}
 
 	public function testARowThatIsNotReadIsNotTakenForNothing(): void {

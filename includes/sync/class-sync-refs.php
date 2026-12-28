@@ -1311,14 +1311,17 @@ final class AB_MCP_Sync_Refs {
 		$text  = str_replace( '\\/', '/', $text );
 		$named = $plan['named'][ 'theme_mod:' . $at ] ?? array();
 		// A page is no file: an address with a number names it (rewrite_text()).
-		$whole = 1 === preg_match( '#^https?://[^?\#\s]+\.(?!php\b)[a-z0-9]{2,5}(?:[?\#]\S*)?\z#i', $text );
+		$whole = 1 === preg_match( '#^https?://[^/?\#\s]+/[^?\#\s]*\.(?!php\b)[a-z0-9]{2,5}(?:[?\#]\S*)?\z#i', $text );
 		// One of no site of the plan names an image of the copy only where its line says so (uploads both sites share).
-		if ( array() === $named && ( ! $mine || ( ! $whole && false === stripos( $text, 'uploads' ) ) ) ) {
+		if ( array() === $named && ! $mine ) {
 			return;
 		}
 		$uploads = AB_MCP_Sync_Rows::uploads_url();
 		if ( null === $uploads ) {
-			self::miss( $plan, 'unread' );
+			// Where they are is not known: a file may be one of them, an address of a page is none.
+			if ( $whole || 1 === preg_match( '#\.(?:jpe?g|png|gif|webp|avif|svg|ico)\b#i', $text ) ) {
+				self::miss( $plan, 'unread' );
+			}
 			return;
 		}
 		$file = self::upload_file( $text, $uploads );
