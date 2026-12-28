@@ -3115,7 +3115,9 @@ final class AB_MCP_Sync_Pickup {
 	 * failed or not, or than BOARD_PAUSE after no_route? At once where the
 	 * card says of the restore points to reload the page: they do not hold or
 	 * read on the copy, the first one could not be set, their room not counted;
-	 * and while the copy goes back to one, until it says what came of it;
+	 * and while the copy goes back to one, or the end of a step about them is
+	 * not known (points_unclear), until it says what came of it, also after a
+	 * question without an answer;
 	 * but not on the page a click has just led to (BOARD_READ), whose answer
 	 * the cards that come would take away.
 	 *
@@ -3124,7 +3126,11 @@ final class AB_MCP_Sync_Pickup {
 	 */
 	public static function board_due( $found ) {
 		$list = $found['board']['points'] ?? null;
-		return null === $found || ( null !== $list && '' === $found['code'] && $found['asked'] < time() - self::BOARD_READ && ( '' !== $list['why'] || $list['first'] || 'unread' === $list['room'] || 'going' === $list['back'] ) )
+		return null === $found
+			|| ( $found['asked'] < time() - self::BOARD_READ && (
+				( null !== $list && '' === $found['code'] && ( '' !== $list['why'] || $list['first'] || 'unread' === $list['room'] ) )
+				|| ( 'no_route' !== $found['code'] && ( $found['points_unclear'] || 'going' === ( $list['back'] ?? '' ) ) )
+			) )
 			|| $found['asked'] <= time() - ( 'no_route' === $found['code'] ? self::BOARD_PAUSE : self::STATUS_DUE );
 	}
 

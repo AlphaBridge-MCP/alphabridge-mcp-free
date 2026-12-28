@@ -1622,7 +1622,8 @@
 	 * (data-ab-rp-going), it is asked again LATER by itself, so the card says
 	 * what came of it, also after a question without an answer; at most GOING
 	 * times, longer than that can take. Then the card says what stands in the
-	 * mark: that the end is not known, and what to click. Without a valid
+	 * mark: that the end is not known, and what to click; where the line says
+	 * so from the beginning, the mark is empty. Without a valid
 	 * answer the cards stay as they are; without fetch every form goes to the
 	 * server. ---- */
 	( function () {
@@ -1717,7 +1718,7 @@
 		function busy() {
 			var does = Date.now() - last < QUIET;
 			each( function ( el ) {
-				if ( UNDER === el.id && line() ) {
+				if ( UNDER === el.id && line() && line().getAttribute( 'data-ab-rp-going' ) ) {
 					return;
 				}
 				does = does || ( document.activeElement && el.contains( document.activeElement ) ) || null !== el.querySelector( 'button:hover, a:hover' )
@@ -1750,7 +1751,7 @@
 				return;
 			}
 			if ( goes >= GOING ) {
-				says.textContent = says.getAttribute( 'data-ab-rp-going' );
+				says.textContent = says.getAttribute( 'data-ab-rp-going' ) || says.textContent;
 				return;
 			}
 			goes++;

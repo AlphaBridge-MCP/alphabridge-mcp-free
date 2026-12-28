@@ -1676,6 +1676,10 @@ function runShare( { due = false, fetch = true, auto = null, fetching = null, le
 		const note  = node( 'SPAN', { class: 'ab-share__note', 'data-checking': 'Wird geprüft …', 'data-working': 'Wird ausgeführt …' } );
 		const line  = node( 'P', { class: 'ab-rp__state', 'data-ab-rp-going': 'Unklar.' } );
 		line.textContent = 'Zurück …';
+		if ( 'open' === goes ) {
+			line.attrs[ 'data-ab-rp-going' ] = '';
+			line.textContent                 = 'Unklar.';
+		}
 		ask.hidden  = true;
 		under       = { el: node( 'SECTION', { id: 'ab-restore-points', class: 'ab-card ab-rp' }, [ ...( goes ? [ line ] : [] ), cross, ask, save, again, note ] ), again, cross, ask, yes, save, note, line };
 	};
@@ -2121,6 +2125,25 @@ function runShare( { due = false, fetch = true, auto = null, fetching = null, le
 	await page.answer( { html: SHARE_NEW, points: POINTS_NEW, later: false } );
 	assert.equal( page.placed.at( -1 )?.[ 1 ], POINTS_NEW );
 	assert.equal( page.document.activeElement, page.points.again.children[ 3 ] );
+	cases++;
+}
+{
+	// Where the end of a step is not known the card says so from the beginning, asks as often, and its buttons are open: what points at one holds it.
+	const page = runShare( { points: true, going: 'open', left: '90000' } );
+	page.points.save.children[ 0 ].hovered = true;
+	await page.wait( 21000 );
+	await page.answer( { html: SHARE_NEW, points: POINTS_NEW, later: false } );
+	assert.deepEqual( [ page.sent.length, page.placed.length ], [ 1, 0 ] );
+	page.points.save.children[ 0 ].hovered = false;
+	await page.wait( 4000 );
+	assert.equal( page.placed.at( -1 )?.[ 1 ], POINTS_NEW );
+	const none = runShare( { points: true, going: 'open', left: '90000' } );
+	for ( let i = 1; i <= 20; i++ ) {
+		await none.wait( 21000 );
+		await none.answer( null );
+	}
+	await none.wait( 900000 );
+	assert.deepEqual( [ none.sent.length, none.points.line.textContent ], [ 20, 'Unklar.' ] );
 	cases++;
 }
 {

@@ -3160,7 +3160,13 @@ final class CopyBoardTest extends TestCase {
 		$this->copy_answers( $timeout, null, true );
 		AB_MCP_Sync_Pickup::ask_board( 'point_back', $ref );
 		$card = self::points_card();
-		self::assertSame( array( array( self::UNCLEAR ), false ), array( self::said( $card ), str_contains( self::text( $card ), 'Done: ' ) ) );
+		self::assertSame( array( array( self::UNCLEAR ), false, 1 ), array( self::said( $card ), str_contains( self::text( $card ), 'Done: ' ), substr_count( $card, ' data-ab-rp-going=""' ) ) );
+		// It is asked for also after a question without an answer, but never at once.
+		$this->copy_answers( $timeout, null, false );
+		AB_MCP_Sync_Pickup::ask_board();
+		self::assertSame( array( true, false ), $flags() );
+		self::asked_ago( AB_MCP_Sync_Pickup::BOARD_READ + 1 );
+		self::assertSame( array( true, true ), $flags() );
 		self::assertStringNotContainsString( 'Going back to ', self::text( $card ) );
 		$this->copy_answers( 200, self::went( '', '', null, array( 'back' => 'done', 'back_time' => 1766001000, 'written' => 2 ) ) );
 		AB_MCP_Sync_Pickup::ask_board();

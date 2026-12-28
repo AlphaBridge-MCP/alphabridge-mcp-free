@@ -3579,7 +3579,8 @@ class AB_MCP_Admin {
 	 *
 	 * Where a step went out whose end is not known (points_unclear), the card
 	 * says so first, until the copy gives its state, and nothing of what came
-	 * of the «Back to» before it.
+	 * of the «Back to» before it; the page asks for it by itself meanwhile
+	 * (data-ab-rp-going, empty: the line says already what stands at its end).
 	 *
 	 * @param string $said What a form of this card came back with (share_said()); '' for none.
 	 * @return string HTML, escaped.
@@ -3603,7 +3604,7 @@ class AB_MCP_Admin {
 		if ( null !== $list && '' !== $open ) {
 			$list['back'] = '';
 		}
-		$html  = self::restore_points_head() . $this->copy_said_html( $open, $text, $said );
+		$html  = self::restore_points_head() . $this->copy_said_html( $open, $text, $said, ' data-ab-rp-going=""' );
 		$html .= null === $list && '' === $open . $text ? '<p class="ab-rp__state">' . esc_html__( 'Not checked yet.', 'alphabridge-mcp' ) . '</p>' : '';
 		$html .= null === $list ? '' : self::restore_points_body( $list, self::copy_board_fields() . '<input type="hidden" name="shown" value="' . esc_attr( $list['shown'] ) . '">' );
 		return $html . self::copy_share_foot( null !== $board ? $found['at'] : 0, self::POINTS, 'points' ) . '</section>';
@@ -3617,11 +3618,12 @@ class AB_MCP_Admin {
 	 * @param string $open Unescaped text, '' for none.
 	 * @param string $text Unescaped text, '' for none.
 	 * @param string $why  Its key in share_said().
+	 * @param string $mark An attribute of the line $open, HTML, escaped; '' for none.
 	 * @return string HTML, escaped.
 	 */
-	private function copy_said_html( $open, $text, $why ) {
+	private function copy_said_html( $open, $text, $why, $mark = '' ) {
 		$html  = '<p class="ab-share__where">' . esc_html__( 'This works on your staging copy. Your live site stays as it is.', 'alphabridge-mcp' ) . '</p>';
-		$html .= '' !== $open ? self::copy_frame( $open ) : '';
+		$html .= '' !== $open ? self::copy_frame( $open, '', $mark ) : '';
 		return $html . ( '' !== $text && $open !== $text ? self::copy_frame( $text, 'no_connection' === $why ? $this->ext_button( self::copy_address() . '/', __( 'Open the copy', 'alphabridge-mcp' ) ) : '' ) : '' );
 	}
 
@@ -3630,10 +3632,11 @@ class AB_MCP_Admin {
 	 *
 	 * @param string $line Unescaped text.
 	 * @param string $link A button under it, HTML, escaped; '' for none.
+	 * @param string $mark An attribute of the line, HTML, escaped; '' for none.
 	 * @return string HTML, escaped.
 	 */
-	private static function copy_frame( $line, $link = '' ) {
-		return '<div class="notice notice-warning inline ab-share__said"><p>' . esc_html( $line ) . '</p>' . ( '' === $link ? '' : '<p>' . $link . '</p>' ) . '</div>';
+	private static function copy_frame( $line, $link = '', $mark = '' ) {
+		return '<div class="notice notice-warning inline ab-share__said"><p' . $mark . '>' . esc_html( $line ) . '</p>' . ( '' === $link ? '' : '<p>' . $link . '</p>' ) . '</div>';
 	}
 
 	/**
