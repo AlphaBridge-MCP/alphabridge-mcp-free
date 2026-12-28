@@ -933,7 +933,8 @@ final class AB_MCP_Sync_Decision {
 	 * (L1-3: the item goes or stays by itself then); a widget area with an
 	 * instance removed on staging, against the instances of its base, unless
 	 * the entrance takes widgets, this site left the area as it was and every
-	 * such instance is surely removed (shown_widgets()).
+	 * such instance is surely removed (shown_widgets()): not one WordPress took
+	 * out of it there (struck()).
 	 *
 	 * @param array[]  $items    Items (changed in place).
 	 * @param callable $complete See report().
@@ -942,6 +943,7 @@ final class AB_MCP_Sync_Decision {
 		self::whole_menus( $items );
 		self::new_widgets( $items );
 		$shown = AB_MCP_Sync_Out::takes( 'widget_area', null ) ? self::shown_widgets( $items, $complete ) : null;
+		$out   = self::struck_there( $items );
 		$menus = array(
 			'l' => array(),
 			's' => array(),
@@ -965,7 +967,11 @@ final class AB_MCP_Sync_Decision {
 				$items[ $i ]['locks'][] = self::lock( 'term:create_with_meta' );
 			}
 			if ( 'widget_area' === $item['kind'] && null !== $item['pair'] && 'changed' === ( $item['sides']['staging'] ?? null ) && self::removed_instances( $item ) ) {
-				if ( null !== $shown && 'unchanged' === ( $item['sides']['live'] ?? null ) && ! self::removed_instances( $item, $shown ) ) {
+				$struck = self::struck( $item, $out );
+				if ( array() !== $struck ) {
+					$items[ $i ]['locks'][] = self::lock( 'widget_area:remove_instance' );
+					$items[ $i ]['struck']  = $struck;
+				} elseif ( null !== $shown && 'unchanged' === ( $item['sides']['live'] ?? null ) && ! self::removed_instances( $item, $shown ) ) {
 					$items[ $i ]['words'] = self::WORDS[ $item['result'] ] . ' ' . self::WIDGET_OUT;
 					$items[ $i ]['gone']  = self::gone_here( $item );
 				} else {
@@ -1292,6 +1298,54 @@ final class AB_MCP_Sync_Decision {
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * The widgets WordPress took out of the areas of the staging site, as its lines say (struck).
+	 *
+	 * @param array[] $items Items.
+	 * @return array<string,true> By the hash of their ids there.
+	 */
+	private static function struck_there( array $items ) {
+		$out = array();
+		foreach ( $items as $item ) {
+			$out += 'widget_area' === $item['kind'] ? array_fill_keys( (array) ( $item['s']['struck'] ?? array() ), true ) : array();
+		}
+		return $out;
+	}
+
+	/**
+	 * Of an area this site left as it was the widgets of its base WordPress
+	 * took out of it on staging, by their ids here, and whether that is all
+	 * that is another there: the others are the same, in the same order. Where
+	 * a line does not say what its widgets are, it is not.
+	 *
+	 * @param array              $item Item of a pair, removed_instances() of it asked.
+	 * @param array<string,true> $out  struck_there().
+	 * @return array{widgets:string[],alone:bool}|array{} Empty for none.
+	 */
+	private static function struck( array $item, array $out ) {
+		$base = $item['pair']['base_extra']['instances'] ?? null;
+		$now  = $item['s']['instances'] ?? null;
+		if ( array() === $out || ! is_array( $base ) || ! is_array( $now ) || 'unchanged' !== ( $item['sides']['live'] ?? null ) ) {
+			return array();
+		}
+		$live  = array_map( 'strval', array_values( (array) $base['live'] ) );
+		$ids   = array();
+		$there = self::widgets_of( $item['s'] );
+		$here  = self::widgets_of( $item['l'] );
+		$same  = array();
+		foreach ( array_values( (array) $base['staging'] ) as $at => $id ) {
+			if ( ! in_array( $id, $now, true ) && isset( $out[ AB_MCP_Sync_Canon::hash( $id ) ], $live[ $at ] ) ) {
+				$ids[] = $live[ $at ];
+			} else {
+				$same[ AB_MCP_Sync_Canon::encode( $id ) ] = $here[ AB_MCP_Sync_Canon::encode( $live[ $at ] ?? '' ) ] ?? '';
+			}
+		}
+		return array() === $ids ? array() : array(
+			'widgets' => $ids,
+			'alone'   => $same === $there && ! in_array( '', $same, true ) && count( $now ) === count( $there ),
+		);
 	}
 
 	/**
@@ -1737,7 +1791,7 @@ final class AB_MCP_Sync_Decision {
 		if ( isset( $item['single'] ) ) {
 			$out['single'] = $item['single'];
 		}
-		foreach ( array( 'trashed', 'gone', 'anew', 'back', 'with', 'mixed', 'given' ) as $field ) {
+		foreach ( array( 'trashed', 'gone', 'struck', 'anew', 'back', 'with', 'mixed', 'given' ) as $field ) {
 			if ( isset( $item[ $field ] ) ) {
 				$out[ $field ] = $item[ $field ];
 			}

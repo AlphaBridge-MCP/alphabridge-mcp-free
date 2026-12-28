@@ -527,10 +527,30 @@ Weg.
   Die klassische Widget-Seite und der Block-Editor für Widgets löschen Instanz
   und Einstellungen; der Customizer legt sie mit Formularen sofort, mit Blöcken
   beim nächsten Besuch der Widget-Seite nach «Inactive widgets». Beides gilt als
-  entfernt, ebenso ein Widget, das WordPress aus dem Bereich nimmt, weil sein
-  Plugin auf der Kopie aus ist. Ein verschobenes Widget hält den Bereich, den es
+  entfernt. Ein verschobenes Widget hält den Bereich, den es
   verliess, samt allem, was dort sonst entfernt wurde; so liest sich auch ein
   entferntes, dessen Nummer WordPress in einem anderen Bereich neu vergab.
+- Ein Widget, das WordPress selbst aus dem Bereich nimmt, weil sein Plugin oder
+  Theme auf der Kopie nicht aktiv ist, gilt nicht als entfernt: Der Bereich
+  bleibt hier als Ganzes (`struck()`, Eintrag `struck`). WordPress streicht es
+  beim Öffnen der Widget-Seite oder beim Themewechsel und lässt die Einstellungen
+  stehen; ist das Plugin wieder an, legt es das Widget nach «Inactive widgets»,
+  wie eine Person es täte. Darum merkt die Kopie sich den Augenblick
+  (`AB_MCP_Sync_Widget_Struck`, Option `ab_mcp_widgets_struck`, nicht automatisch
+  geladen): Das Widget stand in einem Bereich, steht in keiner Liste mehr, hat
+  Einstellungen, und seine Art ist nicht angemeldet. Die Merkung fällt weg, wenn
+  das Widget wieder in einem Bereich steht oder seine Einstellungen weg sind.
+  Die Zeile jedes Bereichs trägt die gemerkten und jedes andere fremde Widget mit
+  Einstellungen, das in keiner Liste steht (`struck`, je SHA-256 der Nummer, damit
+  ein Name keine Zeile als Zugangsangabe hält); sie geht mit der Ankündigung
+  `WIDGETS`. Ist im Bereich sonst alles gleich, nennt ihn die Liste und keine Zahl
+  zählt ihn; sonst zählt er und wartet, bis das Widget auf der Kopie zurück ist.
+  Grenzen: Die Arten von WordPress zählen nie dazu. Ein Plugin-Widget, das eine
+  Person im Customizer mit Blöcken herausnimmt, bleibt hier bis zum nächsten
+  Besuch der Widget-Seite. War AlphaBridge beim Streichen auf der Kopie aus und
+  liegt das Widget seither unter «Inactive widgets», gilt es als entfernt. Löscht
+  jemand das Plugin auf der Kopie und dieses seine Einstellungen mit, ebenso.
+  Änderte auch diese Website den Bereich, sagt der Bericht nur, dass er bleibt.
 - Nach dem Rückweg nennt der nächste Bericht den Widget-Bereich wieder als
   geändert, anders als Menüpunkte und Begriffe (Herkunft `revert`): Der Bereich
   ist ein Objekt, die Herkunft hielte jede spätere Änderung darin zurück, und

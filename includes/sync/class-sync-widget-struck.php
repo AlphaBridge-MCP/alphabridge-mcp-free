@@ -1,0 +1,110 @@
+<?php
+/**
+ * The widgets WordPress took out of the areas of this site by itself. Where
+ * the plugin or theme of a widget is not active, WordPress drops it from its
+ * area as somebody opens the widgets screen or switches the theme
+ * (retrieve_widgets()), and keeps its settings; once its plugin is active
+ * again, it lays it with the inactive widgets. A person who removes a widget
+ * leaves it there as well, so nothing stored tells the two apart: noted
+ * where WordPress does it. The staging copy says these widgets with its
+ * areas (area() of AB_MCP_Sync_Kind_Widget_Area), and they stay on the live
+ * site (AB_MCP_Sync_Decision::operation_locks()).
+ *
+ * @package AlphaBridge_MCP
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+require_once __DIR__ . '/class-sync-widget-times.php';
+
+/**
+ * Class AB_MCP_Sync_Widget_Struck
+ */
+final class AB_MCP_Sync_Widget_Struck {
+
+	/** The row, not autoloaded: the ids of these widgets. */
+	const OPTION = 'ab_mcp_widgets_struck';
+
+	/**
+	 * The lists of the widgets were stored (update_option_sidebars_widgets).
+	 * Noted is a widget that stood in an area and stands in no list now, whose
+	 * settings are there and whose type is not registered in this request; one
+	 * a person removes is registered, or its settings are gone. Of a type of
+	 * WordPress itself none is. A note goes with the widget back in an area,
+	 * or with its settings. On every site, for a copy may be made of it later;
+	 * not in a step of a takeover. Whatever fails here is left: the widgets are
+	 * saved.
+	 *
+	 * @param mixed $old The lists before.
+	 * @param mixed $new The lists now.
+	 */
+	public static function stored( $old, $new ) {
+		global $wpdb;
+		// As AB_MCP_Sync_Widget_Times::stored(): a database that refuses a row says nothing to the person.
+		$quiet = is_object( $wpdb ) && method_exists( $wpdb, 'suppress_errors' ) ? $wpdb->suppress_errors( true ) : null;
+		try {
+			if ( class_exists( 'AB_MCP_Sync_Guard', false ) && AB_MCP_Sync_Guard::$owner ) {
+				return;
+			}
+			$noted = self::noted();
+			$out   = array_diff( self::listed( (array) $old, true ), self::listed( (array) $new, false ) );
+			$out   = array_filter( $out, static fn( string $id ): bool => ! isset( $GLOBALS['wp_registered_widgets'][ $id ] ) && self::foreign( $id ) );
+			$now   = array_diff( array_unique( array_merge( $noted, $out ) ), self::listed( (array) $new, true ) );
+			$now   = array_values( array_filter( $now, array( __CLASS__, 'has_settings' ) ) );
+			if ( $now !== $noted ) {
+				update_option( self::OPTION, $now, false );
+			}
+		} catch ( Throwable $e ) {
+			unset( $e );
+		} finally {
+			if ( null !== $quiet ) {
+				$wpdb->suppress_errors( $quiet );
+			}
+		}
+	}
+
+	/**
+	 * The ids in these lists.
+	 *
+	 * @param array $lists As sidebars_widgets has them.
+	 * @param bool  $areas Only those in an area of a theme.
+	 * @return string[]
+	 */
+	public static function listed( array $lists, $areas ) {
+		$out = array();
+		foreach ( $lists as $name => $ids ) {
+			if ( is_array( $ids ) && ( ! $areas || AB_MCP_Sync_Widget_Times::area( $name ) ) ) {
+				$out = array_merge( $out, array_map( 'strval', array_values( array_filter( $ids, 'is_scalar' ) ) ) );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Whether a widget is one of a plugin or theme: WordPress takes none of
+	 * its own types out.
+	 *
+	 * @param string $id Its id.
+	 * @return bool
+	 */
+	public static function foreign( $id ) {
+		require_once __DIR__ . '/class-sync-refs.php';
+		return 1 === preg_match( '/^(.+)-\d+\z/', (string) $id, $m ) && ! in_array( $m[1], AB_MCP_Sync_Refs::CORE_WIDGETS, true );
+	}
+
+	/** @return string[] The ids noted. */
+	private static function noted() {
+		return array_values( array_filter( (array) get_option( self::OPTION, array() ), 'is_string' ) );
+	}
+
+	/**
+	 * Whether the settings of a widget are stored.
+	 *
+	 * @param string $id Its id.
+	 * @return bool
+	 */
+	private static function has_settings( $id ) {
+		$at = (int) strrpos( $id, '-' );
+		return isset( ( (array) get_option( 'widget_' . substr( $id, 0, $at ) ) )[ (int) substr( $id, $at + 1 ) ] );
+	}
+}

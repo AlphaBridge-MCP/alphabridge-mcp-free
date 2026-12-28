@@ -44,6 +44,7 @@ require_once __DIR__ . '/class-sync-inventory.php';
 require_once __DIR__ . '/class-sync-identity.php';
 require_once __DIR__ . '/class-sync-media.php';
 require_once __DIR__ . '/class-sync-widget-times.php';
+require_once __DIR__ . '/class-sync-widget-struck.php';
 
 /**
  * Class AB_MCP_Sync_Db_Kind: what the kinds of the database share.
@@ -1580,6 +1581,11 @@ class AB_MCP_Sync_Kind_Widget_Area extends AB_MCP_Sync_Db_Kind {
 		$result['instances'] = $ids;
 		// Of each of them the hash of its settings: WordPress gives the number of a widget that was deleted to the next new one.
 		$result['widgets'] = array_map( static fn( array $one ): string => AB_MCP_Sync_Canon::hash( $one ), $instances );
+		// The widgets WordPress took out of an area of this site, whichever: once out, no list says which one.
+		$struck = self::struck( $areas );
+		if ( array() !== $struck ) {
+			$result['struck'] = array_map( array( AB_MCP_Sync_Canon::class, 'hash' ), $struck );
+		}
 		// When a person last saved it here, as with_modified() has it for a post.
 		$at = self::option_array( AB_MCP_Sync_Widget_Times::OPTION )[ $ref ] ?? null;
 		if ( is_int( $at ) && $at > 0 ) {
@@ -1596,6 +1602,31 @@ class AB_MCP_Sync_Kind_Widget_Area extends AB_MCP_Sync_Db_Kind {
 			);
 		}
 		return $result;
+	}
+
+	/**
+	 * The widgets of plugins and themes WordPress took out of their areas and
+	 * whose settings are there: those noted (AB_MCP_Sync_Widget_Struck) that
+	 * are in no area again, also with the inactive ones, and those in no list
+	 * at all, noted or not: AlphaBridge may have been off as well.
+	 *
+	 * @param array $areas sidebars_widgets.
+	 * @return string[] Their ids.
+	 */
+	private static function struck( array $areas ) {
+		$out    = array();
+		$noted  = (array) self::option_array( AB_MCP_Sync_Widget_Struck::OPTION );
+		$shown  = AB_MCP_Sync_Widget_Struck::listed( $areas, true );
+		$listed = AB_MCP_Sync_Widget_Struck::listed( $areas, false );
+		foreach ( (array) AB_MCP_Sync_Rows::widget_rows() as $name => $value ) {
+			foreach ( (array) AB_MCP_Sync_Canon::unserialized( $value )['value'] as $n => $settings ) {
+				$id = substr( $name, 7 ) . '-' . $n;
+				if ( is_array( $settings ) && AB_MCP_Sync_Widget_Struck::foreign( $id ) && ! in_array( $id, in_array( $id, $noted, true ) ? $shown : $listed, true ) ) {
+					$out[] = $id;
+				}
+			}
+		}
+		return $out;
 	}
 
 	/**

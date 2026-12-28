@@ -1320,11 +1320,12 @@ final class AB_MCP_Transfer {
 					// One the live site shows and the copy unpublished goes from the visitors: they see that.
 					$out['put']['unseen'][ $key ] = true;
 				}
-				if ( $piece || $into || $wait || $stays > 0 ) {
+				$struck = $entry['struck'] ?? null;
+				if ( $piece || $into || $wait || $stays > 0 || null !== $struck ) {
 					$out['put']['names'][ self::name_key( $entry ) ] = self::named_by( $entry ) + array(
 						'why'  => $piece || $clash ? 'row' : self::why_stays( $entry, $stays ),
 						'held' => AB_MCP_Transfer_Held::of_entry( $entry ),
-					) + ( empty( $entry['back'] ) ? array() : array( 'back' => true ) );
+					) + ( empty( $entry['back'] ) ? array() : array( 'back' => true ) ) + ( null === $struck ? array() : array( 'struck' => $struck ) );
 				}
 				if ( $stays > 0 && ! empty( $entry['gone'] ) ) {
 					$out['put']['widgets'][ self::name_key( $entry ) ] = $entry['gone'];
@@ -1507,7 +1508,8 @@ final class AB_MCP_Transfer {
 	 * no base is unclear, though nobody decides it on the page); language, a file of a translation
 	 * the live site keeps its own of; file, a file of the uploads no
 	 * takeover writes for its type; protected, a folder of the uploads
-	 * whose files stay, as a plugin protects it; ''
+	 * whose files stay, as a plugin protects it; struck, an area WordPress took
+	 * a widget out of on the copy; ''
 	 * for every other. Reads only.
 	 *
 	 * @param array $entry The entry, no piece the click takes.
@@ -1532,6 +1534,9 @@ final class AB_MCP_Transfer {
 		}
 		if ( ( 'option' === $kind && in_array( (string) ( $entry['staging']['ref'] ?? '' ), AB_MCP_Sync_Option_Schema::FIELDS, true ) ) || ( 'core' === ( $entry['subtype'] ?? null ) && 'locale' === ( $entry['ref'] ?? null ) ) ) {
 			return 'setting';
+		}
+		if ( ! empty( $entry['struck'] ) ) {
+			return 'struck';
 		}
 		$unit = in_array( $entry['subtype'] ?? null, array_keys( AB_MCP_Sync_Pairs::COPY_PARTS ), true );
 		if ( $unit && 'conflict' === $result ) {
@@ -1941,8 +1946,10 @@ final class AB_MCP_Transfer {
 	 * of the copy (COPY_CHANGED): a table of a plugin with the same
 	 * rows and schema on both sites (counted) is locked and no change (A
 	 * after Codex on 107682e2). 0 as well for what changes without a person
-	 * (the first lines below; the steering, 23.12.2026), and for widgets no
-	 * visitor sees (unseen_area()). Public: Pro asks
+	 * (the first lines below; the steering, 23.12.2026), for widgets no
+	 * visitor sees (unseen_area()), and for an area where all that differs is
+	 * a widget WordPress took out of it on the copy (struck of the entry), which
+	 * the list still names (unpaired()). Public: Pro asks
 	 * this same rule instead of a copy of its own. Reads only.
 	 *
 	 * @param array $entry An entry of the report, no piece, or one deleted on one of the sites.
@@ -1967,7 +1974,7 @@ final class AB_MCP_Transfer {
 			return 0;
 		}
 		// An area the copy has no more is no change of a person only where another theme runs there.
-		if ( 'widget_area' === ( $entry['kind'] ?? null ) && ( ! empty( $entry['other_theme'] ) || self::unseen_area( $entry ) ) ) {
+		if ( 'widget_area' === ( $entry['kind'] ?? null ) && ( ! empty( $entry['other_theme'] ) || ! empty( $entry['struck']['alone'] ) || self::unseen_area( $entry ) ) ) {
 			return 0;
 		}
 		if ( 'remove' === $action && ( AB_MCP_Sync_Out::structure( $entry['kind'] ?? null, $unit ) || AB_MCP_Sync_Out::site( $entry['kind'] ?? null, $unit ) ) ) {

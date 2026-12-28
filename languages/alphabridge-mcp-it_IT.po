@@ -13421,6 +13421,14 @@ msgstr "Con questo clic resta sul sito di produzione, perché il menu che prende
 msgid "Stays on the live site. With this click, a menu from the copy takes its place there. Once that menu is live, delete this one there if you no longer need it."
 msgstr "Resta sul sito di produzione. Con questo clic un menu della copia prende lì il suo posto. Quando quel menu è online, elimina il vecchio lì se non ti serve più."
 
+#, php-format
+msgid "The widget “%1$s” stays in “%2$s” on your live site. WordPress took it out on the copy; that happens when the plugin or theme of a widget is not active there."
+msgstr "Il widget “%1$s” resta in “%2$s” sul tuo sito di produzione. WordPress lo ha tolto sulla copia; succede quando il plugin o il tema di un widget non è attivo lì."
+
+#, php-format
+msgid "Your other changes in “%1$s” wait for it. Once its plugin or theme is active on the copy again, open Appearance → Widgets there and move the widget from “Inactive widgets” back into “%1$s”. The next click then takes them along. Or make these changes on your live site yourself."
+msgstr "Le tue altre modifiche in “%1$s” aspettano questo widget. Quando il suo plugin o tema è di nuovo attivo sulla copia, apri lì Aspetto → Widget e sposta il widget da “Widget non attivi” di nuovo in “%1$s”. Il clic successivo allora le trasferisce. Oppure fai tu queste modifiche sul tuo sito di produzione."
+
 msgid "This contains something the click cannot check, a script for example, so it stays on the copy. Please make this change directly on the live site."
 msgstr "Questo contiene qualcosa che il clic non può controllare, per esempio uno script, quindi resta sulla copia. Per favore, fai questa modifica direttamente sul sito di produzione."
 

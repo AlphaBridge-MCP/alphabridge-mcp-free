@@ -672,6 +672,10 @@ final class SyncSafeCallsTest extends TestCase {
 			'get_post_meta'          => array( 2, 'with_it(): what a menu item names that WordPress is about to delete with it; noted, never compared.' ),
 			'get_taxonomy'           => array( 1, 'lines(): the capability of a noted term, as for the type of a post.' ),
 		),
+		'class-sync-widget-struck.php' => array(
+			'get_option'    => array( 2, 'noted(), has_settings(): the ids noted before, and whether the settings of one widget are there; only ids come of it, no value the takeover compares or hashes (the inventory reads its rows itself, AB_MCP_Sync_Rows).' ),
+			'update_option' => array( 1, 'stored(): the ids of the widgets WordPress took out of their areas, a row of its own, not autoloaded; no content.' ),
+		),
 		'class-sync-widget-times.php' => array(
 			'current_user_can' => array( 1, 'stored(): whether the account of this request may edit widgets, so that only the save of a person gets a time; no stored value compared or hashed.' ),
 			'did_action'       => array( 1, 'stored(): whether WordPress knows by now who asks; the request, no stored value.' ),

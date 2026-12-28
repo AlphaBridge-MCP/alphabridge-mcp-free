@@ -2923,7 +2923,7 @@ final class AB_MCP_Put_Live {
 			'goes'   => count( $goes ) - count( $tried ),
 			'ended'  => $ended,
 			'listed' => array() !== $list,
-			'names'  => array_values( self::folded( array_intersect_key( $names, $goes ) + $left, array_diff_key( $goes, $tried ) ) + $draft ),
+			'names'  => array_values( self::folded( array_intersect_key( $names, $goes ) + self::without_struck( $left ), array_diff_key( $goes, $tried ) ) + $draft ),
 			'stay'   => $stay,
 			'stays'  => self::folded(
 				array_map(
@@ -2932,6 +2932,18 @@ final class AB_MCP_Put_Live {
 				)
 			),
 		);
+	}
+
+	/**
+	 * Without what the list names and no number counts: an area where all that
+	 * differs is a widget WordPress took out of it on the copy
+	 * (AB_MCP_Transfer::stayed()).
+	 *
+	 * @param array[] $names As the names of unpaired(), by key.
+	 * @return array[]
+	 */
+	private static function without_struck( array $names ) {
+		return array_filter( $names, static fn( array $one ): bool => empty( $one['struck']['alone'] ) );
 	}
 
 	/**
@@ -3707,7 +3719,7 @@ final class AB_MCP_Put_Live {
 		$front               = (array) ( $going['front'] ?? array() );
 		$list                = array_diff_key( $list, $front );
 		$groups['settings'] -= min( $groups['settings'], count( $front ) );
-		$stay  = null === $quiet || null === $going ? (int) ( $said['stay'] ?? 0 ) + (int) ( $going['held'] ?? 0 ) : count( self::folded( array_diff_key( (array) ( $put['names'] ?? array() ), $going['goes'], $going['brought'], $list, $quiet ) ) ) - (int) ( $put['wait'] ?? 0 );
+		$stay  = null === $quiet || null === $going ? (int) ( $said['stay'] ?? 0 ) + (int) ( $going['held'] ?? 0 ) : count( self::folded( self::without_struck( array_diff_key( (array) ( $put['names'] ?? array() ), $going['goes'], $going['brought'], $list, $quiet ) ) ) ) - (int) ( $put['wait'] ?? 0 );
 		$names = static fn( $of ): array => array_values( array_filter( array_map( 'strval', array_filter( is_array( $of ) ? $of : array(), 'is_scalar' ) ), 'strlen' ) );
 		return array(
 			'list'   => $list,
