@@ -1164,7 +1164,12 @@ Ablehnung entsteht, nennt sie den Weg.
   mit `resumed`). Geschrieben wird dabei nichts zweimal, denn ein Teil geht nur
   zurück, wo er noch hält, was der Lauf schrieb, und einer, der schon zurück
   ist, gilt als zurück. Ein neues Objekt, das schon draussen ist, gilt als
-  draussen, wenn der Schritt vorher sicherte, was es hielt (`kept`). Ein Teil,
+  draussen, wenn der Schritt vorher sicherte, was es hielt (`kept`). Eine neue
+  Seite, auf deren Weg in den Papierkorb die Anfrage endete, geht fertig
+  dorthin, wenn die Notizen von WordPress (alter Zustand, alte Adresse) zu ihr
+  passen und sie unter der notierten Adresse genau so ist, wie der Lauf sie
+  schrieb (`AB_MCP_Sync_Out::address_noted()`); sonst bleibt sie und wird
+  gezählt. Ein Teil,
   den die Anfrage halb zurücklegte, bleibt, und die Karte zählt ihn als nicht
   ganz zurückgenommen, nie als von jemandem geändert. Endet dieselbe Anfrage
   dort ein zweites Mal, wird der Schritt `failed` mit `again` und

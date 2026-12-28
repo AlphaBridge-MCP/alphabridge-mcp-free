@@ -8502,6 +8502,70 @@ final class PutLiveTest extends TestCase {
 		self::assertStringContainsString( 'Undone. Your live site is as it was before.', self::card() );
 	}
 
+	/** A click that put one new page live, and the first request of its «Undo», ended while WordPress lays the page into the trash, before the command that starts with $starts and holds $holds: its print and the page. */
+	private static function undo_ended_on_the_way( string $starts, string $holds ): array {
+		global $wpdb;
+		self::new_pages( 1 );
+		self::put_live( (string) self::asked()['print'] );
+		$print = (string) self::click_now()['print'];
+		$id    = (int) get_page_by_path( 'neu1' )->ID;
+		self::request_ended( array_fill( 0, 3, array( 'call' => 'AB_MCP_Put_Live::undo', 'args' => array( $print, true ) ) ), $starts, array( 'INSERT' === $starts ? $wpdb->postmeta : $wpdb->posts, $holds ) );
+		return array( $print, $id );
+	}
+
+	/**
+	 * Prüft: the server ends a request of «Undo» once while WordPress lays a new
+	 * page into the trash: once it noted the state of before, once it noted the
+	 * address too, or once the address has the ending of the trash, each time
+	 * before the state changes, so the page is still live. «Undo» goes on and
+	 * lays it into the trash whole, the card says that all is as before, and it
+	 * lies there as after an «Undo» nothing ended: each note once, and WordPress
+	 * restores it under its address.
+	 * Sonst: the page stays live at an address with «__trashed», the card says
+	 * that it could not be fully undone, and «Undo» is gone; or it lies in the
+	 * trash with its notes twice.
+	 */
+	#[TestWith( array( 'INSERT', "'_wp_desired_post_slug'", 'neu1', 2 ) )]
+	#[TestWith( array( 'UPDATE', '__trashed', 'neu1', 3 ) )]
+	#[TestWith( array( 'UPDATE', "'trash'", 'neu1__trashed', 3 ) )]
+	public function testANewPageTheServerEndedOnItsWayIntoTheTrashGoesThereWhole( string $starts, string $holds, string $address, int $noted ): void {
+		list( $print, $id ) = self::undo_ended_on_the_way( $starts, $holds );
+		self::assertSame( array( 'publish', $address, $noted ), array( get_post( $id )->post_status, get_post( $id )->post_name, count( (array) \AB_MCP_Sync_Out::notes( $id ) ) ), 'In the middle of it.' );
+		self::undo_all( $print );
+		wp_cache_flush();
+		$notes = (array) \AB_MCP_Sync_Out::notes( $id );
+		self::assertSame( array( 'trash', 'neu1__trashed' ), array( get_post( $id )->post_status, get_post( $id )->post_name ), self::card() );
+		self::assertStringContainsString( 'Undone. Your live site is as it was before.', self::card() );
+		self::assertSame( array( array( 'publish' ), array( 'neu1' ), 1 ), array( $notes['_wp_trash_meta_status'] ?? null, $notes['_wp_desired_post_slug'] ?? null, count( $notes['_wp_trash_meta_time'] ?? array() ) ), 'Each note once.' );
+		wp_untrash_post( $id );
+		self::assertSame( array( 'neu1', array() ), array( get_post( $id )->post_name, \AB_MCP_Sync_Out::notes( $id ) ), 'Restored under its address.' );
+	}
+
+	/**
+	 * Prüft: the same, and since then a person gave the page another title, or
+	 * the address WordPress noted is not the one the click wrote: the page stays
+	 * as it is, and the card names it.
+	 * Sonst: «Undo» lays a page a person changed into the trash.
+	 */
+	#[TestWith( array( 'title' ) )]
+	#[TestWith( array( 'address' ) )]
+	public function testANewPageChangedSinceTheServerEndedItsWayIntoTheTrashStays( string $what ): void {
+		global $wpdb;
+		list( $print, $id ) = self::undo_ended_on_the_way( 'UPDATE', "'trash'" );
+		if ( 'title' === $what ) {
+			$wpdb->update( $wpdb->posts, array( 'post_title' => 'Von Hand' ), array( 'ID' => $id ) );
+		} else {
+			update_post_meta( $id, '_wp_desired_post_slug', 'anders' );
+		}
+		wp_cache_flush();
+		$is = array( self::as_is( $id ), \AB_MCP_Sync_Out::notes( $id ) );
+		self::undo_all( $print );
+		wp_cache_flush();
+		self::assertSame( 'publish', get_post( $id )->post_status );
+		self::assertSame( $is, array( self::as_is( $id ), \AB_MCP_Sync_Out::notes( $id ) ) );
+		self::assertStringContainsString( '1 change could not be fully undone. More settings → Takeover shows which one and what to do.', self::card() );
+	}
+
 	/**
 	 * Prüft: the server ends the check of the copy twice at the same place, in
 	 * the comparing or in the making of the question. The next step ends the

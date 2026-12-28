@@ -569,6 +569,8 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 			$acc['unread'][] = null === $row ? 'posts' : ( null === $meta ? 'postmeta' : 'term_relationships' );
 			return AB_MCP_Sync_Canon::finish( 'post', (string) $id, array(), array(), $acc );
 		}
+		// The address it had before a request ended with it on its way into the trash (AB_MCP_Sync_Engine::take_out()).
+		$row = ( isset( $source['address'] ) ? array( 'post_name' => (string) $source['address'] ) : array() ) + $row;
 		self::type_lock( $acc, AB_MCP_Sync_Kinds::post_type( $row['post_type'] ) );
 		AB_MCP_Sync_Builder_Lock::note( $acc, $row, $meta );
 		$row = self::seen( $row, $meta );

@@ -5504,8 +5504,16 @@ final class AB_MCP_Sync_Engine {
 		if ( is_wp_error( $backup ) ) {
 			return $backup->get_error_message();
 		}
+		// The request that ended was laying it into the trash: compared, and laid there, by the address WordPress noted.
+		$now     = 'trash_out' === $how && ! empty( $step['parts']['resumed'] ) ? $w::current( $live_id ) : null;
+		$address = is_array( $now ) ? AB_MCP_Sync_Out::address_noted( $live_id, $now['row'] ) : null;
+		if ( is_string( $address ) ) {
+			$source['address']  = $address;
+			$journal['address'] = $address;
+		}
 		// One a request that ended left half made (as_left()) is no target: its parts were read just now.
 		$hash = empty( $object['left'] ) ? $w::live_hash( $live_id, AB_MCP_Sync_Acf::source( $source, $object ) ) : (string) ( $object['target'] ?? '' );
+		$hash = false === $address ? null : $hash;
 		if ( null === $hash || ! isset( $object['target'] ) || ! hash_equals( (string) $object['target'], $hash ) ) {
 			/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on this site, 3: step number. */
 			return sprintf( __( 'The %1$s %2$s no longer hashes to the target of step %3$d (changed since it was written, or not readable whole).', 'alphabridge-mcp' ), $object['kind'], $live_id, (int) $took['record']['seq'] );
