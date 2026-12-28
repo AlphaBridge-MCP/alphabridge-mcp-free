@@ -666,6 +666,30 @@ return array(
 			'why'  => 'An option of the schema that names an object (ref, refs) or a text with an address with an id, without a pair here, would name another object.',
 			'plan' => 'Entscheid 12 (Kern-Optionen), Entscheid 27',
 		),
+		'theme_mod:unregistered'       => array(
+			'why'  => 'A setting the theme of this site did not register for the request has no check of the Customizer, so nothing says that its value fits.',
+			'plan' => 'auftrag-bau-l3-4.md, «Sätze» und «NACH DER MESSUNG» M2, M3',
+		),
+		'theme_mod:sanitizer'          => array(
+			'why'  => 'The check of the setting gives another value than the staging site has, so what would be stored is not what the person sees there.',
+			'plan' => 'auftrag-bau-l3-4.md, «Sätze» und «NACH DER MESSUNG» M2, M3',
+		),
+		'theme_mod:reference_unmapped' => array(
+			'why'  => 'The number of an image, a page or a menu in a setting, or an address with one, names another object here without a pair.',
+			'plan' => 'auftrag-bau-l3-4.md, «Sätze» und «NACH DER MESSUNG» M2, M3',
+		),
+		'theme_mod:removed_here'       => array(
+			'why'  => 'A setting this site had when the copy was made and has no more was removed here: setting it again would undo that.',
+			'plan' => 'auftrag-bau-l3-4.md, «Sätze» und «NACH DER MESSUNG» M2, M3',
+		),
+		'theme_mod:version'            => array(
+			'why'  => 'A setting the theme does not offer is written unchecked, so only where the theme is the same in the same version on both sites.',
+			'plan' => 'auftrag-bau-l3-4.md, «Sätze» und «NACH DER MESSUNG» M2, M3',
+		),
+		'theme_mod:unoffered'          => array(
+			'why'  => 'A setting the theme does not offer is written unchecked, so only a plain value of a theme in the same version.',
+			'plan' => 'auftrag-bau-l3-4.md, «Sätze» und «NACH DER MESSUNG» M2, M3',
+		),
 	),
 
 	/* ------------------------------------------------------- exclusions */

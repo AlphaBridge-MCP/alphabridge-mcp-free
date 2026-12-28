@@ -251,6 +251,14 @@ final class AB_MCP_Put_Live {
 	 */
 	const MENUS = 'menus';
 
+	/**
+	 * The key of listed() of the entrance under which it names the settings of
+	 * a theme that stay for a reason of their own, each by its key as in put of
+	 * AB_MCP_Transfer::unpaired(): lock (AB_MCP_Transfer_Held::VERSION or
+	 * UNOFFERED) and, for VERSION, theme, the name of the theme.
+	 */
+	const SETTINGS = 'settings_held';
+
 	/** The groups of listed() the question names («Also going live: …»). */
 	const GROUPS = array( 'design', 'plugins', 'settings' );
 
@@ -2685,7 +2693,7 @@ final class AB_MCP_Put_Live {
 			'stay'   => $stay,
 			'stays'  => self::folded(
 				array_map(
-					static fn( array $one ): array => null !== self::$entrance && 'pro' === ( $one['why'] ?? null ) ? array( 'why' => '' ) + $one : $one,
+					static fn( array $one ): array => null !== self::$entrance && 'pro' === ( $one['why'] ?? null ) ? array( 'why' => 'theme_mod' === ( $one['kind'] ?? null ) ? 'theme' : '' ) + $one : $one,
 					$draft + $laid + array_replace_recursive( array_intersect_key( $names, $tried ), array_intersect_key( $next, $names, $tried ) ) + $left
 				)
 			),
@@ -3128,7 +3136,7 @@ final class AB_MCP_Put_Live {
 	/**
 	 * What the check before the first write of a run of the entrance refused
 	 * for a reason the list «Stayed on the copy» has a sentence of its own for
-	 * (AB_MCP_Transfer_Held::NAVIGATION and UNPUBLISHED), by key, as why()
+	 * (AB_MCP_Transfer_Held::NAVIGATION, UNPUBLISHED, VERSION and UNOFFERED), by key, as why()
 	 * there. The settings of the home page go together or not at all, so what
 	 * holds one of them holds the three. Reads only.
 	 *
@@ -3144,11 +3152,13 @@ final class AB_MCP_Put_Live {
 			$refs = array(
 				AB_MCP_Transfer_Held::NAVIGATION  => array( (string) ( $one['staging_ref'] ?? '' ) ),
 				AB_MCP_Transfer_Held::UNPUBLISHED => array( 'show_on_front', ...array_values( AB_MCP_Sync_Out::PLACES ) ),
+				AB_MCP_Transfer_Held::VERSION     => array( (string) ( $one['staging_ref'] ?? '' ) ),
+				AB_MCP_Transfer_Held::UNOFFERED   => array( (string) ( $one['staging_ref'] ?? '' ) ),
 			);
 			foreach ( $refs[ $lock ] ?? array() as $ref ) {
 				$out[ self::key( (string) $one['kind'], $ref ) ] = array(
 					'lock'  => $lock,
-					'facts' => array(),
+					'facts' => array_intersect_key( (array) ( $one['facts'] ?? array() ), array( 'theme' => true ) ),
 				);
 			}
 		}
@@ -3388,7 +3398,7 @@ final class AB_MCP_Put_Live {
 	 * (GROUPS, each 0 or more), new, gone, on, off and theme (names, each a
 	 * text), quiet (QUIET, by key), keeps (KEEPS, why by key), stay (with quiet counted here), front (the
 	 * settings going() takes out of the list, by key; with them the menus of
-	 * own_menus(), which stay in it: remains() tells of each why it stays);
+	 * own_menus(), which stay in it, and own_settings(): remains() tells of each why it stays);
 	 * null without an entrance or where it lists nothing it reads.
 	 *
 	 * @param array|null $in The entrance of the person.
@@ -3451,8 +3461,35 @@ final class AB_MCP_Put_Live {
 			self::KEEPS => $keeps,
 			'stay'   => max( 0, $stay ),
 			// A menu that goes itself with the click stays for no reason.
-			'front'  => $front + self::own_menus( array_diff_key( (array) ( $said[ self::MENUS ] ?? array() ), self::laid( $list ) ), (array) ( $put['names'] ?? array() ) ),
+			'front'  => $front + self::own_menus( array_diff_key( (array) ( $said[ self::MENUS ] ?? array() ), self::laid( $list ) ), (array) ( $put['names'] ?? array() ) ) + self::own_settings( array_diff_key( (array) ( $said[ self::SETTINGS ] ?? array() ), $list ), (array) ( $put['names'] ?? array() ) ),
 		);
+	}
+
+	/**
+	 * The settings of a theme the entrance names with a reason of their own
+	 * (SETTINGS), by key, each with it as held, as the list reads it
+	 * (AB_MCP_Transfer_View::stays_text()). Only a setting of a theme the report
+	 * names, and only a reason the list has a sentence for.
+	 *
+	 * @param array                $said  What the entrance says: by key, lock and theme (the name of the theme, for VERSION).
+	 * @param array<string,array> $names names of put.
+	 * @return array<string,array{held:array{lock:string,facts:array}}>
+	 */
+	private static function own_settings( array $said, array $names ) {
+		$out = array();
+		foreach ( array_intersect_key( $said, $names ) as $key => $why ) {
+			$lock  = is_array( $why ) ? $why['lock'] ?? null : null;
+			$theme = is_array( $why ) && is_string( $why['theme'] ?? null ) ? $why['theme'] : '';
+			if ( 'theme_mod' === $names[ $key ]['kind'] && in_array( $lock, array( AB_MCP_Transfer_Held::VERSION, AB_MCP_Transfer_Held::UNOFFERED ), true ) ) {
+				$out[ $key ] = array(
+					'held' => array(
+						'lock'  => $lock,
+						'facts' => '' === $theme ? array() : array( 'theme' => $theme ),
+					),
+				);
+			}
+		}
+		return $out;
 	}
 
 	/**

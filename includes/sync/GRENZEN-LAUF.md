@@ -1560,3 +1560,15 @@ Ablehnung entsteht, nennt sie den Weg.
   `begin()` und `transaction()` (keine Test-Datenbank verweigert sie; der
   gescheiterte Insert ist geführt) und die Texte der Ablehnungen
   (`AnswerWayTest` hält, dass jede einen Weg nennt).
+- Was die Prüfung vor dem ersten Schreiben ablehnt, bleibt allein zurück, und
+  der Rest des Laufs geht (`AB_MCP_Sync_Engine::run_check()`, `falls()`); ebenso
+  beim Planen (`AB_MCP_Sync_Push::plan()`, `locked`). Mit ihm bleibt, was auf
+  seinen Schritt wartet, und was nur zusammen einen ganzen Stand gibt
+  (`wholes()`): ein Menü mit seinen Einträgen, die drei Einstellungen der
+  Startseite, die zwei Felder des Kopfbilds, zwei Widget-Bereiche, zwischen denen
+  ein Widget verschoben wurde. Bleibt ein Menü, warten auch die andern Menüs und
+  alles, was der Lauf entfernt (`order`): Der Klick nimmt sie in der nächsten
+  Runde, die KI plant dafür neu. Ein solcher Lauf schliesst mit Befunden, weil
+  Schritte übersprungen sind. Bleibt nichts übrig, und beim Lauf eines einzelnen
+  Stücks, bricht er ab wie zuvor. Was erst der Schritt selbst ablehnt, reisst
+  nur mit, was von ihm abhängt, nicht die Gruppen.

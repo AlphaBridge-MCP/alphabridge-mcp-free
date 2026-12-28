@@ -369,6 +369,11 @@ final class AB_MCP_Sync_Said {
 			'The core option is not on this site: an option is changed, never made by a run (WordPress makes its core options as it is installed and updated).' => __( 'The core option is not on this site: an option is changed, never made by a run (WordPress makes its core options as it is installed and updated).', 'alphabridge-mcp' ),
 			'sanitize_option() of this site would store another value for the option than the staging site has: change the setting on the staging site, or by hand in wp-admin (Settings).' => __( 'sanitize_option() of this site would store another value for the option than the staging site has: change the setting on the staging site, or by hand in wp-admin (Settings).', 'alphabridge-mcp' ),
 			'The option names an object (a page, a category, the sticky posts, an address with an id) that has no counterpart on this site: pair or create the target first.' => __( 'The option names an object (a page, a category, the sticky posts, an address with an id) that has no counterpart on this site: pair or create the target first.', 'alphabridge-mcp' ),
+			'This setting could not be checked on this site: its theme did not offer it for this request. Set it by hand in the settings of the theme, usually under Appearance → Customize.' => __( 'This setting could not be checked on this site: its theme did not offer it for this request. Set it by hand in the settings of the theme, usually under Appearance → Customize.', 'alphabridge-mcp' ),
+			'This site would store another value for this setting than the staging site has. Set it by hand under Appearance → Customize.' => __( 'This site would store another value for this setting than the staging site has. Set it by hand under Appearance → Customize.', 'alphabridge-mcp' ),
+			'This setting names an image or another object that has no counterpart on this site. Take that over first, or set it by hand under Appearance → Customize.' => __( 'This setting names an image or another object that has no counterpart on this site. Take that over first, or set it by hand under Appearance → Customize.', 'alphabridge-mcp' ),
+			'This setting was removed on this site after the copy was made, so it is not set again. Set it by hand under Appearance → Customize if you want it back.' => __( 'This setting was removed on this site after the copy was made, so it is not set again. Set it by hand under Appearance → Customize if you want it back.', 'alphabridge-mcp' ),
+			'These settings of your theme stay on the copy, so the live site can look different. If something is missing on the live site, set it there yourself, under Appearance → Customize.' => __( 'These settings of your theme stay on the copy, so the live site can look different. If something is missing on the live site, set it there yourself, under Appearance → Customize.', 'alphabridge-mcp' ),
 			'Data of the running site (group B): never compared, never taken over.' => __( 'Data of the running site (group B): never compared, never taken over.', 'alphabridge-mcp' ),
 			// The reasons of the locks of the environment (AB_MCP_Sync_Env::LOCKS).
 			'A plugin is code: its files and whether it runs are compared and taken over with the code of the site.' => __( 'A plugin is code: its files and whether it runs are compared and taken over with the code of the site.', 'alphabridge-mcp' ),
@@ -586,6 +591,9 @@ final class AB_MCP_Sync_Said {
 			// The whys of the units and of the core files (Z8b branch 2).
 			/* translators: 1: the staging site, or this site, 2: why, a part of a sentence. */
 			'It could not be read whole on %1$s (%2$s).' => __( 'It could not be read whole on %1$s (%2$s).', 'alphabridge-mcp' ),
+			// The right of an account to a setting of a theme, no lock of the setting itself.
+			/* translators: %s: the setting, as the theme stores it, e.g. twentytwentyfive/background_color. */
+			'This account may not change this setting of the theme (%s).' => __( 'This account may not change this setting of the theme (%s).', 'alphabridge-mcp' ),
 			/* translators: %s: the part of a unit (files, activation). */
 			'Its pair holds no base of the part %s.' => __( 'Its pair holds no base of the part %s.', 'alphabridge-mcp' ),
 			/* translators: %s: the staging site, or this site. */

@@ -101,6 +101,16 @@ final class AB_MCP_Transfer_Held {
 	const UNPUBLISHED = 'option:page_unpublished';
 
 	/**
+	 * The lock of a setting of a theme the theme offers in no settings of this
+	 * site, only because its versions on the two sites are not the same. Its
+	 * fact: theme, the name of the theme. As NAVIGATION only of the entrance.
+	 */
+	const VERSION = 'theme_mod:version';
+
+	/** The lock of a setting of a theme the theme does not offer here, for any other reason. Of the entrance as well. */
+	const UNOFFERED = 'theme_mod:unoffered';
+
+	/**
 	 * The lock of an image whose folder or address code decides on one of the
 	 * two sites (AB_MCP_Sync_Media::uploads()): the click cannot bring its
 	 * files, the person uploads it on the live site and changes the page
