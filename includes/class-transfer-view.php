@@ -286,7 +286,7 @@ final class AB_MCP_Transfer_View {
 	const REASONS = array( 'draft', 'gone', 'removed', 'out', 'part', 'locked', 'password', 'setting', 'switch', 'both', 'differs', 'must_use', 'pro', 'unclear', 'row', '', 'language', 'file', 'protected', 'theme' );
 
 	/** The reasons a page or post deleted on the copy stays on the live site (AB_MCP_Sync_Out::each()), in the order the question names them; then those of a menu item, category or tag, which has no trash. */
-	const OUT = array( 'comments', 'front', 'posts_page', 'under', 'trash', 'changed', 'saved', 'rest', 'used', 'linked', 'default', 'above', 'edited', 'menu_items', 'menu_used', 'back', 'held_menu', 'held_link', 'empty', 'removed', 'other' );
+	const OUT = array( 'comments', 'front', 'posts_page', 'under', 'trash', 'changed', 'saved', 'rest', 'used', 'linked', 'default', 'above', 'edited', 'menu_place', 'menu_next', 'menu_items', 'menu_used', 'back', 'held_menu', 'held_link', 'empty', 'removed', 'other' );
 
 	/** After OUT those of what the site editor keeps, whose sentences lead there (AB_MCP_Sync_Out::SITE). */
 	const OUT_SITE = array( 'site_changed', 'site_saved', 'site_used', 'site_fallback', 'site', 'site_removed' );
@@ -1683,6 +1683,10 @@ final class AB_MCP_Transfer_View {
 				return __( 'Stays on the live site, because it was changed there after you made the copy. To remove it, delete it there yourself.', 'alphabridge-mcp' );
 			case 'menu_items':
 				return __( 'Stays on the live site with all its items, because one of them was changed or added there after you made the copy. If you no longer need this menu, delete it on the live site under Appearance → Menus.', 'alphabridge-mcp' );
+			case 'menu_place':
+				return self::menu_place_text();
+			case 'menu_next':
+				return self::menu_next_text();
 			case 'menu_used':
 				return self::menu_used_text( (int) $live );
 			case 'back':

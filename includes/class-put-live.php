@@ -3758,7 +3758,7 @@ final class AB_MCP_Put_Live {
 			}
 		}
 		sort( $keys );
-		$out['trash'] = self::trash_said( $put, $list, (array) ( $listed[ self::KEEPS ] ?? array() ) );
+		$out['trash'] = self::trash_said( $put, $list, (array) ( $listed[ self::KEEPS ] ?? array() ), (array) ( $listed['front'] ?? array() ) );
 		$out['pro']   = null === $listed || array() === $listed['list'] ? null : array_diff_key( $listed, array( 'stay' => true, 'front' => true, self::QUIET => true, self::KEEPS => true ) ) + self::pro_blank();
 		if ( isset( $out['pro']['list'][ AB_MCP_Put_Live_Theme::CHOICE ] ) ) {
 			// What the switch will move, as the question finds it.
@@ -3785,10 +3785,12 @@ final class AB_MCP_Put_Live {
 	 * @param array $put   put of AB_MCP_Transfer::unpaired().
 	 * @param array $list  listed() list.
 	 * @param array $keeps listed() keeps.
+	 * @param array $front listed() front: a menu whose place another one takes stays for that before any other reason, as in the list (own_menus()).
 	 * @return array<string,array{kind:string,subtype:string,live:string,line:string,why:string}>
 	 */
-	private static function trash_said( array $put, array $list, array $keeps ) {
-		$out = array();
+	private static function trash_said( array $put, array $list, array $keeps, array $front ) {
+		$out   = array();
+		$place = array_filter( $front, static fn( $one ): bool => 'menu:place' === ( $one['held']['lock'] ?? null ) );
 		foreach ( array_intersect_key( $put['names'] ?? array(), (array) ( $put['trash'] ?? array() ) ) as $key => $one ) {
 			$goes        = self::TRASH === ( $list[ $key ][ self::LINE ] ?? null );
 			$out[ $key ] = array(
@@ -3796,7 +3798,7 @@ final class AB_MCP_Put_Live {
 				'subtype' => $one['subtype'],
 				'live'    => $one['live'],
 				'line'    => $goes ? self::TRASH : '',
-				'why'     => $goes ? '' : ( $keeps[ $key ] ?? $one['out'] ?? $put['trash'][ $key ] ),
+				'why'     => $goes ? '' : ( isset( $place[ $key ] ) && 'menu' === $one['kind'] ? ( array() === $place[ $key ]['held']['facts']['by'] ? 'menu_place' : 'menu_next' ) : ( $keeps[ $key ] ?? $one['out'] ?? $put['trash'][ $key ] ) ),
 			);
 		}
 		foreach ( self::trashes() ? array_intersect_key( (array) ( $put['widgets'] ?? array() ), $list ) : array() as $key => $ids ) {

@@ -1694,7 +1694,8 @@ final class AB_MCP_Sync_Out {
 	/**
 	 * What before_new() and before_place() say of the first of these menus (0 for
 	 * none) a run took out, or item it took out of one, that is not back; null
-	 * where each is.
+	 * where each is. A menu this way back began to lay in and did not end is not
+	 * back, whatever is there of it.
 	 *
 	 * @param int        $run_id  The run of the way back.
 	 * @param array      $took    AB_MCP_Sync_Run::wrote() of the step that asks.
@@ -1713,15 +1714,18 @@ final class AB_MCP_Sync_Out {
 			return self::row_unread( (int) $live_id );
 		}
 		$laid = array();
+		$open = array();
 		foreach ( $back as $step ) {
 			if ( 'revert' === $step['op'] && 'done' === $step['state'] ) {
 				$laid[ (int) ( $step['parts']['forward_seq'] ?? 0 ) ] = true;
+			} elseif ( 'revert' === $step['op'] && 'failed' === $step['state'] ) {
+				$open[ (int) ( $step['parts']['forward_seq'] ?? 0 ) ] = true;
 			}
 		}
 		$out = array();
 		foreach ( $wrote as $step ) {
 			$of = 'write' === $step['op'] && in_array( $step['state'], array( 'done', 'unclear' ), true ) ? (array) ( $step['parts']['object'] ?? array() ) : array();
-			if ( 'remove' === ( $of['op'] ?? null ) && 'menu' === $of['kind'] && in_array( (int) $of['live_ref'], $menus, true ) && ! isset( $laid[ (int) $step['seq'] ] ) && ! is_array( AB_MCP_Sync_Rows::term( (int) $of['live_ref'], 'nav_menu' ) ) ) {
+			if ( 'remove' === ( $of['op'] ?? null ) && 'menu' === $of['kind'] && in_array( (int) $of['live_ref'], $menus, true ) && ! isset( $laid[ (int) $step['seq'] ] ) && ( isset( $open[ (int) $step['seq'] ] ) || ! is_array( AB_MCP_Sync_Rows::term( (int) $of['live_ref'], 'nav_menu' ) ) ) ) {
 				return self::needs( 'menu', (int) $of['live_ref'] );
 			}
 			if ( 'remove' === ( $of['op'] ?? null ) && 'menu_item' === $of['kind'] && ! isset( $laid[ (int) $step['seq'] ] ) && array() !== array_intersect( array_map( 'intval', (array) ( $of['identity']['menus'] ?? array() ) ), $menus ) ) {

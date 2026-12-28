@@ -1161,7 +1161,8 @@ Ablehnung entsteht, nennt sie den Weg.
   Anfrage, während sie ein vom Klick herausgenommenes Menü zurücklegte, wird der
   Schritt `failed` mit `again` statt `unclear` (`AB_MCP_Sync_Revert::menu_again()`),
   und das nächste «Undo» legt zurück, was fehlt, denn der Schreiber des Menüs
-  ergänzt nur (`take_in()`). Steht an seiner Position inzwischen ein anderes Menü,
+  ergänzt nur (`take_in()`). Bis dahin behält das Menü, das seine Position nahm,
+  sie samt seinen Einträgen (`AB_MCP_Sync_Out::items_out()`). Steht an seiner Position inzwischen ein anderes Menü,
   oder hat jemand einen schon zurückgelegten Eintrag geändert, schreibt es nichts,
   und der Schritt bleibt offen. Wer den Lauf unter «Übernahme» als geprüft
   schliesst, bekommt wie bisher `unclear`.
