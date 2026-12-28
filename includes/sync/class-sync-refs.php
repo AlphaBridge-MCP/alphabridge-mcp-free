@@ -1310,13 +1310,19 @@ final class AB_MCP_Sync_Refs {
 	private static function theme_files( $at, $text, $mine, array &$plan ) {
 		$text  = str_replace( '\\/', '/', $text );
 		$named = $plan['named'][ 'theme_mod:' . $at ] ?? array();
-		// A page is no file: an address with a number names it (rewrite_text()).
-		$whole = 1 === preg_match( '#^https?://[^/?\#\s]+/[^?\#\s]*\.(?!php\b)[a-z0-9]{2,5}(?:[?\#]\S*)?\z#i', $text );
+		// From the root of a site, nobody rewrites it: it names the file here, which may be another one.
+		$root = 1 === preg_match( '#(?<![A-Za-z0-9_.~/%:-])/(?!/)[^?\#\s"\'()<>]*\.(?!php\b)[a-z0-9]{2,5}\b#i', $text );
 		// One of no site of the plan names an image of the copy only where its line says so (uploads both sites share).
-		if ( array() === $named && ! $mine ) {
+		if ( array() === $named && ! $mine && ! $root ) {
 			return;
 		}
 		$uploads = AB_MCP_Sync_Rows::uploads_url();
+		$folder  = self::upload_path( $uploads );
+		if ( $root && '' !== $folder ) {
+			$text = (string) preg_replace_callback( '#(?<![A-Za-z0-9_.~/%:-])' . preg_quote( $folder, '#' ) . '#', static fn(): string => $uploads . '/', $text );
+		}
+		// A page is no file: an address with a number names it (rewrite_text()).
+		$whole = 1 === preg_match( '#^https?://[^/?\#\s]+/[^?\#\s]*\.(?!php\b)[a-z0-9]{2,5}(?:[?\#]\S*)?\z#i', $text );
 		if ( null === $uploads ) {
 			// Where they are is not known: a file may be one of them, an address of a page is none.
 			if ( $whole || 1 === preg_match( '#\.(?:jpe?g|png|gif|webp|avif|svg|ico)\b#i', $text ) ) {
@@ -1356,9 +1362,9 @@ final class AB_MCP_Sync_Refs {
 
 	/**
 	 * The file a text names where the whole text is its address under the
-	 * uploads of a site, http and https alike, whatever query or fragment
-	 * stands behind it; '' for any other value, and where the uploads are not
-	 * known.
+	 * uploads of a site, http and https alike or from the root of the site,
+	 * whatever query or fragment stands behind it; '' for any other value, and
+	 * where the uploads are not known.
 	 *
 	 * @param mixed       $value   A value of a setting.
 	 * @param string|null $uploads The address of the uploads (AB_MCP_Sync_Rows::uploads_url()).
@@ -1366,10 +1372,25 @@ final class AB_MCP_Sync_Refs {
 	 */
 	public static function upload_file( $value, $uploads ) {
 		$base = (string) preg_replace( '#^https?:#i', '', (string) $uploads ) . '/';
+		$path = self::upload_path( $uploads );
+		if ( '' !== $path && is_string( $value ) && 0 === strpos( $value, $path ) ) {
+			return (string) preg_replace( '/[?#].*\z/s', '', substr( $value, strlen( $path ) ) );
+		}
 		if ( '/' === $base || ! is_string( $value ) || 1 !== preg_match( '#^https?:([^?\#]+)(?:[?\#].*)?\z#is', $value, $m ) || 0 !== strpos( $m[1], $base ) ) {
 			return '';
 		}
 		return substr( $m[1], strlen( $base ) );
+	}
+
+	/**
+	 * The folder of the uploads from the root of their host, with a slash at
+	 * its end; '' where they are not known or have a host of their own.
+	 *
+	 * @param string|null $uploads The address of the uploads (AB_MCP_Sync_Rows::uploads_url()).
+	 * @return string
+	 */
+	private static function upload_path( $uploads ) {
+		return 1 === preg_match( '#^(?:https?:)?//[^/]+(/.+)\z#is', (string) $uploads, $m ) ? $m[1] . '/' : '';
 	}
 
 	/**

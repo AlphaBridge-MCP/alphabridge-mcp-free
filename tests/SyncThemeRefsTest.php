@@ -191,6 +191,22 @@ final class SyncThemeRefsTest extends TestCase {
 		self::assertSame( array( array( 'space' => 'post', 'id' => 0 ) ), self::written( 'css', 'a{background:url(https://staging.test/wp-content/medien/2026/12/neu.jpg)}' ) );
 	}
 
+	/** An address from the root names the file of the site that shows it: here another than on the copy, unless its pair says it is the same. */
+	public function testAnImageFromTheRootNeedsItsPairAsAnyOther(): void {
+		$file = '/wp-content/uploads/2026/12/';
+		self::assertSame( $file . 'kopf.jpg?v=2', self::written( 'background_image', $file . 'kopf.jpg?v=2', array( self::image( 'background_image', 12 ) ) ) );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 77 ) ), self::written( 'background_image', $file . 'neu.jpg', array( self::image( 'background_image', 77 ) ) ) );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 13 ) ), self::written( 'background_image', $file . 'kopf.jpg', array( self::image( 'background_image', 13 ) ) ), 'The pair names another file here.' );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 0 ) ), self::written( 'background_image', $file . 'kopf.jpg' ), 'No reference stands in the line.' );
+		self::assertSame( 'a{background:url(' . $file . 'kopf.jpg)}', self::written( 'css', 'a{background:url(' . $file . 'kopf.jpg)}' ) );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 0 ) ), self::written( 'css', 'a{background:url("' . $file . 'neu.jpg")}' ) );
+		foreach ( array( '/kontakt/', '/wp-content/themes/ocean/a.jpg', 'x/wp-content/uploads/2026/12/neu.jpg', '10px/1.5' ) as $other ) {
+			self::assertSame( $other, self::written( 'button_url', $other ), $other );
+		}
+		$GLOBALS['wpdb']->option['upload_url_path'] = 'https://bilder.live.test';
+		self::assertSame( '/a.jpg', self::written( 'background_image', '/a.jpg' ), 'From the root of this site nothing leads to uploads elsewhere.' );
+	}
+
 	public function testARowThatIsNotReadIsNotTakenForNothing(): void {
 		$GLOBALS['wpdb']->fails = 'wp_options';
 		self::assertSame( array( array( 'space' => 'unread', 'id' => 0 ) ), self::written( 'background_image', 'https://staging.test/wp-content/uploads/2026/12/kopf.jpg', array( self::image( 'background_image', 12 ) ) ) );
@@ -218,7 +234,9 @@ final class SyncThemeRefsTest extends TestCase {
 		foreach ( array( '', '?v=2', '#oben', '?a=1#b' ) as $behind ) {
 			self::assertSame( '2026/12/a b.jpg', AB_MCP_Sync_Refs::upload_file( 'http://staging.test/wp-content/uploads/2026/12/a b.jpg' . $behind, $uploads ) );
 		}
-		foreach ( array( 'https://staging.test/wp-content/uploads-2/a.jpg', 'Bild: ' . $uploads . '/a.jpg', 'https://staging.test/?x=' . $uploads . '/a.jpg', 12, null ) as $value ) {
+		self::assertSame( '2026/12/a b.jpg', AB_MCP_Sync_Refs::upload_file( '/wp-content/uploads/2026/12/a b.jpg?v=2', $uploads ), 'From the root as well.' );
+		self::assertSame( '', AB_MCP_Sync_Refs::upload_file( '/kontakt/', 'https://bilder.test' ) );
+		foreach ( array( '//staging.test/wp-content/uploads', '/a/wp-content/uploads/a.jpg', 'https://staging.test/wp-content/uploads-2/a.jpg', 'Bild: ' . $uploads . '/a.jpg', 'https://staging.test/?x=' . $uploads . '/a.jpg', 12, null ) as $value ) {
 			self::assertSame( '', AB_MCP_Sync_Refs::upload_file( $value, $uploads ) );
 		}
 		self::assertSame( '', AB_MCP_Sync_Refs::upload_file( $uploads . '/a.jpg', null ), 'Where the uploads are is not known.' );
