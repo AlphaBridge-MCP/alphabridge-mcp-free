@@ -14,7 +14,7 @@ Connect Claude, ChatGPT and other AI agents to WordPress. Free MCP server for po
 
 **Connect Claude, ChatGPT and other AI agents to WordPress with a free WordPress MCP server. Say it in plain words, and the AI does it on your site.**
 
-AlphaBridge MCP lets the Claude or ChatGPT you already use work directly on your WordPress site: write and schedule posts, upload images, answer comments, edit menus and widgets, check and fix SEO fields, change prices and stock in WooCommerce, manage user accounts, read pending updates and site health, and undo a change with one sentence. No account, no API key, no credits, connected in about two minutes. Rated A by Glama, with the highest score of all WordPress MCP servers with 40 or more tools.
+AlphaBridge MCP lets the Claude or ChatGPT you already use work directly on your WordPress site: write and schedule posts, upload images, answer comments, edit menus and widgets, check and fix SEO fields, change prices and stock in WooCommerce, manage user accounts, read pending updates and site health, and undo a change with one sentence. No account, no API key, no credits, connected in about two minutes. Rated A by Glama; no WordPress MCP server with 40 or more tools has a higher score.
 
 Try it:
 
@@ -41,11 +41,11 @@ You need nothing else for it: no WordPress MCP Adapter, no extra plugin, no serv
 = Why AlphaBridge MCP =
 
 * **Free and complete.** Every free tool works without payment, registration or license key, and the plugin does not expire. No usage quotas and no credits: you use Claude or ChatGPT as you do today.
-* **Connect straight from Claude's directory.** In Claude, pick AlphaBridge from its connector directory, enter your site's address and approve on your own site.
+* **Connect Claude right from your dashboard.** Click "Connect Claude" in WordPress: it checks your site and remembers its address. In Claude, click the button next to AlphaBridge and approve on your own site.
 * **It reads until you allow more.** Out of the box the AI only reads. One switch lets it write, one click turns writing off again.
 * **Undo included.** Edits of posts and pages, page-builder elements, status changes in bulk, the site settings and the options a search and replace changed leave an undo point that expires after 7 days. One sentence brings back what was there before.
 * **Your WordPress rights apply.** Every connection acts as a real WordPress user. What that user may not do, the AI cannot do.
-* **Edits Elementor and 14 more page builders.** The AI changes texts, links and images right in the builder, with a preview first and an undo point.
+* **Edits Elementor pages, with undo.** The AI changes texts, links and images right in Elementor and 14 more page builders, with a preview first and an undo point.
 * **Up to 10 sites in one chat.** The free hub, the service of AlphaBridge MCP that links your sites to Claude and ChatGPT, brings up to 10 WordPress sites into one chat, in every edition.
 * **Runs on shared hosting.** Plain PHP over the WordPress REST API, with nothing else to install on the server.
 
@@ -80,11 +80,11 @@ Clients that sign in with OAuth need only your site's MCP address. For the other
 = What your AI can do with the free plugin =
 
 * **Posts and pages.** Write, edit, schedule, duplicate and delete posts and pages, set their custom fields and bring back an earlier revision. Publish, unpublish or trash up to 500 at once. Search the whole site.
-* **Undo.** Changes to the title, content, excerpt, status, slug, parent, author or date of a post, page-builder elements, status changes in bulk, changes of the site settings and the option rows a search and replace changed leave an undo point that expires after 7 days. Ask the AI what it changed, and one sentence puts the previous values back. Custom fields and terms are not part of it.
+* **Undo.** Changes to the title, content, excerpt, status, slug, parent, author or date of a post, page-builder elements, status changes in bulk, changes of the site settings and the option rows a search and replace changed leave an undo point that expires after 7 days. Ask the AI what it changed, and one sentence puts the previous values back. Custom fields, SEO fields and terms are not part of it.
 * **Media.** Add JPEG, PNG, GIF, WebP and PDF files from the chat or from a web address. Change titles, captions and alt texts, and delete files.
 * **Categories and tags.** Create, rename and delete the terms of any taxonomy.
 * **Comments.** Read, approve, answer and delete comments, and move spam out of the way.
-* **SEO.** Read and set the SEO title, meta description and focus keyword that Yoast SEO or Rank Math keep for each post, and find what is missing.
+* **SEO.** Read and set the SEO title, meta description and focus keyword in Yoast SEO or Rank Math, for one post or many in a row, and find what is missing.
 * **Updates and site health.** See which plugins, themes and WordPress versions wait for an update, and how the site is doing.
 * **Page builders.** Read the pages of supported builders as an outline, and change the text, link or image of one element right in the builder, with a preview first and an undo point.
 * **Search and replace.** Replace a text across posts, custom fields, options and terms, safe for serialized and JSON data: a dry run first, then apply. On page-builder pages only the fields the builder's writer may change are touched (`scope` text); matches in code or other locked places are counted in `locked_matches`. `post_ids` keeps a run to the posts you name, `expected_count` writes only if the preview still fits, and changed options get an undo point.
@@ -152,20 +152,26 @@ Claude, ChatGPT and the other names mentioned belong to their respective owners.
 = Is it really free? =
 Yes. All its tools work without payment, registration or license key, and the plugin does not expire. There are no usage quotas, only a limit of 120 requests a minute that protects your server. You need no API key or AI credits either: AlphaBridge has no AI of its own, and you use Claude or ChatGPT as you do today.
 
-= Is it secure? =
-Yes, and it starts read-only. Until an administrator switches on write access, every tool that creates, changes or deletes is refused, and so are the readers of user profile fields and of the error log. Each connection acts as a real WordPress user: what that user may not do, the AI cannot do. It cannot read arbitrary site options, only a fixed list of common settings and the settings of the site's widgets; search and replace names only the options it would change, and never touches protected ones. The latest 200 calls are logged.
+= Is it safe to give an AI access to my WordPress site? =
+Yes, within the limits you set, and it starts read-only. Until an administrator switches on write access, every tool that creates, changes or deletes is refused, and so are the readers of user profile fields and of the error log. You approve each app on your own site, so it never gets your WordPress password, and you choose its access: full, content only or read only. Each connection acts as a real WordPress user: what that user may not do, the AI cannot do. It cannot read arbitrary site options, only a fixed list of common settings and the settings of the site's widgets; search and replace names only the options it would change, and never touches protected ones. The latest 200 calls are logged. One click turns writing off again, and you can delete a connection at any time. Not every change can be undone, so keep a current backup.
 
 = What if the AI gets something wrong? =
 Ask it to undo. Edits of posts and pages, page-builder elements, status changes in bulk, the site settings and the options a search and replace changed leave an undo point that expires after 7 days, and one sentence brings the previous state back. Deleted posts and pages go to the trash by default, and WordPress keeps the revisions of edited posts as usual. Write access switches off again with one click. Keep a current backup all the same. Pro adds undo points for theme and plugin files, PHP snippets and options, and lets you set how long they last, from 1 to 30 days.
 
 = Which AI apps work with it? =
-Claude in the browser, the desktop app and on the phone, ChatGPT from Plus upwards, Claude Code, Cursor, Codex, VS Code, Windsurf and any other client that speaks MCP. Claude connects from its connector directory, ChatGPT as a plugin with OAuth, the others with OAuth or a connection you create in the plugin.
+Claude in the browser, the desktop app and on the phone, ChatGPT from Plus upwards, Claude Code, Cursor, Codex, VS Code, Windsurf and any other client that speaks MCP. Claude connects with the button "Connect Claude" in WordPress or from its connector directory, ChatGPT as a plugin with OAuth, the others with OAuth or a connection you create in the plugin.
 
 = Do I need the WordPress MCP Adapter? =
 No. AlphaBridge is its own MCP server with its own tools, so it works without the adapter and without the Abilities API. With Pro, the AI can also run the abilities that your other plugins register.
 
 = Does it work with WooCommerce, Elementor, Yoast and Rank Math? =
 Yes. The free plugin reads Elementor pages and the pages of many other page builders and changes their texts, links and images, reads and sets the SEO title, meta description and focus keyword of Yoast SEO and Rank Math, reads the orders, products, coupons and customers of WooCommerce, and changes prices, stock and order status and creates coupons.
+
+= Can an AI edit my Elementor pages, and can I undo the changes? =
+Yes, both with the free plugin. The AI changes texts, links and images in the widgets of Elementor and Elementor Pro; layout and styles stay as they are. You get a preview by default, and an undo point is saved before the live page changes. Say "Put the page back the way it was", and the AI brings back the version before its change. Undo points expire after 7 days, and the newest 50 at most are kept. If someone has edited the page since, the undo stops and says so. The same works with 14 more page builders.
+
+= Can AI change many SEO titles and meta descriptions at once? =
+Yes, with the free plugin and Yoast SEO or Rank Math. Ask, for example: "Find all posts without a meta description and write one for each." The AI reads the SEO fields of each post, page or product and sets the new ones one after the other; on a large site, go in batches. Ask for a list of the old and new texts first, and keep it: undo brings back the title and text of a post, but not its SEO fields. To return to an old SEO title, tell the AI to set it again from the list.
 
 = Can I limit what the AI may do? =
 Yes. Each connection gets full access, content only or read only and acts as the WordPress user you choose. A connection you create in the plugin can also get an expiry. Single tools or whole groups can be switched off, and the main switch turns all writing off with one click.
@@ -197,7 +203,7 @@ No. It sends no telemetry and contacts no outside service on its own. The three 
 Not to get started. The free plugin covers content, page-builder texts, search and replace, media, comments, menus, widgets, users and your shop, with undo, on as many sites as you like. Take Pro for code with a safety net, installing and updating plugins and themes, and undo that also covers files, adjustable up to 30 days. Agency is for client sites: all tools and Site Deploy on up to 10 sites. Pro can be tried free for 7 days, no card needed: [alphabridge-mcp.com](https://alphabridge-mcp.com/#pricing)
 
 = Is there an affiliate programme? =
-Yes. Recommend AlphaBridge and profit. As an affiliate you profit from every Pro and Agency purchase made through your link, renewals included, paid monthly in US dollars via PayPal. It is open worldwide to anyone over 18 who does not live in a country under a US embargo, customer or not: apply on https://alphabridge-mcp.com/affiliates, where you also find the terms, banners and ready-made texts. The commission comes from sales of the separately sold Pro and Agency editions. This free plugin itself earns none, and it works fully without joining.
+Yes. Recommend AlphaBridge and profit. As an affiliate you profit from every Pro and Agency purchase made through your link: a commission on its first payment, paid monthly in US dollars via PayPal. It is open worldwide to anyone over 18 who does not live in a country under a US embargo, customer or not: apply on https://alphabridge-mcp.com/affiliates, where you also find the terms, banners and ready-made texts. The commission comes from sales of the separately sold Pro and Agency editions. This free plugin itself earns none, and it works fully without joining.
 
 = How can I help? =
 A short review on WordPress.org helps other site owners find the plugin: [write a review](https://wordpress.org/support/plugin/alphabridge-mcp/reviews/#new-post). Questions and problems are best placed in the [support forum](https://wordpress.org/support/plugin/alphabridge-mcp/).
