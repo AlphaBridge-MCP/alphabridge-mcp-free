@@ -1570,8 +1570,11 @@ Ablehnung entsteht, nennt sie den Weg.
   alles, was der Lauf entfernt (`order`): Der Klick nimmt sie in der nächsten
   Runde, die KI plant dafür neu. Was nur auf ein Ziel wartet, das ein späterer Lauf
   bringen kann (`WAITING`: eine neue Seite, die auf ihre eigene neue Vorlage
-  wartet), fragt der Klick in der nächsten Runde nochmals (`waits`); alles andere
-  versucht er in diesem Klick nicht mehr. Ein solcher Lauf schliesst mit Befunden, weil
+  wartet; ein Name, den erst das Entfernen eines andern Objekts frei macht), und
+  was die Datenbank im Moment nicht hergab (`UNREAD`), fragt der Klick in der
+  nächsten Runde nochmals (`waits`); alles andere versucht er in diesem Klick nicht
+  mehr. Bleibt nur Ungelesenes übrig, hält er an, und der nächste Versuch fragt
+  wieder. Ein solcher Lauf schliesst mit Befunden, weil
   Schritte übersprungen sind. Bleibt nichts übrig, und beim Lauf eines einzelnen
   Stücks, bricht er ab wie zuvor. Was erst der Schritt selbst ablehnt, reisst
   nur mit, was von ihm abhängt, nicht die Gruppen.
