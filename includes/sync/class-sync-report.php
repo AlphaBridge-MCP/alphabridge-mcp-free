@@ -695,7 +695,8 @@ final class AB_MCP_Sync_Report {
 		$removed = AB_MCP_Sync_Start::removed( AB_MCP_Sync_Start::had( $head['source_id'], $pairs ), $staging, $live['lines'] );
 		$locked  = AB_MCP_Sync_Start::locked_now( $head['source_id'], $staging['lines'], $live['lines'], $pairs );
 		$began   = AB_MCP_Sync_Start::as_began( $head['source_id'], $staging['lines'], $live['lines'] );
-		unset( $live['lines'] );
+		// All of them compared: not held while the parts of the report are packed and written.
+		unset( $live['lines'], $staging['lines'], $pairs );
 		$takes = array(
 			'take_over' => 0,
 			'create'    => 0,
