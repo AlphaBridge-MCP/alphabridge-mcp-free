@@ -12700,8 +12700,8 @@ msgstr "%d points de restauration."
 msgid "Go back to a restore point to undo changes made on this copy since then."
 msgstr "Revenez à un point de restauration pour annuler ce qui a été modifié sur cette copie depuis."
 
-msgid "Go back to a restore point on the copy to undo changes made there since then."
-msgstr "Revenez à un point de restauration sur la copie pour annuler ce qui y a été modifié depuis."
+msgid "Go back to a restore point to undo changes made on the copy since then."
+msgstr "Revenez à un point de restauration pour annuler ce qui a été modifié sur la copie depuis."
 
 #, php-format
 msgid "%d day left"
@@ -12883,6 +12883,9 @@ msgstr "Les pages et articles créés depuis vont à la corbeille. Les nouvelles
 msgid "Pages and posts made since then stay, because the trash is turned off on this copy. New images stay in the media library, and deleted ones do not come back."
 msgstr "Les pages et articles créés depuis restent, car la corbeille est désactivée sur cette copie. Les nouvelles images restent dans la médiathèque, et les images supprimées ne reviennent pas."
 
+msgid "Pages and posts made since then stay, because the trash is turned off on the copy. New images stay in the media library, and deleted ones do not come back."
+msgstr "Les pages et articles créés depuis restent, car la corbeille est désactivée sur la copie. Les nouvelles images restent dans la médiathèque, et les images supprimées ne reviennent pas."
+
 #, php-format
 msgid "%d change cannot be taken back and stays."
 msgid_plural "%d changes cannot be taken back and stay."
@@ -12915,6 +12918,9 @@ msgstr "Les commandes passées sur la copie restent. Si vous en annulez une plus
 
 msgid "Some plugins write changes straight into the database. Those changes stay. If the same page, post or product was also changed in WordPress, it goes back completely. Pages and posts added straight into the database since then also go to the trash. You can restore them from there. If the trash is turned off on this copy, new pages and posts stay."
 msgstr "Certaines extensions écrivent des modifications directement dans la base de données. Ces modifications restent. Si la même page, le même article ou le même produit a aussi été modifié dans WordPress, il revient entièrement en arrière. Les pages et articles ajoutés directement dans la base de données depuis vont aussi à la corbeille. Vous pouvez les y restaurer. Si la corbeille est désactivée sur cette copie, les nouvelles pages et les nouveaux articles restent."
+
+msgid "Some plugins write changes straight into the database. Those changes stay. If the same page, post or product was also changed in WordPress, it goes back completely. Pages and posts added straight into the database since then also go to the trash. You can restore them from there. If the trash is turned off on the copy, new pages and posts stay."
+msgstr "Certaines extensions écrivent des modifications directement dans la base de données. Ces modifications restent. Si la même page, le même article ou le même produit a aussi été modifié dans WordPress, il revient entièrement en arrière. Les pages et articles ajoutés directement dans la base de données depuis vont aussi à la corbeille. Vous pouvez les y restaurer. Si la corbeille est désactivée sur la copie, les nouvelles pages et les nouveaux articles restent."
 
 msgid "Do not edit the copy until this is done."
 msgstr "Ne modifiez rien sur la copie tant que ce n’est pas terminé."
@@ -13005,6 +13011,15 @@ msgstr[1] "%d modifications n’ont pas été mises en ligne. Pourquoi, et que f
 
 msgid "Putting live did not work: the copy or the live site changed in the meantime. Nothing was put live. Click Put this state live again."
 msgstr "La mise en ligne n’a pas fonctionné : la copie ou le site de production a changé entre-temps. Rien n’a été mis en ligne. Cliquez à nouveau sur Mettre cet état en ligne."
+
+msgid "Your staging copy is going back to a restore point right now. Nothing was changed on your live site. Wait a minute, then click “Put this state live” again."
+msgstr "Votre copie de staging revient en ce moment à un point de restauration. Rien n’a été modifié sur votre site live. Attendez une minute, puis cliquez à nouveau sur « Mettre cet état en ligne »."
+
+msgid "Your staging copy has not confirmed your last step on its restore points yet. Nothing was changed on your live site. Wait a minute, then click “Put this state live” again."
+msgstr "Votre copie de staging n’a pas encore confirmé votre dernière étape sur ses points de restauration. Rien n’a été modifié sur votre site live. Attendez une minute, puis cliquez à nouveau sur « Mettre cet état en ligne »."
+
+msgid "“Put this state live” is still open on this site. Finish or cancel it first, then try again. Nothing was changed on the copy."
+msgstr "« Mettre cet état en ligne » est encore ouvert sur ce site. Terminez-le ou annulez-le d’abord, puis réessayez. Rien n’a été modifié sur la copie."
 
 msgid "Another person is putting this state live on this site. Wait until it is done, then reload this page."
 msgstr "Une autre personne met cet état en ligne sur ce site. Attendez que ce soit terminé, puis rechargez cette page."

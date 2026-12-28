@@ -3296,8 +3296,9 @@ final class AB_MCP_Restore_Points {
 	}
 
 	/**
-	 * «Back to» as the card starts it (G 1, part 2b; the handler of the
-	 * card is its one caller: no route, no tool). Under the point lock
+	 * «Back to» as the card starts it (G 1, part 2b): the handler of the
+	 * card, and AB_MCP_Copy_Board for the card on the live site, each after
+	 * its question; no tool calls it. Under the point lock
 	 * (POINT_WAIT seconds at most, else sentence 55: a call of the AI that
 	 * runs ends first, and none begins), under the short lock of OPTION:
 	 * points hold here (else 41), the point lives (else 40) and is complete
@@ -4139,6 +4140,24 @@ final class AB_MCP_Restore_Points {
 				return new WP_Error( 'ab_mcp_restore_unclear', __( 'It is not clear yet whether going back finished. Wait a minute, then reload this page. The card then shows what happened.', 'alphabridge-mcp' ) );
 		}
 		return new WP_Error( 'ab_mcp_restore_not_finished', __( 'Going back did not work. Nothing was changed. Try again under AlphaBridge → Staging.', 'alphabridge-mcp' ) );
+	}
+
+	/**
+	 * The same sentence on the live site of a copy that said only the word
+	 * (AB_MCP_Copy_Board::BACK_SAID).
+	 *
+	 * @param string     $word image, too_big or not_finished.
+	 * @param array|null $ask  The question that was confirmed (AB_MCP_Copy_Board::asked()), whose numbers too_big names; without it the sentence without them.
+	 * @return string Unescaped text.
+	 */
+	public static function not_back( $word, $ask ) {
+		$why = 'too_big' === $word ? ( null === $ask ? '' : 'time' ) : $word;
+		return self::refusal(
+			array(
+				'why'   => $why,
+				'count' => null === $ask ? 0 : $ask['written'] + $ask['trash'] + $ask['kept'],
+			)
+		)->get_error_message();
 	}
 
 	/**

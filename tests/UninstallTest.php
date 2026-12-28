@@ -85,6 +85,7 @@ final class UninstallTest extends TestCase {
 		// by the prefix (testTheMarksOfEveryUserGoWithTheirEnds).
 		'ab_mcp_transfer_outcome_',
 		'ab_mcp_rp_said_',
+		'ab_mcp_rp_ask_',
 		'ab_mcp_cache_left_',
 		// The action at which another plugin registers its packer for the purposes of a package
 		// (AB_MCP_Sync_Packers::ACTION, part 8.2a of the move); nothing stored.
