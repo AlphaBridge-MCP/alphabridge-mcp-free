@@ -1232,8 +1232,9 @@ final class AB_MCP_Transfer_View {
 				$html .= '<p class="ab-note">' . esc_html__( 'Keep this page open until it is done. If you close it, open it again. If it does not go on by itself then, click Put this state live again.', 'alphabridge-mcp' ) . '</p></div>';
 			}
 			$html .= self::put_form( $goes ? $click : null, $goes && $put['marks'] && $ok, (string) ( $click['broke']['print'] ?? '' ) );
-			if ( ! $goes && ! $told && null !== $put['n'] ) {
-				$html .= self::put_state( $put, $stops || self::line_stopped( $put['line'] ) );
+			// Beside how far a click came nothing of the last report: what it counts went live with that click as well.
+			if ( ! $goes && ! $told && ! $stops && ! self::line_stopped( $put['line'] ) && null !== $put['n'] ) {
+				$html .= self::put_state( $put );
 			}
 		}
 		if ( $stops ) {
@@ -1258,20 +1259,14 @@ final class AB_MCP_Transfer_View {
 	 * card beside the answer of a step (sentences 2 and 3): its number (n), or
 	 * with its names and the way to why (rest), so that «No new pages, posts
 	 * or media» never stands beside a menu or a setting changed there; nor
-	 * where an entrance lists something of this report (listed). Beside how far
-	 * a click came ($stops) only what no click brings, by name: the number of the
-	 * last report counts what went live with that click as well.
+	 * where an entrance lists something of this report (listed).
 	 *
-	 * @param array $put   AB_MCP_Put_Live::shown().
-	 * @param bool  $stops Whether the card says how far a click came (put_stopped()).
+	 * @param array $put AB_MCP_Put_Live::shown().
 	 * @return string HTML, escaped; '' for nothing to say.
 	 */
-	private static function put_state( array $put, $stops ) {
+	private static function put_state( array $put ) {
 		$line = is_array( $put['line'] ) && 'done' === $put['line']['phase'] ? $put['line'] : array();
 		$rest = is_array( $put['rest'] ?? null ) ? $put['rest'] : array( 'n' => 0 );
-		if ( $stops && 0 === (int) $rest['n'] ) {
-			return '';
-		}
 		if ( $put['n'] > 0 ) {
 			/* translators: %d: changes on the copy not on the live site yet. */
 			$text = sprintf( _n( '%d change on the copy, not live yet.', '%d changes on the copy, not live yet.', (int) $put['n'], 'alphabridge-mcp' ), (int) $put['n'] );
@@ -1830,7 +1825,8 @@ final class AB_MCP_Transfer_View {
 	 * click stands beside it: any other on the card is that of an earlier one.
 	 * Where the server ended a request in the middle of a change (broke), the
 	 * sentence names that change and asks the person to look at the live site;
-	 * where its files are only half there, that and how to take it back.
+	 * where its files are only half there, that and how to take it back. Where it
+	 * ended two of them at one place outside a change (twice), it asks the same.
 	 *
 	 * @param array $click AB_MCP_Put_Live::shown() click or line.
 	 * @param bool  $undo  Whether its «Undo» is offered beside the sentence.
@@ -1845,11 +1841,14 @@ final class AB_MCP_Transfer_View {
 				/* translators: %s: the change by kind and name, e.g. plugin “Akismet”. */
 				return sprintf( __( 'This is only half on your live site: %s. Click Undo; that brings back what was there before. Then click Put this state live again. If it stops here a second time, install or update it on the live site yourself.', 'alphabridge-mcp' ), $word );
 			}
-			return '' === $word
-				/* translators: 1: changes put live, 2: changes of the question. */
-				? sprintf( __( 'Stopped after %1$d of %2$d changes. Open your live site and look at it. If it works, click Put this state live to go on. If it does not, click Undo.', 'alphabridge-mcp' ), (int) $click['taken'], $of )
+			if ( '' !== $word ) {
 				/* translators: 1: changes put live, 2: changes of the question, 3: the change by kind and name, e.g. plugin “Akismet” or page “Team”. */
-				: sprintf( __( 'Stopped after %1$d of %2$d changes, in the middle of this one: %3$s. Open your live site and look at it. If it works, click Put this state live to go on. If it does not, click Undo.', 'alphabridge-mcp' ), (int) $click['taken'], $of, $word );
+				return sprintf( __( 'Stopped after %1$d of %2$d changes, in the middle of this one: %3$s. Open your live site and look at it. If it works, click Put this state live to go on. If it does not, click Undo.', 'alphabridge-mcp' ), (int) $click['taken'], $of, $word );
+			}
+		}
+		if ( is_array( $broke ) || ( $undo && ! empty( $click['twice'] ) ) ) {
+			/* translators: 1: changes put live, 2: changes of the question. */
+			return sprintf( __( 'Stopped after %1$d of %2$d changes. Open your live site and look at it. If it works, click Put this state live to go on. If it does not, click Undo.', 'alphabridge-mcp' ), (int) $click['taken'], (int) $click['n'] + (int) ( $click['p'] ?? 0 ) );
 		}
 		$cause = AB_MCP_Put_Live::plain( (string) $click['held'] );
 		$said  = $undo

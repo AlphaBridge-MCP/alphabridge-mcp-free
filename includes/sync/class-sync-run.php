@@ -279,6 +279,23 @@ final class AB_MCP_Sync_Run {
 	}
 
 	/**
+	 * How far the newest run is: its number and how many of its steps are no
+	 * longer planned, for whether a work of several requests got on. Reads only;
+	 * '' where that does not read.
+	 *
+	 * @return string
+	 */
+	public static function far() {
+		if ( true !== self::ready() ) {
+			return '';
+		}
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table names are ours.
+		$row = $wpdb->get_row( 'SELECT s.run_id AS run, SUM( s.state <> \'planned\' ) AS far FROM `' . AB_MCP_Sync_Schema::table( 'steps' ) . '` AS s WHERE s.run_id = ( SELECT MAX( r.run_id ) FROM `' . AB_MCP_Sync_Schema::table( 'runs' ) . '` AS r ) GROUP BY s.run_id', ARRAY_A );
+		return is_array( $row ) ? (int) $row['run'] . ':' . (int) $row['far'] : '';
+	}
+
+	/**
 	 * The steps of a run, by seq.
 	 *
 	 * @param int $run_id Run.

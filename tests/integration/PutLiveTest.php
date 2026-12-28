@@ -8548,8 +8548,8 @@ final class PutLiveTest extends TestCase {
 			static function () use ( &$ends, $each ): bool {
 				if ( 'check' === ( self::click_now()['phase'] ?? null ) ) {
 					if ( $each || 'report' === AB_MCP_Sync_Pickup::state()['stage'] ) {
-						// Ended after its last step was kept, before the click was.
-						self::keep_click( array( 'tries' => array( 2 => true ) ) );
+						// Ended after its last step was kept, before it came to its end.
+						update_option( AB_MCP_Put_Live::OPTION_ENDS, array( 'open' => true ) + (array) get_option( AB_MCP_Put_Live::OPTION_ENDS ), false );
 						++$ends;
 					}
 					return false;
@@ -8559,6 +8559,73 @@ final class PutLiveTest extends TestCase {
 		);
 		self::assertGreaterThan( $each ? 2 : 0, $ends );
 		self::assertSame( 'confirm', self::click_now()['phase'] ?? null );
+	}
+
+	/**
+	 * Prüft: all of a click is live, and the server ends each request of the
+	 * fetching after it, before that gets anywhere. After two the click stands
+	 * still, and the card says how far it came with both ways, on and back; no
+	 * request goes on by itself. «Undo» takes all of it back, though that
+	 * fetching never came through; so it does after one more try that ended so.
+	 * Sonst: red at 8eab6776, «Putting live…» stands, and «Undo» comes ten
+	 * minutes later.
+	 */
+	#[TestWith( array( false ) )]
+	#[TestWith( array( true ) )]
+	public function testAClickTheServerEndsTwiceAfterItsLastChangeStandsStillWithBothWays( bool $again ): void {
+		self::new_pages( 2 );
+		$before = self::live_now();
+		self::all_live_and_ended_twice();
+		$print = (string) self::click_now()['print'];
+		for ( $tries = 0; $tries < ( $again ? 2 : 1 ); $tries++ ) {
+			if ( $tries > 0 ) {
+				self::fetching_ended();
+				self::fetching_ended();
+			}
+			self::assertSame( '', self::put() );
+			$html = AB_MCP_Transfer_View::put_html( AB_MCP_Transfer::view() );
+			self::assertStringContainsString( 'Stopped after 2 of 2 changes. Open your live site and look at it. If it works, click Put this state live to go on. If it does not, click Undo. Undo', self::text( $html ) );
+			self::assertStringNotContainsString( ' data-ab-auto="', $html );
+		}
+		self::undo_by_itself();
+		self::assertSame( array(), self::published() );
+		self::assertSame( $before, array_intersect_key( self::live_now(), $before ) );
+		self::assertStringContainsString( 'Undone. Your live site is as it was before.', self::card() );
+		self::assertSame( $print, (string) self::click_now()['print'] );
+	}
+
+	/**
+	 * Prüft: once the server lets the fetching through again, the click that
+	 * stood still goes on with «Put this state live» to its end.
+	 */
+	public function testAClickThatStoodStillGoesOnToItsEnd(): void {
+		self::new_pages( 2 );
+		self::all_live_and_ended_twice();
+		self::assertSame( '', self::put() );
+		self::assertStringContainsString( 'Stopped after 2 of 2 changes. Open your live site', self::card() );
+		self::put();
+		self::put_live( '', null, false );
+		self::assertSame( array( 'done', false ), array( self::click_now()['phase'], ! empty( self::click_now()['stop'] ) ), self::card() );
+		self::assertSame( array( 'neu1', 'neu2' ), self::published() );
+		self::assertStringNotContainsString( 'Stopped after', self::card() );
+	}
+
+	/** A click over two new pages until both are live, then two requests of the page that the server ends as the fetching after them begins. */
+	private static function all_live_and_ended_twice(): void {
+		self::put( 'go', (string) self::asked()['print'] );
+		for ( $i = 0; $i < 60 && 2 > count( self::published() ); $i++ ) {
+			self::put();
+		}
+		self::assertSame( array( 'neu1', 'neu2' ), self::published() );
+		foreach ( array( 1, 2 ) as $time ) {
+			self::fetching_ended();
+			self::assertStringContainsString( 'Putting live… 2 of 2', self::card() );
+		}
+	}
+
+	/** Steps of a click until the server ends one as it begins to fetch. */
+	private static function fetching_ended(): void {
+		self::request_ended( array_fill( 0, 3, array( 'call' => 'AB_MCP_Put_Live::step', 'args' => array( '', '', true ) ) ), 'SELECT option_value FROM', array( "'" . AB_MCP_Sync_Pickup::OPTION . "'" ) );
 	}
 
 	/** «Put this state live» clicked and the steps the page sends, each one piece as where little memory is left, until $there. */
