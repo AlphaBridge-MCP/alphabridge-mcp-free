@@ -291,7 +291,7 @@ final class ConnectNoticeTest extends TestCase {
 		$html = $this->notice_on( 'plugins.php' );
 
 		self::assertSame(
-			'AlphaBridge is installed. Two steps are left. Signing in with “Connect” is switched off on this site. Switch it on in the settings. After that, the button to connect Claude is here.',
+			'AlphaBridge is installed. Two steps are left. Apps cannot sign in to this site right now. Click “Let apps sign in” in the settings. After that, the button to connect Claude is here.',
 			$this->text( $html )
 		);
 		self::assertStringNotContainsString( 'connect.alphabridge-mcp.com', $html, 'The button would end at a refusal.' );

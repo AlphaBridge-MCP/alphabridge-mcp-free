@@ -167,7 +167,10 @@ class AB_MCP_Connect_Notice {
 				self::CONNECT,
 				$from,
 				__( 'AlphaBridge is installed. Two steps are left.', 'alphabridge-mcp' ),
-				__( 'Signing in with “Connect” is switched off on this site. Switch it on in the settings. After that, the button to connect Claude is here.', 'alphabridge-mcp' ),
+				// The words of the page the button leads to (AB_MCP_Admin::signin_off_html()).
+				__( 'Apps cannot sign in to this site right now.', 'alphabridge-mcp' ) . ' '
+					/* translators: %s: the button «Let apps sign in» on the settings page. */
+					. sprintf( __( 'Click “%s” in the settings. After that, the button to connect Claude is here.', 'alphabridge-mcp' ), __( 'Let apps sign in', 'alphabridge-mcp' ) ),
 				self::settings_button( 'ab-oauth-claude' )
 			);
 		}

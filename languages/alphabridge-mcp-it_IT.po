@@ -13946,8 +13946,9 @@ msgstr "Collega un'altra app"
 msgid "AlphaBridge is installed. Two steps are left."
 msgstr "AlphaBridge è installato. Mancano due passaggi."
 
-msgid "Signing in with “Connect” is switched off on this site. Switch it on in the settings. After that, the button to connect Claude is here."
-msgstr "L'accesso con “Connect” è disattivato su questo sito. Attivalo nelle impostazioni. Poi qui trovi il pulsante per collegare Claude."
+#, php-format
+msgid "Click “%s” in the settings. After that, the button to connect Claude is here."
+msgstr "Fai clic su “%s” nelle impostazioni. Poi qui trovi il pulsante per collegare Claude."
 
 msgid "Open settings"
 msgstr "Apri le impostazioni"
