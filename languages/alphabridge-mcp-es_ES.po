@@ -9598,6 +9598,9 @@ msgstr "Borrado en este sitio, sin cambios en staging: nada que hacer, el borrad
 msgid "Deleted on this site, changed on staging: a conflict, deleted here by default; bringing it back from staging follows with Z8d."
 msgstr "Borrado en este sitio, cambiado en staging: un conflicto, borrado aquí por defecto; recuperarlo desde staging llega con Z8d."
 
+msgid "Deleted on this site, changed on staging: deleted here by default. Put this state live brings it back and names it in its question; wp_site_push brings it back only with its number in select."
+msgstr "Borrado en este sitio, cambiado en staging: borrado aquí por defecto. Publicar este estado lo recupera y lo nombra en su pregunta; wp_site_push solo lo recupera con su número en select."
+
 msgid "Deleted on both sides, removed on both (neither is in the trash): nothing to do; wp_site_pairs action=discard ends the pair."
 msgstr "Borrado en ambos lados, eliminado en ambos (ninguno está en la papelera): nada que hacer; wp_site_pairs action=discard termina el par."
 
@@ -13895,3 +13898,20 @@ msgstr "Este archivo no se publica con el clic, porque en el sitio de producció
 
 msgid "This file does not go live with the click. Please upload it on the live site yourself and use it there where you need it."
 msgstr "Este archivo no se publica con el clic. Súbelo tú directamente al sitio de producción y úsalo allí donde lo necesites."
+
+msgid "%1$d thing that was deleted on the live site comes back, because you changed it on the copy: %2$s."
+msgid_plural "%1$d things that were deleted on the live site come back, because you changed them on the copy: %2$s."
+msgstr[0] "%1$d cosa que se eliminó en el sitio de producción vuelve, porque la cambiaste en la copia: %2$s."
+msgstr[1] "%1$d cosas que se eliminaron en el sitio de producción vuelven, porque las cambiaste en la copia: %2$s."
+
+msgid "Stays on the live site, because it is still used there: %s. Take it out of there, then click Put this state live again."
+msgstr "Se queda en el sitio de producción, porque allí todavía se usa: %s. Quítalo de ahí y luego haz clic de nuevo en «Publicar este estado»."
+
+msgid "Stays on the live site, because a Navigation block there has no menu of its own and would show a different one. On the copy, under Appearance → Editor, click that block (often in the header), choose its menu and save, then click Put this state live again."
+msgstr "Se queda en el sitio de producción, porque allí un bloque de navegación no tiene un menú propio y mostraría otro. En la copia, en Apariencia → Editor, haz clic en ese bloque (a menudo en la cabecera), elige su menú y guarda; luego haz clic de nuevo en «Publicar este estado»."
+
+msgid "Something that stays on this site still shows it (%s), so it is not laid into the trash."
+msgstr "Algo que se queda en este sitio todavía lo muestra (%s), así que no se pone en la papelera."
+
+msgid "Stays on the live site with all its items, because one of them was changed or added there after you made the copy. If you no longer need this menu, delete it on the live site under Appearance → Menus."
+msgstr "Se queda en el sitio de producción con todos sus elementos, porque uno de ellos se cambió o se añadió allí después de que hicieras la copia. Si ya no necesitas este menú, elimínalo en el sitio de producción, en Apariencia → Menús."

@@ -870,6 +870,20 @@ class AB_MCP_Sync_Post_Writer {
 	}
 
 	/**
+	 * A call that saves a post here as it comes out of the trash or goes into it,
+	 * with this address: WordPress gives it the one it had when it went there, or
+	 * the one it has now with an ending, whatever the call says.
+	 *
+	 * @param int      $live_id The post.
+	 * @param string   $slug    The address.
+	 * @param callable $call    The call that saves it.
+	 * @return mixed What the call answers.
+	 */
+	private static function with_slug( $live_id, $slug, callable $call ) {
+		return self::at_times( $live_id, array( 'post_name' => wp_slash( (string) $slug ) ), $call );
+	}
+
+	/**
 	 * The way back of such a step (address_of()), with the times of before it
 	 * where the rest of the page is as before it too; where it is not, a person
 	 * saved it since, and the time of the way back stands.
@@ -1061,6 +1075,10 @@ class AB_MCP_Sync_Post_Writer {
 			if ( ! is_array( $live ) ) {
 				/* translators: %d: post ID. */
 				return new WP_Error( 'ab_mcp_sync_target_gone', sprintf( __( 'The post %d of this site is no longer there, so nothing is written for it. Make a new report (wp_site_diff) and plan again.', 'alphabridge-mcp' ), (int) $live_id ) );
+			}
+			if ( 'trash' === $live['post_status'] && empty( $prepared['back'] ) ) {
+				// In the trash it was deleted here: written over only where the report brings it back (back of its item).
+				return self::locked( 'post:in_trash', sprintf( /* translators: %s: a post status (trash, auto-draft, …). */ __( 'Post status %s.', 'alphabridge-mcp' ), 'trash' ) );
 			}
 			if ( ! current_user_can( 'edit_post', (int) $live_id ) ) {
 				/* translators: 1: post type, 2: post ID. */
@@ -1490,6 +1508,9 @@ class AB_MCP_Sync_Post_Writer {
 				return sprintf( __( 'This account may not write a %s on this site (the post type is not registered on this site).', 'alphabridge-mcp' ), $type );
 			}
 			$status = isset( $backup['row']['post_status'] ) ? (string) $backup['row']['post_status'] : '';
+			if ( 'trash' === $status && ! current_user_can( 'delete_post', $id ) ) {
+				return __( 'This account may not delete it (delete_post), so it is not laid into the trash. Ask an account that may delete it to lay it into the trash in wp-admin.', 'alphabridge-mcp' );
+			}
 			if ( in_array( $status, array( 'publish', 'future', 'private' ), true ) && ( ! isset( $now['row']['post_status'] ) || (string) $now['row']['post_status'] !== $status ) && ! current_user_can( (string) $pto->cap->publish_posts ) ) {
 				/* translators: 1: post type, 2: a capability of WordPress. */
 				return sprintf( __( 'This account may not publish a %1$s on this site (%2$s).', 'alphabridge-mcp' ), $type, (string) $pto->cap->publish_posts );
@@ -3268,7 +3289,7 @@ class AB_MCP_Sync_Post_Writer {
 			$address  = isset( $prepared[ self::ADDRESS ] );
 			$postarr += $address ? array( 'page_template' => '' ) : array();
 			$save     = static fn() => self::keeping_revisions( (int) $live_id, static fn() => wp_update_post( wp_slash( $postarr ), true ) );
-			$id       = $address ? self::at_times( $live_id, $prepared['times'], $save ) : $save();
+			$id       = $address ? self::at_times( $live_id, $prepared['times'], $save ) : ( empty( $prepared['back'] ) ? $save() : self::with_slug( $live_id, $postarr['post_name'], $save ) );
 		} else {
 			$id = wp_insert_post( wp_slash( $postarr ), true );
 		}
@@ -3481,8 +3502,10 @@ class AB_MCP_Sync_Post_Writer {
 			static function () use ( $live_id, $postarr ) {
 				return self::keeping_revisions(
 					(int) $live_id,
-					static function () use ( $postarr ) {
-						return wp_update_post( wp_slash( $postarr ), true );
+					static function () use ( $live_id, $postarr ) {
+						$save = static fn() => wp_update_post( wp_slash( $postarr ), true );
+						// Into the trash again, from where a step brought it back.
+						return 'trash' === $postarr['post_status'] ? self::with_slug( $live_id, $postarr['post_name'], $save ) : $save();
 					}
 				);
 			},

@@ -1669,9 +1669,11 @@ final class AB_MCP_Transfer_All {
 				}
 			} elseif ( ! empty( $ways[ $id ] ) ) {
 				// The way back of a run of the Undo goes on; afterwards it reads
-				// anew (undo_one()). Where what a person changed since is not
+				// anew (undo_one()), also what of a menu a request that ended left
+				// out (menu_again()). Where what a person changed since is not
 				// known or not left out, nothing goes on.
-				$left = self::leave_out( $ways[ $id ], $id, $changed );
+				$left = AB_MCP_Sync_Revert::menu_again( $id );
+				$left = is_wp_error( $left ) ? $left : self::leave_out( $ways[ $id ], $id, $changed );
 				if ( is_wp_error( $left ) ) {
 					return array( self::undo_held( $back, $left->get_error_code(), count( $ids ) ), null );
 				}

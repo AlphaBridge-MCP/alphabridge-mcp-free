@@ -414,7 +414,8 @@ Weg.
   nicht im Papierkorb; ein Post im Papierkorb gilt weiter als gelöscht, Codex
   Runde 1 von Teil 2, C) → der Live-Stand ist die Basis, danach die Tabelle
   mit der Staging-Seite; auf Staging gelöscht → nichts; auf Staging wieder da
-  → «auf Staging wiederhergestellt», gesperrt bis Z8d (`*:restore_deleted`).
+  → «auf Staging wiederhergestellt», gesperrt (`*:restore_deleted`; anders als
+  Zeile 9 der Tabelle, siehe dort).
   Er schreibt kein Paar: «Paar aktiv, B := Live-Stand» (Vorrang 2), «B :=
   gemeinsamer Stand» (Zeile 6), «Paar gelöscht übernommen» (Zeile 8) und
   «Paar schliessen» (Zeile 10) folgen mit dem Lauf beziehungsweise mit
@@ -468,9 +469,20 @@ Weg.
   nicht verglichene Seite eines ungeklärten Paars (nicht ganz gelesen,
   unvollständige Staging-Seite) behält die Wahl; vor dem ersten Schreiben
   prüft der Lauf nach Entscheid 16 alle Paare seines Plans frisch (Zweig 8).
-- Zeile 9 (live gelöscht, Staging geändert): Standard «live behalten»; die
-  Wahl «aus Staging wiederherstellen» braucht ein neues Live-Objekt unter
-  einem bestehenden Paar und ist bis Z8d gesperrt (`*:restore_deleted`).
+- Zeile 9 (live gelöscht, Staging geändert): Mit einem Eingang, der die Art
+  zurückbringt (`AB_MCP_Sync_Out::brings()`, AlphaBridge Pro; Seiten,
+  Beiträge, Templates, Template-Teile, Vorlagen, Navigationen), kommt das
+  Objekt zurück (`back` im Eintrag): aus dem Papierkorb unter seiner Nummer
+  (`take_over`), endgültig gelöscht als neues unter demselben Paar (`create`).
+  Beleg ist nur die eigene Zeile (`deleted()`: weg oder `trash`), nie ein
+  fehlender Eintrag im Inventar. Gesperrt bleibt es wie bisher
+  (`*:restore_deleted`), wo kein solcher Eingang da ist, die Basis des Paars
+  nicht von einem Lauf oder der Kopie stammt, ein anderes Objekt seine Adresse
+  hat, die Zeile sich nicht lesen lässt oder etwas anderes es sperrt; ebenso
+  Menüs, Menüeinträge, Begriffe und Bilder. Ein Werkzeug bringt es nur zurück,
+  wo `select` seine Nummer nennt, nie mit `all=true`. Endgültig Gelöschtes hat
+  eine neue Nummer: Menüeinträge, die WordPress mit ihm löschte, und seine
+  Kommentare fehlen.
 - Ein Paar mit `override` vergleicht die Live-Seite gegen den Sollwert
   (`base_live` ist sein Hash, Entscheid 17) und nennt ihn («taken over with
   post_status draft»). «Beidseitig gleich geändert» heisst dann: beide Seiten

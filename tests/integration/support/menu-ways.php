@@ -33,3 +33,12 @@ function ab_it_menu_customized_without( int $item ): void {
 	$wp_customize->set_post_value( $setting->id, false );
 	$setting->save();
 }
+
+/** A person deletes a menu on the menu screen, with its link «Delete Menu». */
+function ab_it_menu_deleted( int $menu ): void {
+	require_once ABSPATH . 'wp-admin/includes/admin.php';
+	set_current_screen( 'nav-menus' );
+	$GLOBALS['pagenow'] = 'nav-menus.php';
+	$_REQUEST           = array( 'action' => 'delete', 'menu' => (string) $menu );
+	wp_delete_nav_menu( $menu );
+}

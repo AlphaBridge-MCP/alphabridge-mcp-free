@@ -315,6 +315,52 @@ final class SyncReportTest extends TestCase {
 		self::assertSame( 'Z8d', $entry['locks'][0]['stage'] );
 	}
 
+	/**
+	 * L1-5c, C1 and C7. Prüft: an object deleted on this site and changed on
+	 * staging comes back only where the entrance brings its type back, the base of
+	 * its pair comes from a run or the copy, nothing else locks it, and its own row
+	 * here says so: gone for good it is created, in the trash written over there.
+	 * That this site's inventory does not hold it is no proof.
+	 * Sonst: a page the inventory only did not read is made a second time.
+	 */
+	public function testWhatWasDeletedHereComesBackOnlyByItsOwnRow(): void {
+		$brings = new class() {
+			public static function takes( $kind, $subtype ) {
+				return false;
+			}
+			public static function take_out( $live_id ) {
+				throw new \LogicException( 'A report takes nothing out.' );
+			}
+			public static function brings_back( $kind, $subtype ) {
+				return 'page' === $subtype;
+			}
+		};
+		$says   = static function ( ?string $row, array $live = array(), array $over = array( 'base_origin' => 'push' ), array $line = array() ): array {
+			$entry = self::of( AB_MCP_Sync_Decision::report( array( self::page( '34', 'about', 's1', $line ) ), $live, array( self::pair( 7, 'post', '12', '34', 'active', $over ) ), static fn(): bool => true, array(), array(), null, static fn(): ?string => $row ), 'post', '34' );
+			self::assertSame( isset( $entry['back'] ), AB_MCP_Sync_Decision::TO_BACK === $entry['words'], 'It says so only where it is so.' );
+			return array( $entry['action'], $entry['back'] ?? null, self::keys( $entry ) );
+		};
+		$trash  = array( self::page( '12', 'about__trashed', 'l1', array( 'post_status' => 'trash' ) ) );
+		$stays  = array( 'keep', null, array( '*:restore_deleted' ) );
+		self::assertSame( $stays, $says( \AB_MCP_Sync_Out::DELETED ), 'Without an entrance.' );
+		self::with_entrance( array( 'post' ), static fn() => self::assertSame( $stays, $says( \AB_MCP_Sync_Out::DELETED ), 'With one of before.' ) );
+		\AB_MCP_Sync_Out::admit( null );
+		self::assertTrue( \AB_MCP_Sync_Out::admit( get_class( $brings ) ) );
+		try {
+			self::assertSame( array( 'create', 'deleted', array() ), $says( \AB_MCP_Sync_Out::DELETED ) );
+			self::assertSame( array( 'take_over', 'trashed', array() ), $says( \AB_MCP_Sync_Out::TRASHED, $trash ) );
+			$itself = array( 'refs' => array( self::ref( 'post', 34, 'post_content:html:a' ) ) );
+			self::assertSame( array( 'take_over', 'trashed', array() ), $says( \AB_MCP_Sync_Out::TRASHED, $trash, array( 'base_origin' => 'push' ), $itself ), 'It names itself, and its number stays.' );
+			self::assertSame( array( 'keep', null, array( '*:mutual_references', '*:restore_deleted' ) ), $says( \AB_MCP_Sync_Out::DELETED, array(), array( 'base_origin' => 'push' ), $itself ), 'Made anew it would name a number it does not have yet, as any new page.' );
+			self::assertSame( $stays, $says( null ), 'Not in the inventory, and its row is there or does not read.' );
+			self::assertSame( $stays, $says( null, $trash ), 'Another object has its address.' );
+			self::assertSame( $stays, $says( \AB_MCP_Sync_Out::DELETED, array(), array() ), 'A base a person confirmed.' );
+			self::assertSame( array( 'keep', null ), array_slice( $says( \AB_MCP_Sync_Out::DELETED, array(), array( 'base_origin' => 'push' ), array( 'locks' => array( array( 'key' => 'post:x', 'stage' => null, 'reason' => 'x' ) ) ) ), 0, 2 ), 'Locked for another reason.' );
+		} finally {
+			\AB_MCP_Sync_Out::admit( null );
+		}
+	}
+
 	public function testRowTenEndsThePairOnlyWhereBothObjectsAreRemoved(): void {
 		$trash = static fn( string $ref, string $state ): array => self::page( $ref, 'about__trashed', $state, array( 'post_status' => 'trash' ) );
 		$cases = array(
@@ -1122,6 +1168,51 @@ final class SyncReportTest extends TestCase {
 		self::assertSame( array( 'take_over', array() ), $says( 'menu', '5' ) );
 		self::assertSame( array( 'take_over', array() ), $says( 'menu_item', '52' ) );
 		self::assertSame( array( 'create', array() ), $says( 'menu_item', '53' ) );
+	}
+
+	/**
+	 * Prüft: a menu a person deleted on the staging site goes as a whole: its
+	 * entry says remove and names each item it has here, and none of these goes
+	 * by itself. Where one of them does not go with it, it stays with all of
+	 * them: one this site changed or added since, which the entry says (mixed);
+	 * one that hangs in another menu here too, or without a note of its
+	 * deletion, or whose base a person confirmed, which it does not say. So does
+	 * a menu this site changed, or one without a note itself. Without the
+	 * kind the report is as before.
+	 * Sonst: a menu goes with an item somebody on this site still needs, or an
+	 * empty one stays.
+	 */
+	public function testAMenuDeletedOnStagingGoesWithAllItsItemsOrStays(): void {
+		$gone    = static fn( array $line ): array => array( 'post_status' => 'trash', 'modified' => 1700 ) + $line;
+		$clone   = array( 'base_origin' => 'clone' );
+		$staging = array( $gone( self::menu( '5', 'main', 't' ) ), $gone( self::item( '51', 5, 'about', 't' ) ), $gone( self::item( '52', 5, 'kontakt', 't' ) ), self::menu( '6', 'footer', 's0' ) );
+		$live    = array( self::menu( '15', 'main', 'l0' ), self::item( '151', 15, 'about', 'l0' ), self::item( '152', 15, 'kontakt', 'l0' ), self::menu( '16', 'footer', 'l0' ) );
+		$pairs   = array( self::pair( 1, 'menu', '15', '5', 'active', $clone ), self::pair( 2, 'menu_item', '151', '51', 'active', $clone ), self::pair( 3, 'menu_item', '152', '52', 'active', $clone ), self::pair( 4, 'menu', '16', '6', 'active', $clone ) );
+		$with    = array( array( 'live' => '151', 'pair' => 2 ), array( 'live' => '152', 'pair' => 3 ) );
+		$at      = static fn( array $of, int $i, array $one ): array => array_replace( $of, array( $i => $one ) );
+		$cases   = array(
+			'whole'                 => array( 'remove', null, $staging, $live, $pairs ),
+			'an item changed here'  => array( 'locked', true, $staging, $at( $live, 1, self::item( '151', 15, 'about', 'l1' ) ), $pairs ),
+			'an item added here'    => array( 'locked', true, $staging, array_merge( $live, array( self::item( '159', 15, 'neu', 'n' ) ) ), $pairs ),
+			'an item of two menus'  => array( 'locked', null, $staging, $at( $live, 1, array_replace_recursive( self::item( '151', 15, 'about', 'l0' ), array( 'identity' => array( 'menus' => array( 15, 16 ) ) ) ) ), $pairs ),
+			'an item without note'  => array( 'locked', null, array( $staging[0], $staging[2], $staging[3] ), $live, $pairs ),
+			'an item confirmed'     => array( 'locked', null, $staging, $live, $at( $pairs, 1, self::pair( 2, 'menu_item', '151', '51', 'active', array( 'base_origin' => 'proposal' ) ) ) ),
+			'the menu changed here' => array( 'keep', null, $staging, $at( $live, 0, self::menu( '15', 'main', 'l1' ) ), $pairs ),
+			'the menu without note' => array( 'locked', null, array_slice( $staging, 1 ), $live, $pairs ),
+		);
+		foreach ( $cases as $case => list( $action, $mixed, $s, $l, $p ) ) {
+			$report = static fn(): array => self::report( $s, $l, $p );
+			$menu   = static function ( array $r ): array {
+				return array_values( array_filter( $r['entries'], static fn( array $e ): bool => 'menu' === $e['kind'] && 15 === (int) $e['live']['ref'] ) )[0];
+			};
+			$r      = self::with_entrance( array( 'menu_item', 'menu' ), $report );
+			$entry  = $menu( $r );
+			self::assertSame( array( $action, $mixed, 'remove' === $action ? $with : null ), array( $entry['action'], $entry['mixed'] ?? null, $entry['with'] ?? null ), $case );
+			self::assertNotContains( 'remove', array_column( array_filter( $r['entries'], static fn( array $e ): bool => 'menu_item' === $e['kind'] ), 'action' ), $case );
+			$before = self::with_entrance( array( 'menu_item' ), $report );
+			self::assertSame( 'the menu changed here' === $case ? 'keep' : 'locked', $menu( $before )['action'], $case );
+			self::assertSame( $before['counts']['results'], $r['counts']['results'], $case );
+		}
 	}
 
 	/**

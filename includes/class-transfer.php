@@ -986,7 +986,7 @@ final class AB_MCP_Transfer {
 			}
 			if ( AB_MCP_Put_Live::trashes() ) {
 				$out['unpaired']['put']['placed'] = AB_MCP_Sync_Out::placed( $gone );
-				$out['unpaired']['put']           = self::taken_out( $out['unpaired']['put'], $gone, AB_MCP_Put_Live::along( $out ) );
+				$out['unpaired']['put']           = self::taken_out( $out['unpaired']['put'], $gone, AB_MCP_Put_Live::writes( $out ), $lines );
 			} elseif ( null === AB_MCP_Put_Live::admitted() ) {
 				$out['unpaired']['put'] = self::with_pro( $out['unpaired']['put'], $gone, $source );
 			}
@@ -1208,7 +1208,8 @@ final class AB_MCP_Transfer {
 	 * set, wait and stay is (named_by()), by its key, that of the list of an
 	 * entrance (name_key()), for the sentence that names what is still only
 	 * on the copy, each with why a click leaves it there (why(), why_stays());
-	 * what a menu holds that stays as a whole counts with that menu alone
+	 * of what was deleted on this site and comes back with the click back (its
+	 * entry has it); what a menu holds that stays as a whole counts with that menu alone
 	 * (in_menus()); unseen, the keys of those of hidden that the live site
 	 * does not show now; trash, with a click that lays pages and posts into
 	 * the trash (AB_MCP_Put_Live::trashes()), what it does with each removed on
@@ -1281,7 +1282,7 @@ final class AB_MCP_Transfer {
 				// What the click of Free leaves of the copy, and what with Pro would go (Pz of «Pro-Klick»);
 				// of the pages, posts and images those deleted here, which no click brings back, and those removed there, which none deletes;
 				// no setting the copy still has as it began (AB_MCP_Sync_Start::as_began()); with a pair the base of that pair says it.
-				$stays               = is_array( $entry ) && ! $silent && ( ! isset( $began[ self::key_of( $entry ) ] ) || ! empty( $entry['pair']['id'] ) ) && ( ! $own || $removed || 'deleted_live_changed_staging' === $result ) ? self::stayed( $entry ) : 0;
+				$stays               = is_array( $entry ) && ! $silent && ( ! isset( $began[ self::key_of( $entry ) ] ) || ! empty( $entry['pair']['id'] ) ) && ( ! $own || $removed || ( 'deleted_live_changed_staging' === $result && empty( $entry['back'] ) ) ) ? self::stayed( $entry ) : 0;
 				$out['put']['stay'] += $stays > 0 ? 1 : 0;
 				// Every piece of the whole report, as pieces() lists it.
 				$key    = $own ? self::key_of( $entry ) : '';
@@ -1312,7 +1313,7 @@ final class AB_MCP_Transfer {
 					$out['put']['names'][ self::name_key( $entry ) ] = self::named_by( $entry ) + array(
 						'why'  => $piece || $clash ? 'row' : self::why_stays( $entry, $stays ),
 						'held' => AB_MCP_Transfer_Held::of_entry( $entry ),
-					);
+					) + ( empty( $entry['back'] ) ? array() : array( 'back' => true ) );
 				}
 				if ( $stays > 0 && ! empty( $entry['gone'] ) ) {
 					$out['put']['widgets'][ self::name_key( $entry ) ] = $entry['gone'];
@@ -1395,11 +1396,12 @@ final class AB_MCP_Transfer {
 	 *
 	 * @param array                         $put     put of unpaired(), its names with why.
 	 * @param array<string,array>           $removed The entries of these, by name_key().
-	 * @param array<string,array<int,true>> $with    What the click writes (AB_MCP_Put_Live::along()).
+	 * @param array[]                       $written What the click writes (AB_MCP_Put_Live::writes()).
+	 * @param array                         $lines   fetched().
 	 * @return array
 	 */
-	private static function taken_out( array $put, array $removed, array $with ) {
-		$put['trash'] = AB_MCP_Sync_Out::each( $removed, $with );
+	private static function taken_out( array $put, array $removed, array $written, array $lines ) {
+		$put['trash'] = AB_MCP_Sync_Out::each( $removed, AB_MCP_Put_Live::along( $written ), static fn(): array => AB_MCP_Sync_Out::versions( $written, $lines ) );
 		$none         = array_intersect_key( array_diff_key( $removed, $put['trash'] ), $put['names'] );
 		$put['names'] = array_diff_key( $put['names'], $none );
 		$put['stay'] -= count( $none );
@@ -1407,7 +1409,7 @@ final class AB_MCP_Transfer {
 		foreach ( array_diff( array_intersect_key( $put['trash'], $put['names'] ), array( 'removed' ) ) as $key => $why ) {
 			$put['names'][ $key ] = array(
 				'why' => 'out',
-				'out' => '' !== $why ? $why : ( AB_MCP_Sync_Out::site( $put['names'][ $key ]['kind'], $put['names'][ $key ]['subtype'] ) ? 'site' : ( 'post' === $put['names'][ $key ]['kind'] ? 'rest' : 'other' ) ),
+				'out' => '' !== $why ? $why : ( AB_MCP_Sync_Out::site( $put['names'][ $key ]['kind'], $put['names'][ $key ]['subtype'] ) ? AB_MCP_Sync_Out::site_left() : ( 'post' === $put['names'][ $key ]['kind'] ? 'rest' : 'other' ) ),
 			) + $put['names'][ $key ];
 		}
 		return $put;
@@ -1982,7 +1984,7 @@ final class AB_MCP_Transfer {
 	/**
 	 * What «Put this state live» binds of a piece or a conflict of the
 	 * report (unpaired(), the seam for Pz): kind, subtype, its ref on this
-	 * site (live, 0 for none), the key (kind|ref on staging) of each
+	 * site (live, 0 for none, also of one deleted here for good), the key (kind|ref on staging) of each
 	 * object that goes with it (with: single.with), whether the click can
 	 * take it (goes: can_go()), and where it cannot yet, the keys of the new
 	 * objects it waits for alone (after: case 0 of AB_MCP_Sync_Single, the
@@ -2004,7 +2006,7 @@ final class AB_MCP_Transfer {
 			'n'       => (int) $entry['n'],
 			'kind'    => (string) $entry['kind'],
 			'subtype' => (string) ( $entry['subtype'] ?? '' ),
-			'live'    => (int) ( $entry['live']['ref'] ?? 0 ),
+			'live'    => AB_MCP_Sync_Out::DELETED === ( $entry['back'] ?? null ) ? 0 : (int) ( $entry['live']['ref'] ?? 0 ),
 			'slug'    => (string) ( $entry['staging']['identity']['post_name'] ?? '' ),
 			'with'    => $with,
 			'goes'    => self::can_go( $entry ),
@@ -2439,7 +2441,7 @@ final class AB_MCP_Transfer {
 			'refused'  => null,
 			'plan'     => null,
 			'result'   => is_array( $taken ) ? self::result( $taken ) : null,
-		);
+		) + ( empty( $entry['back'] ) ? array() : array( 'back' => self::named_by( $entry ) ) );
 		if ( null !== $row['result'] ) {
 			return $row;
 		}

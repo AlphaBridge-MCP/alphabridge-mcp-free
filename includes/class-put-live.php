@@ -353,13 +353,14 @@ final class AB_MCP_Put_Live {
 	/**
 	 * Whether a click also takes menu items, categories, tags and widgets out of
 	 * the live site: the entrance takes every kind this core asks it for
-	 * (AB_MCP_Sync_Out::KINDS). Such a Pro takes out with «Undo» what was new
+	 * (AB_MCP_Sync_Out::KINDS), whole menus aside, which an older one leaves.
+	 * Such a Pro takes out with «Undo» what was new
 	 * as well, and the question says so.
 	 *
 	 * @return bool
 	 */
 	public static function takes_all_out() {
-		return self::trashes() && array() === array_filter( AB_MCP_Sync_Out::KINDS, static fn( string $kind ): bool => ! AB_MCP_Sync_Out::takes( $kind, 'term' === $kind ? 'category' : null ) );
+		return self::trashes() && array() === array_filter( array_diff( AB_MCP_Sync_Out::KINDS, array( 'menu' ) ), static fn( string $kind ): bool => ! AB_MCP_Sync_Out::takes( $kind, 'term' === $kind ? 'category' : null ) );
 	}
 
 	/**
@@ -814,8 +815,9 @@ final class AB_MCP_Put_Live {
 				AB_MCP_Sync_Engine::out_anew( $run, $step );
 				continue;
 			}
-			$pair = isset( $step['pair_id'] ) ? AB_MCP_Sync_Pairs::get( (int) $step['pair_id'] ) : null;
-			$made = null === $pair && 'create' === ( $step['parts']['object']['op'] ?? null ) ? (string) ( $step['parts']['object']['live_ref'] ?? '' ) : '';
+			$object = (array) ( $step['parts']['object'] ?? array() );
+			$pair   = isset( $step['pair_id'] ) ? AB_MCP_Sync_Pairs::get( (int) $step['pair_id'] ) : null;
+			$made   = null === $pair && 'create' === ( $object['op'] ?? null ) ? (string) ( $object['live_ref'] ?? '' ) : '';
 			$live = is_array( $pair ) && 'unclear' === $pair['state'] ? (string) $pair['live_ref'] : $made;
 			$kind = (string) ( $one['kind'] ?? '' );
 			$now  = '' === $live || AB_MCP_Sync_Pairs::is_unit( $kind ) ? null : AB_MCP_Sync_Proposal::live_lines_now( array( array( 'kind' => $kind, 'ref' => $live ) ) );
@@ -829,7 +831,14 @@ final class AB_MCP_Put_Live {
 				'base_staging' => AB_MCP_Sync_Push::STAGING_COUNTS,
 			);
 			if ( null === $pair ) {
-				$pair = AB_MCP_Sync_Pairs::create( array( 'source_id' => (string) $run['source_id'], 'kind' => $kind, 'live_ref' => $live, 'staging_ref' => (string) $one['staging_ref'], 'base_origin' => 'push', 'state' => 'active' ) + $bases );
+				$new = array( 'source_id' => (string) $run['source_id'], 'kind' => $kind, 'live_ref' => $live, 'staging_ref' => (string) $one['staging_ref'], 'base_origin' => 'push', 'state' => 'active' ) + $bases;
+				if ( AB_MCP_Sync_Out::DELETED === ( $object['back'] ?? null ) ) {
+					// Made in the place of one that was deleted here: its pair waits for it (AB_MCP_Sync_Engine::pair_waits()).
+					$print = AB_MCP_Sync_Pairs::snapshot( (int) $object['pair_id'] );
+					$pair  = is_string( $print ) ? AB_MCP_Sync_Pairs::made_again( (int) $object['pair_id'], $new, AB_MCP_Sync_Pairs::snapshot_hash( $print ) ) : $print;
+				} else {
+					$pair = AB_MCP_Sync_Pairs::create( $new );
+				}
 				if ( is_array( $pair ) ) {
 					// With it the way back of that step takes the pair out as well.
 					AB_MCP_Sync_Run::update_step( (int) $run_id, (int) $step['seq'], array( 'pair_id' => (int) $pair['id'] ), 'unclear' );
@@ -3383,7 +3392,8 @@ final class AB_MCP_Put_Live {
 			self::QUIET => (array) $quiet,
 			self::KEEPS => $keeps,
 			'stay'   => max( 0, $stay ),
-			'front'  => $front + self::own_menus( (array) ( $said[ self::MENUS ] ?? array() ), (array) ( $put['names'] ?? array() ) ),
+			// A menu that goes itself with the click stays for no reason.
+			'front'  => $front + self::own_menus( array_diff_key( (array) ( $said[ self::MENUS ] ?? array() ), self::laid( $list ) ), (array) ( $put['names'] ?? array() ) ),
 		);
 	}
 
@@ -3498,21 +3508,40 @@ final class AB_MCP_Put_Live {
 	}
 
 	/**
-	 * What a click writes on this site, by the kind and number it has here, for
-	 * what a menu item or term removed on the copy still holds here
-	 * (AB_MCP_Sync_Out::each()): the pieces that go (going()), and what
+	 * What a click writes on this site: the pieces that go (going()), and what
 	 * AlphaBridge Pro takes of the copy, as the report says it (pro of
 	 * AB_MCP_Transfer::why_stays()). Asked before the entrance lists anything.
 	 *
 	 * @param array $in The entrance of the person, its report done.
-	 * @return array<string,array<int,true>>
+	 * @return array[] Each kind, subtype, ref (its number on the copy) and live (here, 0 for a new one).
 	 */
-	public static function along( array $in ) {
+	public static function writes( array $in ) {
 		$put = (array) $in['unpaired']['put'];
 		$pro = array_filter( (array) $put['names'], static fn( array $one ): bool => 'pro' === $one['why'] );
+		$out = array();
+		foreach ( array_intersect_key( (array) $put['goal'] + array_column( (array) $put['set'], null, 'key' ), self::going( $in, $pro )['goes'] ) + $pro as $key => $one ) {
+			$out[] = array(
+				'kind'    => (string) $one['kind'],
+				'subtype' => (string) ( $one['subtype'] ?? '' ),
+				'ref'     => (string) ( $one['ref'] ?? explode( '|', (string) $key, 2 )[1] ?? '' ),
+				'live'    => (int) $one['live'],
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Of writes() what is here already, by the kind and number it has here, for
+	 * what a menu item or term removed on the copy still holds here
+	 * (AB_MCP_Sync_Out::each()).
+	 *
+	 * @param array[] $written writes().
+	 * @return array<string,array<int,true>>
+	 */
+	public static function along( array $written ) {
 		$of  = array( 'post' => 'post', 'attachment' => 'post', 'menu_item' => 'menu_item', 'term' => 'term' );
 		$out = array();
-		foreach ( array_intersect_key( (array) $put['goal'] + array_column( (array) $put['set'], null, 'key' ), self::going( $in, $pro )['goes'] ) + $pro as $one ) {
+		foreach ( $written as $one ) {
 			if ( isset( $of[ $one['kind'] ] ) && (int) $one['live'] > 0 ) {
 				$out[ $of[ $one['kind'] ] ][ (int) $one['live'] ] = true;
 			}
@@ -3618,10 +3647,13 @@ final class AB_MCP_Put_Live {
 		$out   = array(
 			'new'  => array_filter( array_diff_key( array_intersect_key( (array) $put['goal'], $going['goes'] ), $both ), static fn( array $one ): bool => 0 === (int) $one['live'] ),
 			'both' => array_intersect_key( $both, $going['goes'] ),
+			'back' => array_intersect_key( (array) $put['goal'], $going['goes'] ),
 		);
+		$back  = array_filter( $names, static fn( array $one ): bool => ! empty( $one['back'] ) );
 		$out   = array_map( static fn( array $all ): array => array_replace( $all, array_intersect_key( $names, $all ) ), $out );
 		foreach ( array_keys( $going['brought'] ) as $key ) {
-			$out['new'] += '0' === $names[ $key ]['live'] ? array( $key => $names[ $key ] ) : array();
+			$out['new']  += '0' === $names[ $key ]['live'] ? array( $key => $names[ $key ] ) : array();
+			$out['back'] += array( $key => $names[ $key ] );
 		}
 		foreach ( $list as $key => $one ) {
 			$line = $one[ self::LINE ] ?? null;
@@ -3634,6 +3666,13 @@ final class AB_MCP_Put_Live {
 					'name'    => '',
 				) );
 			}
+			$out['back'] += array( $key => $names[ $key ] ?? array() );
+		}
+		// What was deleted here and comes back is named as that alone.
+		$out['new']  = array_diff_key( $out['new'], $back );
+		$out['back'] = array_intersect_key( $out['back'], $back );
+		if ( array() === $out['back'] ) {
+			unset( $out['back'] );
 		}
 		return array_map( static fn( array $all ): array => array_filter( $all, static fn( array $one ): bool => 'post' === $one['kind'] ) + $all, $out );
 	}
@@ -3708,6 +3747,10 @@ final class AB_MCP_Put_Live {
 		// What it makes and what it replaces there, by name: the words of the page are those of the question, and the print binds every one.
 		$lines        = self::lines( $put, $going, $list );
 		$out['lines'] = array_map( static fn( array $all ): array => array( 'n' => count( $all ), 'words' => AB_MCP_Transfer_View::first_words( $all ) ), $lines );
+		if ( isset( $lines['back'] ) ) {
+			// Each of them, for nothing deleted here comes back unnamed.
+			$out['lines']['back']['words'] = AB_MCP_Transfer_View::all_words( $lines['back'] );
+		}
 		$keys         = array();
 		foreach ( $lines as $line => $all ) {
 			foreach ( $all as $key => $one ) {
@@ -3715,7 +3758,7 @@ final class AB_MCP_Put_Live {
 			}
 		}
 		sort( $keys );
-		$out['trash'] = self::trash_said( $put, $list, (array) ( $listed[ self::KEEPS ] ?? array() ) );
+		$out['trash'] = self::trash_said( $put, $list, (array) ( $listed[ self::KEEPS ] ?? array() ), (array) ( $listed['front'] ?? array() ) );
 		$out['pro']   = null === $listed || array() === $listed['list'] ? null : array_diff_key( $listed, array( 'stay' => true, 'front' => true, self::QUIET => true, self::KEEPS => true ) ) + self::pro_blank();
 		if ( isset( $out['pro']['list'][ AB_MCP_Put_Live_Theme::CHOICE ] ) ) {
 			// What the switch will move, as the question finds it.
@@ -3742,10 +3785,12 @@ final class AB_MCP_Put_Live {
 	 * @param array $put   put of AB_MCP_Transfer::unpaired().
 	 * @param array $list  listed() list.
 	 * @param array $keeps listed() keeps.
+	 * @param array $front listed() front: a menu whose place another one takes stays for that before any other reason, as in the list (own_menus()).
 	 * @return array<string,array{kind:string,subtype:string,live:string,line:string,why:string}>
 	 */
-	private static function trash_said( array $put, array $list, array $keeps ) {
-		$out = array();
+	private static function trash_said( array $put, array $list, array $keeps, array $front ) {
+		$out   = array();
+		$place = array_filter( $front, static fn( $one ): bool => 'menu:place' === ( $one['held']['lock'] ?? null ) );
 		foreach ( array_intersect_key( $put['names'] ?? array(), (array) ( $put['trash'] ?? array() ) ) as $key => $one ) {
 			$goes        = self::TRASH === ( $list[ $key ][ self::LINE ] ?? null );
 			$out[ $key ] = array(
@@ -3753,7 +3798,7 @@ final class AB_MCP_Put_Live {
 				'subtype' => $one['subtype'],
 				'live'    => $one['live'],
 				'line'    => $goes ? self::TRASH : '',
-				'why'     => $goes ? '' : ( $keeps[ $key ] ?? $one['out'] ?? $put['trash'][ $key ] ),
+				'why'     => $goes ? '' : ( isset( $place[ $key ] ) && 'menu' === $one['kind'] ? ( array() === $place[ $key ]['held']['facts']['by'] ? 'menu_place' : 'menu_next' ) : ( $keeps[ $key ] ?? $one['out'] ?? $put['trash'][ $key ] ) ),
 			);
 		}
 		foreach ( self::trashes() ? array_intersect_key( (array) ( $put['widgets'] ?? array() ), $list ) : array() as $key => $ids ) {
@@ -4212,6 +4257,8 @@ final class AB_MCP_Put_Live {
 		// None here is none, also of a kind whose objects have names («0» would be one).
 		$ref = 0 === ( $one['live'] ?? 0 ) ? 0 : AB_MCP_Sync_Engine::live_of( AB_MCP_Sync_Engine::writer( (string) ( $one['kind'] ?? '' ), (string) ( $one['subtype'] ?? '' ) ), $one['live'] );
 		$ref = AB_MCP_Sync_Engine::is_ref( $ref ) ? $ref : 0;
+		// Deleted here for good, by its own row, it is none here either: a click may make it anew.
+		$ref = 0 !== $ref && 'post' === ( $one['kind'] ?? '' ) && AB_MCP_Sync_Out::DELETED === AB_MCP_Sync_Out::deleted( $ref ) ? 0 : $ref;
 		return array(
 			'staging' => (string) ( $one['staging'] ?? '' ),
 			'with'    => array_map( 'strval', (array) ( $one['with'] ?? array() ) ),
