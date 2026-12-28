@@ -1576,7 +1576,7 @@ final class AB_MCP_Sync_Attachment_Writer {
 	private static function provide( array $taken, array $file, array $prepared ) {
 		$tmp = @tempnam( get_temp_dir(), 'abmcp' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a failure is answered.
 		if ( ! is_string( $tmp ) || '' === $tmp ) {
-			return new WP_Error( 'ab_mcp_sync_media_temp', __( 'No temporary file could be made for a file of the attachment, so nothing of it was laid. An administrator can set WP_TEMP_DIR in wp-config.php (first make a copy of that file) to a folder PHP may write to; then call again.', 'alphabridge-mcp' ) );
+			return new WP_Error( 'ab_mcp_sync_media_temp', AB_MCP_Guidance::with_cause( __( 'No temporary file could be made for a file of the attachment, so nothing of it was laid. An administrator can set WP_TEMP_DIR in wp-config.php (first make a copy of that file) to a folder PHP may write to; then call again.', 'alphabridge-mcp' ), 'temp' ) );
 		}
 		$index = null;
 		foreach ( $taken['files'] as $entry ) {

@@ -882,7 +882,7 @@ class AB_MCP_Tools_Staging extends AB_MCP_Tools_Base {
 		if ( ! empty( $done['kept'] ) ) {
 			// Nothing switched off (AB_MCP_Preview_Protection::switch_off()): why, and the way.
 			$out['kept']      = true;
-			$out['kept_note'] = 'Nothing was switched off: the change did not read back as written (the database refused or changed the write, or another change was being saved at the same moment), so the protection stays stored as it was. Try again; if it stays so, switch off again once the database of this site accepts changes again.';
+			$out['kept_note'] = AB_MCP_Guidance::with_cause( 'Nothing was switched off: the change did not read back as written (the database refused or changed the write, or another change was being saved at the same moment), so the protection stays stored as it was. Try again; if it stays so, switch off again once the database of this site accepts changes again.', 'options', '', false );
 		}
 		$out['not_covered'] = AB_MCP_Preview_Protection::limits();
 		if ( $out['enabled'] && is_array( $out['loader'] ) && ! $out['loader']['written'] ) {
@@ -907,6 +907,6 @@ class AB_MCP_Tools_Staging extends AB_MCP_Tools_Base {
 		if ( 'stale' === $error ) {
 			return new WP_Error( 'ab_mcp_preview_stale', AB_MCP_Guidance::compose( __( 'This page was out of date. Nothing was changed. Please try again.', 'alphabridge-mcp' ), '', $link ) );
 		}
-		return new WP_Error( 'ab_mcp_preview_store', AB_MCP_Guidance::compose( __( 'That did not work: the change could not be saved. Please try again. If it happens again, the database of this site is not accepting changes at the moment; try again later.', 'alphabridge-mcp' ), '', $link ) );
+		return new WP_Error( 'ab_mcp_preview_store', AB_MCP_Guidance::compose( AB_MCP_Guidance::with_cause( __( 'That did not work: the change could not be saved. Please try again. If it happens again, the database of this site is not accepting changes at the moment; try again later.', 'alphabridge-mcp' ), 'options' ), '', $link ) );
 	}
 }

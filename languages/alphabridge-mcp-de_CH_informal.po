@@ -13182,6 +13182,22 @@ msgstr "Das hat nicht geklappt: Deine Live-Website konnte ihren Fortschritt nich
 msgid "Technical detail: the database of this site refused a write to its options table."
 msgstr "Technische Angabe: Die Datenbank dieser Website hat einen Schreibvorgang in ihre Options-Tabelle abgelehnt."
 
+msgid "Technical detail: this is stored in the options table of the database. The database user of WordPress needs the rights INSERT, UPDATE and DELETE on that table."
+msgstr "Technische Angabe: Das wird in der Options-Tabelle der Datenbank gespeichert. Der Datenbankbenutzer von WordPress braucht auf dieser Tabelle die Rechte INSERT, UPDATE und DELETE."
+
+msgid "Technical detail: the safe place is outside the web root. In the uploads folder, Apache and LiteSpeed read the .htaccess of the folder, IIS its web.config."
+msgstr "Technische Angabe: Der sichere Ort liegt ausserhalb des Web-Roots. Im Upload-Ordner lesen Apache und LiteSpeed die .htaccess des Ordners, IIS seine web.config."
+
+msgid "Technical detail: WordPress uses WP_TEMP_DIR or, where it is not set, the temporary folder of the system (get_temp_dir())."
+msgstr "Technische Angabe: WordPress nutzt WP_TEMP_DIR oder, wo das nicht gesetzt ist, den temporären Ordner des Systems (get_temp_dir())."
+
+#, php-format
+msgid "Technical detail: the record is in the table %s."
+msgstr "Technische Angabe: Der Datensatz steht in der Tabelle %s."
+
+msgid "Technical detail: this needs a steady connection to the database and named locks (GET_LOCK)."
+msgstr "Technische Angabe: Das braucht eine stabile Verbindung zur Datenbank und benannte Sperren (GET_LOCK)."
+
 #, php-format
 msgid "Put all live (%d)"
 msgstr "Alle live stellen (%d)"

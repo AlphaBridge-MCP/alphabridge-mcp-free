@@ -264,7 +264,7 @@ final class AB_MCP_Sync_Key {
 			return new WP_Error(
 				'ab_mcp_sync_key_failed',
 				/* translators: 1, 2, 3: names of the three options of the key. */
-				sprintf( __( 'Nothing was saved: the new key of this staging site did not read back from the options %1$s, %2$s and %3$s (the database refused or changed the write), and the old key was removed, so this site signs nothing until a new key is stored. Once the database of this site accepts changes again, confirm the role staging site on the page AlphaBridge → Staging, or, where it is confirmed, make the key there under «Key of this staging site».', 'alphabridge-mcp' ), self::OPTION_SECRET, self::OPTION_SOURCE, self::OPTION_MAC ),
+				AB_MCP_Guidance::with_cause( sprintf( __( 'Nothing was saved: the new key of this staging site did not read back from the options %1$s, %2$s and %3$s (the database refused or changed the write), and the old key was removed, so this site signs nothing until a new key is stored. Once the database of this site accepts changes again, confirm the role staging site on the page AlphaBridge → Staging, or, where it is confirmed, make the key there under «Key of this staging site».', 'alphabridge-mcp' ), self::OPTION_SECRET, self::OPTION_SOURCE, self::OPTION_MAC ), 'options' ),
 				array( 'options' => array( self::OPTION_SECRET, self::OPTION_SOURCE, self::OPTION_MAC ) )
 			);
 		}
@@ -373,7 +373,7 @@ final class AB_MCP_Sync_Key {
 		return new WP_Error(
 			'ab_mcp_sync_mac_failed',
 			/* translators: %s: name of the option. */
-			sprintf( __( 'This staging site has its key, but the secret its fetch addresses are signed with is missing and could not be stored in the option %s (the database refused or changed the write, or PHP has no random bytes). Once the database of this site accepts changes again and PHP has random bytes, call again; the key and its confirmation on the production site stay.', 'alphabridge-mcp' ), self::OPTION_MAC ),
+			AB_MCP_Guidance::with_cause( sprintf( __( 'This staging site has its key, but the secret its fetch addresses are signed with is missing and could not be stored in the option %s (the database refused or changed the write, or PHP has no random bytes). Once the database of this site accepts changes again and PHP has random bytes, call again; the key and its confirmation on the production site stay.', 'alphabridge-mcp' ), self::OPTION_MAC ), 'options' ),
 			array( 'option' => self::OPTION_MAC )
 		);
 	}

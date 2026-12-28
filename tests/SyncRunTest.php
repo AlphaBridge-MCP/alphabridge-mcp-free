@@ -1798,7 +1798,9 @@ final class SyncRunTest extends TestCase {
 	 */
 	#[DataProvider( 'reader_rows' )]
 	public function testTheReaderOfTheWayBackRefusesWhatDoesNotReadBackAndNeverReadsItAsEmpty( array $run, ?array $step, $want ): void {
-		$took = AB_MCP_Sync_Run::wrote( AB_MCP_Sync_Run::decode( $run ), null === $step ? null : AB_MCP_Sync_Run::decode_step( $step ), false );
+		// The refusal names the table of the record.
+		$GLOBALS['wpdb'] = (object) array( 'prefix' => 'wp_' );
+		$took            = AB_MCP_Sync_Run::wrote( AB_MCP_Sync_Run::decode( $run ), null === $step ? null : AB_MCP_Sync_Run::decode_step( $step ), false );
 		if ( is_string( $want[0] ) ) {
 			self::assertInstanceOf( WP_Error::class, $took );
 			self::assertSame( $want[0], $took->get_error_code() );

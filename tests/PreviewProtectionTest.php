@@ -2367,7 +2367,7 @@ final class PreviewProtectionTest extends TestCase {
 	/** @return array<string,array{0:string,1:array<string,bool>,2:string,3:string}> What is asked where, the code and the beginning of the answer. */
 	public static function refusedCalls(): array {
 		$only  = 'That did not work: only a staging copy can be shared or made private. Nothing was changed. 1. Open the page AlphaBridge → Staging.';
-		$store = 'That did not work: the change could not be saved. Please try again. If it happens again, the database of this site is not accepting changes at the moment; try again later. ';
+		$store = 'That did not work: the change could not be saved. Please try again. If it happens again, the database of this site is not accepting changes at the moment; try again later. Technical detail: this is stored in the options table of the database. The database user of WordPress needs the rights INSERT, UPDATE and DELETE on that table. ';
 		return array(
 			'the live site'                     => array( 'production', array( 'enabled' => true ), 'ab_mcp_preview_not_staging', $only ),
 			'the live site, private'            => array( 'production', array( 'private' => true ), 'ab_mcp_preview_not_staging', $only ),

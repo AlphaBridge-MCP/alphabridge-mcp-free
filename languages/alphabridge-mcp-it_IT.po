@@ -13182,6 +13182,22 @@ msgstr "Non ha funzionato: il tuo sito di produzione non è riuscito a salvare i
 msgid "Technical detail: the database of this site refused a write to its options table."
 msgstr "Dettaglio tecnico: il database di questo sito ha rifiutato una scrittura nella sua tabella delle opzioni."
 
+msgid "Technical detail: this is stored in the options table of the database. The database user of WordPress needs the rights INSERT, UPDATE and DELETE on that table."
+msgstr "Dettaglio tecnico: questo viene salvato nella tabella delle opzioni del database. L’utente del database di WordPress ha bisogno dei permessi INSERT, UPDATE e DELETE su questa tabella."
+
+msgid "Technical detail: the safe place is outside the web root. In the uploads folder, Apache and LiteSpeed read the .htaccess of the folder, IIS its web.config."
+msgstr "Dettaglio tecnico: il posto sicuro è fuori dalla radice web. Nella cartella uploads, Apache e LiteSpeed leggono il file .htaccess della cartella, IIS il suo web.config."
+
+msgid "Technical detail: WordPress uses WP_TEMP_DIR or, where it is not set, the temporary folder of the system (get_temp_dir())."
+msgstr "Dettaglio tecnico: WordPress usa WP_TEMP_DIR o, dove non è impostata, la cartella temporanea del sistema (get_temp_dir())."
+
+#, php-format
+msgid "Technical detail: the record is in the table %s."
+msgstr "Dettaglio tecnico: il record si trova nella tabella %s."
+
+msgid "Technical detail: this needs a steady connection to the database and named locks (GET_LOCK)."
+msgstr "Dettaglio tecnico: questo richiede una connessione stabile al database e blocchi con nome (GET_LOCK)."
+
 #, php-format
 msgid "Put all live (%d)"
 msgstr "Metti tutto online (%d)"

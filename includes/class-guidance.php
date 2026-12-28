@@ -317,6 +317,68 @@ class AB_MCP_Guidance {
 	}
 
 	/**
+	 * What a message of with_cause() hangs on technically, in English, by
+	 * the word its caller names. The same words as the texts cause()
+	 * translates; a test holds them together. An add-on asks for a word
+	 * only by with_cause(), which leaves a message as it is for one that is
+	 * not here.
+	 */
+	const CAUSES = array(
+		'options' => 'Technical detail: this is stored in the options table of the database. The database user of WordPress needs the rights INSERT, UPDATE and DELETE on that table.',
+		'store'   => 'Technical detail: the safe place is outside the web root. In the uploads folder, Apache and LiteSpeed read the .htaccess of the folder, IIS its web.config.',
+		'temp'    => 'Technical detail: WordPress uses WP_TEMP_DIR or, where it is not set, the temporary folder of the system (get_temp_dir()).',
+		'record'  => 'Technical detail: the record is in the table %s.',
+		'locks'   => 'Technical detail: this needs a steady connection to the database and named locks (GET_LOCK).',
+	);
+
+	/**
+	 * A sentence of CAUSES in the site's language.
+	 *
+	 * @param string $cause A word of CAUSES.
+	 * @return string
+	 */
+	private static function cause( $cause ) {
+		switch ( $cause ) {
+			case 'options':
+				return __( 'Technical detail: this is stored in the options table of the database. The database user of WordPress needs the rights INSERT, UPDATE and DELETE on that table.', 'alphabridge-mcp' );
+			case 'store':
+				return __( 'Technical detail: the safe place is outside the web root. In the uploads folder, Apache and LiteSpeed read the .htaccess of the folder, IIS its web.config.', 'alphabridge-mcp' );
+			case 'temp':
+				return __( 'Technical detail: WordPress uses WP_TEMP_DIR or, where it is not set, the temporary folder of the system (get_temp_dir()).', 'alphabridge-mcp' );
+			case 'record':
+				/* translators: %s: name of a table of the database. */
+				return __( 'Technical detail: the record is in the table %s.', 'alphabridge-mcp' );
+		}
+		return __( 'Technical detail: this needs a steady connection to the database and named locks (GET_LOCK).', 'alphabridge-mcp' );
+	}
+
+	/**
+	 * A message with what it hangs on technically behind it, for whoever
+	 * looks after the site: what is needed, not what was found, as the code
+	 * often knows only that a value did not read back. A message that
+	 * carries the sentence already, of its own or in one it wraps, stays as
+	 * it is.
+	 *
+	 * @param string $message   The message, in whole sentences.
+	 * @param string $cause     A word of CAUSES; for any other the message stays as it is.
+	 * @param string $table     The full name of the table ('record').
+	 * @param bool   $translate See compose().
+	 * @return string
+	 */
+	public static function with_cause( $message, $cause, $table = '', $translate = true ) {
+		$message = (string) $message;
+		if ( ! isset( self::CAUSES[ $cause ] ) ) {
+			return $message;
+		}
+		$english = sprintf( self::CAUSES[ $cause ], $table );
+		$said    = sprintf( self::cause( $cause ), $table );
+		if ( false !== strpos( $message, $english ) || false !== strpos( $message, $said ) ) {
+			return $message;
+		}
+		return $message . ' ' . ( $translate ? $said : $english );
+	}
+
+	/**
 	 * The refusal for what the WordPress role of the connection's account
 	 * does not allow: this post, this user, publishing. The tool's own
 	 * sentences say what was refused and which account may do it; this adds

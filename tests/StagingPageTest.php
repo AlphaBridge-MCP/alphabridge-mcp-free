@@ -340,7 +340,7 @@ final class StagingPageTest extends TestCase {
 		[ , $said ] = self::click( $fields );
 		self::assertNothingPrepared( 'Saving failed' );
 		self::assertFalse( $said['ok'] );
-		self::assertSame( 'No staging copy was prepared: your agreement could not be saved, because the database of this site is not accepting changes at the moment. Try again later on the page AlphaBridge → Staging.', $said['text'] );
+		self::assertSame( 'No staging copy was prepared: your agreement could not be saved, because the database of this site is not accepting changes at the moment. Try again later on the page AlphaBridge → Staging. Technical detail: this is stored in the options table of the database. The database user of WordPress needs the rights INSERT, UPDATE and DELETE on that table.', $said['text'] );
 		self::assertNull( AB_MCP_Site_Mode::copy_consent() );
 	}
 
