@@ -8765,8 +8765,6 @@ final class PutLiveTest extends TestCase {
 	private static function checked_until( callable $there ): void {
 		$room                         = \AB_MCP_Sync_Resources::$room;
 		\AB_MCP_Sync_Resources::$room = PHP_INT_MAX;
-		// Without a limit no memory is ever little (tight()).
-		$limit = (string) ini_set( 'memory_limit', '2G' );
 		try {
 			for ( $i = 0; $i < 60; $i++ ) {
 				$said = self::put();
@@ -8777,7 +8775,6 @@ final class PutLiveTest extends TestCase {
 			}
 		} finally {
 			\AB_MCP_Sync_Resources::$room = $room;
-			ini_set( 'memory_limit', $limit );
 		}
 		self::fail( 'The check did not come there.' );
 	}
