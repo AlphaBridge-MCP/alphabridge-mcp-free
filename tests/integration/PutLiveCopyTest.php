@@ -2069,8 +2069,8 @@ final class PutLiveCopyTest extends TestCase {
 	 * an empty text, an empty array): those of the copy are new there. One
 	 * that does not read, on the live site or on the copy, or a palette that
 	 * is a broken text: none of its settings is named, those of the other
-	 * options are; nor after it reads again, where it did not when the copy
-	 * was made.
+	 * options are. Once it reads again, where it did not when the copy
+	 * was made, one that differs is named as one nobody can say who changed.
 	 * Sonst: a setting is named that nobody changed.
 	 */
 	public function testAnOptionOfAThemeThatDoesNotReadIsNotOneWithoutSettings(): void {
@@ -2111,7 +2111,7 @@ final class PutLiveCopyTest extends TestCase {
 		update_option( 'template', 'generatepress' );
 		$raw( 'generate_settings', serialize( array( 'zz-eins' => 'rot' ) ) );
 		$there( 'generate_settings', $some );
-		self::assertSame( array(), self::theme_named()[0], 'They did not read when the copy was made.' );
+		self::assertSame( array( 'option:generate_settings/zz-eins' ), self::theme_named()[0], 'They did not read when the copy was made: nothing says who changed it, and that is what the list says.' );
 	}
 
 	/** The row of the settings of the theme in use on site A, as it stands in the database. */

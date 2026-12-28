@@ -4260,8 +4260,11 @@ final class SyncRunTest extends TestCase {
 		$entries = static fn(): array => array_map( static fn( $item ): int => (int) $item->object_id, wp_get_nav_menu_items( $menu, array( 'post_status' => 'publish,draft' ) ) );
 		self::assertSame( array( (int) $a['termin'] ), $entries() );
 
-		$check = self::next( (int) self::begun( self::planned( array( 'contact', 'entwurf', 'termin', 'neu' ) )['args'] )['run_id'] );
-		self::assertSame( 'closed_aborted', $check['state'] );
+		// The three stay locked, each with its lock; the one beside them would go.
+		$four  = (int) self::begun( self::planned( array( 'contact', 'entwurf', 'termin', 'neu' ) )['args'] )['run_id'];
+		$check = self::next( $four );
+		self::assertSame( array( 'open', array( 'planned' => 3, 'skipped' => 3 ) ), array( $check['state'], array_intersect_key( $check['counts'], array( 'planned' => 0, 'skipped' => 0 ) ) ) );
+		self::assertSame( 'closed_aborted', self::gated( 'wp_site_push', array( 'action' => 'abort', 'run_id' => $four ) )['state'] );
 		$locks = array_column( $check['step']['result']['findings'], 'lock', 'staging_ref' );
 		ksort( $locks );
 		$want = array_fill_keys( array( $b['entwurf'], $b['termin'], $b['neu'] ), 'post:menu_automatic' );
