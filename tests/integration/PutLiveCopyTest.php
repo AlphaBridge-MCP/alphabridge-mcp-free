@@ -2358,7 +2358,8 @@ final class PutLiveCopyTest extends TestCase {
 		foreach ( array( $gone, $image ) as $id ) {
 			self::assertStringContainsString( '<a href="' . esc_url( admin_url( 'post.php?post=' . $id . '&action=edit' ) ) . '">', $html, 'The way to this very one.' );
 		}
-		self::assertSame( array( 'source_id', 'dates', 'removed' ), array_keys( (array) self::row_a( AB_MCP_Sync_Start::OPTION ) ), 'Used up: only its times are asked.' );
+		self::assertSame( array( 'source_id', 'dates', 'removed', 'late' ), array_keys( (array) self::row_a( AB_MCP_Sync_Start::OPTION ) ), 'Used up: only its times are asked.' );
+		self::assertSame( array( 'theme_mod' ), self::row_a( AB_MCP_Sync_Start::OPTION )['late'], 'The pages wait for the click that takes them; the settings of the theme are through.' );
 		self::assertSame( array( self::row_a( AB_MCP_Sync_Start::OPTION )['dates'] ), self::kept_states()[0] );
 
 		self::b( array( array( 'op' => 'update_post', 'args' => array( 'ID' => $trash, 'post_status' => 'publish', 'post_name' => 'papierkorb' ) ) ) );
