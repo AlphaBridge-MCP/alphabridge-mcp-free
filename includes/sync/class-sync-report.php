@@ -85,8 +85,8 @@ final class AB_MCP_Sync_Report {
 	/** Entries of one answer at most (the first 200, then a cursor). */
 	const PAGE = 200;
 
-	/** Entries of one stored part. */
-	const PART = 1000;
+	/** Entries of one stored part: each is packed, and read back, as one text, which has to fit into what little memory a small host leaves. */
+	const PART = 250;
 
 	/** Packages of the environment of the staging site at most (one series). */
 	const MAX_ENVIRONMENT = 50;
