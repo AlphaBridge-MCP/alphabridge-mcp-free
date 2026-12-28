@@ -90,7 +90,7 @@ final class SyncRemoveTestOptionWriter {
 		$changed = false;
 		$written = \AB_MCP_Sync_Refs::rewrite_option( \AB_MCP_Sync_Option_Schema::CORE[ $name ], \AB_MCP_Sync_Post_Writer::bytes( $line['content']['row']['value'] ), $plan, $changed );
 		$target  = \AB_MCP_Sync_Canon::mapped( $line['form'], $ctx['map'] );
-		return array() !== \AB_MCP_Sync_Post_Writer::unresolved( $plan['missing'], $ctx['pending'] ?? array() ) ? new \WP_Error( 'ab_mcp_sync_locked', 'The page it names has no counterpart here.' ) : array(
+		return array() !== \AB_MCP_Sync_Post_Writer::unresolved( $plan['missing'], $ctx['pending'] ?? array() ) ? \AB_MCP_Sync_Post_Writer::locked( 'option:reference_unmapped', $name ) : array(
 			'type'        => $name,
 			'name'        => $name,
 			'status'      => null,
