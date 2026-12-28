@@ -449,8 +449,8 @@ final class AB_MCP_Copy_Board {
 	 * The question before «Back to» a point, from the same reckoning as the
 	 * one on this copy (AB_MCP_Restore_Points::preview()), with what names it:
 	 * the points as they are, this one, the numbers, whether there is a trash,
-	 * and the last «Back to». So a confirmation holds once, and not after the
-	 * numbers changed.
+	 * the last «Back to», and the last point that was set. So a confirmation
+	 * holds once, and not after the numbers changed.
 	 *
 	 * @param array $state  AB_MCP_Restore_Points::read_state().
 	 * @param int   $number The number of the point.
@@ -473,7 +473,7 @@ final class AB_MCP_Copy_Board {
 			'kept'    => $count['kept'],
 			'bin'     => AB_MCP_Restore_Points::has_trash(),
 		);
-		return $ask + array( 'shown' => substr( hash( 'sha256', (string) wp_json_encode( array( self::print_of( $state['points'] ), $ask, $state['result']['run'] ?? '' ) ) ), 0, 16 ) );
+		return $ask + array( 'shown' => substr( hash( 'sha256', (string) wp_json_encode( array( self::print_of( $state['points'] ), $ask, $state['result']['run'] ?? '', $state['next'] ) ) ), 0, 16 ) );
 	}
 
 	/**

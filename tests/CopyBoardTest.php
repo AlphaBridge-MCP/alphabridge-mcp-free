@@ -3027,6 +3027,7 @@ final class CopyBoardTest extends TestCase {
 			'its trash was turned off'          => array( 'trash' ),
 			'a point was set'                   => array( 'point' ),
 			'it went back, and the work is new' => array( 'back' ),
+			'a point was set and removed'       => array( 'gone' ),
 		);
 	}
 
@@ -3049,6 +3050,9 @@ final class CopyBoardTest extends TestCase {
 			case 'point':
 				$state['points'][] = array( 'number' => 3, 'id' => str_repeat( '3', 16 ) ) + end( $state['points'] );
 				$state['next']     = 3;
+				break;
+			case 'gone':
+				$state['next'] = 3;
 				break;
 			case 'back':
 				$state['result'] = array( 'run' => 'r2', 'point' => 1, 'time' => 1766001000, 'user' => 3, 'at' => 1766003000, 'written' => 2, 'trash' => 1, 'kept' => 1 );
@@ -3148,6 +3152,14 @@ final class CopyBoardTest extends TestCase {
 		self::assertTrue( $flags()[0] );
 		$card = self::points_card();
 		self::assertSame( array( 0, array( self::UNCLEAR ) ), array( substr_count( $card, $mark ), self::said( $card ) ), 'The card does not say for ever that the copy goes back.' );
+		// What came of the one before stands not beside it.
+		$this->copy_answers( 200, self::went( '', '', null, array( 'back' => 'done', 'back_time' => 1766001000 ) ) );
+		AB_MCP_Sync_Pickup::ask_board();
+		self::assertStringContainsString( ' Done: the copy is back at ', self::text( self::points_card() ) );
+		$this->copy_answers( $timeout, null, true );
+		AB_MCP_Sync_Pickup::ask_board( 'point_back', $ref );
+		$card = self::points_card();
+		self::assertSame( array( array( self::UNCLEAR ), false ), array( self::said( $card ), str_contains( self::text( $card ), 'Done: ' ) ) );
 		self::assertStringNotContainsString( 'Going back to ', self::text( $card ) );
 		$this->copy_answers( 200, self::went( '', '', null, array( 'back' => 'done', 'back_time' => 1766001000, 'written' => 2 ) ) );
 		AB_MCP_Sync_Pickup::ask_board();

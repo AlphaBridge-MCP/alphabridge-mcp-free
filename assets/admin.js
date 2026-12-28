@@ -1707,9 +1707,19 @@
 			} );
 		}
 
+		// The line of the card that says that the copy goes back to a restore point, null for none.
+		function line() {
+			var under = document.getElementById( UNDER );
+			return under ? under.querySelector( '[data-ab-rp-going]' ) : null;
+		}
+
+		// While that card waits for the end of a going back its buttons are closed, so what points at it holds up nothing.
 		function busy() {
 			var does = Date.now() - last < QUIET;
 			each( function ( el ) {
+				if ( UNDER === el.id && line() ) {
+					return;
+				}
 				does = does || ( document.activeElement && el.contains( document.activeElement ) ) || null !== el.querySelector( 'button:hover, a:hover' )
 					|| Array.prototype.some.call( el.querySelectorAll( '.ab-rp__ask' ), function ( q ) {
 						return ! q.hidden;
@@ -1733,15 +1743,14 @@
 
 		// While the card says that the copy goes back to a restore point, its end is asked for, never without an end of its own.
 		function follow() {
-			var under = document.getElementById( UNDER );
-			var line  = under ? under.querySelector( '[data-ab-rp-going]' ) : null;
+			var says = line();
 			clearTimeout( next );
-			if ( ! line ) {
+			if ( ! says ) {
 				goes = 0;
 				return;
 			}
 			if ( goes >= GOING ) {
-				line.textContent = line.getAttribute( 'data-ab-rp-going' );
+				says.textContent = says.getAttribute( 'data-ab-rp-going' );
 				return;
 			}
 			goes++;
@@ -1789,6 +1798,7 @@
 				return;
 			}
 			var under = document.getElementById( UNDER );
+			var held  = due && under && document.activeElement && under.contains( document.activeElement );
 			if ( under ) {
 				under.remove();
 			}
@@ -1798,7 +1808,7 @@
 			Array.prototype.forEach.call( el.querySelectorAll( '.ab-copy[data-left]' ), function ( b ) {
 				b.setAttribute( 'data-left', parseInt( b.getAttribute( 'data-left' ), 10 ) + Math.floor( ( at - loadedAt ) / 1000 ) );
 			} );
-			var again = due ? null : ( document.getElementById( from ) || el ).querySelector( '.ab-share__again' );
+			var again = due && ! held ? null : ( document.getElementById( held ? UNDER : from ) || el ).querySelector( '.ab-share__again' );
 			if ( again ) {
 				again.querySelector( 'button' ).focus();
 			}
@@ -1865,6 +1875,8 @@
 					}
 				} else if ( 'string' === typeof answer.html && 0 === answer.html.indexOf( '<section ' ) ) {
 					put( answer, due, mine, at, from );
+				} else {
+					follow();
 				}
 			};
 			timer = setTimeout( function () {

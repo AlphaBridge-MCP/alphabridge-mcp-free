@@ -2113,8 +2113,19 @@ function runShare( { due = false, fetch = true, auto = null, fetching = null, le
 	cases++;
 }
 {
+	// Its end comes to the card also while the pointer rests on it, or «Check again» still has the focus, which it keeps.
+	const page = runShare( { points: true, going: true, left: '9000' } );
+	page.points.save.children[ 0 ].hovered = true;
+	page.points.again.children[ 3 ].focus();
+	await page.wait( 21000 );
+	await page.answer( { html: SHARE_NEW, points: POINTS_NEW, later: false } );
+	assert.equal( page.placed.at( -1 )?.[ 1 ], POINTS_NEW );
+	assert.equal( page.document.activeElement, page.points.again.children[ 3 ] );
+	cases++;
+}
+{
 	// Never for ever, whatever comes back, also where the page opens with it: at the end the card says that the end is not known and what to click. «Check again» begins anew.
-	for ( const [ name, answer ] of [ [ 'it still goes', { html: SHARE_NEW, points: POINTS_GO, later: false } ], [ 'no answer', null ], [ 'a sign-in page', new SyntaxError( 'not JSON' ) ], [ 'the lock is held', { html: '', points: '', later: true } ] ] ) {
+	for ( const [ name, answer ] of [ [ 'it still goes', { html: SHARE_NEW, points: POINTS_GO, later: false } ], [ 'no answer', null ], [ 'a sign-in page', new SyntaxError( 'not JSON' ) ], [ 'the lock is held', { html: '', points: '', later: true } ], [ 'nothing it knows', {} ] ] ) {
 		const page = runShare( { points: true, going: true, left: '90000' } );
 		assert.equal( page.sent.length, 0, name );
 		for ( let i = 1; i <= 20; i++ ) {

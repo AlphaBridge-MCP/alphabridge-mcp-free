@@ -3578,7 +3578,8 @@ class AB_MCP_Admin {
 	 * the copy has none either (a network).
 	 *
 	 * Where a step went out whose end is not known (points_unclear), the card
-	 * says so first, until the copy gives its state.
+	 * says so first, until the copy gives its state, and nothing of what came
+	 * of the «Back to» before it.
 	 *
 	 * @param string $said What a form of this card came back with (share_said()); '' for none.
 	 * @return string HTML, escaped.
@@ -3599,6 +3600,9 @@ class AB_MCP_Admin {
 			$text = self::share_said( 'no_route' );
 		}
 		$open  = ( $found['points_unclear'] ?? false ) ? self::share_said( 'unclear' ) : '';
+		if ( null !== $list && '' !== $open ) {
+			$list['back'] = '';
+		}
 		$html  = self::restore_points_head() . $this->copy_said_html( $open, $text, $said );
 		$html .= null === $list && '' === $open . $text ? '<p class="ab-rp__state">' . esc_html__( 'Not checked yet.', 'alphabridge-mcp' ) . '</p>' : '';
 		$html .= null === $list ? '' : self::restore_points_body( $list, self::copy_board_fields() . '<input type="hidden" name="shown" value="' . esc_attr( $list['shown'] ) . '">' );
