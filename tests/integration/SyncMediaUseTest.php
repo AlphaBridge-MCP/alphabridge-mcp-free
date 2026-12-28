@@ -284,6 +284,7 @@ final class SyncMediaUseTest extends TestCase {
 		wp_insert_post( array( 'post_type' => 'revision', 'post_status' => 'inherit', 'post_parent' => $post, 'post_content' => $link ) );
 		set_transient( 'plugin_liste', array( $link, $id ) );
 		update_option( 'ab_mcp_merkt', array( $link, $id ) );
+		update_option( 'astra_partials_config_cache', array( 'settings' => array( 'astra-settings[logo]' => array( 'default' => $link, 'id' => $id ) ) ) );
 		update_option( 'theme_mods_altes-theme', array( 'knopf_radius' => $id, 'rand-padding' => array( 'desktop' => (string) $id ) ) );
 		$this->table( 'yoast_indexable', 'id int unsigned NOT NULL PRIMARY KEY', $link );
 		$this->table( 'yoast_seo_links', 'id int unsigned NOT NULL PRIMARY KEY', $link );

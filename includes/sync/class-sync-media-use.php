@@ -101,6 +101,14 @@ final class AB_MCP_Sync_Media_Use {
 	const IMAGE_OPTIONS = array( 'site_logo' );
 	const PLAIN_OPTIONS = array( 'mailserver_port', 'user_count' );
 
+	/**
+	 * Options in which a theme keeps what its Customizer shows, copied from its
+	 * settings with their values: no page reads them, and the theme makes them
+	 * anew as the Customizer opens, so an image out of the settings would seem
+	 * in use for good. Read in Astra 4.14.5 (prepare_customizer_javascript_configs()).
+	 */
+	const THEME_COPIES = array( 'astra_partials_config_cache' );
+
 	/** Settings of a theme the core keeps there, with numbers that are no image. */
 	const PLAIN_THEME = array( 'custom_css_post_id', 'nav_menu_locations' );
 
@@ -447,7 +455,7 @@ final class AB_MCP_Sync_Media_Use {
 		foreach ( $this->rows( $wpdb->options, 'option_id', array( 'option_name', 'option_value' ), $where ) as $row ) {
 			$name = (string) $row['option_name'];
 			$raw  = (string) $row['option_value'];
-			if ( ! $this->hit( array( $raw ) ) || AB_MCP_Sync_Exclusions::option( $name ) ) {
+			if ( ! $this->hit( array( $raw ) ) || in_array( $name, self::THEME_COPIES, true ) || AB_MCP_Sync_Exclusions::option( $name ) ) {
 				continue;
 			}
 			$place  = self::place( 'option', $name, '' );
