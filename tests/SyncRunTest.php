@@ -3169,6 +3169,23 @@ final class SyncRunTest extends TestCase {
 		self::assertSame( array( 8 => 'own' ), self::fallen( $items, array( 8 ), array(), $lines, $map ) );
 	}
 
+	/** The plan leaves out with a refused entry what is whole only together with it, as the check does. */
+	public function testThePlanLeavesOutTheRestOfWhatIsWholeOnlyTogether(): void {
+		$with  = static function ( array $items, array $refused, array $lines = array() ): array {
+			$by  = static fn( array $of ): array => array_map( static fn( array $one ): array => $one + array( 'action' => 'take_over' ), array_column( $of, null, 'n' ) );
+			$out = ( new ReflectionMethod( AB_MCP_Sync_Push::class, 'stays_with' ) )->invoke( null, $by( $items ), $by( $refused ), array( 'lines' => $lines ), array( 'term' => array( 7 => 70 ) ) );
+			return array( array_keys( $out[0] ), array_column( $out[1], 'n' ), array_unique( array_column( $out[1], 'reason' ) ) );
+		};
+		$said  = static fn( int $n ): array => array( "It refers to entry $n, which is locked." );
+		$color = self::object( 9, 'theme_mod', 'eins/background_color' );
+		self::assertSame( array( array( 9 ), array( 3 ), $said( 2 ) ), $with( array( self::object( 3, 'theme_mod', 'eins/header_image_data' ), $color ), array( self::object( 2, 'theme_mod', 'eins/header_image' ) ) ) );
+		self::assertSame( array( array( 9 ), array( 3, 4 ), $said( 2 ) ), $with( array( self::object( 3, 'option', 'page_on_front' ), self::object( 4, 'option', 'show_on_front' ), $color ), array( self::object( 2, 'option', 'page_for_posts' ) ) ) );
+		// An item without its line: its menus by the report.
+		$line = array( "menu_item\x0032" => array( 'identity' => array( 'menus' => array( 7 ) ) ) );
+		self::assertSame( array( array( 9 ), array( 3, 4 ), $said( 2 ) ), $with( array( self::object( 3, 'menu', '7' ), self::object( 4, 'menu_item', '32' ), $color ), array( self::object( 2, 'menu_item', '31', array( 'identity' => array( 'menus' => array( 7 ) ) ) ) ), $line ) );
+		self::assertSame( array( array( 9 ), array(), array() ), $with( array( $color ), array( self::object( 2, 'post', '12' ) ) ) );
+	}
+
 	public function testAWidgetMovedBetweenTwoAreasKeepsBothTogether(): void {
 		// wholes() reads what an area had from its pair; here as it gives it.
 		$items = array( self::object( 2, 'widget_area', 'sidebar-1' ), self::object( 3, 'widget_area', 'sidebar-2' ), self::object( 4, 'widget_area', 'sidebar-3' ) );

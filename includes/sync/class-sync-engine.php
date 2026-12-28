@@ -1154,7 +1154,9 @@ final class AB_MCP_Sync_Engine {
 	 * give a state the site can have: the three settings of the home page, the
 	 * two fields of a header image, a menu with its items, and two widget areas
 	 * a widget moved between. A menu counts by its number here, where it has
-	 * one: an item taken out has no other.
+	 * one: an item taken out has no other. An item without its line, refused
+	 * for that, names its menus by its identity in the report
+	 * (AB_MCP_Sync_Push::plan()).
 	 *
 	 * @param array[] $items The objects of the plan.
 	 * @param array   $lines lines().
@@ -1177,7 +1179,7 @@ final class AB_MCP_Sync_Engine {
 			} elseif ( 'menu' === $item['kind'] ) {
 				$of = array( $gone ? $here( $item['live_ref'] ) : $menu( $ref ) );
 			} elseif ( 'menu_item' === $item['kind'] ) {
-				$of = $gone ? array_map( $here, (array) ( $item['identity']['menus'] ?? array() ) ) : array_map( $menu, (array) ( $line['identity']['menus'] ?? array() ) );
+				$of = $gone ? array_map( $here, (array) ( $item['identity']['menus'] ?? array() ) ) : array_map( $menu, (array) ( $line['identity']['menus'] ?? $item['identity']['menus'] ?? array() ) );
 			} elseif ( 'widget_area' === $item['kind'] && (int) ( $item['pair_id'] ?? 0 ) > 0 ) {
 				$pair = AB_MCP_Sync_Pairs::get( (int) $item['pair_id'] );
 				$was  = (array) ( $pair['base_extra']['instances']['staging'] ?? array() );

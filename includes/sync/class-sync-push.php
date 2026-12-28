@@ -553,7 +553,7 @@ final class AB_MCP_Sync_Push {
 		$items  = array();
 		$locked = array();
 		$skip   = array();
-		$no     = null;
+		$no     = array();
 		ksort( $entries );
 		foreach ( $entries as $n => $entry ) {
 			$n = (int) $n;
@@ -579,8 +579,8 @@ final class AB_MCP_Sync_Push {
 			}
 			if ( is_wp_error( $item ) ) {
 				// It alone stays, with its reason; the plan goes on with the others.
-				$no    = $no ?? $item;
-				$stays = self::refused_entry( $entry, $item );
+				$no[ $n ] = array( $item, $verdict['item'] + array( 'identity' => (array) ( $entry['staging']['identity'] ?? array() ) ) );
+				$stays    = self::refused_entry( $entry, $item );
 				if ( $all && ! in_array( $n, $select, true ) && ! isset( $choices[ $n ] ) ) {
 					$skip[] = $stays;
 				} else {
@@ -589,6 +589,14 @@ final class AB_MCP_Sync_Push {
 				continue;
 			}
 			$items[ $n ] = $item;
+		}
+		if ( array() !== $no && array() !== $items ) {
+			$map = AB_MCP_Sync_Engine::context( array( 'source_id' => $source ) );
+			if ( is_wp_error( $map ) ) {
+				return $map;
+			}
+			list( $items, $more ) = self::stays_with( $items, array_map( static fn( array $one ): array => $one[1], $no ), $lines, $map['map'] );
+			$locked               = array_merge( $locked, $more );
 		}
 		// The menus of the run a menu comes after (branch 11, B2), by the rule
 		// after_holders() of the writers of the plan (D4 of the seam); a writer
@@ -619,9 +627,10 @@ final class AB_MCP_Sync_Push {
 		if ( null !== $refused ) {
 			return $refused;
 		}
-		if ( array() === $items && null !== $no ) {
+		if ( array() === $items && array() !== $no ) {
 			// Nothing else goes: the first refusal in its own words, with all that stays.
-			return new WP_Error( $no->get_error_code(), $no->get_error_message(), array( 'locked' => array_merge( $locked, $skip ) ) + (array) $no->get_error_data() );
+			$first = reset( $no )[0];
+			return new WP_Error( $first->get_error_code(), $first->get_error_message(), array( 'locked' => array_merge( $locked, $skip ) ) + (array) $first->get_error_data() );
 		}
 		if ( array() === $items ) {
 			return new WP_Error(
@@ -1359,6 +1368,40 @@ final class AB_MCP_Sync_Push {
 			'stage'   => $data['lock']['stage'] ?? null,
 		) + ( is_string( $data['lock']['key'] ?? null ) ? array( 'key' => $data['lock']['key'] ) : array() )
 			+ ( is_array( $data['facts'] ?? null ) ? array( 'facts' => array_map( 'strval', $data['facts'] ) ) : array() );
+	}
+
+	/**
+	 * The items of a plan without those that are whole only together with an
+	 * entry refused before the run (AB_MCP_Sync_Engine::falls()), as the check
+	 * before the first write leaves them: no run writes half of it. What refers
+	 * to a refused entry is found by that check.
+	 *
+	 * @param array[] $items   Items by entry number.
+	 * @param array[] $refused The items refused, by entry number, each with the identity of its entry.
+	 * @param array   $lines   The objects of the staging site (lines_of()).
+	 * @param array   $map     space => id on the copy => id here.
+	 * @return array{0:array[],1:array[]} The items that go on, and the entries locked.
+	 */
+	private static function stays_with( array $items, array $refused, array $lines, array $map ) {
+		$all = array();
+		foreach ( $items + $refused as $n => $item ) {
+			$all[] = array( 'seq' => (int) $n ) + $item;
+		}
+		$fell   = array_diff_key( AB_MCP_Sync_Engine::falls( $all, array(), AB_MCP_Sync_Engine::wholes( $all, $lines, $map ), array_keys( $refused ) ), $refused );
+		$locked = array();
+		foreach ( array_intersect_key( $items, $fell ) as $n => $item ) {
+			$locked[] = array(
+				'n'       => (int) $n,
+				'kind'    => (string) $item['kind'],
+				'subtype' => (string) $item['subtype'],
+				'action'  => (string) $item['action'],
+				'result'  => '',
+				/* translators: %d: entry number of the report. */
+				'reason'  => sprintf( __( 'It refers to entry %d, which is locked.', 'alphabridge-mcp' ), (int) array_key_first( $refused ) ),
+				'stage'   => null,
+			);
+		}
+		return array( array_diff_key( $items, $fell ), $locked );
 	}
 
 	/**

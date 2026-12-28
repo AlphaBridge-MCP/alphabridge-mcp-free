@@ -1112,18 +1112,18 @@ final class SyncRemoveTest extends TestCase {
 
 	/**
 	 * Prüft: a page changed on the live site between the plan and the run
-	 * stops the run before its first write.
+	 * stays; the other one of the run goes.
 	 * Sonst: a change nobody saw in the preview disappears with the page.
 	 */
-	public function testAPageChangedSinceThePlanStaysAndNothingIsWritten(): void {
+	public function testAPageChangedSinceThePlanStaysAndTheOtherOneGoes(): void {
 		$page  = self::on_a( 'page', 'seite' );
 		$other = self::on_a( 'page', 'andere' );
 		self::a_copy();
 		self::trashed_on_copy( $page, $other );
 		$run = self::begun( self::plan_for( self::report( self::staged() ), $page, $other ) );
 		wp_update_post( array( 'ID' => $page, 'post_content' => 'Eben noch geändert.' ) );
-		self::assertSame( 'closed_aborted', self::finish( (int) $run['run_id'] )['state'] );
-		self::assertSame( array( array(), 'publish', 'publish' ), array( SyncRemoveTestEntrance::$asked, self::status_of( $page ), self::status_of( $other ) ) );
+		self::assertSame( 'closed_findings', self::finish( (int) $run['run_id'] )['state'] );
+		self::assertSame( array( array( $other ), 'publish', 'trash' ), array( SyncRemoveTestEntrance::$asked, self::status_of( $page ), self::status_of( $other ) ) );
 	}
 
 	/**
