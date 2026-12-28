@@ -352,7 +352,7 @@ final class SyncStructureOutTestTermWriter extends SyncStructureOutTestWriter {
 			return 'Something on this site still uses it (post ' . implode( ', post ', $used ) . '), so it stays.';
 		}
 		$rows           = self::rows( array( 'terms' => "term_id = $id", 'term_taxonomy' => "term_id = $id", 'termmeta' => "term_id = $id" ) );
-		$rows['before'] = array() === $with ? array() : self::rows( array( 'term_relationships' => 'object_id IN ( ' . implode( ', ', $with ) . ' )' ) )['term_relationships'];
+		$rows['objects'] = array() === $with ? array() : self::rows( array( 'term_relationships' => 'object_id IN ( ' . implode( ', ', $with ) . ' )' ) )['term_relationships'];
 		$keep( $rows );
 		return true === wp_delete_term( $id, $rows['term_taxonomy'][0]['taxonomy'] );
 	}
@@ -369,10 +369,10 @@ final class SyncStructureOutTestTermWriter extends SyncStructureOutTestWriter {
 				$wpdb->insert( $wpdb->$table, $one );
 			}
 		}
-		foreach ( array_unique( array_column( $kept[0]['before'], 'object_id' ) ) as $post ) {
+		foreach ( array_unique( array_column( $kept[0]['objects'], 'object_id' ) ) as $post ) {
 			$wpdb->delete( $wpdb->term_relationships, array( 'object_id' => $post ) );
 		}
-		foreach ( $kept[0]['before'] as $one ) {
+		foreach ( $kept[0]['objects'] as $one ) {
 			$wpdb->insert( $wpdb->term_relationships, $one );
 		}
 		wp_cache_flush();
@@ -721,14 +721,20 @@ final class SyncStructureOutTest extends TestCase {
 	 * category in, before the journal says so. The way back goes on with that
 	 * step without a page in between, finds the category as it was, and closes
 	 * as reverted, row by row. One a person changed in between stays as it is
-	 * and is named.
+	 * and is named; so is one that was on a post in the trash, as its rows do
+	 * not say whether it is on that post again.
 	 * Sonst: «Undo» says that a change could not be undone, though it was; or
-	 * it lays the old category over the work of a person.
+	 * it lays the old category over the work of a person; or it says that all
+	 * is as before, and the post in the trash lost its category.
 	 */
 	#[\PHPUnit\Framework\Attributes\TestWith( array( false ) )]
 	#[\PHPUnit\Framework\Attributes\TestWith( array( true ) )]
-	public function testACategoryThatIsBackAlreadyIsNoFindingWhereTheRequestEndedThen( bool $changed ): void {
+	#[\PHPUnit\Framework\Attributes\TestWith( array( false, true ) )]
+	public function testACategoryThatIsBackAlreadyIsNoFindingWhereTheRequestEndedThen( bool $changed, bool $used = false ): void {
 		$term = (int) wp_insert_term( 'Aktionen', 'category', array( 'slug' => 'aktionen' ) )['term_id'];
+		if ( $used ) {
+			wp_trash_post( self::live( 'on_a', 'post', 'rabatt', array( 'post_category' => array( $term ) ) ) );
+		}
 		self::live( 'a_copy' );
 		$was = self::rows_a();
 		self::deleted_on_copy( $term );
@@ -751,7 +757,7 @@ final class SyncStructureOutTest extends TestCase {
 			self::assertIsArray( $next, is_wp_error( $next ) ? $next->get_error_message() : '' );
 		}
 		wp_cache_flush();
-		self::assertSame( $changed ? 'closed_findings' : 'closed_reverted', \AB_MCP_Sync_Run::get( $way )['state'], (string) wp_json_encode( \AB_MCP_Sync_Run::steps( $way ) ) );
+		self::assertSame( $changed || $used ? 'closed_findings' : 'closed_reverted', \AB_MCP_Sync_Run::get( $way )['state'], (string) wp_json_encode( \AB_MCP_Sync_Run::steps( $way ) ) );
 		self::assertSame( $changed ? 'Von Hand' : 'Aktionen', get_term( $term )->name );
 		if ( ! $changed ) {
 			self::assertSame( $was, self::rows_a() );

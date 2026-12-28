@@ -5740,7 +5740,9 @@ final class AB_MCP_Sync_Engine {
 		$guard  = AB_MCP_Sync_Guard::begin( $run_id, $seq, $covers['posts'], $covers['taxonomies'], isset( $covers['options'] ) ? $covers['options'] : array(), $covers['terms'], false );
 		$now    = is_wp_error( $guard ) ? $guard : $w::current( $live_id );
 		// Laid in whole already by the request that ended (resumed): only the pair and the step are left.
-		$reads = is_array( $now ) && ! $menu && ! empty( $step['parts']['resumed'] ) ? $w::live_hash( $live_id, $ctx['source'] ) : null;
+		// Not known of a term that was on objects in the trash: its own rows do not say whether it is on them again.
+		$alone = array() === (array) ( end( $data )['objects'] ?? array() );
+		$reads = is_array( $now ) && ! $menu && $alone && ! empty( $step['parts']['resumed'] ) ? $w::live_hash( $live_id, $ctx['source'] ) : null;
 		$laid  = null !== $reads && isset( $object['before'] ) && hash_equals( (string) $object['before'], (string) $reads );
 		if ( null !== $now && ! $laid && ( ! $menu || is_wp_error( $now ) ) ) {
 			/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on this site, 3: step number. */
