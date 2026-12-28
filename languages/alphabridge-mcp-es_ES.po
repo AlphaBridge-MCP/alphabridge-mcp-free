@@ -13036,6 +13036,12 @@ msgstr "La publicación no ha funcionado: la copia o el sitio de producción cam
 msgid "Your staging copy is going back to a restore point right now. Nothing was changed on your live site. Wait a minute, then click “Put this state live” again."
 msgstr "Tu copia de staging está volviendo en este momento a un punto de restauración. No se ha cambiado nada en tu sitio de producción. Espera un minuto y haz clic de nuevo en «Publicar este estado»."
 
+msgid "Your staging copy has not confirmed your last step on its restore points yet. Nothing was changed on your live site. Wait a minute, then click “Put this state live” again."
+msgstr "Tu copia de staging aún no ha confirmado tu último paso en sus puntos de restauración. No se ha cambiado nada en tu sitio de producción. Espera un minuto y haz clic de nuevo en «Publicar este estado»."
+
+msgid "“Put this state live” is still open on this site. Finish or cancel it first, then try again. Nothing was changed on the copy."
+msgstr "«Publicar este estado» sigue abierto en este sitio. Termínalo o cancélalo primero y vuelve a intentarlo. No se ha cambiado nada en la copia."
+
 msgid "Another person is putting this state live on this site. Wait until it is done, then reload this page."
 msgstr "Otra persona está publicando este estado en este sitio. Espera a que termine y luego vuelve a cargar esta página."
 

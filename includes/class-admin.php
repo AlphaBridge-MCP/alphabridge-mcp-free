@@ -1737,7 +1737,7 @@ class AB_MCP_Admin {
 			case 'unread':
 				return __( 'Something went wrong. Please reload and try again.', 'alphabridge-mcp' );
 			case 'run':
-				return AB_MCP_Sync_Pickup::said( 'run' )->get_error_message();
+				return __( '“Put this state live” is still open on this site. Finish or cancel it first, then try again. Nothing was changed on the copy.', 'alphabridge-mcp' );
 			case 'image':
 			case 'too_big':
 			case 'not_finished':

@@ -2965,7 +2965,8 @@ final class CopyBoardTest extends TestCase {
 
 	/* ------------------- «Back to» a restore point from the live site (R3b) */
 
-	const RUN       = 'A takeover is still open on this site: finish or abort it on the page AlphaBridge → Staging, then try again.';
+	const RUN       = '“Put this state live” is still open on this site. Finish or cancel it first, then try again. Nothing was changed on the copy.';
+	const UNSAID    = 'Your staging copy has not confirmed your last step on its restore points yet. Nothing was changed on your live site. Wait a minute, then click “Put this state live” again.';
 	const GOES_BACK = 'Your staging copy is going back to a restore point right now. Nothing was changed on your live site. Wait a minute, then click “Put this state live” again.';
 
 	/** Two points on the copy; since the first one two pages changed, one was made, and one changed past WordPress. */
@@ -3244,7 +3245,7 @@ final class CopyBoardTest extends TestCase {
 			$this->copy_answers( $timeout );
 			AB_MCP_Sync_Pickup::ask_board( 'point_back', $ref );
 			update_option( 'ab_mcp_put_live', $clicks, false );
-			foreach ( array( array( array( $timeout ), self::UNCLEAR ), array( array( 200, $going ), self::GOES_BACK ), array( array( 200, $going ), self::GOES_BACK ) ) as list( $answer, $sentence ) ) {
+			foreach ( array( array( array( $timeout ), self::UNSAID ), array( array( 200, $going ), self::GOES_BACK ), array( array( 200, $going ), self::GOES_BACK ) ) as list( $answer, $sentence ) ) {
 				$this->copy_answers( ...$answer );
 				$orders = self::orders();
 				self::put_live();

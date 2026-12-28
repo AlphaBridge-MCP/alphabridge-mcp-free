@@ -13036,6 +13036,12 @@ msgstr "Das Live-Stellen hat nicht geklappt: Die Kopie oder die Live-Website hat
 msgid "Your staging copy is going back to a restore point right now. Nothing was changed on your live site. Wait a minute, then click “Put this state live” again."
 msgstr "Ihre Staging-Kopie geht gerade zu einem Speicherpunkt zurück. Auf Ihrer Live-Website wurde nichts geändert. Warten Sie eine Minute und klicken Sie dann nochmals auf „Diesen Stand live stellen“."
 
+msgid "Your staging copy has not confirmed your last step on its restore points yet. Nothing was changed on your live site. Wait a minute, then click “Put this state live” again."
+msgstr "Ihre Staging-Kopie hat den letzten Schritt bei den Speicherpunkten noch nicht bestätigt. Auf Ihrer Live-Website wurde nichts geändert. Warten Sie eine Minute und klicken Sie dann nochmals auf „Diesen Stand live stellen“."
+
+msgid "“Put this state live” is still open on this site. Finish or cancel it first, then try again. Nothing was changed on the copy."
+msgstr "Auf dieser Website ist „Diesen Stand live stellen“ noch offen. Schließen Sie es zuerst ab oder brechen Sie es ab und versuchen Sie es dann nochmals. Auf der Kopie wurde nichts geändert."
+
 msgid "Another person is putting this state live on this site. Wait until it is done, then reload this page."
 msgstr "Eine andere Person stellt auf dieser Website gerade diesen Stand live. Warten Sie, bis es fertig ist, und laden Sie dann diese Seite neu."
 

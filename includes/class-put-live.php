@@ -591,7 +591,7 @@ final class AB_MCP_Put_Live {
 			'ab_mcp_put_live_goes_back',
 			'going' === $how
 				? __( 'Your staging copy is going back to a restore point right now. Nothing was changed on your live site. Wait a minute, then click “Put this state live” again.', 'alphabridge-mcp' )
-				: __( 'The copy did not answer in time. Click «Check again» to see whether it worked.', 'alphabridge-mcp' )
+				: __( 'Your staging copy has not confirmed your last step on its restore points yet. Nothing was changed on your live site. Wait a minute, then click “Put this state live” again.', 'alphabridge-mcp' )
 		);
 	}
 

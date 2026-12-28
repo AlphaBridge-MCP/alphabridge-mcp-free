@@ -13036,6 +13036,12 @@ msgstr "La mise en ligne n’a pas fonctionné : la copie ou le site de producti
 msgid "Your staging copy is going back to a restore point right now. Nothing was changed on your live site. Wait a minute, then click “Put this state live” again."
 msgstr "Votre copie de staging revient en ce moment à un point de restauration. Rien n’a été modifié sur votre site live. Attendez une minute, puis cliquez à nouveau sur « Mettre cet état en ligne »."
 
+msgid "Your staging copy has not confirmed your last step on its restore points yet. Nothing was changed on your live site. Wait a minute, then click “Put this state live” again."
+msgstr "Votre copie de staging n’a pas encore confirmé votre dernière étape sur ses points de restauration. Rien n’a été modifié sur votre site live. Attendez une minute, puis cliquez à nouveau sur « Mettre cet état en ligne »."
+
+msgid "“Put this state live” is still open on this site. Finish or cancel it first, then try again. Nothing was changed on the copy."
+msgstr "« Mettre cet état en ligne » est encore ouvert sur ce site. Terminez-le ou annulez-le d’abord, puis réessayez. Rien n’a été modifié sur la copie."
+
 msgid "Another person is putting this state live on this site. Wait until it is done, then reload this page."
 msgstr "Une autre personne met cet état en ligne sur ce site. Attendez que ce soit terminé, puis rechargez cette page."
 
