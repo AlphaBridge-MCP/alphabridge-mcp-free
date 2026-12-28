@@ -63,7 +63,7 @@ final class SyncRemoveTestOptionWriter {
 	const VALUE_RULES = \AB_MCP_Sync_Post_Writer::VALUE_RULES;
 	const PART_ORDER  = array( 'row' );
 
-	/** @var bool Whether it refuses every setting, as Pro does where a rule of this site holds it. */
+	/** @var bool|string Whether it refuses every setting, as Pro does where a rule of this site holds it; or the one it refuses. */
 	public static $refuses = false;
 
 	/** @var string|null The setting it refuses with the lock of Pro, as the page it names is not published on this site. */
@@ -100,7 +100,7 @@ final class SyncRemoveTestOptionWriter {
 		if ( self::$unpublished === $prepared['name'] ) {
 			return new \WP_Error( 'ab_mcp_sync_locked', 'The page is not published here.', array( 'lock' => array( 'key' => 'option:page_unpublished', 'stage' => 'Z8', 'reason' => 'The page is not published here.' ) ) );
 		}
-		return self::$refuses ? new \WP_Error( 'ab_mcp_sync_locked', 'A rule of this site holds the setting.' ) : true;
+		return true === self::$refuses || self::$refuses === $prepared['name'] ? new \WP_Error( 'ab_mcp_sync_locked', 'A rule of this site holds the setting.' ) : true;
 	}
 
 	public static function live_rule( $live_id, array $source ) {
@@ -225,7 +225,7 @@ final class SyncRemoveTestClick {
 	/** @var string[] What else of the copy it takes over like them, by key; each once a click, as Pro leaves what its run refused. */
 	public static $also = array();
 
-	/** @var bool Whether the click stops at a run whose check refused something, as Pro does where that is more than its own piece. */
+	/** @var string|false With which code it answers a run whose check let nothing go, as Pro does (ab_mcp_sync_run_aborted) where that is more than its own piece; false for none. */
 	public static $stops = false;
 
 	/** @var bool Whether it leaves the plugin that makes the copy of this test out of what stays, so that a click can bring everything. */
@@ -303,7 +303,7 @@ final class SyncRemoveTestClick {
 		if ( is_array( $open ) && isset( $click['runs'][ (int) $open['run_id'] ] ) ) {
 			$said = \AB_MCP_Sync_Push::call( array( 'action' => 'next', 'run_id' => (int) $open['run_id'] ) );
 			if ( self::$stops && is_array( $said ) && 'closed_aborted' === $said['state'] ) {
-				return new \WP_Error( 'ab_mcp_sync_run_aborted', 'The check refused it.' );
+				return new \WP_Error( self::$stops, 'The check refused it.' );
 			}
 			return is_wp_error( $said ) ? $said : ( in_array( (string) $said['state'], \AB_MCP_Sync_Schema::CLOSED, true ) ? 'wrote' : 'step' );
 		}
@@ -3958,7 +3958,7 @@ final class SyncRemoveTest extends TestCase {
 	private const UNPUBLISHED = 'This setting stays as it is on the live site with this click, because the page it names is not published there. Once that page is live there, click Put this state live again.';
 
 	/** A click with a page and a new navigation the check of the run of Pro refuses. */
-	private static function a_navigation_refused( bool $stops = false ): array {
+	private static function a_navigation_refused( $stops = false ): array {
 		self::a_copy();
 		self::with_the_click();
 		self::assertTrue( \AB_MCP_Sync_Writers::register( 'post', array( 'wp_navigation' ), SyncRemoveTestNavigationWriter::class ) );
@@ -3970,7 +3970,7 @@ final class SyncRemoveTest extends TestCase {
 		self::copy_of( 'asked' );
 		self::copy_of( 'yes' );
 		$click = self::copy_of( 'click' );
-		self::assertSame( array( $stops ? 'take' : 'done', $stops ), array( $click['phase'], ! empty( $click['stop'] ) ) );
+		self::assertSame( array( $stops ? 'take' : 'done', (bool) $stops ), array( $click['phase'], ! empty( $click['stop'] ) ) );
 		return $click;
 	}
 
@@ -4031,6 +4031,44 @@ final class SyncRemoveTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: the copy changed three settings and a page, and this site refuses
+	 * one of the settings, or all three: what it refuses stays, once, and is
+	 * told in the list; the others and the page go live with the same click,
+	 * which comes to its end. Pro answers a run that let nothing go with its
+	 * refusal, as today.
+	 * Sonst: one setting a site does not take holds every other change of the click.
+	 */
+	#[\PHPUnit\Framework\Attributes\TestWith( array( 'posts_per_rss' ) )]
+	#[\PHPUnit\Framework\Attributes\TestWith( array( true ) )]
+	public function testASettingThisSiteRefusesStaysAndTheRestOfTheClickGoesLive( $refuses ): void {
+		$page = self::on_a( 'page', 'angebot' );
+		update_option( 'posts_per_page', '5' );
+		update_option( 'posts_per_rss', '6' );
+		update_option( 'start_of_week', '1' );
+		self::a_copy();
+		self::with_the_settings();
+		SyncRemoveTestClick::$settings       = array( 'posts_per_page', 'posts_per_rss', 'start_of_week' );
+		SyncRemoveTestClick::$whole          = true;
+		SyncRemoveTestClick::$stops          = 'ab_mcp_sync_run_aborted';
+		SyncRemoveTestOptionWriter::$refuses = $refuses;
+		self::copy_of( 'set_on_the_copy', array( 'posts_per_page' => '7', 'posts_per_rss' => '8', 'start_of_week' => '0' ) );
+		self::b( array( array( 'op' => 'update_post', 'args' => array( 'ID' => $page, 'post_content' => 'Neu.' ) ) ) );
+		self::copy_of( 'asked' );
+		self::copy_of( 'yes' );
+		$click = self::copy_of( 'click' );
+		self::assertSame( array( 'done', false ), array( $click['phase'], ! empty( $click['stop'] ) ), (string) wp_json_encode( $click ) );
+		wp_cache_flush();
+		$now = static fn(): array => array( get_option( 'posts_per_page' ), get_option( 'posts_per_rss' ), get_option( 'start_of_week' ), get_post( $page )->post_content );
+		self::assertEquals( true === $refuses ? array( '5', '6', '1', 'Neu.' ) : array( '7', '6', '0', 'Neu.' ), $now() );
+		self::assertCount( true === $refuses ? 3 : 1, $click['pro']['fell'] );
+		self::assertCount( 1, $click['pro']['runs'], 'What stays is tried once.' );
+		self::assertCount( true === $refuses ? 3 : 1, array_merge( ...array_values( self::copy_of( 'stayed' ) ) ) );
+		self::copy_of( 'undone' );
+		wp_cache_flush();
+		self::assertEquals( array( '5', '6', '1', 'Wie am Anfang.' ), $now() );
+	}
+
+	/**
 	 * Prüft: a run of a click whose check refused everything wrote nothing,
 	 * and the click went on: «What went live so far» does not list it, also
 	 * once the click is undone. The run that wrote stands there, and the Undo.
@@ -4056,7 +4094,7 @@ final class SyncRemoveTest extends TestCase {
 	 * its end one of a failure.
 	 */
 	public function testTheRunAClickStoppedAtStaysInTheList(): void {
-		$click = self::a_navigation_refused( true );
+		$click = self::a_navigation_refused( 'another_cause' );
 		$empty = (int) array_key_last( $click['pro']['runs'] );
 		self::assertContains( array( $empty, 'aborted' ), self::run_list() );
 		SyncRemoveTestClick::$stops = false;

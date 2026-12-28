@@ -801,6 +801,81 @@ final class SyncRunTest extends TestCase {
 		self::assertStringContainsString( 'new report', self::refused( self::gated( 'wp_site_push', $planned['args'] + array( 'confirm_token' => 'x' ) ), 'ab_mcp_sync_push_changed' ) );
 	}
 
+	/** Three pages of both sites, each changed on staging: their ids on A and the plan of all three. */
+	private static function three_changed( array $extra = array() ): array {
+		self::pair();
+		$pages = array( 'about' => 'About us.', 'contact' => 'Write to us.', 'team' => 'Who we are.' );
+		$a     = self::pages_on_a( $pages );
+		$b     = self::pages_on_b( $pages );
+		self::paired( self::staged() );
+		foreach ( $pages as $name => $text ) {
+			self::change_on_b( $b[ $name ], $name, $text . ' On staging.' );
+		}
+		return array( $a, self::planned( array_keys( $pages ), $extra ) );
+	}
+
+	public function testWhatTheCheckRefusesStaysAndTheRestOfTheRunGoes(): void {
+		// One page of three changes on this site after the plan: it alone stays, with its reason, and the two others go.
+		list( $a, $planned ) = self::three_changed();
+		$run                 = self::begun( $planned['args'] );
+		wp_update_post( wp_slash( self::page( 'contact', 'Changed here after the plan.', array( 'ID' => (int) $a['contact'] ) ) ) );
+		$before = self::row_a( (int) $a['contact'] );
+		self::probe_ok();
+		$check = self::next( (int) $run['run_id'] );
+		self::assertIsArray( $check, is_wp_error( $check ) ? $check->get_error_message() : '' );
+		self::assertSame( array( 'done', 'open' ), array( $check['step']['state'], $check['state'] ), (string) json_encode( $check ) );
+		self::assertCount( 1, $check['step']['result']['findings'] );
+		self::assertStringContainsString( 'changed since the plan', $check['next'] );
+		$closed = self::finish( (int) $run['run_id'] );
+		self::assertSame( 'About us. On staging.', self::row_a( (int) $a['about'] )['post_content'] );
+		self::assertSame( 'Who we are. On staging.', self::row_a( (int) $a['team'] )['post_content'] );
+		self::assertSame( $before, self::row_a( (int) $a['contact'] ), 'Not written.' );
+		self::assertSame( 'closed_findings', $closed['state'], (string) json_encode( $closed ) );
+		self::assertCount( 1, $closed['step']['result']['findings'], (string) json_encode( $closed['step']['result']['findings'] ) );
+		self::assertStringContainsString( 'changed since the plan', $closed['step']['result']['findings'][0]['message'] );
+		// The way back takes the two back and leaves the third.
+		$begun = self::revert( (int) $run['run_id'] );
+		self::assertSame( 'closed_reverted', self::revert_all( (int) $begun['run_id'] )['state'] );
+		self::assertSame( 'About us.', self::row_a( (int) $a['about'] )['post_content'] );
+		self::assertSame( $before, self::row_a( (int) $a['contact'] ) );
+	}
+
+	public function testWhatHangsOnARefusedObjectStaysWithIt(): void {
+		// A new page whose template the theme here does not offer, and the new page under it: both stay, the new page beside them goes.
+		self::pair();
+		self::b( array( array( 'op' => 'insert_post', 'args' => self::page( 'section', 'A section.', array( 'meta_input' => array( '_wp_page_template' => 'landing.php' ) ) ), 'as' => 'id' ) ) );
+		$parent = AB_MCP_IT_Sites::rows( 'b', 'posts', array( 'post_name' => 'section' ) )[0]['ID'];
+		self::b( array( array( 'op' => 'insert_post', 'args' => self::page( 'chapter', 'Its chapter.', array( 'post_parent' => (int) $parent ) ) ), array( 'op' => 'insert_post', 'args' => self::page( 'beside', 'Beside them.' ) ) ) );
+		$planned = self::planned( array( 'section', 'chapter', 'beside' ) );
+		$run     = self::begun( $planned['args'] );
+		self::probe_ok();
+		$check = self::next( (int) $run['run_id'] );
+		self::assertSame( array( 'done', 'open' ), array( $check['step']['state'], $check['state'] ), (string) json_encode( $check ) );
+		self::assertCount( 1, $check['step']['result']['findings'], 'The page under it is not refused itself.' );
+		$closed = self::finish( (int) $run['run_id'] );
+		self::assertSame( 'closed_findings', $closed['state'] );
+		self::assertCount( 1, AB_MCP_IT_Sites::rows( 'a', 'posts', array( 'post_name' => 'beside' ) ) );
+		self::assertSame( array(), AB_MCP_IT_Sites::rows( 'a', 'posts', array( 'post_name' => 'section' ) ) );
+		self::assertSame( array(), AB_MCP_IT_Sites::rows( 'a', 'posts', array( 'post_name' => 'chapter' ) ) );
+	}
+
+	public function testThePlanLeavesOutWhatItsPackageDoesNotHoldAndPlansTheRest(): void {
+		// The package of objects holds two of the three pages: the third is locked with its reason, the plan goes on with the two.
+		list( , $planned ) = self::three_changed();
+		$entries           = array_map( static fn( string $name ): array => self::post_entry( $planned['report']['all'], $name ), array( 'about', 'contact' ) );
+		$args              = array( 'packages' => array( self::objects( $planned['report']['report_hash'], self::refs_of( $entries ) ) ) ) + $planned['args'];
+		$plan              = self::gated( 'wp_site_push', $args );
+		self::assertIsArray( $plan, is_wp_error( $plan ) ? $plan->get_error_message() : '' );
+		$team = (int) self::post_entry( $planned['report']['all'], 'team' )['n'];
+		self::assertSame( array( $team ), array_column( $plan['preview']['locked'], 'n' ) );
+		self::assertStringContainsString( 'hold no post', $plan['preview']['locked'][0]['reason'] );
+		$run = self::gated( 'wp_site_push', $args + array( 'confirm_token' => $plan['confirm_token'] ) );
+		self::assertCount( 2, AB_MCP_Sync_Run::get( (int) $run['run_id'] )['plan']['objects'] );
+		self::gated( 'wp_site_push', array( 'action' => 'abort', 'run_id' => (int) $run['run_id'] ) );
+		// Alone, it is refused in its own words.
+		self::assertStringContainsString( 'hold no post', self::refused( self::gated( 'wp_site_push', array( 'select' => array( $team ) ) + $args ), 'ab_mcp_sync_objects_missing' ) );
+	}
+
 	/**
 	 * Prüft: A6 over wp_site_push action=next: a run planned and confirmed,
 	 * the means of the site carry it, and when its check books, the disk of
@@ -3134,7 +3209,8 @@ final class SyncRunTest extends TestCase {
 
 	public function testTheCheckBeforeTheFirstWriteKeepsItsFindingsAcrossCalls(): void {
 		// A deviation found in one call of the check, then its time runs out:
-		// the next call carries it on and the run is aborted, not passed (B3).
+		// the next call carries it on, so that object stays and only the other
+		// one goes (B3).
 		self::pair();
 		$a = self::pages_on_a( array( 'about' => 'About us.', 'contact' => 'Write to us.' ) );
 		$b = self::pages_on_b( array( 'about' => 'About us.', 'contact' => 'Write to us.' ) );
@@ -3160,11 +3236,18 @@ final class SyncRunTest extends TestCase {
 		self::assertCount( 1, $one['step']['result']['findings'], 'The finding of this call is kept with the cursor.' );
 		$two = self::next( (int) $run['run_id'] );
 		self::assertIsArray( $two, is_wp_error( $two ) ? $two->get_error_message() : '' );
-		self::assertSame( 'closed_aborted', $two['state'], json_encode( $two ) );
-		self::assertSame( 'failed', $two['step']['state'] );
+		self::assertSame( array( 'open', 'planned' ), array( $two['state'], $two['step']['state'] ), json_encode( $two ) );
 		self::assertCount( 1, $two['step']['result']['findings'] );
 		self::assertStringContainsString( 'changed since the plan', $two['step']['result']['findings'][0]['message'] );
 		self::assertSame( 2, $two['step']['result']['checked'] );
+		// The one left is checked once more without it, over calls of their own.
+		for ( $i = 0; $i < 4 && 'planned' === $two['step']['state']; $i++ ) {
+			$two = self::next( (int) $run['run_id'] );
+			self::assertIsArray( $two, is_wp_error( $two ) ? $two->get_error_message() : '' );
+		}
+		self::assertSame( array( 'open', 'done' ), array( $two['state'], $two['step']['state'] ), json_encode( $two ) );
+		self::assertCount( 1, $two['step']['result']['findings'] );
+		self::assertSame( array( 'done', 'skipped' ), array_slice( array_column( AB_MCP_Sync_Run::steps( (int) $run['run_id'] ), 'state' ), 0, 2 ), 'The object found first stays.' );
 		AB_MCP_Sync_Engine::$clock = null;
 	}
 

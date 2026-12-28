@@ -3116,6 +3116,78 @@ final class SyncRunTest extends TestCase {
 		self::assertSame( array( 4, 2, 3, 5, 1 ), array_keys( $out['items'] ), 'By the rank of the writer: the navigation (-1), the part, the page and the global styles (0, by their entries), the reusable block (1).' );
 	}
 
+	/** An object of a plan for falls(). */
+	private static function object( int $seq, string $kind, string $ref, array $over = array() ): array {
+		return $over + array( 'seq' => $seq, 'n' => $seq, 'kind' => $kind, 'subtype' => '', 'op' => 'update', 'staging_ref' => $ref );
+	}
+
+	/** What stays of a plan where the check refused the steps $own: how, by seq. */
+	private static function fallen( array $items, array $own, array $depends = array(), array $lines = array(), array $map = array() ): array {
+		$out = AB_MCP_Sync_Engine::falls( $items, $depends, AB_MCP_Sync_Engine::wholes( $items, array( 'lines' => $lines ), array( 'term' => $map ) ), $own );
+		ksort( $out );
+		return $out;
+	}
+
+	public function testTheThreeSettingsOfTheHomePageStayTogether(): void {
+		$items = array( self::object( 2, 'option', 'show_on_front' ), self::object( 3, 'option', 'page_on_front' ), self::object( 4, 'option', 'page_for_posts' ), self::object( 5, 'option', 'blogname' ), self::object( 6, 'post', '12', array( 'op' => 'create' ) ) );
+		self::assertSame( array( 2 => 'with', 3 => 'own', 4 => 'with' ), self::fallen( $items, array( 3 ) ) );
+		// The page that is to be the home page stays: so do the three.
+		self::assertSame( array( 2 => 'with', 3 => 'with', 4 => 'with', 6 => 'own' ), self::fallen( $items, array( 6 ), array( 3 => array( 1, 6 ) ) ) );
+		self::assertSame( array( 5 => 'own' ), self::fallen( $items, array( 5 ) ) );
+	}
+
+	public function testTheTwoFieldsOfAHeaderImageStayTogether(): void {
+		$items = array( self::object( 2, 'theme_mod', 'eins/header_image' ), self::object( 3, 'theme_mod', 'eins/header_image_data' ), self::object( 4, 'theme_mod', 'eins/background_color' ), self::object( 5, 'theme_mod', 'zwei/header_image' ) );
+		self::assertSame( array( 2 => 'with', 3 => 'own' ), self::fallen( $items, array( 3 ) ) );
+		self::assertSame( array( 2 => 'own', 3 => 'with' ), self::fallen( $items, array( 2 ) ) );
+		self::assertSame( array( 4 => 'own' ), self::fallen( $items, array( 4 ) ) );
+	}
+
+	public function testAMenuStaysWithItsItems(): void {
+		$line  = static fn( int $menu ): array => array( 'identity' => array( 'menus' => array( $menu ) ) );
+		$lines = array( "menu_item\x0031" => $line( 7 ), "menu_item\x0032" => $line( 7 ), "menu_item\x0041" => $line( 8 ), "menu_item\x0051" => $line( 9 ) );
+		$items = array(
+			self::object( 2, 'menu', '7' ),
+			self::object( 3, 'menu_item', '31' ),
+			self::object( 4, 'menu_item', '32', array( 'op' => 'create' ) ),
+			self::object( 5, 'menu', '8' ),
+			self::object( 6, 'menu_item', '41' ),
+			self::object( 7, 'menu_item', '51' ),
+			self::object( 8, 'post', '12' ),
+			// Taken out: an item of the menu 7 (here 70), and a page.
+			self::object( 9, 'menu_item', '', array( 'op' => 'remove', 'live_ref' => '330', 'identity' => array( 'menus' => array( 70 ) ) ) ),
+			self::object( 10, 'post', '', array( 'op' => 'remove', 'live_ref' => '340' ) ),
+		);
+		$map   = array( 7 => 70, 8 => 80 );
+		// An item is refused: its menu and all its items stay; the other menus wait with their items, as they may give a place to it, and so
+		// does the page, which the menu that stays may show. The item of a menu the run does not write itself goes.
+		$fell = array( 2 => 'with', 3 => 'own', 4 => 'with', 5 => 'order', 6 => 'order', 9 => 'with', 10 => 'order' );
+		self::assertSame( $fell, self::fallen( $items, array( 3 ), array(), $lines, $map ) );
+		self::assertSame( array( 3 => 'with', 9 => 'own' ) + $fell, array( 3 => 'with', 9 => 'own' ) + self::fallen( $items, array( 9 ), array(), $lines, $map ), 'One that is taken out counts for its menu here.' );
+		self::assertSame( array( 2 => 'own', 3 => 'with' ) + $fell, array( 2 => 'own', 3 => 'with' ) + self::fallen( $items, array( 2 ), array(), $lines, $map ) );
+		self::assertSame( array( 7 => 'own', 10 => 'order' ), self::fallen( $items, array( 7 ), array(), $lines, $map ), 'No menu gives a place.' );
+		self::assertSame( array( 8 => 'own' ), self::fallen( $items, array( 8 ), array(), $lines, $map ) );
+	}
+
+	public function testAWidgetMovedBetweenTwoAreasKeepsBothTogether(): void {
+		// wholes() reads what an area had from its pair; here as it gives it.
+		$items = array( self::object( 2, 'widget_area', 'sidebar-1' ), self::object( 3, 'widget_area', 'sidebar-2' ), self::object( 4, 'widget_area', 'sidebar-3' ) );
+		$whole = array( 2 => array( 'widget:text-2' ), 3 => array( 'widget:text-2', 'widget:text-5' ), 4 => array( 'widget:text-9' ) );
+		self::assertSame( array( 2 => 'with', 3 => 'own' ), self::sorted( AB_MCP_Sync_Engine::falls( $items, array(), $whole, array( 3 ) ) ) );
+		self::assertSame( array( 4 => 'own' ), AB_MCP_Sync_Engine::falls( $items, array(), $whole, array( 4 ) ) );
+	}
+
+	/** By seq. */
+	private static function sorted( array $fell ): array {
+		ksort( $fell );
+		return $fell;
+	}
+
+	public function testWhatWaitsForARefusedStepStaysWithIt(): void {
+		$items = array( self::object( 2, 'post', '1' ), self::object( 3, 'post', '2' ), self::object( 4, 'term', '3' ), self::object( 5, 'post', '4' ), self::object( 6, 'post', '', array( 'op' => 'remove' ) ) );
+		self::assertSame( array( 2 => 'own', 3 => 'with', 4 => 'with', 6 => 'order' ), self::fallen( $items, array( 2 ), array( 3 => array( 1, 2 ), 4 => array( 1, 3 ), 5 => array( 1 ), 6 => array( 1, 4 ) ) ) );
+	}
+
 	public function testTheLineOfAnItemIsCheckedAgainstTheReport(): void {
 		$lines = array(
 			'lines' => array( "post\x0012" => array( 'kind' => 'post', 'ref' => '12', 'hash' => str_repeat( 'a', 64 ) ), "post\x0013" => array( 'kind' => 'post', 'ref' => '13', 'hash' => str_repeat( 'a', 64 ) ), "post\x0014" => array( 'kind' => 'post', 'ref' => '14' ) ),

@@ -388,7 +388,7 @@ final class AB_MCP_Put_Live {
 		$files = array_filter( array_map( $key, $said['code'] ), array( self::class, 'one_file' ) );
 		sort( $files, SORT_STRING );
 		$round = (int) ( $pro['round'] ?? 0 ) > 0 && isset( $pro['files'] ) ? array_keys( (array) $pro['files'], (int) $pro['round'], true ) : array_slice( $files, 0, self::$round_files );
-		$none  = (array) ( $pro['left'] ?? array() ) + array_fill_keys( array_diff( $files, $round ), true );
+		$none  = self::pro_left( $pro ) + array_fill_keys( array_diff( $files, $round ), true );
 
 		$said['code'] = array_values( array_filter( $said['code'], static fn( $one ): bool => ! isset( $none[ $key( $one ) ] ) ) );
 		return $said;
@@ -1740,6 +1740,7 @@ final class AB_MCP_Put_Live {
 			$e['drafts']       = self::drafts( $e );
 			$e['refused']      = array();
 			$e['pro']['left']  = array();
+			$e['pro']['fell']  = array();
 			$e['pro']['fresh'] = true;
 		}
 		$e['moved']     = time();
@@ -2092,8 +2093,8 @@ final class AB_MCP_Put_Live {
 			$list  = (array) $e['pro']['list'];
 			$round = $e['pro']['files'] ?? null;
 			$later = null === $round ? array() : array_filter( $list, static fn( $key ): bool => self::one_file( $key ) && (int) $e['pro']['round'] !== ( $round[ $key ] ?? 0 ), ARRAY_FILTER_USE_KEY );
-			// Without the units a run of this click refused: no round tries one again (names()); nor the files of another round (deal()).
-			$click = self::click_of( $e, array_diff_key( $list, (array) ( $e['pro']['left'] ?? array() ), $later ), $finish );
+			// Without what a run of this click refused: no round tries it again (names()); nor the files of another round (deal()).
+			$click = self::click_of( $e, array_diff_key( $list, self::pro_left( $e['pro'] ), $later ), $finish );
 			// confirmed() answers for the list of this click while its step goes on (F4).
 			self::$asked = $click['list'];
 			self::$made  = $click['took'];
@@ -2107,6 +2108,7 @@ final class AB_MCP_Put_Live {
 		}
 		$e          = $entries[ $at ];
 		$e['moved'] = time();
+		$said       = is_wp_error( $said ) ? self::only_stays( $e, $said ) : $said;
 		if ( is_wp_error( $said ) ) {
 			$e              = self::took( $e );
 			$entries[ $at ] = ! empty( $e['stop'] ) ? $e : self::stopped( $e, $said->get_error_message() );
@@ -2130,6 +2132,39 @@ final class AB_MCP_Put_Live {
 			self::save( $entries );
 		}
 		return $said;
+	}
+
+	/**
+	 * What a refusal of the entrance is where it says no more than that each
+	 * object of a plan stays for a reason of its own: before a run (locked, by
+	 * AB_MCP_Sync_Push::plan()) or in the check of the run that ended just now
+	 * (AB_MCP_Sync_Engine::falls()). The part is at its end then, and the click
+	 * goes on with the rest. Any other refusal stays what it is.
+	 *
+	 * @param array    $e    The entry, before it read the run (took()).
+	 * @param WP_Error $said The refusal.
+	 * @return string|WP_Error skip, end, or the refusal.
+	 */
+	private static function only_stays( array $e, WP_Error $said ) {
+		$data = $said->get_error_data();
+		if ( is_array( $data ) && ! empty( $data['locked'] ) ) {
+			return 'skip';
+		}
+		$runs = self::pro_runs( $e );
+		$id   = array() === $runs ? 0 : max( $runs );
+		$run  = $id > 0 && ! isset( $e['pro']['seen'][ $id ] ) ? AB_MCP_Sync_Run::get( $id ) : null;
+		return 'ab_mcp_sync_run_aborted' === $said->get_error_code() && is_array( $run ) && 'closed_aborted' === $run['state'] && array() !== self::fell_of( $id ) ? 'end' : $said;
+	}
+
+	/**
+	 * What no round of the click tries again: the units of code a run of it
+	 * refused (left), and what of the contents stayed in one (fell).
+	 *
+	 * @param array $pro The entry pro of a click.
+	 * @return array<string,true> By key.
+	 */
+	private static function pro_left( array $pro ) {
+		return (array) ( $pro['left'] ?? array() ) + (array) ( $pro['fell'] ?? array() );
 	}
 
 	/**
@@ -3027,14 +3062,32 @@ final class AB_MCP_Put_Live {
 	}
 
 	/**
+	 * The objects of a run of the contents that stay, by key, as its check
+	 * before the first write found them (AB_MCP_Sync_Engine::falls()): what it
+	 * refused and what hangs on that. Not what only waits for another order
+	 * (order): the next round takes it. Reads only.
+	 *
+	 * @param int $run_id The run.
+	 * @return array<string,true>
+	 */
+	private static function fell_of( $run_id ) {
+		$run   = AB_MCP_Sync_Run::get( (int) $run_id );
+		$steps = AB_MCP_Sync_Run::steps( (int) $run_id );
+		$check = is_array( $steps ) ? array_column( $steps, 'result', 'op' )['check'] ?? null : null;
+		$fell  = is_array( $check['fell'] ?? null ) ? array_diff( $check['fell'], array( 'order' ) ) : array();
+		return is_array( $run ) && array() !== $fell ? array_fill_keys( array_values( array_intersect_key( self::keys_of( $run, false ), $fell ) ), true ) : array();
+	}
+
+	/**
 	 * How far the click came with what the question counted: what it took and
-	 * what it left for good (refused). A round that moves neither ends it.
+	 * what it left for good (refused; of its entrance fell). A round that
+	 * moves neither ends it.
 	 *
 	 * @param array $e The entry.
 	 * @return int
 	 */
 	private static function settled( array $e ) {
-		return self::goal_taken( $e ) + count( (array) $e['refused'] );
+		return self::goal_taken( $e ) + count( (array) $e['refused'] ) + count( (array) ( $e['pro']['fell'] ?? array() ) );
 	}
 
 	/**
@@ -3066,6 +3119,7 @@ final class AB_MCP_Put_Live {
 			$e['pro']['took']       += $keys;
 			$e['pro']['held']        = self::held_of( $id ) + (array) ( $e['pro']['held'] ?? array() );
 			$e['pro']['left']        = self::refused_units( $id ) + (array) ( $e['pro']['left'] ?? array() );
+			$e['pro']['fell']        = self::fell_of( $id ) + (array) ( $e['pro']['fell'] ?? array() );
 			$e                       = self::judged( $e, $id );
 		}
 		return $e;
@@ -3858,6 +3912,7 @@ final class AB_MCP_Put_Live {
 			'seen'   => array(),
 			'held'   => array(),
 			'left'   => array(),
+			'fell'   => array(),
 			'files'  => array(),
 			'places' => null,
 			'moved'  => null,

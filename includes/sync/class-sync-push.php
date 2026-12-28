@@ -553,6 +553,7 @@ final class AB_MCP_Sync_Push {
 		$items  = array();
 		$locked = array();
 		$skip   = array();
+		$no     = null;
 		ksort( $entries );
 		foreach ( $entries as $n => $entry ) {
 			$n = (int) $n;
@@ -573,8 +574,19 @@ final class AB_MCP_Sync_Push {
 				continue;
 			}
 			$item = self::item_of( $verdict['item'] + array( 'source_id' => $source ), $n, $hashes, $lines, $numbered );
-			if ( is_wp_error( $item ) ) {
+			if ( is_wp_error( $item ) && ( null !== $single || 'ab_mcp_sync_push_report' === $item->get_error_code() ) ) {
 				return $item;
+			}
+			if ( is_wp_error( $item ) ) {
+				// It alone stays, with its reason; the plan goes on with the others.
+				$no    = $no ?? $item;
+				$stays = self::refused_entry( $entry, $item );
+				if ( $all && ! in_array( $n, $select, true ) && ! isset( $choices[ $n ] ) ) {
+					$skip[] = $stays;
+				} else {
+					$locked[] = $stays;
+				}
+				continue;
 			}
 			$items[ $n ] = $item;
 		}
@@ -606,6 +618,10 @@ final class AB_MCP_Sync_Push {
 		$refused = self::too_many( count( $items ) + count( $parents ) );
 		if ( null !== $refused ) {
 			return $refused;
+		}
+		if ( array() === $items && null !== $no ) {
+			// Nothing else goes: the first refusal in its own words, with all that stays.
+			return new WP_Error( $no->get_error_code(), $no->get_error_message(), array( 'locked' => array_merge( $locked, $skip ) ) + (array) $no->get_error_data() );
 		}
 		if ( array() === $items ) {
 			return new WP_Error(
@@ -1265,7 +1281,8 @@ final class AB_MCP_Sync_Push {
 	/**
 	 * The item of an entry for the plan, from what verdict() gave: bound to
 	 * the staging line the report compared (its hash), with its size, its
-	 * strong references and what its writer adds by the rule plan_item().
+	 * strong references and what its writer adds by the rule plan_item(); or
+	 * the refusal of its line or of its writer (the rule plan_check()).
 	 * A step remove (a font removed on staging, font_out()) writes nothing
 	 * of the staging site and has no staging line.
 	 *
@@ -1300,6 +1317,9 @@ final class AB_MCP_Sync_Push {
 		// asks this site for them (AB_MCP_Sync_Post_Writer::number_of()).
 		if ( in_array( $item['kind'], AB_MCP_Sync_Field_Refs::KINDS['post'], true ) && isset( $line['content']['meta'] ) && is_array( $line['content']['meta'] ) ) {
 			$item['numbers'] = AB_MCP_Sync_Field_Refs::hits( $line['content']['meta'], $numbered );
+		} elseif ( 'theme_mod' === $item['kind'] && isset( $line['content']['row']['value'], $line['identity']['name'] ) ) {
+			// A setting of a theme is one field, its value packed as it travels.
+			$item['numbers'] = AB_MCP_Sync_Field_Refs::hits( array( array( (string) ( $line['identity']['theme_mod'] ?? $line['identity']['name'] ), $line['content']['row']['value'] ) ), $numbered );
 		}
 		// What its writer adds to the item of its kind by the rule
 		// plan_item() (D4 of the seam): an attachment its files, their
@@ -1313,7 +1333,32 @@ final class AB_MCP_Sync_Push {
 				$item           = self::writer_rule( $item, 'strong_parent', array( $item, $ref ), $item );
 			}
 		}
-		return $item;
+		// What its writer already knows would not go, it says here: such an entry stays, before a run is made for the others.
+		$no = self::writer_rule( $item, 'plan_check', array( $item, $line ), null );
+		return is_wp_error( $no ) ? $no : $item;
+	}
+
+	/**
+	 * An entry its line or its writer refused (item_of()), as the plan names
+	 * what is locked: with the key of the lock and its facts, where a rule of
+	 * the object itself refused it.
+	 *
+	 * @param array    $entry The entry of the report.
+	 * @param WP_Error $why   The refusal.
+	 * @return array
+	 */
+	private static function refused_entry( array $entry, WP_Error $why ) {
+		$data = (array) $why->get_error_data();
+		return array(
+			'n'       => (int) $entry['n'],
+			'kind'    => (string) $entry['kind'],
+			'subtype' => (string) ( $entry['subtype'] ?? '' ),
+			'action'  => (string) $entry['action'],
+			'result'  => (string) $entry['result'],
+			'reason'  => (string) $why->get_error_message(),
+			'stage'   => $data['lock']['stage'] ?? null,
+		) + ( is_string( $data['lock']['key'] ?? null ) ? array( 'key' => $data['lock']['key'] ) : array() )
+			+ ( is_array( $data['facts'] ?? null ) ? array( 'facts' => array_map( 'strval', $data['facts'] ) ) : array() );
 	}
 
 	/**
