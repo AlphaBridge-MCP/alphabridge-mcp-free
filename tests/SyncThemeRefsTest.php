@@ -100,10 +100,12 @@ final class SyncThemeRefsTest extends TestCase {
 			220 => array( 'page', 'trash', '' ),
 		);
 		$GLOBALS['wpdb']->menus = array( 50 );
+		$GLOBALS['ab_test_home'] = 'https://www.live.test';
 	}
 
 	protected function tearDown(): void {
 		$GLOBALS['wpdb'] = $this->saved;
+		unset( $GLOBALS['ab_test_home'] );
 	}
 
 	private const ADDRESSES = array( 'https://staging.test' => 'https://www.live.test' );
@@ -209,6 +211,8 @@ final class SyncThemeRefsTest extends TestCase {
 		self::assertSame( array( array( 'space' => 'post', 'id' => 12 ) ), self::written( 'background_image', $file . 'kopf.jpg', array( self::image( 'background_image', 12 ) ) ), 'The uploads of this site are elsewhere: the file would not be there.' );
 		$GLOBALS['wpdb']->option['upload_url_path'] = 'https://bilder.live.test';
 		self::assertSame( '/a.jpg', self::written( 'background_image', '/a.jpg' ), 'From the root of this site nothing leads to uploads elsewhere.' );
+		$GLOBALS['wpdb']->option['upload_url_path'] = 'https://bilder.live.test/medien';
+		self::assertSame( array( array( 'space' => 'post', 'id' => 12 ) ), self::written( 'background_image', '/medien/2026/12/kopf.jpg', array( self::image( 'background_image', 12 ) ) ), 'Nor does a folder of the same name on the other host.' );
 	}
 
 	public function testARowThatIsNotReadIsNotTakenForNothing(): void {
@@ -229,6 +233,7 @@ final class SyncThemeRefsTest extends TestCase {
 		$new = array( 'whole' => true, 'at' => array( 'post' => array( 7 => array( 'type' => 'page', 'name' => 'neu' ) ) ) );
 		self::assertSame( array( array( 'space' => 'number', 'id' => 7 ) ), self::written( 'footer_text', '[acme box="7"]', array(), $new ) );
 		self::assertSame( array( 7 ), AB_MCP_Sync_Refs::theme_numbers( array( 'a' => '[acme box="7"]', 'b' => '9' ) ), 'What the plan asks the copy for beside the numbers of the fields.' );
+		self::assertSame( array( 7 ), AB_MCP_Sync_Refs::theme_numbers( '{"rows":[{"text":"[acme box=\\"7\\"]"}],"b":9}' ), 'In a text of JSON as well.' );
 		// Two references in a spelling that is not rewritten as the core reads it.
 		self::assertContains( array( 'space' => 'spelling', 'id' => 0 ), self::written( 'footer_text', '[gallery ids="012"]' ) );
 	}
@@ -250,12 +255,14 @@ final class SyncThemeRefsTest extends TestCase {
 	}
 
 	public function testTheAddressOfAFileIsReadWithoutItsQuery(): void {
-		$uploads = 'https://staging.test/wp-content/uploads';
+		$uploads                 = 'https://staging.test/wp-content/uploads';
+		$GLOBALS['ab_test_home'] = 'https://staging.test/blog';
 		foreach ( array( '', '?v=2', '#oben', '?a=1#b' ) as $behind ) {
 			self::assertSame( '2026/12/a b.jpg', AB_MCP_Sync_Refs::upload_file( 'http://staging.test/wp-content/uploads/2026/12/a b.jpg' . $behind, $uploads ) );
 		}
 		self::assertSame( '2026/12/a b.jpg', AB_MCP_Sync_Refs::upload_file( '/wp-content/uploads/2026/12/a b.jpg?v=2', $uploads ), 'From the root as well.' );
 		self::assertSame( '', AB_MCP_Sync_Refs::upload_file( '/kontakt/', 'https://bilder.test' ) );
+		self::assertSame( '', AB_MCP_Sync_Refs::upload_file( '/medien/a.jpg', 'https://bilder.test/medien' ), 'A folder of another host is none from the root of this site.' );
 		foreach ( array( '//staging.test/wp-content/uploads', '/a/wp-content/uploads/a.jpg', 'https://staging.test/wp-content/uploads-2/a.jpg', 'Bild: ' . $uploads . '/a.jpg', 'https://staging.test/?x=' . $uploads . '/a.jpg', 12, null ) as $value ) {
 			self::assertSame( '', AB_MCP_Sync_Refs::upload_file( $value, $uploads ) );
 		}

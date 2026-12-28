@@ -23,6 +23,7 @@ use AB_MCP_Sync_Kind_Option;
 use AB_MCP_Sync_Kind_Post;
 use AB_MCP_Sync_Kinds;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../includes/sync/class-sync-db-kinds.php';
@@ -346,6 +347,16 @@ final class SyncDbKindsTest extends TestCase {
 			self::assertSame( array_map( static fn( int $id ): array => array( 'post', $id, $at, 'strong' ), $ids ), $refs );
 			self::assertSame( array( $plain['locks'], $plain['spelling'], array() ), array( $acc['locks'], $acc['spelling'], $acc['unread'] ), 'No other lock.' );
 		}
+	}
+
+	/** Where the uploads are is asked for every text that may be an address of one of their files. */
+	#[TestWith( array( 'https://kopie.test/a.jpg', true ) )]
+	#[TestWith( array( '/wp-content/uploads/2026/12/grund.jpg', true ) )]
+	#[TestWith( array( array( 'desktop' => array( 'url' => '/wp-content/uploads/a.jpg' ) ), true ) )]
+	#[TestWith( array( '{"url":"\\/wp-content\\/uploads\\/a.jpg"}', true ) )]
+	#[TestWith( array( array( 'color' => '#ffffff', 'size' => 12 ), false ) )]
+	public function testATextThatMayBeAnAddressIsOneFromTheRootAsWell( $value, bool $may ): void {
+		self::assertSame( $may, ( new \ReflectionMethod( AB_MCP_Sync_Kind_Option::class, 'holds_address' ) )->invoke( null, $value ) );
 	}
 
 	public function testAnAddressWhoseImageCannotBeAskedIsNotReadWhole(): void {

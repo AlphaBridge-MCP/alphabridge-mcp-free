@@ -1038,7 +1038,9 @@ final class AB_MCP_Sync_Refs {
 			$read  = AB_MCP_Sync_Canon::unserialized( $value );
 			$value = $read['ok'] ? $read['value'] : null;
 		}
-		$out = array();
+		$json  = is_string( $value ) ? AB_MCP_Sync_Canon::json_text( $value ) : null;
+		$value = is_array( $json ) ? $json : $value;
+		$out   = array();
 		foreach ( is_array( $value ) ? $value : array() as $one ) {
 			$out = array_merge( $out, self::theme_numbers( $one ) );
 		}
@@ -1428,7 +1430,8 @@ final class AB_MCP_Sync_Refs {
 	 * @return string
 	 */
 	private static function upload_path( $uploads ) {
-		return 1 === preg_match( '#^(?:https?:)?//[^/]+(/.+)\z#is', (string) $uploads, $m ) ? $m[1] . '/' : '';
+		$own = 1 === preg_match( '#^(?:https?:)?//([^/]+)#i', (string) home_url(), $home ) && 1 === preg_match( '#^(?:https?:)?//([^/]+)(/.+)\z#is', (string) $uploads, $m ) && 0 === strcasecmp( $home[1], $m[1] );
+		return $own ? $m[2] . '/' : '';
 	}
 
 	/**
