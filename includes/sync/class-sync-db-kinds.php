@@ -1909,9 +1909,10 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 	 * The objects of a package of objects (branch 11, AB_MCP_Sync_Export::
 	 * make_objects()): each option read as the inventory reads it, from the
 	 * one reading of its row, with its content: the value as the row holds
-	 * it. A row without a hash (group B, a name of a credential, the guard)
-	 * carries no content; a key of theme mods neither (locked, Z8d). A locked
-	 * one is not left out here, or the export would name it as gone: its value
+	 * it, of a setting of a theme that is not locked its value packed by
+	 * serialize() (theme_mods()). A row without a hash (group B, a name of a
+	 * credential, the guard) carries no content, a locked setting of a theme
+	 * neither. A locked one is not left out here, or the export would name it as gone: its value
 	 * leaves the line in AB_MCP_Sync_Export::object_line(). A row
 	 * that is not there is left out; the export names it as gone.
 	 *
@@ -1926,10 +1927,9 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 			}
 			$name = (string) $one['ref'];
 			if ( isset( $one['kind'] ) && 'theme_mod' === $one['kind'] ) {
-				$result = $this->read( $name, $one['source'], 'theme_mod' );
+				$result = $this->theme_mod( $name, $one['source'], true );
 				if ( is_array( $result ) ) {
-					$result['content'] = array();
-					$out[]             = $result;
+					$out[] = $result + array( 'content' => array() );
 				}
 				continue;
 			}
@@ -2048,8 +2048,8 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 
 	/**
 	 * One result per setting of a theme in a row (theme_mods_<stylesheet>, or
-	 * one of AB_MCP_Sync_Kinds::THEME_ROWS) that no kind takes over (locked
-	 * Z8d; the positions and the CSS post of theme_mods_<stylesheet> belong to
+	 * one of AB_MCP_Sync_Kinds::THEME_ROWS) that is not of another kind (the
+	 * positions and the CSS post of theme_mods_<stylesheet> belong to
 	 * menu and custom_css), of the pair kind theme_mod, with its form; also
 	 * beside the header image WordPress stores as an object
 	 * (AB_MCP_Sync_Canon::theme_row()), and the images they name as references
@@ -2057,13 +2057,24 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 	 * a whole. None where the row reads and holds no settings; the row alone,
 	 * by its name, where it does not read.
 	 *
-	 * @param array       $row    Row.
-	 * @param array       $source Source.
-	 * @param string|null $only   The one key to read; null for all of them.
+	 * A setting is open (z8) and carries no lock, unless one of its readers
+	 * locks it, or theme_stays() names it: then it has the lock theme_mod:* of
+	 * the table beside those, and its value stays on this site. The table keeps
+	 * that lock, as the lines of an older copy carry it. A row this site
+	 * redacts as a whole (the filter ab_mcp_redact_keys) is asked before it is
+	 * taken apart: it is one credential, and no setting of it is named.
+	 *
+	 * @param array       $row     Row.
+	 * @param array       $source  Source.
+	 * @param string|null $only    The one key to read; null for all of them.
+	 * @param bool        $content Whether an open one comes with its content (export()): the column value holds serialize() of the setting without the fields that are none (AB_MCP_Sync_Kinds::theme_kept()), the header image as an array.
 	 * @return array[]
 	 */
-	protected function theme_mods( array $row, array $source, $only = null ) {
+	protected function theme_mods( array $row, array $source, $only = null, $content = false ) {
 		$name  = (string) $row['name'];
+		if ( AB_MCP_Sync_Credentials::names_credential( $name, AB_MCP_Redactor::extra_keys() ) ) {
+			return array( array( 'kind' => 'theme_mod', 'identity' => array( 'name' => $name ) ) + $this->bare( AB_MCP_Sync_Kinds::theme_ref( $name ), array( 'status' => 'b9' ) ) );
+		}
 		$own   = AB_MCP_Sync_Kinds::THEME_ROWS[ $name ] ?? null;
 		$whole = null !== $own && $own['whole'];
 		$acc   = AB_MCP_Sync_Canon::acc();
@@ -2094,13 +2105,7 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 			$acc            = AB_MCP_Sync_Canon::acc();
 			$ref            = AB_MCP_Sync_Kinds::theme_ref( $name, $whole ? null : $key );
 			$is             = array( 'name' => $name ) + ( $whole ? array() : array( 'theme_mod' => (string) $key ) );
-			$acc['locks'][] = array(
-				'key'    => $answer['key'],
-				'stage'  => $answer['stage'],
-				'reason' => $answer['reason'],
-				'at'     => 'theme_mod',
-			);
-			$mark = AB_MCP_Sync_Net::mark( $acc );
+			$mark           = AB_MCP_Sync_Net::mark( $acc );
 			if ( ! AB_MCP_Sync_Credentials::note( $acc, 'option', 'theme_mod:' . $key, AB_MCP_Sync_Credentials::unit( (string) $key, $value ) ) ) {
 				$out[] = array( 'kind' => 'theme_mod' ) + $this->bare( $ref, array( 'status' => 'b9', 'key' => $answer['key'], 'stage' => null, 'reason' => null ) );
 				continue;
@@ -2111,11 +2116,56 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 			$form    = AB_MCP_Sync_Canon::structure( $value, $source['ctx'], $acc, 'option', 'theme_mod:' . $key, self::leaf( $name, (string) $key, $acc, $uploads ) );
 			// The net over the raw value, after the readers of the key.
 			AB_MCP_Sync_Net::check( $acc, $mark, 'option', 'theme_mod:' . $key, $value, $source['ctx'] );
+			$stays = self::theme_stays( $name, (string) $key, $value );
+			$open  = '' === $stays && array() === $acc['locks'];
+			if ( ! $open ) {
+				array_unshift(
+					$acc['locks'],
+					array(
+						'key'    => $answer['key'],
+						'stage'  => $answer['stage'],
+						'reason' => $answer['reason'],
+						'at'     => '' === $stays ? 'theme_mod' : $stays,
+					)
+				);
+			}
 			$result           = AB_MCP_Sync_Canon::finish( 'theme_mod', $ref, $is, $is + array( 'value' => $form ), $acc );
-			$result['status'] = 'locked';
-			$out[]            = $result;
+			$result['status'] = $open ? 'z8' : 'locked';
+			if ( $open && $content ) {
+				$result['content'] = array(
+					'meta'  => array(),
+					'row'   => array( 'value' => serialize( $value ) ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- the value with its types, as WordPress packs a setting.
+					'terms' => array(),
+				);
+			}
+			$out[] = $result;
 		}
 		return $out;
+	}
+
+	/**
+	 * Why a setting of a theme stays on its site, though every reader of it
+	 * let it through: the place its lock names, '' for none. theme_mod: it
+	 * waits for a version that writes it (AB_MCP_Sync_Kinds::THEME_LATER);
+	 * theme_mod:key: it looks like a key or a password
+	 * (AB_MCP_Sync_Credentials::looks_like_key()); theme_mod:path: it names a
+	 * folder of this server (AB_MCP_Sync_Refs::names_folder()), which no other
+	 * site has. The last two hold what is of this site alone, so such a setting
+	 * is paired with none (AB_MCP_Sync_Pickup::open_locks()).
+	 *
+	 * @param string $row   The option that holds it.
+	 * @param string $key   The setting; the option for one that is a setting as a whole.
+	 * @param mixed  $value Its value, without the fields that are none.
+	 * @return string
+	 */
+	private static function theme_stays( $row, $key, $value ) {
+		if ( AB_MCP_Sync_Credentials::looks_like_key( $key, $value ) ) {
+			return 'theme_mod:key';
+		}
+		if ( AB_MCP_Sync_Refs::names_folder( $value ) ) {
+			return 'theme_mod:path';
+		}
+		return 0 === strpos( $row, 'theme_mods_' ) && in_array( $key, AB_MCP_Sync_Kinds::THEME_LATER, true ) ? 'theme_mod' : '';
 	}
 
 	/**
@@ -2208,11 +2258,12 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 	 * that one read; null where the option it names holds none
 	 * (AB_MCP_Sync_Kinds::option()).
 	 *
-	 * @param string $ref    AB_MCP_Sync_Kinds::theme_ref().
-	 * @param array  $source Source.
+	 * @param string $ref     AB_MCP_Sync_Kinds::theme_ref().
+	 * @param array  $source  Source.
+	 * @param bool   $content See theme_mods().
 	 * @return array|null
 	 */
-	protected function theme_mod( $ref, array $source ) {
+	protected function theme_mod( $ref, array $source, $content = false ) {
 		$name = AB_MCP_Sync_Kinds::theme_row_of( $ref );
 		$row  = 'fields' === AB_MCP_Sync_Kinds::option( $name )['status'] ? AB_MCP_Sync_Rows::option( $name ) : false;
 		if ( false === $row ) {
@@ -2223,7 +2274,7 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 			$acc['unread'][] = 'options';
 			return AB_MCP_Sync_Canon::finish( 'theme_mod', $ref, array(), array(), $acc );
 		}
-		foreach ( $this->theme_mods( array( 'name' => $name, 'value' => $row['value'] ), $source, AB_MCP_Sync_Kinds::theme_key_of( $ref ) ) as $result ) {
+		foreach ( $this->theme_mods( array( 'name' => $name, 'value' => $row['value'] ), $source, AB_MCP_Sync_Kinds::theme_key_of( $ref ), $content ) as $result ) {
 			if ( $result['ref'] === $ref ) {
 				return $result;
 			}

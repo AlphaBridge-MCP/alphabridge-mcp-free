@@ -783,11 +783,26 @@ verschieden den Anfangsstand. Was bleibt und warum:
   Hat nur die Live-Website sie geändert oder entfernt, zählt sie nicht. Auf der
   Kopie geändert, auch wenn Live dieselbe änderte, dort neu oder ohne
   Anfangsstand zählt sie weiter.
-- Theme-Einstellungen bekommen beim Holen je Feld ein Paar, obwohl sie gesperrt
-  sind: aus dem Anfangsstand, auch einem, den eine frühere Fassung schon
+- Eine Theme-Einstellung reist mit ihrem Wert, wenn keine Prüfung sie sperrt;
+  im Paket steht er mit `serialize()` gepackt, das Kopfbild als Feldliste, ohne
+  die Felder, die keine Einstellung sind (`theme_kept()`): Wer schreibt, behält
+  diese von der eigenen Website. Auf ihrer Website bleiben, mit der Sperre
+  `theme_mod:*`: das Logo (WordPress schreibt daneben `site_logo`), was nach
+  einem Schlüssel oder Kennwort aussieht (`theme_mod:key`), und was einen Ordner
+  des Servers nennt (`theme_mod:path`). Die letzten zwei bekommen kein Paar.
+- Was nach einem Schlüssel aussieht, sagen der Name, auch der eines Unterfelds
+  (`KEY_WORDS`), und der Wert, auch in einem längeren Text. Lieber zu viel: Eine
+  Zahl unter einem solchen Namen bleibt auch, eine Farbe nur, wenn der Name keine
+  nennt. Ein langes gemischtes Wort in einem Text bleibt ebenfalls, ausser es ist
+  ein Dateiname. An den 1942 Feldern einer Astra-Startvorlage trifft es keines.
+- Schwärzt eine Website die ganze Option ihres Themes (`ab_mcp_redact_keys`),
+  zählt sie als ein Zugangsdatum: Kein Feld daraus wird genannt oder verglichen.
+- Theme-Einstellungen bekommen beim Holen je Feld ein Paar, offen oder nur mit
+  dieser einen Sperre: aus dem Anfangsstand, auch einem, den eine frühere Fassung schon
   verbraucht hat (einmal, `AB_MCP_Sync_Start::late()`), sonst wo beide Websites
   gleich sind. Danach sagt die Grundlage des Paars, wer ein Feld geändert hat.
-  Jede andere Sperre als die eine (`theme_mod:*`) hält das Paar zurück. Kein
+  Jede andere Sperre hält das Paar zurück, auch wenn der Anfangsstand das Feld
+  noch ohne sie kennt. Kein
   Paar hat ein Feld, das ohne Anfangsstand schon beim ersten Holen verschieden
   war, und eines, das die Kopie beim ersten Holen nicht hatte. Setzt die Kopie
   ein solches später wieder, sagt der Anfangsstand, ob die Live-Website es

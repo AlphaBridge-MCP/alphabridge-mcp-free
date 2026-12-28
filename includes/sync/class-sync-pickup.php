@@ -1513,16 +1513,18 @@ final class AB_MCP_Sync_Pickup {
 
 	/**
 	 * Whether the locks of an object leave it to the stage pairs: it has none,
-	 * or, a setting of a theme, only the one that every one of them has
-	 * (theme_mod:*). That one says that no run writes it yet; any other, that
-	 * it was not read as it stands, or holds what no site takes from another.
+	 * or, a setting of a theme, only the one that says that no run writes it yet
+	 * (theme_mod:*, at theme_mod, as an older copy gives it to every one of
+	 * them); any other, also that one at another place, says that
+	 * it was not read as it stands, or holds what no site takes from another
+	 * (AB_MCP_Sync_Kind_Option::theme_mods()).
 	 *
 	 * @param string $kind  Pair kind.
 	 * @param mixed  $locks The locks of its line or its entry.
 	 * @return bool
 	 */
-	private static function open_locks( $kind, $locks ) {
-		return array() === $locks || ( 'theme_mod' === $kind && is_array( $locks ) && array( 'theme_mod:*' ) === array_values( array_unique( array_map( static fn( $lock ): string => (string) ( $lock['key'] ?? '' ), $locks ) ) ) );
+	public static function open_locks( $kind, $locks ) {
+		return array() === $locks || ( 'theme_mod' === $kind && is_array( $locks ) && array( array( 'theme_mod:*', 'theme_mod' ) ) === array_values( array_unique( array_map( static fn( $lock ): array => array( (string) ( $lock['key'] ?? '' ), (string) ( $lock['at'] ?? 'theme_mod' ) ), $locks ), SORT_REGULAR ) ) );
 	}
 
 	/**

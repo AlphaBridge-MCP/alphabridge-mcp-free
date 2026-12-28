@@ -555,6 +555,22 @@ final class SyncStartCountsTest extends TestCase {
 	}
 
 	/**
+	 * Prüft, a setting of a theme the state the copy began from knows with no
+	 * more than its own lock: where one site locks it today for what it holds,
+	 * a key by its name or value (theme_mod:key) or a folder of its server
+	 * (theme_mod:path), that state is no base of it; open on both, or with its
+	 * own lock from an older copy, it is.
+	 * Sonst: a setting that never leaves its site gets a pair from the state.
+	 */
+	public function testASettingOfAThemeHeldTodayGetsNoPairFromTheState(): void {
+		$line  = static fn( string ...$at ): array => array( 'kind' => 'theme_mod', 'ref' => 'eins/zz', 'identity' => array( 'name' => 'theme_mods_eins', 'theme_mod' => 'zz' ), 'complete' => true, 'hash' => 'x', 'locks' => array_map( static fn( string $one ): array => array( 'key' => 'theme_mod:*', 'at' => $one, 'stage' => 'Z8d', 'reason' => 'x' ), $at ) );
+		$was   = self::was( $line( 'theme_mod' ), 'x', 'eins/zz' );
+		$count = static fn( array $copy, array $live ): bool => AB_MCP_Sync_Start::counts( $was, $copy, $live );
+		self::assertSame( array( true, true, true ), array( $count( $line(), $line() ), $count( $line( 'theme_mod' ), $line() ), $count( $line( 'theme_mod' ), $line( 'theme_mod' ) ) ), 'The case.' );
+		self::assertSame( array( false, false, false ), array( $count( $line( 'theme_mod:key' ), $line() ), $count( $line(), $line( 'theme_mod:key' ) ), $count( $line( 'theme_mod:path' ), $line( 'theme_mod:path' ) ) ) );
+	}
+
+	/**
 	 * Prüft: a setting a person sets in everyday work gets a pair; the form
 	 * of the addresses and a setting of a plugin never; every name of the list
 	 * is a setting the takeover knows. Of a theme every setting.

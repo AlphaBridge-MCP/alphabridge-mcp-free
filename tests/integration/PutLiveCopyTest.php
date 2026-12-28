@@ -2127,8 +2127,8 @@ final class PutLiveCopyTest extends TestCase {
 	/**
 	 * Prüft, a setting of the theme that names an image by its number: the
 	 * same image set on both sites, where it has two numbers, is no change of
-	 * the copy; another image on each site with the same number is one. Both
-	 * settings stay locked.
+	 * the copy; another image on each site with the same number is one. The
+	 * logo stays locked, the other setting is open.
 	 * Sonst: red at ed28bc08, the logo a person set on the live site by hand
 	 * stays under «Stayed on the copy», and one with another image is named
 	 * nowhere.
@@ -2159,7 +2159,7 @@ final class PutLiveCopyTest extends TestCase {
 			}
 		}
 		ksort( $locks );
-		self::assertSame( array( 'custom_logo' => array( 'theme_mod:*' ), 'header_video' => array( 'theme_mod:*' ) ), $locks );
+		self::assertSame( array( 'custom_logo' => array( 'theme_mod:*' ), 'header_video' => array() ), $locks );
 	}
 
 	/**

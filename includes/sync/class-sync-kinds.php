@@ -244,6 +244,14 @@ final class AB_MCP_Sync_Kinds {
 	const THEME_NEVER_IN = array( 'license', 'licence', 'purchase_code' );
 
 	/**
+	 * The settings of theme_mods_<stylesheet> this version does not take over
+	 * yet, by the name of the key: they keep the lock theme_mod:*. The logo,
+	 * as WordPress writes a second option beside it (site_logo, of the block of
+	 * the same name).
+	 */
+	const THEME_LATER = array( 'custom_logo' );
+
+	/**
 	 * Operations Z8 does not do on a kind it takes over ('*' for every
 	 * kind), with the reason and the stage that brings them.
 	 */

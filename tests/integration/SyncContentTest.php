@@ -121,10 +121,11 @@ final class SyncContentTest extends TestCase {
 
 	/**
 	 * Prüft, a package of objects with an option of a theme or plugin, a
-	 * setting of the theme and the tagline: the value of the first two, which no
+	 * setting of the theme and the tagline: the value of the first, which no
 	 * takeover writes, is nowhere in it, nor in the packages of the inventory;
-	 * both are in it with the hash of the inventory and none counts as gone; the
-	 * tagline carries its value; the live site takes the package whole.
+	 * all are in it with the hash of the inventory and none counts as gone; the
+	 * setting of the theme and the
+	 * tagline carry their value; the live site takes the package whole.
 	 * Sonst: red at 2a3db685, the value goes along in form, of the option in
 	 * content too.
 	 */
@@ -135,7 +136,7 @@ final class SyncContentTest extends TestCase {
 		self::b(
 			array(
 				array( 'op' => 'update_option', 'name' => 'zz_theme_settings', 'value' => array( 'farbe' => $word, 'rand' => 3 ) ),
-				array( 'op' => 'theme_mod', 'name' => 'zz_farbe', 'value' => $word ),
+				array( 'op' => 'theme_mod', 'name' => 'zz_farbe', 'value' => array( 'hell' => 'Admiral', 'rand' => 3, 'an' => false ) ),
 				array( 'op' => 'update_option', 'name' => 'blogdescription', 'value' => 'Seit 1950' ),
 			)
 		);
@@ -167,7 +168,9 @@ final class SyncContentTest extends TestCase {
 		self::assertSame( array( array(), 3 ), array( $taken['held'], count( $taken['lines'] ) ) );
 		$lines = array_combine( array_map( $name, $taken['lines'] ), $taken['lines'] );
 		self::assertStringNotContainsString( $word, (string) json_encode( $lines, JSON_THROW_ON_ERROR ), 'Not in the package of objects.' );
-		self::assertSame( array( 'locked', 'locked', 'z8' ), array_map( static fn( string $one ): string => $lines[ $one ]['status'], $wanted ) );
+		self::assertStringNotContainsString( 'Admiral', (string) json_encode( $inventory, JSON_THROW_ON_ERROR ), 'Nor that of the setting in the inventory.' );
+		self::assertSame( array( 'locked', 'z8', 'z8' ), array_map( static fn( string $one ): string => $lines[ $one ]['status'], $wanted ) );
+		self::assertSame( array( array( 'hell' => 'Admiral', 'rand' => 3, 'an' => false ), array() ), array( unserialize( $lines[ $wanted[1] ]['content']['row']['value'] ), $lines[ $wanted[1] ]['locks'] ), 'The setting with its types, and without a lock.' );
 		self::assertEquals( $had, array_map( static fn( array $line ): string => $line['hash'], $lines ), 'The hash of the inventory.' );
 		self::assertSame( 'Seit 1950', $lines['option|blogdescription']['content']['row']['value'] );
 	}
@@ -175,16 +178,33 @@ final class SyncContentTest extends TestCase {
 	/**
 	 * Prüft, settings Astra and Kadence keep in options of their own, among
 	 * them one with the name of a credential, one with a script, one with a
-	 * credential in a field, and one whose name says nothing: no value of any
+	 * credential in a field, one whose name has a word of a key, one whose value
+	 * looks like a key, one with a word of a key below it, one that names a
+	 * folder of the server and one with a license below it: none of these values
 	 * is in the packages of the inventory, nor in a package of objects that
-	 * asks for each of them and for the option itself. The one with the name
+	 * asks for each of them and for the option itself, nor in the bytes of its
+	 * chunks. The one with the name
 	 * of a credential is in none by its name either; the option itself is no
-	 * object any more.
+	 * object any more. What looks like a key stays counted: its line has its
+	 * hash and the one lock of a setting. A color goes, also under a name with
+	 * the word key, and the palettes.
 	 * Sonst: a key or a text of the copy leaves it in a package.
 	 */
 	public function testNoValueOfASettingInAnOptionOfAThemeIsInAPackage(): void {
 		self::pair();
-		$words = array( 'google_maps_api_key' => 'Zitronenfalter4711', 'zz-skript' => '<script>var a = "Admiral4712";</script>', 'zz-fach' => array( 'api_key' => 'Segelfalter4713', 'breite' => 'Kaisermantel4714' ), 'gmap_id' => 'Postillion4715', 'zz-farbe' => 'Perlmutt4716' );
+		$root  = rtrim( (string) AB_MCP_IT_Sites::site( 'b' )['docroot'], '/' );
+		$words = array(
+			'google_maps_api_key' => 'Zitronenfalter4711',
+			'zz-skript'           => '<script>var a = "Admiral4712";</script>',
+			'zz-fach'             => array( 'api_key' => 'Segelfalter4713', 'breite' => 'Kaisermantel4714' ),
+			'gmap_id'             => 'Postillion4715',
+			'kartendienst'        => 'AI' . 'zaSyFeuerfalter4720',
+			'zz-dienst'           => array( 'an' => true, 'site-key' => 'Dukatenfalter4721' ),
+			'zz-ordner'           => array( 'datei' => $root . '/wp-content/uploads/Ochsenauge4722.woff2' ),
+			'zz-farbe'            => 'Perlmutt4716',
+			'key_color'           => '#471647',
+			'zz-kopf'             => array( 'text' => 'Mohrenfalter', 'license_code' => 'Blaeuling4723' ),
+		);
 		self::b(
 			array(
 				array( 'op' => 'update_option', 'name' => 'astra-settings', 'value' => $words ),
@@ -194,7 +214,7 @@ final class SyncContentTest extends TestCase {
 		);
 		$none = static function ( $of, string $where ): void {
 			$text = (string) json_encode( $of, JSON_THROW_ON_ERROR );
-			foreach ( array( 'Zitronenfalter4711', 'Admiral4712', 'Segelfalter4713', 'Kaisermantel4714', 'Postillion4715', 'Perlmutt4716', 'Trauermantel4717', 'Schachbrett4718', 'google_maps_api_key' ) as $word ) {
+			foreach ( array( 'Zitronenfalter4711', 'Admiral4712', 'Segelfalter4713', 'Kaisermantel4714', 'Postillion4715', 'Feuerfalter4720', 'Dukatenfalter4721', 'Ochsenauge4722', 'Blaeuling4723', 'google_maps_api_key' ) as $word ) {
 				self::assertStringNotContainsString( $word, $text, $where );
 			}
 		};
@@ -206,7 +226,11 @@ final class SyncContentTest extends TestCase {
 		}
 		$none( $lines, 'The inventory.' );
 		$hash = static fn( array $all ): array => array_map( static fn( array $line ): bool => isset( $line['hash'] ), array_filter( $all, static fn( string $key ): bool => 0 === strpos( $key, 'theme_mod|option:' ), ARRAY_FILTER_USE_KEY ) );
-		$want = array( 'theme_mod|option:astra-settings/zz-skript' => false, 'theme_mod|option:astra-settings/zz-fach' => false, 'theme_mod|option:astra-settings/gmap_id' => true, 'theme_mod|option:astra-settings/zz-farbe' => true, 'theme_mod|option:astra-color-palettes' => true, 'theme_mod|option:kadence_global_palette' => true );
+		$own  = 'theme_mod|option:astra-settings/';
+		$want = array( $own . 'zz-skript' => false, $own . 'zz-fach' => false, $own . 'gmap_id' => true, $own . 'kartendienst' => true, $own . 'zz-dienst' => true, $own . 'zz-ordner' => true, $own . 'zz-farbe' => true, $own . 'key_color' => true, $own . 'zz-kopf' => true, 'theme_mod|option:astra-color-palettes' => true, 'theme_mod|option:kadence_global_palette' => true );
+		foreach ( array( 'Perlmutt4716', '#471647', 'Trauermantel4717', 'Schachbrett4718', 'Mohrenfalter' ) as $word ) {
+			self::assertStringNotContainsString( $word, (string) json_encode( $lines, JSON_THROW_ON_ERROR ), 'No value at all in the inventory.' );
+		}
 		self::assertEquals( $want, $hash( $lines ), 'What holds a script or a credential has no hash.' );
 
 		self::clear_b();
@@ -216,8 +240,43 @@ final class SyncContentTest extends TestCase {
 		$taken   = AB_MCP_Sync_Import::taken( self::import_package( $package, 'objects', str_repeat( 'a', 64 ) ), 'objects' );
 		self::assertIsArray( $taken, is_wp_error( $taken ) ? $taken->get_error_message() : '' );
 		$none( $taken, 'The package of objects.' );
-		self::assertEquals( $want, $hash( array_column( array_map( static fn( array $line ): array => array( $line['kind'] . '|' . $line['ref'], $line ), $taken['lines'] ), 1, 0 ) ) );
+		$lines = array_column( array_map( static fn( array $line ): array => array( $line['kind'] . '|' . $line['ref'], $line ), $taken['lines'] ), 1, 0 );
+		self::assertEquals( $want, $hash( $lines ) );
+		$bytes = implode( '', array_column( self::b( array_map( static fn( int $i ): array => array( 'op' => 'export_chunk', 'package_id' => $package['package_id'], 'chunk' => $i, 'as' => 'c' . $i ), range( 0, $package['chunks'] - 1 ) ) ), 'data' ) );
+		$none( (string) gzdecode( (string) base64_decode( $bytes, true ) ), 'The bytes of the package.' );
+		$value = static fn( string $ref ) => isset( $lines[ $ref ]['content']['row']['value'] ) ? unserialize( $lines[ $ref ]['content']['row']['value'] ) : null;
+		self::assertSame( array( 'Perlmutt4716', '#471647', array( 'palettes' => array( 'Trauermantel4717' ) ), '{"palette":[{"color":"Schachbrett4718"}]}', array( 'text' => 'Mohrenfalter' ) ), array( $value( $own . 'zz-farbe' ), $value( $own . 'key_color' ), $value( 'theme_mod|option:astra-color-palettes' ), $value( 'theme_mod|option:kadence_global_palette' ), $value( $own . 'zz-kopf' ) ), 'What goes, with its value; not the license below it.' );
+		foreach ( array( 'gmap_id' => 'theme_mod:key', 'kartendienst' => 'theme_mod:key', 'zz-dienst' => 'theme_mod:key', 'zz-ordner' => 'theme_mod:path' ) as $ref => $at ) {
+			self::assertSame( array( 'locked', array(), array(), array( array( 'theme_mod:*', $at ) ) ), array( $lines[ $own . $ref ]['status'], $lines[ $own . $ref ]['form'], $lines[ $own . $ref ]['content'], array_map( static fn( array $lock ): array => array( $lock['key'], $lock['at'] ), $lines[ $own . $ref ]['locks'] ) ), $ref );
+		}
 		self::assertSame( array( 'astra-settings', 'option:blogname/x' ), array_column( $package['withheld']['objects'], 'ref' ), 'No object.' );
+	}
+
+	/**
+	 * Prüft, a site that redacts the whole option of its theme
+	 * (ab_mcp_redact_keys): no package names a setting of it or says a hash of
+	 * one, it is counted as one credential, and the settings of the other rows go
+	 * as before.
+	 * Sonst: the names of its settings and what they compare by leave the site.
+	 */
+	public function testAnOptionOfAThemeTheSiteRedactsAsAWholeIsNotTakenApart(): void {
+		self::pair();
+		self::b(
+			array(
+				array( 'op' => 'update_option', 'name' => 'astra-settings', 'value' => array( 'zz-farbe' => 'Perlmutt4716', 'zz-rand' => 4 ) ),
+				array( 'op' => 'theme_mod', 'name' => 'zz_farbe', 'value' => 'rot' ),
+			)
+		);
+		$seen = array();
+		foreach ( array( 'before' => array(), 'redacted' => array( 'redact_keys' => array( 'astra-settings' ) ) ) as $when => $rule ) {
+			self::clear_b();
+			$package       = self::b( array( array( 'op' => 'export', 'purpose' => 'inventory', 'as' => 'package' ) + $rule ) )['package'];
+			$lines         = array_filter( AB_MCP_Sync_Import::taken( self::import_package( $package, 'inventory', null ) )['lines'], static fn( array $line ): bool => 'theme_mod' === $line['kind'] );
+			$seen[ $when ] = array( $package['credentials']['names'], count( preg_grep( '~^option:astra-settings~', array_column( $lines, 'ref' ) ) ), count( preg_grep( '~/zz_farbe\z~', array_column( $lines, 'ref' ) ) ) );
+			self::assertNull( $package['cursor'], 'The case: all of it in one package.' );
+		}
+		self::assertSame( array( 2, 1 ), array_slice( $seen['before'], 1 ) );
+		self::assertSame( array( $seen['before'][0] + 1, 0, 1 ), $seen['redacted'] );
 	}
 
 	/* ------------------------------------------------- the field rule */

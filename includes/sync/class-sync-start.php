@@ -845,7 +845,9 @@ final class AB_MCP_Sync_Start {
 	 * the trash of the copy counts only where the entrance into the trash of
 	 * this site takes its type (AB_MCP_Sync_Out): its pair says then that it
 	 * was deleted there; without the entrance it has none, as before, until
-	 * there is one (late()).
+	 * there is one (late()). A setting of a theme only where neither site
+	 * locks it for more than that no run writes it yet
+	 * (AB_MCP_Sync_Pickup::open_locks()), whatever its lock was then.
 	 *
 	 * @param array      $was   A line of of().
 	 * @param array|null $copy  The line of the copy with its kind and ref.
@@ -856,6 +858,11 @@ final class AB_MCP_Sync_Start {
 	public static function counts( array $was, $copy, $live, $trash = null ) {
 		if ( null === $was['hash'] || ! ( AB_MCP_Sync_Pickup::takes( $was['kind'], $was['subtype'], $was['ref'] ) || in_array( $was['subtype'], AB_MCP_Sync_Decision::FONT_POSTS, true ) ) ) {
 			return false;
+		}
+		foreach ( 'theme_mod' === $was['kind'] ? array( $copy, $live ) : array() as $line ) {
+			if ( is_array( $line ) && ! AB_MCP_Sync_Pickup::open_locks( 'theme_mod', $line['locks'] ?? array() ) ) {
+				return false;
+			}
 		}
 		if ( 'widget_area' === $was['kind'] && null === $copy ) {
 			// An area the theme chosen on the copy does not have: its pair says so, and a click that brings the theme knows where its widgets went.

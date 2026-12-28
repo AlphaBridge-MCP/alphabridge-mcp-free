@@ -1022,4 +1022,21 @@ final class SyncRefsTest extends TestCase {
 		self::assertSame( 'O:8:"stdClass":0:{}', AB_MCP_Sync_Refs::rewrite_value( 'O:8:"stdClass":0:{}', $plan, $changed ) );
 		self::assertSame( array( array( 'space' => 'value', 'id' => 0 ) ), $plan['missing'], 'A value with an object is not rewritten.' );
 	}
+
+	/**
+	 * Prüft, a setting of a theme that names a folder of the server: at the
+	 * beginning of a text or behind a sign, in a field below it, in a packed
+	 * text, with every spelling of its slashes; not the same folders in an
+	 * address, another folder that begins alike, or a word.
+	 */
+	public function testAFolderOfTheServerInASettingOfATheme(): void {
+		$folders = array( '/var/www/html/', '/srv/shared/uploads', '/' );
+		$names   = static fn( $value ): bool => AB_MCP_Sync_Refs::names_folder( $value, $folders );
+		foreach ( array( '/var/www/html/wp-content/fonts/a.woff2', '/var/www/html', 'file:///var/www/html/a.css', 'src: url("/srv/shared/uploads/a.woff2")', array( 'a' => array( 'datei' => '/srv/shared/uploads/2026/a.jpg' ) ), '{"a":"\\/var\\/www\\/html\\/b"}', '%2Fvar%2Fwww%2Fhtml%2Fb', array( '/var/www/html/a' => 1 ), serialize( array( '/var/www/html/a' ) ) ) as $value ) {
+			self::assertTrue( $names( $value ), (string) json_encode( $value ) );
+		}
+		foreach ( array( 'https://kopie.test/var/www/html/a.jpg', '/var/www/htmlalt/a', '/srv/shared/uploads-2/a', '/kontakt/', 'rot', 50, true, null, array( 'a' => 'https://kopie.test/srv/shared/uploads/a.jpg' ) ) as $value ) {
+			self::assertFalse( $names( $value ), (string) json_encode( $value ) );
+		}
+	}
 }

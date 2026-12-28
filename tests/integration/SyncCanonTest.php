@@ -566,7 +566,7 @@ final class SyncCanonTest extends TestCase {
 		self::assertSame( array( 'theme_mod|header_image', 'theme_mod|header_image_data', 'theme_mod|header_textcolor' ), $names );
 		foreach ( $mods as $key => $one ) {
 			self::assertTrue( $one['complete'], $key );
-			self::assertSame( array( 'locked', array( 'theme_mod:*' ) ), array( $one['status'], array_column( $one['locks'], 'key' ) ), $key );
+			self::assertSame( array( 'z8', array() ), array( $one['status'], array_column( $one['locks'], 'key' ) ), $key );
 		}
 		self::assertSame( $before['theme_mod|header_textcolor']['hash'], $after['theme_mod|header_textcolor']['hash'], 'The same colour.' );
 		$others = array_diff_key( $after, $mods );
