@@ -171,7 +171,7 @@ return array(
 		'id'      => 'copy-board/question-says-why',
 		'clause'  => 'share_end(): a question of the card «Restore points» whose end is not known says there why, as every other fault',
 		'file'    => 'includes/class-admin.php',
-		'search'  => "( '' === \$do || 'unclear' !== \$end['outcome'] )",
+		'search'  => "( AB_MCP_Copy_Board::reads( \$do ) || 'unclear' !== \$end['outcome'] )",
 		'replace' => "'unclear' !== \$end['outcome']",
 		'run'     => $board( 'testOneQuestionBringsBothCards' ),
 		'expect'  => '/testOneQuestionBringsBothCards/',
