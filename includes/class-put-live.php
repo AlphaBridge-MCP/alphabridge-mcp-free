@@ -1320,7 +1320,8 @@ final class AB_MCP_Put_Live {
 	 * «Yes» began it (late) and the question is the one it confirmed, to
 	 * everything it says and binds (binds()), the click goes on as after
 	 * «Yes» (begin()); else the new question stands. A refusal of
-	 * the fetching ends the click without a run, with its sentence.
+	 * the fetching ends the click without a run, with its sentence; so does a
+	 * check the server ended twice at the same place (ended_here()).
 	 *
 	 * @param array[]     $entries The entries.
 	 * @param int         $at      The entry of the click.
@@ -1329,6 +1330,12 @@ final class AB_MCP_Put_Live {
 	 * @return string|WP_Error
 	 */
 	private static function check( array $entries, $at, $fetcher, $begin ) {
+		if ( self::ended_here( $entries, $at ) > 1 ) {
+			unset( $entries[ $at ] );
+			self::save( $entries );
+			/* translators: %s: the button «Put this state live». */
+			return new WP_Error( 'ab_mcp_put_live_check_ended', sprintf( __( 'Checking the copy stopped twice before its end. This usually means that this site has too little memory for it. Nothing changed on your live site. Raise the memory limit of PHP (memory_limit) in the settings of your hosting, then click “%s” again.', 'alphabridge-mcp' ), __( 'Put this state live', 'alphabridge-mcp' ) ) );
+		}
 		$fetches = $begin || ! self::fetched();
 		$said    = self::fetch( $entries[ $at ], $begin, $fetcher );
 		if ( is_wp_error( $said ) ) {
@@ -1337,7 +1344,15 @@ final class AB_MCP_Put_Live {
 			return $said;
 		}
 		$entries[ $at ]['moved'] = time();
-		if ( ! self::fetched() || ( $fetches && AB_MCP_Sync_Resources::tight() ) || ( self::prepares() && AB_MCP_Sync_Resources::tight() ) ) {
+		$asks                    = self::fetched() && ! ( $fetches && AB_MCP_Sync_Resources::tight() );
+		if ( $asks && self::prepares() ) {
+			// It got on: what it found is kept, and no end before counts.
+			$entries[ $at ]['tries'][1] = 0;
+			self::save( $entries );
+			$asks = ! AB_MCP_Sync_Resources::tight();
+		}
+		$entries[ $at ]['tries'][2] = false;
+		if ( ! $asks ) {
 			self::save( $entries );
 			return '';
 		}
@@ -1370,6 +1385,28 @@ final class AB_MCP_Put_Live {
 		}
 		self::save( $entries );
 		return '';
+	}
+
+	/**
+	 * How many requests in a row the server ended (its time or its memory was
+	 * used up) at the place where this one goes on with the check of the copy;
+	 * noted in the entry of the click (tries: the place, that number, and
+	 * whether a request is at it, which its end takes away) before this one does
+	 * anything, so that the next one knows. The place is the print of the
+	 * fetching (AB_MCP_Sync_Pickup::footprint()): a check that gets on with each
+	 * request, or whose request came to its end, begins to count anew.
+	 *
+	 * @param array[] $entries The entries (changed).
+	 * @param int     $at      The entry of the click.
+	 * @return int
+	 */
+	private static function ended_here( array &$entries, $at ) {
+		list( $place, $ended, $open ) = $entries[ $at ]['tries'];
+		$now                          = AB_MCP_Sync_Pickup::footprint();
+		$ended                        = ! $open ? 0 : ( $now === $place ? $ended + 1 : 1 );
+		$entries[ $at ]['tries']      = array( $now, $ended, true );
+		self::save( $entries );
+		return $ended;
 	}
 
 	/**
@@ -4655,6 +4692,7 @@ final class AB_MCP_Put_Live {
 			'read'      => array( '', 0, 0 ),
 			'rounds'    => array(),
 			'fetch'     => false,
+			'tries'     => array( '', 0, false ),
 			'took'      => array(),
 			'seen'      => array(),
 			'kept'      => array(),

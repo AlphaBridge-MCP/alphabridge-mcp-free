@@ -13000,6 +13000,10 @@ msgstr "Detenido tras %1$d de %2$d cambios. Abre tu sitio de producción y míra
 msgid "This is only half on your live site: %s. Click Undo; that brings back what was there before. Then click Put this state live again. If it stops here a second time, install or update it on the live site yourself."
 msgstr "Esto está solo a medias en tu sitio de producción: %s. Haz clic en Deshacer; eso devuelve lo que había antes. Después haz clic de nuevo en Publicar este estado. Si se detiene aquí por segunda vez, instálalo o actualízalo tú mismo en el sitio de producción."
 
+#, php-format
+msgid "Checking the copy stopped twice before its end. This usually means that this site has too little memory for it. Nothing changed on your live site. Raise the memory limit of PHP (memory_limit) in the settings of your hosting, then click “%s” again."
+msgstr "La comprobación de la copia se interrumpió dos veces antes de terminar. Normalmente significa que este sitio tiene muy poca memoria para ello. En tu sitio de producción no ha cambiado nada. Aumenta el límite de memoria de PHP (memory_limit) en los ajustes de tu hosting y después haz clic de nuevo en «%s»."
+
 msgid "Paused. To go on, click Put this state live."
 msgstr "En pausa. Para continuar, haz clic en Publicar este estado."
 

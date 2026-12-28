@@ -13000,6 +13000,10 @@ msgstr "Angehalten nach %1$d von %2$d Änderungen. Öffnen Sie Ihre Live-Website
 msgid "This is only half on your live site: %s. Click Undo; that brings back what was there before. Then click Put this state live again. If it stops here a second time, install or update it on the live site yourself."
 msgstr "Das ist erst halb auf Ihrer Live-Website: %s. Klicken Sie auf „Rückgängig“; das bringt zurück, was vorher dort war. Klicken Sie danach nochmals auf „Diesen Stand live stellen“. Hält es hier ein zweites Mal an, installieren oder aktualisieren Sie es auf der Live-Website selbst."
 
+#, php-format
+msgid "Checking the copy stopped twice before its end. This usually means that this site has too little memory for it. Nothing changed on your live site. Raise the memory limit of PHP (memory_limit) in the settings of your hosting, then click “%s” again."
+msgstr "Das Prüfen der Kopie brach zweimal vor dem Ende ab. Meist heißt das, dass diese Website dafür zu wenig Speicher hat. Auf Ihrer Live-Website hat sich nichts geändert. Erhöhen Sie die Speichergrenze von PHP (memory_limit) in den Einstellungen Ihres Hostings und klicken Sie dann nochmals auf „%s“."
+
 msgid "Paused. To go on, click Put this state live."
 msgstr "Angehalten. Zum Weitermachen klicken Sie auf „Diesen Stand live stellen“."
 
