@@ -78,12 +78,14 @@ class AB_MCP_Admin {
 		add_action( 'admin_post_ab_mcp_mode_notice', array( $this, 'handle_mode_notice_dismiss' ) );
 		add_action( 'admin_post_ab_mcp_terms_notice', array( $this, 'handle_terms_notice_dismiss' ) );
 		add_action( 'admin_notices', array( $this, 'mode_notice' ) );
+		add_action( 'admin_notices', array( $this, 'connect_notice' ) );
 		add_action( 'admin_notices', array( $this, 'review_notice' ) );
 		add_action( 'admin_post_ab_mcp_token', array( $this, 'handle_token' ) );
 		add_action( 'admin_post_ab_mcp_connection_settings', array( $this, 'handle_connection_settings' ) );
 		add_action( 'admin_post_ab_mcp_firewall_check', array( $this, 'handle_firewall_check' ) );
 		add_action( 'admin_post_ab_mcp_direct_signin', array( $this, 'handle_direct_signin' ) );
 		add_action( 'admin_post_ab_mcp_audit_clear', array( $this, 'handle_audit_clear' ) );
+		add_action( 'admin_post_ab_mcp_connect_dismiss', array( $this, 'handle_connect_dismiss' ) );
 		add_action( 'admin_post_ab_mcp_review_dismiss', array( $this, 'handle_review_dismiss' ) );
 		add_action( 'admin_post_ab_mcp_review_go', array( $this, 'handle_review_go' ) );
 		// Creating or rotating a token reveals a secret. That is done over
@@ -308,15 +310,34 @@ class AB_MCP_Admin {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
+		echo AB_MCP_Review_Notice::render_notice( self::notice_screen() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside render_notice().
+	}
+
+	/**
+	 * The way to the first connection on the Dashboard and the Plugins screen
+	 * (AB_MCP_Connect_Notice, which decides who sees it and when).
+	 */
+	public function connect_notice() {
+		echo AB_MCP_Connect_Notice::render( self::notice_screen() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside render().
+	}
+
+	/**
+	 * The screens the plugin's notices stand on besides its own page: the
+	 * name a notice carries in its links => the file of wp-admin.
+	 */
+	const NOTICE_SCREENS = array(
+		'dashboard' => 'index.php',
+		'plugins'   => 'plugins.php',
+	);
+
+	/**
+	 * The name of the current screen in NOTICE_SCREENS, or '' for any other.
+	 *
+	 * @return string
+	 */
+	private static function notice_screen() {
 		global $pagenow;
-		$screens = array(
-			'index.php'   => 'dashboard',
-			'plugins.php' => 'plugins',
-		);
-		if ( ! is_string( $pagenow ) || ! isset( $screens[ $pagenow ] ) ) {
-			return;
-		}
-		echo AB_MCP_Review_Notice::render_notice( $screens[ $pagenow ] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside render_notice().
+		return (string) array_search( $pagenow, self::NOTICE_SCREENS, true );
 	}
 
 	/**
@@ -695,17 +716,29 @@ class AB_MCP_Admin {
 		$this->guard();
 		check_admin_referer( 'ab_mcp_review_dismiss' );
 		AB_MCP_Review_Notice::dismiss();
-		$back = array(
-			'dashboard' => 'index.php',
-			'plugins'   => 'plugins.php',
-		);
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- checked above by check_admin_referer().
 		$from = isset( $_GET['from'] ) ? sanitize_key( wp_unslash( $_GET['from'] ) ) : '';
-		if ( isset( $back[ $from ] ) ) {
-			wp_safe_redirect( admin_url( $back[ $from ] ) );
+		if ( isset( self::NOTICE_SCREENS[ $from ] ) ) {
+			wp_safe_redirect( admin_url( self::NOTICE_SCREENS[ $from ] ) );
 			exit;
 		}
 		$this->redirect( 'review_dismissed' );
+	}
+
+	/**
+	 * «Dismiss» on a notice of AB_MCP_Connect_Notice: put away for this
+	 * account, then back to the screen it stood on. No guard(): an account
+	 * the site lets approve connections sees the notice without the right to
+	 * the settings page, and the nonce is its own; all this writes is the
+	 * account's own preference. The target is one of two fixed screens, never
+	 * an address from the request.
+	 */
+	public function handle_connect_dismiss() {
+		check_admin_referer( 'ab_mcp_connect_dismiss' );
+		AB_MCP_Connect_Notice::dismiss( isset( $_GET['notice'] ) ? sanitize_key( wp_unslash( $_GET['notice'] ) ) : '' );
+		$from = isset( $_GET['from'] ) ? sanitize_key( wp_unslash( $_GET['from'] ) ) : '';
+		wp_safe_redirect( admin_url( isset( self::NOTICE_SCREENS[ $from ] ) ? self::NOTICE_SCREENS[ $from ] : 'index.php' ) );
+		exit;
 	}
 
 	/**
@@ -885,7 +918,7 @@ class AB_MCP_Admin {
 		$mode  = AB_MCP_Site_Mode::get();
 		$html .= '<a class="ab-chip ab-chip--mode" href="#ab-mode"><span class="ab-dot' . ( AB_MCP_Site_Mode::FULL === $mode ? ' ab-dot--warn' : '' ) . '" aria-hidden="true"></span>' . esc_html( AB_MCP_Site_Mode::label( $mode ) ) . '</a>';
 		$html .= '</div></div>';
-		$html .= '<h2 class="ab-hero__title">' . esc_html__( 'Connect your AI assistant', 'alphabridge-mcp' ) . '</h2>';
+		$html .= '<h2 class="ab-hero__title" id="ab-choose">' . esc_html__( 'Connect your AI assistant', 'alphabridge-mcp' ) . '</h2>';
 		/* translators: %s: the site's name. */
 		$html .= '<p class="ab-hero__lead">' . esc_html( sprintf( __( 'Which one do you want to connect to “%s”?', 'alphabridge-mcp' ), $site ) ) . '</p>';
 		$html .= '<div class="ab-clients" role="group" aria-label="' . esc_attr__( 'Assistant', 'alphabridge-mcp' ) . '">';

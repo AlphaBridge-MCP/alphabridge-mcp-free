@@ -3357,3 +3357,21 @@ msgstr "Un texto que aparece en muchas páginas también se puede reemplazar con
 
 msgid "Page builders"
 msgstr "Constructores de páginas"
+
+msgid "AlphaBridge is installed. One step is left: connect Claude."
+msgstr "AlphaBridge está instalado. Falta un paso: conectar Claude."
+
+msgid "The button checks your site and remembers its address, so you do not have to type it."
+msgstr "El botón comprueba tu sitio y recuerda su dirección, para que no tengas que escribirla."
+
+msgid "Connect another app"
+msgstr "Conectar otra app"
+
+msgid "AlphaBridge is installed. Two steps are left."
+msgstr "AlphaBridge está instalado. Faltan dos pasos."
+
+msgid "Signing in with “Connect” is switched off on this site. Switch it on in the settings and save. After that, the button to connect Claude is here."
+msgstr "El inicio de sesión con «Connect» está desactivado en este sitio. Actívalo en los ajustes y guarda. Después, aquí está el botón para conectar Claude."
+
+msgid "Open settings"
+msgstr "Abrir los ajustes"

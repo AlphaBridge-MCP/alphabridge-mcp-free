@@ -2374,6 +2374,19 @@ class AB_MCP_OAuth {
 			exit;
 		}
 
+		if ( ! current_user_can( self::approve_capability() ) ) {
+			self::error_page( __( 'Your account is not allowed to approve connections on this site. Ask an administrator.', 'alphabridge-mcp' ) );
+		}
+	}
+
+	/**
+	 * The capability an account needs to approve a connection on the consent
+	 * page. The notice that offers to connect asks the same question
+	 * (AB_MCP_Connect_Notice).
+	 *
+	 * @return string
+	 */
+	public static function approve_capability() {
 		/**
 		 * Capability required to approve a Claude Connect authorization.
 		 * Connections act as the approving user, so this defaults to admins —
@@ -2381,10 +2394,7 @@ class AB_MCP_OAuth {
 		 *
 		 * @param string $capability Capability name.
 		 */
-		$cap = apply_filters( 'ab_mcp_oauth_capability', 'manage_options' );
-		if ( ! current_user_can( $cap ) ) {
-			self::error_page( __( 'Your account is not allowed to approve connections on this site. Ask an administrator.', 'alphabridge-mcp' ) );
-		}
+		return apply_filters( 'ab_mcp_oauth_capability', 'manage_options' );
 	}
 
 	/**

@@ -150,6 +150,34 @@ class AB_MCP_Auth {
 	}
 
 	/**
+	 * Whether any stored connection still works: verify_token() would let its
+	 * token in. An entry that has run out, whose account is gone or whose
+	 * scope is unknown stays in the list and connects nobody; a test holds
+	 * the two methods together.
+	 *
+	 * @return bool
+	 */
+	public static function has_working_connection() {
+		$scopes = AB_MCP_Tool_Registry::scopes();
+		foreach ( AB_MCP_Settings::get_tokens() as $entry ) {
+			if ( empty( $entry['hash'] ) || empty( $entry['user_id'] ) ) {
+				continue;
+			}
+			$expires = isset( $entry['expires'] ) ? (int) $entry['expires'] : 0;
+			if ( $expires > 0 && time() > $expires ) {
+				continue;
+			}
+			if ( array_key_exists( 'scope', $entry ) && ! array_key_exists( (string) $entry['scope'], $scopes ) ) {
+				continue;
+			}
+			if ( get_user_by( 'id', (int) $entry['user_id'] ) instanceof WP_User ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Whether the current user may create (or rotate) a connection that acts as
 	 * $target_id.
 	 *

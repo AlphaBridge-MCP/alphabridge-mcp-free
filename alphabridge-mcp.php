@@ -67,6 +67,7 @@ require_once AB_MCP_DIR . 'includes/class-post-status.php';
 require_once AB_MCP_DIR . 'includes/undo/class-undo.php';
 require_once AB_MCP_DIR . 'includes/undo/class-undo-restore.php';
 require_once AB_MCP_DIR . 'includes/class-review-notice.php';
+require_once AB_MCP_DIR . 'includes/class-connect-notice.php';
 require_once AB_MCP_DIR . 'includes/class-auth.php';
 require_once AB_MCP_DIR . 'includes/class-oauth.php';
 require_once AB_MCP_DIR . 'includes/class-rest-controller.php';

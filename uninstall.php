@@ -57,10 +57,18 @@ $ab_mcp_undo_files = static function () {
 	@rmdir( $ab_mcp_dir ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- a folder left behind is harmless.
 };
 
+// Remove what each account put away on the current site: a user option,
+// stored under the table prefix of the site (AB_MCP_Connect_Notice::USER_OFF).
+$ab_mcp_user_options = static function () {
+	global $wpdb;
+	delete_metadata( 'user', 0, $wpdb->get_blog_prefix() . 'alphabridge_mcp_notices_off', '', true );
+};
+
 foreach ( $ab_mcp_options as $ab_mcp_option ) {
 	delete_option( $ab_mcp_option );
 }
 $ab_mcp_undo_files();
+$ab_mcp_user_options();
 
 // Multisite: clean per-site options too — on every site. get_sites() stops
 // at 100 unless told otherwise, and 'number' => 0 is "no limit".
@@ -77,6 +85,7 @@ if ( is_multisite() ) {
 			delete_option( $ab_mcp_option );
 		}
 		$ab_mcp_undo_files();
+		$ab_mcp_user_options();
 		restore_current_blog();
 	}
 }

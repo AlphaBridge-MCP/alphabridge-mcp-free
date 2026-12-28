@@ -3357,3 +3357,21 @@ msgstr "Ein Text, der auf vielen Seiten vorkommt, lässt sich auch mit wp_search
 
 msgid "Page builders"
 msgstr "Page-Builder"
+
+msgid "AlphaBridge is installed. One step is left: connect Claude."
+msgstr "AlphaBridge ist installiert. Es fehlt noch ein Schritt: Claude verbinden."
+
+msgid "The button checks your site and remembers its address, so you do not have to type it."
+msgstr "Der Knopf prüft Ihre Website und merkt sich ihre Adresse, damit Sie sie nicht eintippen müssen."
+
+msgid "Connect another app"
+msgstr "Andere App verbinden"
+
+msgid "AlphaBridge is installed. Two steps are left."
+msgstr "AlphaBridge ist installiert. Es fehlen noch zwei Schritte."
+
+msgid "Signing in with “Connect” is switched off on this site. Switch it on in the settings and save. After that, the button to connect Claude is here."
+msgstr "Die Anmeldung mit «Connect» ist auf dieser Website ausgeschaltet. Schalten Sie sie in den Einstellungen ein und speichern Sie. Danach steht hier der Knopf, um Claude zu verbinden."
+
+msgid "Open settings"
+msgstr "Einstellungen öffnen"
