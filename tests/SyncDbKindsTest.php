@@ -23,6 +23,7 @@ use AB_MCP_Sync_Kind_Option;
 use AB_MCP_Sync_Kind_Post;
 use AB_MCP_Sync_Kinds;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../includes/sync/class-sync-db-kinds.php';
@@ -324,8 +325,8 @@ final class SyncDbKindsTest extends TestCase {
 			'the same over http'               => array( 'http' . $up . '2026/12/grund.jpg', array( 12 ) ),
 			'a file of two attachments'        => array( 'https' . $up . '2026/12/zweimal.jpg', array() ),
 			'a smaller size of it'             => array( 'https' . $up . '2026/12/grund-300x200.jpg', array() ),
-			'with a query'                     => array( 'https' . $up . '2026/12/grund.jpg?v=2', array() ),
-			'with a fragment'                  => array( 'https' . $up . '2026/12/grund.jpg#oben', array() ),
+			'with a query'                     => array( 'https' . $up . '2026/12/grund.jpg?v=2', array( 12 ) ),
+			'with a fragment'                  => array( 'https' . $up . '2026/12/grund.jpg#oben', array( 12 ) ),
 			'a file of the theme'              => array( 'https://kopie.test/wp-content/themes/eins/2026/12/grund.jpg', array() ),
 			'a folder that begins alike'       => array( 'https://kopie.test/wp-content/uploads-2/2026/12/grund.jpg', array() ),
 			'another site'                     => array( 'https://cdn.test/wp-content/uploads/2026/12/grund.jpg', array() ),
@@ -346,6 +347,16 @@ final class SyncDbKindsTest extends TestCase {
 			self::assertSame( array_map( static fn( int $id ): array => array( 'post', $id, $at, 'strong' ), $ids ), $refs );
 			self::assertSame( array( $plain['locks'], $plain['spelling'], array() ), array( $acc['locks'], $acc['spelling'], $acc['unread'] ), 'No other lock.' );
 		}
+	}
+
+	/** Where the uploads are is asked for every text that may be an address of one of their files. */
+	#[TestWith( array( 'https://kopie.test/a.jpg', true ) )]
+	#[TestWith( array( '/wp-content/uploads/2026/12/grund.jpg', true ) )]
+	#[TestWith( array( array( 'desktop' => array( 'url' => '/wp-content/uploads/a.jpg' ) ), true ) )]
+	#[TestWith( array( '{"url":"\\/wp-content\\/uploads\\/a.jpg"}', true ) )]
+	#[TestWith( array( array( 'color' => '#ffffff', 'size' => 12 ), false ) )]
+	public function testATextThatMayBeAnAddressIsOneFromTheRootAsWell( $value, bool $may ): void {
+		self::assertSame( $may, ( new \ReflectionMethod( AB_MCP_Sync_Kind_Option::class, 'holds_address' ) )->invoke( null, $value ) );
 	}
 
 	public function testAnAddressWhoseImageCannotBeAskedIsNotReadWhole(): void {
