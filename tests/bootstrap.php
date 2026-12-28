@@ -478,6 +478,26 @@ function get_current_user_id() {
 	return (int) $GLOBALS['ab_test_current_user'];
 }
 
+/**
+ * Like WordPress: a user option belongs to one account on one site of a
+ * network (the site's table prefix is part of the stored key); false when
+ * it was never set.
+ */
+function get_user_option( $option, $user = 0 ) {
+	$user = (int) $user > 0 ? (int) $user : get_current_user_id();
+	return $GLOBALS['ab_test_meta_store']['user'][ $user ][ ab_test_blog_prefix() . $option ] ?? false;
+}
+
+function update_user_option( $user_id, $option_name, $newvalue, $is_global = false ) {
+	$GLOBALS['ab_test_meta_store']['user'][ (int) $user_id ][ ( $is_global ? '' : ab_test_blog_prefix() ) . $option_name ] = $newvalue;
+	return true;
+}
+
+/** The table prefix of the current site: wp_ on the first, wp_2_ on the second. */
+function ab_test_blog_prefix(): string {
+	return 1 === $GLOBALS['ab_test_blog'] ? 'wp_' : 'wp_' . $GLOBALS['ab_test_blog'] . '_';
+}
+
 /** Like WordPress: the current user, or a user with ID 0 when nobody is logged in. */
 function wp_get_current_user() {
 	return $GLOBALS['ab_test_users'][ get_current_user_id() ] ?? new WP_User( 0 );
@@ -2355,6 +2375,7 @@ require_once __DIR__ . '/../includes/class-security.php';
 require_once __DIR__ . '/../includes/class-confirm-token.php';
 require_once __DIR__ . '/../includes/class-audit-log.php';
 require_once __DIR__ . '/../includes/class-review-notice.php';
+require_once __DIR__ . '/../includes/class-connect-notice.php';
 require_once __DIR__ . '/../includes/class-auth.php';
 require_once __DIR__ . '/../includes/class-oauth.php';
 require_once __DIR__ . '/../includes/class-redactor.php';

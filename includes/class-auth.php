@@ -228,21 +228,52 @@ class AB_MCP_Auth {
 	 *         last_used: the latest use of a counted connection, 0 for none.
 	 */
 	public static function connection_state() {
-		$none  = array(
+		$state = array(
 			'connected' => false,
 			'writes'    => false,
 			'last_used' => 0,
 		);
+		foreach ( self::counting() as $entry ) {
+			$state['connected'] = true;
+			$state['writes']    = $state['writes'] || 'read' !== $entry['scope'];
+			$state['last_used'] = max( $state['last_used'], $entry['last_used'] );
+		}
+		$state['writes'] = $state['writes'] && AB_MCP_Site_Mode::is_full();
+		return $state;
+	}
+
+	/**
+	 * Whether any connection counts for this site (connection_state()): what
+	 * the notice before the first connection goes by (AB_MCP_Connect_Notice).
+	 *
+	 * @param bool $to_write Only one whose own scope lets it write while the site has write access on.
+	 * @return bool
+	 */
+	public static function has_working_connection( $to_write = false ) {
+		foreach ( self::counting() as $entry ) {
+			if ( ! $to_write || 'read' !== $entry['scope'] ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The stored connections that count, as connection_state() says it.
+	 *
+	 * @return array[] Of each its scope ('full' where none is stored) and last_used.
+	 */
+	private static function counting() {
 		$since = 0;
 		$role  = AB_MCP_Staging::record()['role'];
 		if ( null !== $role && AB_MCP_Staging::ROLE_STAGING === $role['value'] ) {
 			$since = (int) $role['at'];
 			if ( $since <= 0 ) {
-				return $none;
+				return array();
 			}
 		}
 		$scopes = AB_MCP_Tool_Registry::scopes();
-		$state  = $none;
+		$out    = array();
 		foreach ( AB_MCP_Settings::applying_tokens() as $entry ) {
 			// The checks of verify_token(), in its order; a hash that is no
 			// whole SHA-256 (cut, say) matches no presented token there, so
@@ -262,12 +293,12 @@ class AB_MCP_Auth {
 			if ( $since > 0 && ( isset( $entry['created'] ) ? (int) $entry['created'] : 0 ) <= $since && $used <= $since ) {
 				continue;
 			}
-			$state['connected'] = true;
-			$state['writes']    = $state['writes'] || 'read' !== $scope;
-			$state['last_used'] = max( $state['last_used'], $used );
+			$out[] = array(
+				'scope'     => $scope,
+				'last_used' => $used,
+			);
 		}
-		$state['writes'] = $state['writes'] && AB_MCP_Site_Mode::is_full();
-		return $state;
+		return $out;
 	}
 
 	/**

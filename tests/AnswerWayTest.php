@@ -79,8 +79,18 @@ final class AnswerWayTest extends TestCase {
 		$GLOBALS['ab_test_can']          = static fn(): bool => false;
 		$msg = self::message( AB_MCP_Security::authorize( 'wp_list_posts', array( 'capability' => 'edit_posts' ) ) );
 		self::assertStringStartsWith( 'The account of this connection lacks the capability "edit_posts" that the tool "wp_list_posts" needs.', $msg );
-		self::assertStringContainsString( 'ask an administrator to give the account "user3" a role with the capability "edit_posts" under Users, or connect the app again with an account that has it', $msg );
+		self::assertStringContainsString( 'ask an administrator to give the account of this connection a role with the capability "edit_posts" under Users, or connect the app again with an account that has it', $msg );
 		self::assertLeadsTo( 'https://example.test/wp-admin/users.php', $msg );
+	}
+
+	public function testAMissingCapabilityDoesNotCarryTheUsername(): void {
+		ab_test_add_user( 3 );
+		$GLOBALS['ab_test_current_user'] = 3;
+		$GLOBALS['ab_test_can']          = static fn(): bool => false;
+		self::assertSame( 'user3', wp_get_current_user()->user_login );
+		$msg = self::message( AB_MCP_Security::authorize( 'wp_list_posts', array( 'capability' => 'edit_posts' ) ) );
+		self::assertStringNotContainsString( 'user3', $msg );
+		self::assertStringNotContainsString( '#3', $msg, 'Nor the id in its place.' );
 	}
 
 	public function testADisabledToolNamesTheSwitch(): void {

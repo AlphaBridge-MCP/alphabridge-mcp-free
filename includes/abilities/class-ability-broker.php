@@ -2114,17 +2114,14 @@ class AB_MCP_Ability_Broker {
 	 * @return string
 	 */
 	private static function permission_way( $ability ) {
-		$name  = (string) $ability->get_name();
-		$user  = function_exists( 'wp_get_current_user' ) ? wp_get_current_user() : null;
-		$login = is_object( $user ) && isset( $user->user_login ) && '' !== (string) $user->user_login ? (string) $user->user_login : '#' . (int) get_current_user_id();
+		$name = (string) $ability->get_name();
 		return AB_MCP_Guidance::compose(
 			/* translators: %s: ability name */
 			sprintf( __( 'The permission check of the ability "%s" refuses the account of this connection for this input.', 'alphabridge-mcp' ), $name ),
 			sprintf(
-				/* translators: 1: plugin namespace, 2: user name of the account */
-				__( 'To allow it, ask an administrator to give the account "%2$s" a role that may do this in %1$s under Users (often that is the administrator role), or connect the app again with an account that may, or have an administrator make the change.', 'alphabridge-mcp' ),
-				self::provider( $name ),
-				$login
+				/* translators: %s: plugin namespace */
+				__( 'To allow it, ask an administrator to give the account of this connection a role that may do this in %s under Users (often that is the administrator role), or connect the app again with an account that may, or have an administrator make the change.', 'alphabridge-mcp' ),
+				self::provider( $name )
 			),
 			admin_url( 'users.php' )
 		);

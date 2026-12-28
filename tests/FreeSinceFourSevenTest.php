@@ -212,7 +212,7 @@ final class FreeSinceFourSevenTest extends TestCase {
 		);
 		$GLOBALS['ab_test_user_more'] = 40;
 		$res = AB_MCP_Tools_Menus_Users::list_users( array( 'role' => 'editor', 'search' => 'ann', 'per_page' => 500, 'page' => 2 ) );
-		self::assertSame( array( array( 'id' => 2, 'login' => 'anna', 'email' => 'anna@example.test', 'name' => 'Anna', 'roles' => array( 'editor' ) ) ), $res['users'] );
+		self::assertSame( array( array( 'id' => 2, 'name' => 'Anna', 'roles' => array( 'editor' ) ) ), $res['users'], 'Username and email address only on request (PersonalFieldsOnRequestTest).' );
 		self::assertSame( 41, $res['total'], 'The matches across all pages.' );
 		self::assertSame( array( 'role' => 'editor', 'search' => '*ann*', 'number' => 100, 'paged' => 2 ), $GLOBALS['ab_test_user_query'] );
 	}
@@ -228,7 +228,7 @@ final class FreeSinceFourSevenTest extends TestCase {
 			'roles'           => array( 'author' ),
 			'user_registered' => '2026-09-21 10:00:00',
 		);
-		$res = AB_MCP_Tools_Menus_Users::get_user( array( 'id' => 7 ) );
+		$res = AB_MCP_Tools_Menus_Users::get_user( array( 'id' => 7, 'include_login' => true ) );
 		self::assertSame( 'ben', $res['login'] );
 		self::assertSame( array( 'author' ), $res['roles'] );
 		self::assertSame( \AB_MCP_Tools_Base::site_time( '2026-09-21 10:00:00' ), $res['registered'] );
@@ -352,7 +352,7 @@ final class FreeSinceFourSevenTest extends TestCase {
 			),
 			'order_counts' => array( 2 => 3 ),
 		);
-		$order = AB_MCP_Tools_Shop::get_order( array( 'id' => 5 ) );
+		$order = AB_MCP_Tools_Shop::get_order( array( 'id' => 5, 'include_customer_name' => true ) );
 		self::assertSame( 'Anna Muster', $order['customer'] );
 		self::assertSame( array( array( 'name' => 'City bike', 'quantity' => 1, 'total' => '89.00' ) ), $order['items'] );
 		self::assertSame( 'Twint', $order['payment_method'] );

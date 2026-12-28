@@ -2,9 +2,10 @@
 /**
  * The card «Connect your AI»: one part per app (Claude, ChatGPT, Cursor).
  *
- * Claude starts in its connector directory: the entry «AlphaBridge MCP for
- * WordPress» connects through the hub of AlphaBridge MCP, and the hub signs in
- * with this site's own login and consent — the OAuth flow. ChatGPT connects
+ * Claude starts at the hub of AlphaBridge MCP: the button hands over this
+ * site's address, the hub checks the site and leads on to the entry
+ * «AlphaBridge MCP for WordPress» in Claude's connector directory, and it signs
+ * in with this site's own login and consent — the OAuth flow. ChatGPT connects
  * with the same flow, straight to this site. With OAuth switched off neither
  * can work, so neither way is offered then.
  *
@@ -23,6 +24,7 @@ namespace AlphaBridge\Tests;
 
 use PHPUnit\Framework\TestCase;
 use AB_MCP_Admin;
+use AB_MCP_Connect_Notice;
 use AB_MCP_Settings;
 use DOMDocument;
 use DOMElement;
@@ -31,7 +33,7 @@ use ReflectionMethod;
 
 final class ConnectorDirectoryTest extends TestCase {
 
-	private const DIRECTORY = 'https://claude.ai/directory/alphabridge';
+	private const HUB = 'https://connect.alphabridge-mcp.com/start?site=https%3A%2F%2Fexample.test&lang=en';
 
 	protected function setUp(): void {
 		ab_test_reset();
@@ -85,23 +87,33 @@ final class ConnectorDirectoryTest extends TestCase {
 		return (string) $el->ownerDocument->saveHTML( $el );
 	}
 
-	public function testWithOAuthClaudeStartsInTheDirectoryWithThisSitesAddress(): void {
+	public function testWithOAuthClaudeStartsAtTheHubWithThisSitesAddress(): void {
 		$x      = $this->card( true );
-		$claude = $this->html( $this->panel( $x, 'claude' ) );
+		$panel  = $this->panel( $x, 'claude' );
+		$claude = $this->html( $panel );
 
-		self::assertStringContainsString( 'href="' . self::DIRECTORY . '"', $claude, 'A direct link into Claude’s directory.' );
-		self::assertStringContainsString( 'value="' . home_url() . '"', $claude, 'The site’s address, ready to copy.' );
-		// The way through the hub, in the three steps of the picture (since O1).
-		self::assertStringContainsString( 'Copy this address', $claude, 'The way through the hub, step 1.' );
-		self::assertStringContainsString( 'Open Claude', $claude, 'Step 2.' );
-		self::assertStringContainsString( 'Say yes here', $claude, 'Step 3.' );
+		$steps = $x->query( '(.//div[contains(concat(" ", normalize-space(@class), " "), " ab-steps ")])[1]//div[contains(concat(" ", normalize-space(@class), " "), " ab-step ")]', $panel );
+		self::assertSame( 3, $steps->length, 'Three steps through the hub.' );
+		$button = $x->query( './/a', $steps->item( 0 ) )->item( 0 );
+		self::assertInstanceOf( DOMElement::class, $button );
+		self::assertSame( self::HUB, $button->getAttribute( 'href' ), 'The same address as the button on the Dashboard.' );
+		self::assertSame( AB_MCP_Connect_Notice::start_url(), $button->getAttribute( 'href' ) );
+		self::assertStringStartsWith( 'Connect Claude', $button->textContent );
+		self::assertSame( '_blank', $button->getAttribute( 'target' ) );
+		self::assertSame( 'noopener noreferrer', $button->getAttribute( 'rel' ) );
+		self::assertStringContainsString( 'The button checks your site and remembers its address, so you do not have to type it.', $steps->item( 0 )->textContent );
+		self::assertStringContainsString( 'Open AlphaBridge in Claude and click the button next to its name', $steps->item( 1 )->textContent );
+		self::assertStringContainsString( 'Does an empty address field appear? Then enter this address.', $steps->item( 1 )->textContent );
+		self::assertStringContainsString( 'value="' . home_url() . '"', $this->html( $steps->item( 1 ) ), 'The site’s address, ready to copy.' );
+		self::assertStringNotContainsString( 'claude.ai/directory', $claude, 'The hub leads on to Claude; a second way in would skip the check.' );
+		self::assertStringContainsString( 'Say yes here', $steps->item( 2 )->textContent );
 		self::assertStringContainsString( 'https://www.alphabridge-mcp.com/connector.html', $this->part( 'help_card_html' ), 'The step-by-step guide, in the card «Help» (since O1).' );
 		self::assertStringContainsString( 'Directly', $claude, 'The direct way, in the open.' );
 		self::assertStringContainsString( 'Add custom connector', $claude );
 		self::assertStringNotContainsString( '<details', $claude, 'Nothing folded away.' );
 		self::assertLessThan(
 			strpos( $claude, 'Directly' ),
-			strpos( $claude, self::DIRECTORY ),
+			strpos( $claude, 'connect.alphabridge-mcp.com/start' ),
 			'The hub comes before the direct way.'
 		);
 	}
@@ -111,7 +123,7 @@ final class ConnectorDirectoryTest extends TestCase {
 
 		foreach ( array( 'claude', 'chatgpt' ) as $client ) {
 			$panel = $this->html( $this->panel( $x, $client ) );
-			self::assertStringNotContainsString( self::DIRECTORY, $panel, $client );
+			self::assertStringNotContainsString( 'connect.alphabridge-mcp.com', $panel, $client );
 			self::assertStringNotContainsString( 'chatgpt.com/plugins', $panel, $client );
 			self::assertStringNotContainsString( 'hub', $panel, $client );
 			// Since O1: sentence 17 and the button that switches the sign-in
@@ -131,7 +143,7 @@ final class ConnectorDirectoryTest extends TestCase {
 		// A new site has no stored value: OAuth is on by default, so the entry shows.
 		$claude = $this->html( $this->panel( $this->card(), 'claude' ) );
 
-		self::assertStringContainsString( self::DIRECTORY, $claude );
+		self::assertStringContainsString( 'connect.alphabridge-mcp.com/start', $claude );
 	}
 
 	public function testChatGPTGetsItsPluginsPageAndThisSitesEndpoint(): void {

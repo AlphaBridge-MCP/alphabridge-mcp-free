@@ -49,6 +49,10 @@ final class AbTestSyncWpdb {
 		return 'DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci';
 	}
 
+	public function get_blog_prefix() {
+		return ab_test_blog_prefix();
+	}
+
 	public function esc_like( $text ) {
 		return addcslashes( (string) $text, '_%\\' );
 	}

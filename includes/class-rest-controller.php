@@ -533,17 +533,14 @@ class AB_MCP_REST_Controller {
 			return $allowed;
 		}
 		if ( ! current_user_can( 'manage_options' ) ) {
-			$user  = wp_get_current_user();
-			$login = is_object( $user ) && isset( $user->user_login ) && '' !== (string) $user->user_login ? (string) $user->user_login : '#' . (int) get_current_user_id();
 			return new WP_Error(
 				'ab_mcp_forbidden',
 				AB_MCP_Guidance::compose(
 					/* translators: %s: capability */
 					sprintf( __( 'The account of this connection lacks the capability "%s" that the staging pair needs.', 'alphabridge-mcp' ), 'manage_options' ),
 					sprintf(
-						/* translators: 1: user name of the account, 2: capability */
-						__( 'To allow it, ask an administrator to give the account "%1$s" a role with the capability "%2$s" under Users, or connect the app again with an account that has it, such as an administrator.', 'alphabridge-mcp' ),
-						$login,
+						/* translators: %s: capability */
+						__( 'To allow it, ask an administrator to give the account of this connection a role with the capability "%s" under Users, or connect the app again with an account that has it, such as an administrator.', 'alphabridge-mcp' ),
 						'manage_options'
 					),
 					admin_url( 'users.php' )
@@ -1693,6 +1690,7 @@ class AB_MCP_REST_Controller {
 		}
 
 		AB_MCP_Audit_Log::record( $name, $args, 'ok', null, $via );
+		AB_MCP_Connect_Notice::note_call();
 		AB_MCP_Review_Notice::count_call();
 		// What a reading tool hands on from other plugins, and the part of
 		// wp_run_ability's answer that comes from one, with the values under

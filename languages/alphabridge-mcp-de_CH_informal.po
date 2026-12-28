@@ -663,10 +663,6 @@ msgstr "Hilfe"
 msgid "Holds a PHP object of a class that is not loaded in this request; WordPress cannot store such a value through its meta functions. The plugin that owns the key can set it on the copy."
 msgstr "Enthält ein PHP-Objekt einer Klasse, die in dieser Anfrage nicht geladen ist; WordPress kann einen solchen Wert nicht über seine Meta-Funktionen speichern. Das Plugin, dem der Schlüssel gehört, kann ihn an der Kopie setzen."
 
-#, php-format
-msgid "If the account \"%s\" should be allowed to do this, an administrator can give it a role that allows it under Users."
-msgstr "Soll das Konto «%s» das dürfen, kann ein Administrator ihm unter Benutzer eine Rolle geben, die es erlaubt."
-
 msgid "Inactive widgets"
 msgstr "Inaktive Widgets"
 
@@ -1548,10 +1544,6 @@ msgstr "Damit es geht, kann ein Administrator oben unter AlphaBridge → KI-Verb
 #, php-format
 msgid "To allow it, an administrator switches \"%s\" on under AlphaBridge → AI Connection → Single tools and saves the changes."
 msgstr "Damit es geht, schaltet ein Administrator «%s» unter AlphaBridge → KI-Verbindung → Einzelne Werkzeuge ein und speichert die Änderungen."
-
-#, php-format
-msgid "To allow it, ask an administrator to give the account \"%1$s\" a role with the capability \"%2$s\" under Users, or connect the app again with an account that has it, such as an administrator."
-msgstr "Damit es geht, bitte einen Administrator, dem Konto «%1$s» unter Benutzer eine Rolle mit der Berechtigung «%2$s» zu geben, oder verbinde die App erneut mit einem Konto, das sie hat, etwa einem Administrator."
 
 #, php-format
 msgid "To allow it, connect the app again and choose the access level \"%s\" on the consent screen, or have an administrator create a connection with that access level under AlphaBridge → AI Connection."
@@ -4647,8 +4639,8 @@ msgstr "Nur Vorschau: Nichts ist gelaufen. Zum Ausführen erneut mit apply=true 
 msgid "The permission check of the ability \"%s\" refuses the account of this connection for this input."
 msgstr "Die Berechtigungsprüfung der Fähigkeit «%s» lehnt das Konto dieser Verbindung für diese Eingabe ab."
 
-msgid "To allow it, ask an administrator to give the account \"%2$s\" a role that may do this in %1$s under Users (often that is the administrator role), or connect the app again with an account that may, or have an administrator make the change."
-msgstr "Damit es geht, bitte einen Administrator, dem Konto «%2$s» unter Benutzer eine Rolle zu geben, die das in %1$s darf (oft ist das die Rolle Administrator), oder verbinde die App erneut mit einem Konto, das es darf, oder lass einen Administrator die Änderung vornehmen."
+msgid "To allow it, ask an administrator to give the account of this connection a role that may do this in %s under Users (often that is the administrator role), or connect the app again with an account that may, or have an administrator make the change."
+msgstr "Damit es geht, bitte einen Administrator, dem Konto dieser Verbindung unter Benutzer eine Rolle zu geben, die das in %s darf (oft ist das die Rolle Administrator), oder verbinde die App erneut mit einem Konto, das es darf, oder lass einen Administrator die Änderung vornehmen."
 
 msgid "%1$s wp_list_abilities with name=%2$s shows the whole input schema."
 msgstr "%1$s wp_list_abilities mit name=%2$s zeigt das ganze Eingabeschema."
@@ -12050,7 +12042,6 @@ msgstr "Die Kopie %s hat sich gemeldet und ihr Schlüssel ist hier bestätigt; d
 msgid "Connecting with %s by itself."
 msgstr "Verbindet sich von selbst mit %s."
 
-
 #, php-format
 msgid "This copy did not connect with %s in time, so it does not connect by itself. Prepare a new copy on the live site and copy it again, or connect this site with the pairing code under Other ways."
 msgstr "Diese Kopie hat sich nicht rechtzeitig mit %s verbunden, darum verbindet sie sich nicht mehr von selbst. Bereite auf der Live-Website eine neue Kopie vor und kopiere sie erneut, oder verbinde diese Website mit dem Kopplungscode unter Andere Wege."
@@ -12391,20 +12382,8 @@ msgstr "Deine KI verbinden"
 msgid "Choose your app, then three short steps."
 msgstr "Wähle deine App, dann folgen drei kurze Schritte."
 
-msgid "%s will ask for it."
-msgstr "%s fragt danach."
-
-msgid "Open %s"
-msgstr "%s öffnen"
-
 msgid "%s brings you back to this page. One click and it is connected."
 msgstr "%s bringt dich zurück auf diese Seite. Ein Klick, und die Verbindung steht."
-
-msgid "Copy this address"
-msgstr "Diese Adresse kopieren"
-
-msgid "Click Connect there and paste the address."
-msgstr "Klicke dort auf «Connect» und füge die Adresse ein."
 
 msgid "Say yes here"
 msgstr "Hier zustimmen"
@@ -13958,3 +13937,66 @@ msgstr "Diese Einstellungen deines Themes liessen sich für die Live-Website nic
 msgctxt "a change on the copy"
 msgid "theme setting “%s”"
 msgstr "Theme-Einstellung «%s»"
+
+# The way from the installed plugin to the first connection, and the fields a tool gives only on request (4.10.3).
+msgid "Connect Claude"
+msgstr "Claude verbinden"
+
+msgid "If the account of this connection should be allowed to do this, an administrator can give it a role that allows it under Users."
+msgstr "Soll das Konto dieser Verbindung das dürfen, kann ein Administrator ihm unter Benutzer eine Rolle geben, die es erlaubt."
+
+#, php-format
+msgid "To allow it, ask an administrator to give the account of this connection a role with the capability \"%s\" under Users, or connect the app again with an account that has it, such as an administrator."
+msgstr "Damit es geht, bitte einen Administrator, dem Konto dieser Verbindung unter Benutzer eine Rolle mit der Berechtigung «%s» zu geben, oder verbinde die App erneut mit einem Konto, das sie hat, etwa einem Administrator."
+
+msgid "AlphaBridge is installed. One step is left: connect Claude."
+msgstr "AlphaBridge ist installiert. Es fehlt noch ein Schritt: Claude verbinden."
+
+msgid "The button checks your site and remembers its address, so you do not have to type it."
+msgstr "Der Knopf prüft deine Website und merkt sich ihre Adresse, damit du sie nicht eintippen musst."
+
+msgid "Connect another app"
+msgstr "Andere App verbinden"
+
+msgid "AlphaBridge is installed. Two steps are left."
+msgstr "AlphaBridge ist installiert. Es fehlen noch zwei Schritte."
+
+#, php-format
+msgid "Click “%s” in the settings. After that, the button to connect Claude is here."
+msgstr "Klicke in den Einstellungen auf «%s». Danach steht hier der Knopf, um Claude zu verbinden."
+
+msgid "Open settings"
+msgstr "Einstellungen öffnen"
+
+msgid "Sign in as an administrator to connect your AI assistant."
+msgstr "Melde dich als Administrator an, um deinen KI-Assistenten zu verbinden."
+
+msgid "Sign in to connect your AI assistant."
+msgstr "Melde dich an, um deinen KI-Assistenten zu verbinden."
+
+msgid "Next you choose what it may do on this site."
+msgstr "Danach wählst du, was er auf dieser Website darf."
+
+msgid "Connected. Ask your assistant, for example:"
+msgstr "Verbunden. Frag deinen Assistenten zum Beispiel:"
+
+msgid "“Give me an overview of this site.”"
+msgstr "«Gib mir einen Überblick über diese Website.»"
+
+msgid "“Read my About page and suggest a better introduction.”"
+msgstr "«Lies meine Über-uns-Seite und schlag eine bessere Einleitung vor.»"
+
+msgid "“Which comments are waiting for approval?”"
+msgstr "«Welche Kommentare warten auf Freigabe?»"
+
+msgid "At the moment it can only read. To let it write as well, switch on write access."
+msgstr "Im Moment kann er nur lesen. Soll er auch schreiben, schalte die Schreibrechte ein."
+
+msgid "Check this site"
+msgstr "Diese Website prüfen"
+
+msgid "Open AlphaBridge in Claude and click the button next to its name"
+msgstr "AlphaBridge in Claude öffnen und auf den Knopf neben dem Namen klicken"
+
+msgid "There you see this address again: confirm it. Does an empty address field appear? Then enter this address."
+msgstr "Dort siehst du diese Adresse wieder: Bestätige sie. Erscheint ein leeres Adressfeld? Dann trag diese Adresse ein."

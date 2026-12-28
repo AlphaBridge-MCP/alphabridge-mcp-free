@@ -152,7 +152,7 @@ final class BundledTranslationsTest extends TestCase {
 		'Write access on since %s · set by code, not confirmed on this page · every connection keeps its access level',
 		'Single tools',
 		'Write access was already on; nothing was changed. What you switched off under Single tools stays off.',
-		'If the account "%s" should be allowed to do this, an administrator can give it a role that allows it under Users.',
+		'If the account of this connection should be allowed to do this, an administrator can give it a role that allows it under Users.',
 		"date and time format\x04Y-m-d H:i",
 		"%s ability off\0%s abilities off",
 	);
