@@ -13915,3 +13915,31 @@ msgstr "Quelque chose qui reste sur ce site l’affiche encore (%s), il n’est 
 
 msgid "Stays on the live site with all its items, because one of them was changed or added there after you made the copy. If you no longer need this menu, delete it on the live site under Appearance → Menus."
 msgstr "Reste sur le site de production avec tous ses éléments, car l’un d’eux y a été modifié ou ajouté après que vous avez créé la copie. Si vous n’avez plus besoin de ce menu, supprimez-le sur le site de production, sous Apparence → Menus."
+
+msgid "This setting could not be checked on this site: its theme did not offer it for this request. Set it by hand in the settings of the theme, usually under Appearance → Customize."
+msgstr "Ce réglage n’a pas pu être vérifié sur ce site : son thème ne l’a pas proposé pour cette requête. Réglez-le à la main dans les réglages du thème, le plus souvent sous Apparence → Personnaliser."
+
+msgid "This site would store another value for this setting than the staging site has. Set it by hand under Appearance → Customize."
+msgstr "Ce site enregistrerait pour ce réglage une autre valeur que celle du site de staging. Réglez-le à la main sous Apparence → Personnaliser."
+
+msgid "This setting names an image or another object that has no counterpart on this site. Take that over first, or set it by hand under Appearance → Customize."
+msgstr "Ce réglage désigne une image ou un autre objet qui n’a pas de correspondant sur ce site. Reprenez d’abord cet objet, ou réglez-le à la main sous Apparence → Personnaliser."
+
+msgid "This setting was removed on this site after the copy was made, so it is not set again. Set it by hand under Appearance → Customize if you want it back."
+msgstr "Ce réglage a été supprimé sur ce site après la création de la copie, il n’est donc pas remis. Réglez-le à la main sous Apparence → Personnaliser si vous voulez le retrouver."
+
+msgid "This account may not change this setting of the theme (%s)."
+msgstr "Ce compte ne peut pas modifier ce réglage du thème (%s)."
+
+msgid "These settings of your theme stay on the copy, because the theme %s has another version there than on the live site. Bring it to the same version on both sites, then click Put this state live again."
+msgstr "Ces réglages de votre thème restent sur la copie, car le thème %s y a une autre version que sur le site de production. Mettez-le à la même version sur les deux sites, puis cliquez de nouveau sur « Mettre cet état en ligne »."
+
+msgid "These settings of your theme stay on the copy, so the live site can look different. If something is missing on the live site, set it there yourself, under Appearance → Customize."
+msgstr "Ces réglages de votre thème restent sur la copie, le site de production peut donc avoir un autre aspect. S’il manque quelque chose sur le site de production, réglez-le vous-même là-bas, sous Apparence → Personnaliser."
+
+msgid "These settings of your theme could not be checked for the live site, so they stay on the copy. Set them on the live site yourself, under Appearance → Customize."
+msgstr "Ces réglages de votre thème n’ont pas pu être vérifiés pour le site de production, ils restent donc sur la copie. Réglez-les vous-même sur le site de production, sous Apparence → Personnaliser."
+
+msgctxt "a change on the copy"
+msgid "theme setting “%s”"
+msgstr "réglage du thème « %s »"

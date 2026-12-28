@@ -2537,6 +2537,12 @@ final class AB_MCP_Sync_Pickup {
 			return self::said( 'failed' );
 		}
 		$answer = null;
+		$rows   = in_array( $purpose, array( 'inventory', 'objects' ), true );
+		if ( $rows ) {
+			// Only a package of the contents reads the menus and the CSS.
+			require_once __DIR__ . '/class-sync-db-kinds.php';
+			$rows = AB_MCP_Sync_Db_Kind::header_rows();
+		}
 		try {
 			$answer = $fetcher->get(
 				AB_MCP_Sync_Key::site_form( $partner ) . '/?rest_route=/' . AB_MCP_REST_NAMESPACE . AB_MCP_Sync_Order::ROUTE . '&order=' . $order,
@@ -2549,7 +2555,7 @@ final class AB_MCP_Sync_Pickup {
 						AB_MCP_Sync_Order::HEADER  => $secret,
 						AB_MCP_Sync_Order::ACCEPTS => 'modified',
 						AB_MCP_Sync_Order::WIDGETS => '1',
-					) + ( AB_MCP_Sync_Db_Kind::header_rows() ? array( AB_MCP_Sync_Order::HEADER_ROWS => '1' ) : array() ),
+					) + ( $rows ? array( AB_MCP_Sync_Order::HEADER_ROWS => '1' ) : array() ),
 				)
 			);
 		} finally {
