@@ -156,6 +156,12 @@ final class AB_MCP_Sync_Engine {
 	/** Bytes of one read of the error log. */
 	const LOG_CHUNK = 65536;
 
+	/** The locks of the check before the first write another run may dissolve (falls_for()): the target is not here yet, or is not published here yet, or another object still has the name. */
+	const WAITING = '/(?:_unmapped|:slug_collision|^option:page_unpublished)\z/';
+
+	/** The codes of a finding that say nothing of the object: something did not read in that moment. */
+	const UNREAD = '/_unread\z/';
+
 	/** The clock: a callable returning seconds (float), null for microtime(). Set by tests only. */
 	public static $clock = null;
 
@@ -920,9 +926,14 @@ final class AB_MCP_Sync_Engine {
 
 	/**
 	 * Phase 1: the check of everything before the first write (decision
-	 * 16; the means of 15.11; decision 8). One deviation closes the run as
-	 * aborted; nothing is written. Over several calls where the objects are
-	 * many (a cursor in the result of the step).
+	 * 16; the means of 15.11; decision 8). What does not go stays with what
+	 * hangs on it (falls()), and the rest is checked once more without them,
+	 * since an object the run does not make any more is none a reference may
+	 * wait for; so on until nothing more stays. Their steps are skipped, each
+	 * with its reason, and the run goes on. Where nothing is left, and in the
+	 * run of one piece, the run is closed as aborted; nothing is written. Over
+	 * several calls where the objects are many (a cursor in the result of the
+	 * step, and fell, falls()).
 	 *
 	 * @param array $run     Run.
 	 * @param array $step    Step.
@@ -935,7 +946,7 @@ final class AB_MCP_Sync_Engine {
 		$result = is_array( $step['result'] ) ? $step['result'] : array();
 		$items  = isset( $plan['objects'] ) && is_array( $plan['objects'] ) ? $plan['objects'] : array();
 		$at     = isset( $result['cursor'] ) ? (int) $result['cursor'] : 0;
-		if ( 0 === $at ) {
+		if ( ! isset( $result['checked'] ) ) {
 			// The means and the booking (decision 8, 15.11).
 			$bytes = isset( $plan['bytes'] ) ? (int) $plan['bytes'] : 0;
 			$check = AB_MCP_Sync_Resources::check( $bytes );
@@ -968,38 +979,66 @@ final class AB_MCP_Sync_Engine {
 		if ( is_wp_error( $lines ) ) {
 			return self::abort_at( $run, $step, $lines->get_error_message(), $result );
 		}
-		$ctx = self::check_context( $items, $lines, $ctx );
-		// The findings of the calls before, kept with the cursor (B3).
+		$known = $ctx;
+		// The findings of the calls before, kept with the cursor (B3), and what stays for them.
 		$findings = isset( $result['findings'] ) && is_array( $result['findings'] ) ? $result['findings'] : array();
-		$count    = count( $items );
-		// Once more after the last object without a finding: the request that follows has a call of its own where no time is left.
-		for ( $i = $at; $i <= $count; $i++ ) {
-			if ( $i > $at && self::now() - $started > self::$work && ( $i < $count || array() === $findings ) ) {
-				$result['cursor']   = $i;
-				$result['findings'] = $findings;
-				AB_MCP_Sync_Run::update_step( (int) $run['run_id'], (int) $step['seq'], array( 'result' => $result ), 'planned' );
-				AB_MCP_Sync_Run::touch( (int) $run['run_id'] );
-				/* translators: 1: objects checked so far, 2: all objects of the check. */
-				return array( 'next' => sprintf( _n( 'The check went over %1$d of %2$d object within the budget of this call.', 'The check went over %1$d of %2$d objects within the budget of this call.', $count, 'alphabridge-mcp' ), $i, $count ) . ' Call action=next again to go on with it.' );
+		$fell     = isset( $result['fell'] ) && is_array( $result['fell'] ) ? $result['fell'] : array();
+		$single   = isset( $plan['selection'][ AB_MCP_Sync_Single::MODE ] );
+		$steps    = null;
+		// Whether a finding refuses an object nobody took out yet.
+		$found = static function () use ( &$findings, &$fell ): bool {
+			return array() !== array_diff( array_map( 'intval', array_column( $findings, 'seq' ) ), array_keys( $fell ) );
+		};
+		do {
+			$rest  = array_values( array_filter( $items, static fn( array $item ): bool => ! isset( $fell[ (int) $item['seq'] ] ) ) );
+			$count = count( $rest );
+			$ctx   = self::check_context( $rest, $lines, $known );
+			// Once more after the last object without a finding: the request that follows has a call of its own where no time is left.
+			for ( $i = $at; $i <= $count; $i++ ) {
+				if ( ( $i > $at || ( array() !== $fell && 0 === $i && null !== $steps ) ) && self::now() - $started > self::$work && ( $i < $count || ! $found() ) ) {
+					$result['cursor']   = $i;
+					$result['findings'] = $findings;
+					AB_MCP_Sync_Run::update_step( (int) $run['run_id'], (int) $step['seq'], array( 'result' => $result ), 'planned' );
+					AB_MCP_Sync_Run::touch( (int) $run['run_id'] );
+					/* translators: 1: objects checked so far, 2: all objects of the check. */
+					return array( 'next' => sprintf( _n( 'The check went over %1$d of %2$d object within the budget of this call.', 'The check went over %1$d of %2$d objects within the budget of this call.', $count, 'alphabridge-mcp' ), $i, $count ) . ' Call action=next again to go on with it.' );
+				}
+				if ( $i === $count ) {
+					break;
+				}
+				$finding = self::check_item( $rest[ $i ], $lines, $ctx );
+				if ( null !== $finding ) {
+					$findings[] = $finding;
+				}
+				// Each object once, however often what stays has it checked again.
+				$result['checked'] += array() === $fell ? 1 : 0;
 			}
-			if ( $i === $count ) {
-				break;
+			$again = ! $single && $found();
+			if ( $again ) {
+				$steps = $steps ?? AB_MCP_Sync_Run::steps( (int) $run['run_id'] );
+				if ( is_wp_error( $steps ) ) {
+					return $steps;
+				}
+				$fell           = self::falls_for( $items, array_column( $steps, 'depends', 'seq' ), self::wholes( $items, $lines, $known['map'] ), $findings );
+				$result['fell'] = $fell;
+				$at             = 0;
 			}
-			$item    = $items[ $i ];
-			$finding = self::check_item( $item, $lines, $ctx );
-			if ( null !== $finding ) {
-				$findings[] = $finding;
-			}
-			++$result['checked'];
-		}
+		} while ( $again && count( $fell ) < count( $items ) );
 		$result['findings'] = $findings;
-		if ( array() !== $findings ) {
+		if ( array() !== $findings && ( $single || count( $fell ) === count( $items ) ) ) {
 			// Only here the check went over every object of the plan: a package
 			// or means that stop it leave the findings of the calls before,
 			// and those say nothing of the rest (AB_MCP_Transfer_Held).
 			$result['whole'] = true;
 			/* translators: %d: number of deviations found. */
 			return self::abort_at( $run, $step, sprintf( _n( 'The check before the first write found %d deviation from the plan; nothing was written and the run is closed. Make a new report (wp_site_diff) and plan again.', 'The check before the first write found %d deviations from the plan; nothing was written and the run is closed. Make a new report (wp_site_diff) and plan again.', count( $findings ), 'alphabridge-mcp' ), count( $findings ) ), $result );
+		}
+		$stays = '';
+		if ( array() !== $fell ) {
+			$stays = self::leave( $run, $step, $result, $steps, $count, $items, self::wholes( $items, $lines, $known['map'] ) );
+			if ( is_wp_error( $stays ) ) {
+				return $stays;
+			}
 		}
 		unset( $result['cursor'] );
 		// What a visitor gets before the first write: a 503 the site answered
@@ -1011,7 +1050,218 @@ final class AB_MCP_Sync_Engine {
 		$result['message'] = sprintf( _n( 'Checked %d object: the targets are as planned, the rights and the means suffice, the packages hold what the report compared.', 'Checked %d objects: the targets are as planned, the rights and the means suffice, the packages hold what the report compared.', $count, 'alphabridge-mcp' ), $count );
 		AB_MCP_Sync_Run::update_step( (int) $run['run_id'], (int) $step['seq'], array( 'state' => 'done', 'result' => $result ), 'planned' );
 		AB_MCP_Sync_Run::touch( (int) $run['run_id'] );
-		return array( 'next' => __( 'The check passed.', 'alphabridge-mcp' ) . ' Call action=next for the first write step; each call writes one object, under the lock, with its backup and journal (steps of language, font and upload files: several in one call where the run of the code here allows it, each a step of its own; the answer shows the last of them, action=status each).' );
+		return array( 'next' => __( 'The check passed.', 'alphabridge-mcp' ) . $stays . ' Call action=next for the first write step; each call writes one object, under the lock, with its backup and journal (steps of language, font and upload files: several in one call where the run of the code here allows it, each a step of its own; the answer shows the last of them, action=status each).' );
+	}
+
+	/**
+	 * The steps of what the check before the first write lets stay, skipped:
+	 * each with the words of its finding, or with the step it waits for. What
+	 * stays is kept with the check before that, so a call that ends in between
+	 * goes on with the same.
+	 *
+	 * @param array        $run    Run.
+	 * @param array        $step   The step of the check.
+	 * @param array        $result Its result, with findings and fell.
+	 * @param array[]|null $steps  The steps of the run; null to read them.
+	 * @param int          $count  The objects that go.
+	 * @param array[]      $items  The objects of the plan.
+	 * @param array        $wholes wholes().
+	 * @return string|WP_Error What the answer of the check says of them.
+	 */
+	private static function leave( array $run, array $step, array $result, $steps, $count, array $items, array $wholes ) {
+		$run_id = (int) $run['run_id'];
+		$steps  = $steps ?? AB_MCP_Sync_Run::steps( $run_id );
+		if ( is_wp_error( $steps ) ) {
+			return $steps;
+		}
+		$kept = AB_MCP_Sync_Run::update_step( $run_id, (int) $step['seq'], array( 'result' => array( 'cursor' => (int) $count ) + $result ), 'planned' );
+		if ( is_wp_error( $kept ) ) {
+			return $kept;
+		}
+		$own  = array_column( $result['findings'], 'message', 'seq' );
+		$said = '';
+		foreach ( $steps as $one ) {
+			$seq = (int) $one['seq'];
+			if ( ! isset( $result['fell'][ $seq ] ) || 'planned' !== $one['state'] ) {
+				continue;
+			}
+			$for = self::cause( $seq, array_map( 'intval', (array) $one['depends'] ), $result['fell'], array_keys( $own ), $items, $wholes );
+			/* translators: 1: the step it waits for, 2: that step's state, as the tools name it (skipped, failed, …). */
+			$why  = $own[ $seq ] ?? sprintf( __( 'Skipped: waits for step %1$d, which is %2$s.', 'alphabridge-mcp' ), $for, 'skipped' );
+			$left = AB_MCP_Sync_Run::update_step( $run_id, $seq, array( 'state' => 'skipped', 'result' => array( 'message' => $why ) ), 'planned' );
+			if ( is_wp_error( $left ) ) {
+				return $left;
+			}
+			/* translators: 1: step number, 2: its state, as the tools name it (failed, unclear, …), 3: the message of the step as its journal holds it (one or more whole sentences). */
+			$said .= isset( $own[ $seq ] ) ? ' ' . sprintf( __( 'Step %1$d is %2$s. %3$s', 'alphabridge-mcp' ), $seq, 'skipped', $why ) : '';
+		}
+		return $said;
+	}
+
+	/**
+	 * The step one that stays waits for: one it hangs on by its dependencies;
+	 * else one refused that is whole only together with it; else, of what waits
+	 * for its order, the menu or the item that stays; else the first refused.
+	 *
+	 * @param int                 $seq     The step.
+	 * @param int[]               $depends What it hangs on.
+	 * @param array<int,string>   $fell    falls_for().
+	 * @param int[]               $own     The steps refused.
+	 * @param array[]             $items   The objects of the plan.
+	 * @param array<int,string[]> $wholes  wholes().
+	 * @return int
+	 */
+	private static function cause( $seq, array $depends, array $fell, array $own, array $items, array $wholes ) {
+		$on = array_values( array_intersect( $depends, array_keys( $fell ) ) );
+		if ( array() !== $on ) {
+			return (int) $on[0];
+		}
+		foreach ( $own as $one ) {
+			if ( array() !== array_intersect( $wholes[ $one ] ?? array(), $wholes[ $seq ] ?? array() ) ) {
+				return (int) $one;
+			}
+		}
+		foreach ( 'order' === ( $fell[ $seq ] ?? '' ) ? $items : array() as $item ) {
+			if ( in_array( $item['kind'], array( 'menu', 'menu_item' ), true ) && ! in_array( $fell[ (int) $item['seq'] ] ?? 'order', array( 'order' ), true ) ) {
+				return (int) $item['seq'];
+			}
+		}
+		return (int) ( $own[0] ?? 0 );
+	}
+
+	/**
+	 * The steps of a plan that stay where the check before the first write
+	 * refused some of them. own: refused itself. with: it hangs on one that
+	 * stays, by its dependencies, or it is whole only together with it
+	 * (wholes()). order: it could go, but not in this run, which was ordered
+	 * with what stays: every menu with its items where one stays, as a menu
+	 * gives its place to another one; and what is taken out where something
+	 * of a menu stays, as that menu may show it. Another plan puts those in
+	 * order without what stays.
+	 *
+	 * @param array[]             $items   The objects of the plan.
+	 * @param array<int,int[]>    $depends The steps each waits for, by seq.
+	 * @param array<int,string[]> $wholes  wholes().
+	 * @param int[]               $own     The seqs refused.
+	 * @return array<int,string> By seq.
+	 */
+	public static function falls( array $items, array $depends, array $wholes, array $own ) {
+		$fell = array_fill_keys( array_map( 'intval', $own ), 'own' );
+		$out  = static fn( array $item ): bool => 'remove' === $item['op'];
+
+		$menus = array( 'menu', 'menu_item' );
+		do {
+			$was  = $fell;
+			$firm = array();
+			$late = array();
+			$menu = false;
+			$part = false;
+			foreach ( $items as $item ) {
+				$how = $fell[ (int) $item['seq'] ] ?? '';
+				if ( '' === $how ) {
+					continue;
+				}
+				if ( 'order' === $how ) {
+					$late += array_fill_keys( $wholes[ (int) $item['seq'] ] ?? array(), true );
+				} else {
+					$firm += array_fill_keys( $wholes[ (int) $item['seq'] ] ?? array(), true );
+				}
+				$menu = $menu || 'menu' === $item['kind'];
+				$part = $part || in_array( $item['kind'], $menus, true );
+			}
+			foreach ( $items as $item ) {
+				$seq = (int) $item['seq'];
+				$how = $fell[ $seq ] ?? '';
+				if ( in_array( $how, array( 'own', 'with' ), true ) ) {
+					continue;
+				}
+				$of   = array_fill_keys( $wholes[ $seq ] ?? array(), true );
+				$on   = array_intersect_key( $fell, array_flip( array_map( 'intval', $depends[ $seq ] ?? array() ) ) );
+				$held = array() !== array_diff( $on, array( 'order' ) );
+				if ( array() !== array_intersect_key( $of, $firm ) || ( $held && 'menu' !== $item['kind'] && ! $out( $item ) ) ) {
+					$fell[ $seq ] = 'with';
+				} elseif ( '' === $how && ( array() !== $on || array() !== array_intersect_key( $of, $late ) || ( $menu && 'menu' === $item['kind'] ) || ( $part && $out( $item ) && ! in_array( $item['kind'], $menus, true ) ) ) ) {
+					$fell[ $seq ] = 'order';
+				}
+			}
+		} while ( $was !== $fell );
+		return $fell;
+	}
+
+	/**
+	 * falls() for the findings of a check, with waits in place of own and with
+	 * where nothing holds the step but what another run may bring (WAITING):
+	 * a target this site does not have yet, a page that is not published here
+	 * yet, or a name that is free once what has it goes; or where something did
+	 * not read in that moment (UNREAD). A click asks for those again in its
+	 * next round.
+	 *
+	 * @param array[]             $items    The objects of the plan.
+	 * @param array<int,int[]>    $depends  The steps each waits for, by seq.
+	 * @param array<int,string[]> $wholes   wholes().
+	 * @param array[]             $findings The findings, each with seq, lock and code.
+	 * @return array<int,string> By seq.
+	 */
+	public static function falls_for( array $items, array $depends, array $wholes, array $findings ) {
+		$fell = self::falls( $items, $depends, $wholes, array_column( $findings, 'seq' ) );
+		$firm = array_filter( $findings, static fn( array $one ): bool => 1 !== preg_match( self::WAITING, (string) ( $one['lock'] ?? '' ) ) && 1 !== preg_match( self::UNREAD, (string) ( $one['code'] ?? '' ) ) );
+		if ( count( $firm ) === count( $findings ) ) {
+			return $fell;
+		}
+		$held = array_diff( self::falls( $items, $depends, $wholes, array_column( $firm, 'seq' ) ), array( 'order' ) );
+		foreach ( array_diff_key( array_diff( $fell, array( 'order' ) ), $held ) as $seq => $how ) {
+			$fell[ $seq ] = 'waits';
+		}
+		return $fell;
+	}
+
+	/**
+	 * What each object of a plan is a part of, where only all parts together
+	 * give a state the site can have: the three settings of the home page, the
+	 * two fields of a header image, a menu with its items, and two widget areas
+	 * a widget moved between. A menu counts by its number here, where it has
+	 * one: an item taken out has no other. An item without its line, refused
+	 * for that, names its menus by its identity in the report
+	 * (AB_MCP_Sync_Push::plan()); a widget area without its line does not say
+	 * which widgets it has now, so all areas of the plan stay together then.
+	 *
+	 * @param array[] $items The objects of the plan.
+	 * @param array   $lines lines().
+	 * @param array   $map   space => id on the copy => id here (context()).
+	 * @return array<int,string[]> The names of its wholes, by seq; none for all others.
+	 */
+	public static function wholes( array $items, array $lines, array $map ) {
+		$out  = array();
+		$menu = static fn( $id ): string => 'menu:' . ( $map['term'][ (int) $id ] ?? 'new:' . (int) $id );
+		$here = static fn( $id ): string => 'menu:' . (int) $id;
+		$area = static fn( array $item ): bool => 'widget_area' === $item['kind'];
+		$dark = array() !== array_filter( $items, static fn( array $item ): bool => $area( $item ) && ! isset( $lines['lines'][ $item['kind'] . "\0" . (string) $item['staging_ref'] ] ) );
+		foreach ( $items as $item ) {
+			$ref  = (string) $item['staging_ref'];
+			$gone = 'remove' === $item['op'];
+			$line = $lines['lines'][ $item['kind'] . "\0" . $ref ] ?? array();
+			$of   = array();
+			if ( 'option' === $item['kind'] && in_array( $ref, array_merge( array( 'show_on_front' ), array_values( AB_MCP_Sync_Out::PLACES ) ), true ) ) {
+				$of = array( 'home' );
+			} elseif ( 'theme_mod' === $item['kind'] && 1 === preg_match( '~^(.*)/header_image(?:_data)?\z~s', $ref, $m ) ) {
+				$of = array( 'header:' . $m[1] );
+			} elseif ( 'menu' === $item['kind'] ) {
+				$of = array( $gone ? $here( $item['live_ref'] ) : $menu( $ref ) );
+			} elseif ( 'menu_item' === $item['kind'] ) {
+				$of = $gone ? array_map( $here, (array) ( $item['identity']['menus'] ?? array() ) ) : array_map( $menu, (array) ( $line['identity']['menus'] ?? $item['identity']['menus'] ?? array() ) );
+			} elseif ( $dark && $area( $item ) ) {
+				$of = array( 'widgets' );
+			} elseif ( $area( $item ) && (int) ( $item['pair_id'] ?? 0 ) > 0 ) {
+				$pair = AB_MCP_Sync_Pairs::get( (int) $item['pair_id'] );
+				$was  = (array) ( $pair['base_extra']['instances']['staging'] ?? array() );
+				$now  = (array) ( $line['instances'] ?? array() );
+				$of   = array_map( static fn( $id ): string => 'widget:' . $id, array_merge( array_diff( $was, $now ), array_diff( $now, $was ) ) );
+			}
+			if ( array() !== $of ) {
+				$out[ (int) $item['seq'] ] = array_values( $of );
+			}
+		}
+		return $out;
 	}
 
 	/**

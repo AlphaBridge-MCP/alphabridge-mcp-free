@@ -69,27 +69,6 @@ final class SyncStartCountsTest extends TestCase {
 		self::assertSame( array( 'theme_mod|eins/sidebars_widgets' => 'never' ), AB_MCP_Sync_Start::as_began( '', array( $line( 'sidebars_widgets' ), $line( 'zz_farbe' ) ), array() ) );
 	}
 
-	/**
-	 * Prüft, when a state tells of each setting in an option of a theme: with
-	 * the settings of that option, or without any; not where the option did
-	 * not read then, nor that setting, nor where a version before noted it as
-	 * one option.
-	 * Sonst: after an update of the plugin a colour only the live site changed
-	 * is called a change of the copy.
-	 */
-	public function testAStateTellsOfASettingOnlyWhereItsOptionWasReadThen(): void {
-		$key   = "theme_mod\0option:astra-settings/zz";
-		$tells = static fn( ?array $state ): bool => ( new \ReflectionMethod( AB_MCP_Sync_Start::class, 'tells' ) )->invoke( null, $state, 'astra-settings', $key );
-		$other = array( "theme_mod\0eins/zz" => array( 'hash' => 'x' ) );
-		self::assertTrue( $tells( $other ), 'No settings then.' );
-		self::assertTrue( $tells( $other + array( "theme_mod\0option:astra-settings/mehr" => array( 'hash' => 'x' ) ) ), 'Another one then.' );
-		self::assertTrue( $tells( array( $key => array( 'hash' => 'x' ) ) ) );
-		self::assertFalse( $tells( null ), 'No state.' );
-		self::assertFalse( $tells( array( $key => array( 'hash' => null ) ) ), 'Held then.' );
-		self::assertFalse( $tells( $other + array( "theme_mod\0option:astra-settings" => array( 'hash' => null ) ) ), 'It did not read then.' );
-		self::assertFalse( $tells( $other + array( "option\0astra-settings" => array( 'hash' => 'x' ) ) ), 'One option then.' );
-	}
-
 	public static function cases(): array {
 		$page  = array( 'post_type' => 'page', 'post_name' => 'team', 'language' => 'de' );
 		$part  = array( 'post_type' => 'wp_template_part', 'post_name' => 'header', 'theme' => 'eins' );
@@ -552,6 +531,22 @@ final class SyncStartCountsTest extends TestCase {
 		self::assertNull( $same( 'theme_mod', array( $own ), array( $own, $more ), array( $own ) ), 'Another one here.' );
 		self::assertNull( $same( 'theme_mod', array( $own ), array( $own ), array( $own, $more ) ), 'Another one of the entry.' );
 		self::assertNull( $same( 'option', array( $own ), array( $own ), array( $own ) ), 'An option.' );
+	}
+
+	/**
+	 * Prüft, a setting of a theme the state the copy began from knows with no
+	 * more than its own lock: where one site locks it today for what it holds,
+	 * a key by its name or value (theme_mod:key) or a folder of its server
+	 * (theme_mod:path), that state is no base of it; open on both, or with its
+	 * own lock from an older copy, it is.
+	 * Sonst: a setting that never leaves its site gets a pair from the state.
+	 */
+	public function testASettingOfAThemeHeldTodayGetsNoPairFromTheState(): void {
+		$line  = static fn( string ...$at ): array => array( 'kind' => 'theme_mod', 'ref' => 'eins/zz', 'identity' => array( 'name' => 'theme_mods_eins', 'theme_mod' => 'zz' ), 'complete' => true, 'hash' => 'x', 'locks' => array_map( static fn( string $one ): array => array( 'key' => 'theme_mod:*', 'at' => $one, 'stage' => 'Z8d', 'reason' => 'x' ), $at ) );
+		$was   = self::was( $line( 'theme_mod' ), 'x', 'eins/zz' );
+		$count = static fn( array $copy, array $live ): bool => AB_MCP_Sync_Start::counts( $was, $copy, $live );
+		self::assertSame( array( true, true, true ), array( $count( $line(), $line() ), $count( $line( 'theme_mod' ), $line() ), $count( $line( 'theme_mod' ), $line( 'theme_mod' ) ) ), 'The case.' );
+		self::assertSame( array( false, false, false ), array( $count( $line( 'theme_mod:key' ), $line() ), $count( $line(), $line( 'theme_mod:key' ) ), $count( $line( 'theme_mod:path' ), $line( 'theme_mod:path' ) ) ) );
 	}
 
 	/**

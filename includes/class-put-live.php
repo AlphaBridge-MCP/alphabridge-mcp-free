@@ -251,6 +251,14 @@ final class AB_MCP_Put_Live {
 	 */
 	const MENUS = 'menus';
 
+	/**
+	 * The key of listed() of the entrance under which it names the settings of
+	 * a theme that stay for a reason of their own, each by its key as in put of
+	 * AB_MCP_Transfer::unpaired(): lock (AB_MCP_Transfer_Held::VERSION or
+	 * UNOFFERED) and, for VERSION, theme, the name of the theme.
+	 */
+	const SETTINGS = 'settings_held';
+
 	/** The groups of listed() the question names («Also going live: …»). */
 	const GROUPS = array( 'design', 'plugins', 'settings' );
 
@@ -388,7 +396,7 @@ final class AB_MCP_Put_Live {
 		$files = array_filter( array_map( $key, $said['code'] ), array( self::class, 'one_file' ) );
 		sort( $files, SORT_STRING );
 		$round = (int) ( $pro['round'] ?? 0 ) > 0 && isset( $pro['files'] ) ? array_keys( (array) $pro['files'], (int) $pro['round'], true ) : array_slice( $files, 0, self::$round_files );
-		$none  = (array) ( $pro['left'] ?? array() ) + array_fill_keys( array_diff( $files, $round ), true );
+		$none  = self::pro_left( $pro ) + array_fill_keys( array_diff( $files, $round ), true );
 
 		$said['code'] = array_values( array_filter( $said['code'], static fn( $one ): bool => ! isset( $none[ $key( $one ) ] ) ) );
 		return $said;
@@ -1740,6 +1748,7 @@ final class AB_MCP_Put_Live {
 			$e['drafts']       = self::drafts( $e );
 			$e['refused']      = array();
 			$e['pro']['left']  = array();
+			$e['pro']['fell']  = array();
 			$e['pro']['fresh'] = true;
 		}
 		$e['moved']     = time();
@@ -2092,8 +2101,8 @@ final class AB_MCP_Put_Live {
 			$list  = (array) $e['pro']['list'];
 			$round = $e['pro']['files'] ?? null;
 			$later = null === $round ? array() : array_filter( $list, static fn( $key ): bool => self::one_file( $key ) && (int) $e['pro']['round'] !== ( $round[ $key ] ?? 0 ), ARRAY_FILTER_USE_KEY );
-			// Without the units a run of this click refused: no round tries one again (names()); nor the files of another round (deal()).
-			$click = self::click_of( $e, array_diff_key( $list, (array) ( $e['pro']['left'] ?? array() ), $later ), $finish );
+			// Without what a run of this click refused: no round tries it again (names()); nor the files of another round (deal()).
+			$click = self::click_of( $e, array_diff_key( $list, self::pro_left( $e['pro'] ), $later ), $finish );
 			// confirmed() answers for the list of this click while its step goes on (F4).
 			self::$asked = $click['list'];
 			self::$made  = $click['took'];
@@ -2107,6 +2116,7 @@ final class AB_MCP_Put_Live {
 		}
 		$e          = $entries[ $at ];
 		$e['moved'] = time();
+		$said       = is_wp_error( $said ) ? self::only_stays( $e, $said ) : $said;
 		if ( is_wp_error( $said ) ) {
 			$e              = self::took( $e );
 			$entries[ $at ] = ! empty( $e['stop'] ) ? $e : self::stopped( $e, $said->get_error_message() );
@@ -2130,6 +2140,41 @@ final class AB_MCP_Put_Live {
 			self::save( $entries );
 		}
 		return $said;
+	}
+
+	/**
+	 * What a refusal of the entrance is where it says no more than that each
+	 * object of a plan stays for a reason of its own: before a run (locked, by
+	 * AB_MCP_Sync_Push::plan()) or in the check of the run that ended just now
+	 * (AB_MCP_Sync_Engine::falls()). The part is at its end then, and the click
+	 * goes on with the rest. Any other refusal stays what it is; so does that of
+	 * a run nothing is left of because something did not read: the click stops,
+	 * and the next try asks again.
+	 *
+	 * @param array    $e    The entry, before it read the run (took()).
+	 * @param WP_Error $said The refusal.
+	 * @return string|WP_Error skip, end, or the refusal.
+	 */
+	private static function only_stays( array $e, WP_Error $said ) {
+		$data = $said->get_error_data();
+		if ( is_array( $data ) && ! empty( $data['locked'] ) ) {
+			return 'skip';
+		}
+		$runs = self::pro_runs( $e );
+		$id   = array() === $runs ? 0 : max( $runs );
+		$run  = $id > 0 && ! isset( $e['pro']['seen'][ $id ] ) ? AB_MCP_Sync_Run::get( $id ) : null;
+		return 'ab_mcp_sync_run_aborted' === $said->get_error_code() && is_array( $run ) && 'closed_aborted' === $run['state'] && array() !== self::fell_in( $id ) && array() === preg_grep( AB_MCP_Sync_Engine::UNREAD, array_column( (array) ( self::check_in( $id )['findings'] ?? array() ), 'code' ) ) ? 'end' : $said;
+	}
+
+	/**
+	 * What no round of the click tries again: the units of code a run of it
+	 * refused (left), and what of the contents stayed in one (fell).
+	 *
+	 * @param array $pro The entry pro of a click.
+	 * @return array<string,true> By key.
+	 */
+	private static function pro_left( array $pro ) {
+		return (array) ( $pro['left'] ?? array() ) + (array) ( $pro['fell'] ?? array() );
 	}
 
 	/**
@@ -2650,7 +2695,7 @@ final class AB_MCP_Put_Live {
 			'stay'   => $stay,
 			'stays'  => self::folded(
 				array_map(
-					static fn( array $one ): array => null !== self::$entrance && 'pro' === ( $one['why'] ?? null ) ? array( 'why' => '' ) + $one : $one,
+					static fn( array $one ): array => null !== self::$entrance && 'pro' === ( $one['why'] ?? null ) ? array( 'why' => 'theme_mod' === ( $one['kind'] ?? null ) ? 'theme' : '' ) + $one : $one,
 					$draft + $laid + array_replace_recursive( array_intersect_key( $names, $tried ), array_intersect_key( $next, $names, $tried ) ) + $left
 				)
 			),
@@ -3027,14 +3072,58 @@ final class AB_MCP_Put_Live {
 	}
 
 	/**
+	 * The objects of a run of the contents that stay, by key, as its check
+	 * before the first write found them (AB_MCP_Sync_Engine::falls()): what it
+	 * refused and what hangs on that. Not what only waits for another order
+	 * (order): the next round takes it. Nor what waits for a target the click
+	 * may still bring (waits), such as a new page that waits for its own new
+	 * template: the next round asks for it again. Reads only.
+	 *
+	 * @param int $run_id The run.
+	 * @return array<string,true>
+	 */
+	private static function fell_of( $run_id ) {
+		$run  = AB_MCP_Sync_Run::get( (int) $run_id );
+		$fell = array_diff( self::fell_in( $run_id ), array( 'order', 'waits' ) );
+		return is_array( $run ) && array() !== $fell ? array_fill_keys( array_values( array_intersect_key( self::keys_of( $run, false ), $fell ) ), true ) : array();
+	}
+
+	/**
+	 * What the check before the first write of a run let stay, by seq, each
+	 * with how (AB_MCP_Sync_Engine::falls_for()). Reads only.
+	 *
+	 * @param int $run_id The run.
+	 * @return array<int,string>
+	 */
+	private static function fell_in( $run_id ) {
+		$fell = self::check_in( $run_id )['fell'] ?? null;
+		return is_array( $fell ) ? $fell : array();
+	}
+
+	/**
+	 * The result of the check before the first write of a run; none where that
+	 * check did not go over every object of the plan. Reads only.
+	 *
+	 * @param int $run_id The run.
+	 * @return array
+	 */
+	private static function check_in( $run_id ) {
+		$steps = AB_MCP_Sync_Run::steps( (int) $run_id );
+		$step  = is_array( $steps ) ? array_column( $steps, null, 'op' )['check'] ?? null : null;
+		return is_array( $step ) && ( 'done' === $step['state'] || true === ( $step['result']['whole'] ?? null ) ) ? (array) $step['result'] : array();
+	}
+
+
+	/**
 	 * How far the click came with what the question counted: what it took and
-	 * what it left for good (refused). A round that moves neither ends it.
+	 * what it left for good (refused; of its entrance fell). A round that
+	 * moves neither ends it.
 	 *
 	 * @param array $e The entry.
 	 * @return int
 	 */
 	private static function settled( array $e ) {
-		return self::goal_taken( $e ) + count( (array) $e['refused'] );
+		return self::goal_taken( $e ) + count( (array) $e['refused'] ) + count( (array) ( $e['pro']['fell'] ?? array() ) );
 	}
 
 	/**
@@ -3066,6 +3155,7 @@ final class AB_MCP_Put_Live {
 			$e['pro']['took']       += $keys;
 			$e['pro']['held']        = self::held_of( $id ) + (array) ( $e['pro']['held'] ?? array() );
 			$e['pro']['left']        = self::refused_units( $id ) + (array) ( $e['pro']['left'] ?? array() );
+			$e['pro']['fell']        = self::fell_of( $id ) + (array) ( $e['pro']['fell'] ?? array() );
 			$e                       = self::judged( $e, $id );
 		}
 		return $e;
@@ -3074,7 +3164,7 @@ final class AB_MCP_Put_Live {
 	/**
 	 * What the check before the first write of a run of the entrance refused
 	 * for a reason the list «Stayed on the copy» has a sentence of its own for
-	 * (AB_MCP_Transfer_Held::NAVIGATION and UNPUBLISHED), by key, as why()
+	 * (AB_MCP_Transfer_Held::NAVIGATION, UNPUBLISHED, VERSION and UNOFFERED), by key, as why()
 	 * there. The settings of the home page go together or not at all, so what
 	 * holds one of them holds the three. Reads only.
 	 *
@@ -3090,11 +3180,13 @@ final class AB_MCP_Put_Live {
 			$refs = array(
 				AB_MCP_Transfer_Held::NAVIGATION  => array( (string) ( $one['staging_ref'] ?? '' ) ),
 				AB_MCP_Transfer_Held::UNPUBLISHED => array( 'show_on_front', ...array_values( AB_MCP_Sync_Out::PLACES ) ),
+				AB_MCP_Transfer_Held::VERSION     => array( (string) ( $one['staging_ref'] ?? '' ) ),
+				AB_MCP_Transfer_Held::UNOFFERED   => array( (string) ( $one['staging_ref'] ?? '' ) ),
 			);
 			foreach ( $refs[ $lock ] ?? array() as $ref ) {
 				$out[ self::key( (string) $one['kind'], $ref ) ] = array(
 					'lock'  => $lock,
-					'facts' => array(),
+					'facts' => array_intersect_key( (array) ( $one['facts'] ?? array() ), array( 'theme' => true ) ),
 				);
 			}
 		}
@@ -3334,7 +3426,7 @@ final class AB_MCP_Put_Live {
 	 * (GROUPS, each 0 or more), new, gone, on, off and theme (names, each a
 	 * text), quiet (QUIET, by key), keeps (KEEPS, why by key), stay (with quiet counted here), front (the
 	 * settings going() takes out of the list, by key; with them the menus of
-	 * own_menus(), which stay in it: remains() tells of each why it stays);
+	 * own_menus(), which stay in it, and own_settings(): remains() tells of each why it stays);
 	 * null without an entrance or where it lists nothing it reads.
 	 *
 	 * @param array|null $in The entrance of the person.
@@ -3397,8 +3489,35 @@ final class AB_MCP_Put_Live {
 			self::KEEPS => $keeps,
 			'stay'   => max( 0, $stay ),
 			// A menu that goes itself with the click stays for no reason.
-			'front'  => $front + self::own_menus( array_diff_key( (array) ( $said[ self::MENUS ] ?? array() ), self::laid( $list ) ), (array) ( $put['names'] ?? array() ) ),
+			'front'  => $front + self::own_menus( array_diff_key( (array) ( $said[ self::MENUS ] ?? array() ), self::laid( $list ) ), (array) ( $put['names'] ?? array() ) ) + self::own_settings( array_diff_key( (array) ( $said[ self::SETTINGS ] ?? array() ), $list ), (array) ( $put['names'] ?? array() ) ),
 		);
+	}
+
+	/**
+	 * The settings of a theme the entrance names with a reason of their own
+	 * (SETTINGS), by key, each with it as held, as the list reads it
+	 * (AB_MCP_Transfer_View::stays_text()). Only a setting of a theme the report
+	 * names, and only a reason the list has a sentence for.
+	 *
+	 * @param array                $said  What the entrance says: by key, lock and theme (the name of the theme, for VERSION).
+	 * @param array<string,array> $names names of put.
+	 * @return array<string,array{held:array{lock:string,facts:array}}>
+	 */
+	private static function own_settings( array $said, array $names ) {
+		$out = array();
+		foreach ( array_intersect_key( $said, $names ) as $key => $why ) {
+			$lock  = is_array( $why ) ? $why['lock'] ?? null : null;
+			$theme = is_array( $why ) && is_string( $why['theme'] ?? null ) ? $why['theme'] : '';
+			if ( 'theme_mod' === $names[ $key ]['kind'] && in_array( $lock, array( AB_MCP_Transfer_Held::VERSION, AB_MCP_Transfer_Held::UNOFFERED ), true ) ) {
+				$out[ $key ] = array(
+					'held' => array(
+						'lock'  => $lock,
+						'facts' => '' === $theme ? array() : array( 'theme' => $theme ),
+					),
+				);
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -3858,6 +3977,7 @@ final class AB_MCP_Put_Live {
 			'seen'   => array(),
 			'held'   => array(),
 			'left'   => array(),
+			'fell'   => array(),
 			'files'  => array(),
 			'places' => null,
 			'moved'  => null,

@@ -334,6 +334,50 @@ final class AB_MCP_Sync_Refs {
 	}
 
 	/**
+	 * Whether a setting of a theme names a folder of the server of this site:
+	 * that of WordPress, of its contents or of the uploads, in any text of it,
+	 * packed or not, however its slashes are written. No other site has that
+	 * folder, so such a setting never leaves its site.
+	 *
+	 * @param mixed         $value   The setting.
+	 * @param string[]|null $folders The folders; null for those of this site.
+	 * @return bool
+	 */
+	public static function names_folder( $value, $folders = null ) {
+		foreach ( is_object( $value ) ? (array) $value : ( is_array( $value ) ? $value : array() ) as $key => $one ) {
+			if ( self::names_folder( (string) $key, $folders ) || self::names_folder( $one, $folders ) ) {
+				return true;
+			}
+		}
+		if ( ! is_string( $value ) || false === strpbrk( $value, '/\\%' ) ) {
+			return false;
+		}
+		$plain = static fn( $text ): string => (string) preg_replace( '#[/\\\\]+#', '/', (string) $text );
+		$texts = array( $plain( $value ), $plain( rawurldecode( $value ) ) );
+		foreach ( $folders ?? self::folders() as $folder ) {
+			$folder = rtrim( $plain( $folder ), '/' );
+			// Only from where a path begins: the same folders stand in many an address behind its host.
+			$at = '#(?<![A-Za-z0-9_.~:/-])' . preg_quote( $folder, '#' ) . '(?![A-Za-z0-9_.-])#';
+			foreach ( strlen( $folder ) < 2 ? array() : $texts as $text ) {
+				if ( 1 === preg_match( $at, 0 === stripos( $text, 'file:/' ) ? substr( $text, 5 ) : $text ) ) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The folders of this site on its server (names_folder()).
+	 *
+	 * @return string[]
+	 */
+	private static function folders() {
+		require_once __DIR__ . '/class-sync-media.php';
+		return array_filter( array( (string) ABSPATH, defined( 'WP_CONTENT_DIR' ) ? (string) WP_CONTENT_DIR : '', AB_MCP_Sync_Media::uploads()['dir'] ) );
+	}
+
+	/**
 	 * Note a whole number without a schema (decision 12).
 	 *
 	 * @param array  $acc    Accumulator.

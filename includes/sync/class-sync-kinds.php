@@ -244,6 +244,14 @@ final class AB_MCP_Sync_Kinds {
 	const THEME_NEVER_IN = array( 'license', 'licence', 'purchase_code' );
 
 	/**
+	 * The settings of theme_mods_<stylesheet> this version does not take over
+	 * yet, by the name of the key: they keep the lock theme_mod:*. The logo,
+	 * as WordPress writes a second option beside it (site_logo, of the block of
+	 * the same name).
+	 */
+	const THEME_LATER = array( 'custom_logo' );
+
+	/**
 	 * Operations Z8 does not do on a kind it takes over ('*' for every
 	 * kind), with the reason and the stage that brings them.
 	 */
@@ -611,6 +619,30 @@ final class AB_MCP_Sync_Kinds {
 		'option:reference_unmapped'    => array(
 			'stage'  => 'Z8',
 			'reason' => 'The option names an object (a page, a category, the sticky posts, an address with an id) that has no counterpart on this site: pair or create the target first.',
+		),
+		'theme_mod:unregistered'       => array(
+			'stage'  => 'Z8',
+			'reason' => 'This setting could not be checked on this site: its theme did not offer it for this request. Set it by hand in the settings of the theme, usually under Appearance → Customize.',
+		),
+		'theme_mod:sanitizer'          => array(
+			'stage'  => 'Z8',
+			'reason' => 'This site would store another value for this setting than the staging site has. Set it by hand under Appearance → Customize.',
+		),
+		'theme_mod:reference_unmapped' => array(
+			'stage'  => 'Z8',
+			'reason' => 'This setting names an image or another object that has no counterpart on this site. Take that over first, or set it by hand under Appearance → Customize.',
+		),
+		'theme_mod:removed_here'       => array(
+			'stage'  => 'Z8',
+			'reason' => 'This setting was removed on this site after the copy was made, so it is not set again. Set it by hand under Appearance → Customize if you want it back.',
+		),
+		'theme_mod:version'            => array(
+			'stage'  => 'Z8',
+			'reason' => 'These settings of your theme stay on the copy, so the live site can look different. If something is missing on the live site, set it there yourself, under Appearance → Customize.',
+		),
+		'theme_mod:unoffered'          => array(
+			'stage'  => 'Z8',
+			'reason' => 'These settings of your theme stay on the copy, so the live site can look different. If something is missing on the live site, set it there yourself, under Appearance → Customize.',
 		),
 	);
 

@@ -1513,16 +1513,18 @@ final class AB_MCP_Sync_Pickup {
 
 	/**
 	 * Whether the locks of an object leave it to the stage pairs: it has none,
-	 * or, a setting of a theme, only the one that every one of them has
-	 * (theme_mod:*). That one says that no run writes it yet; any other, that
-	 * it was not read as it stands, or holds what no site takes from another.
+	 * or, a setting of a theme, only the one that says that no run writes it yet
+	 * (theme_mod:*, at theme_mod, as an older copy gives it to every one of
+	 * them); any other, also that one at another place, says that
+	 * it was not read as it stands, or holds what no site takes from another
+	 * (AB_MCP_Sync_Kind_Option::theme_mods()).
 	 *
 	 * @param string $kind  Pair kind.
 	 * @param mixed  $locks The locks of its line or its entry.
 	 * @return bool
 	 */
-	private static function open_locks( $kind, $locks ) {
-		return array() === $locks || ( 'theme_mod' === $kind && is_array( $locks ) && array( 'theme_mod:*' ) === array_values( array_unique( array_map( static fn( $lock ): string => (string) ( $lock['key'] ?? '' ), $locks ) ) ) );
+	public static function open_locks( $kind, $locks ) {
+		return array() === $locks || ( 'theme_mod' === $kind && is_array( $locks ) && array( array( 'theme_mod:*', 'theme_mod' ) ) === array_values( array_unique( array_map( static fn( $lock ): array => array( (string) ( $lock['key'] ?? '' ), (string) ( $lock['at'] ?? 'theme_mod' ) ), $locks ), SORT_REGULAR ) ) );
 	}
 
 	/**
@@ -1542,15 +1544,20 @@ final class AB_MCP_Sync_Pickup {
 
 	/**
 	 * The pairs of a report whose object the copy made anew (anew()), each with
-	 * its number there before (from) and now (ref).
+	 * its number there before (from) and now (ref); and those of a setting of a
+	 * theme both sites changed to the same since its base, which moves on to
+	 * that (alike: the hashes of this site and of the copy), so that a later
+	 * change of this site alone is no change of the copy.
 	 *
 	 * @param array  $found  AB_MCP_Sync_Report::find(), done.
 	 * @param string $source The source of the confirmed key.
 	 * @return array<int,array{pair:int,from:string,ref:string}>|WP_Error
 	 */
 	private static function anew_wait( array $found, $source ) {
-		$gone = array();
-		foreach ( self::renews( 'menu', null ) || self::renews( 'post', 'wp_template' ) ? (array) ( $found['index']['parts'] ?? array() ) : array() as $part ) {
+		$gone  = array();
+		$alike = array();
+		$any   = (int) ( $found['index']['counts']['results']['changed_alike'] ?? 0 ) > 0;
+		foreach ( $any || self::renews( 'menu', null ) || self::renews( 'post', 'wp_template' ) ? (array) ( $found['index']['parts'] ?? array() ) : array() as $part ) {
 			$list = AB_MCP_Sync_Proposal::read_part( $found['gid'], $part, AB_MCP_Sync_Report::concurrent() );
 			if ( is_wp_error( $list ) ) {
 				return $list;
@@ -1558,10 +1565,12 @@ final class AB_MCP_Sync_Pickup {
 			foreach ( $list as $entry ) {
 				if ( 'active' === ( $entry['pair']['state'] ?? null ) && 'deleted' === ( $entry['sides']['staging'] ?? null ) && isset( $entry['kind'], $entry['staging']['ref'], $entry['live']['ref'] ) && self::renews( $entry['kind'], $entry['subtype'] ?? null ) ) {
 					$gone[] = $entry;
+				} elseif ( 'theme_mod' === ( $entry['kind'] ?? null ) && 'changed_alike' === $entry['result'] && 'active' === ( $entry['pair']['state'] ?? null ) ) {
+					$alike[] = $entry;
 				}
 			}
 		}
-		$lines = array() === $gone ? array() : self::pairs_lines( $found, $source );
+		$lines = array() === $gone && array() === $alike ? array() : self::pairs_lines( $found, $source );
 		if ( is_wp_error( $lines ) ) {
 			return $lines;
 		}
@@ -1572,13 +1581,21 @@ final class AB_MCP_Sync_Pickup {
 				$out[] = array( 'pair' => (int) $entry['pair']['id'], 'from' => (string) $entry['staging']['ref'], 'ref' => $ref );
 			}
 		}
+		foreach ( $alike as $entry ) {
+			$now = array( $lines['l'][ "theme_mod\0" . $entry['live']['ref'] ]['hash'] ?? null, $lines['s'][ "theme_mod\0" . $entry['staging']['ref'] ]['hash'] ?? null );
+			if ( is_string( $now[0] ) && is_string( $now[1] ) ) {
+				$out[] = array( 'pair' => (int) $entry['pair']['id'], 'alike' => $now, 'run' => (int) ( $entry['pair']['last_run'] ?? 0 ) );
+			}
+		}
 		return $out;
 	}
 
 	/**
-	 * These pairs name the new object of the copy, inside the transaction of
+	 * These pairs name the new object of the copy, or have what both sites
+	 * changed alike as their base (alike), inside the transaction of
 	 * the pairs. One that changed since the report, or whose new object has a
-	 * pair of its own by now, stays as it is.
+	 * pair of its own by now, stays as it is. The numbers of the page count only
+	 * the first.
 	 *
 	 * @param array[] $entries anew_wait().
 	 * @return array{made:int}|WP_Error made: also what was done by this part made once before.
@@ -1589,6 +1606,14 @@ final class AB_MCP_Sync_Pickup {
 			$pair = AB_MCP_Sync_Pairs::get( $one['pair'] );
 			if ( is_wp_error( $pair ) ) {
 				return $pair;
+			}
+			if ( isset( $one['alike'] ) ) {
+				// Not one a run wrote since the report: its base is newer.
+				$moved = null === $pair || (int) ( $pair['last_run'] ?? 0 ) !== $one['run'] ? null : self::alike_made( $pair, $one['alike'] );
+				if ( is_wp_error( $moved ) ) {
+					return $moved;
+				}
+				continue;
 			}
 			if ( null !== $pair && $one['from'] === (string) $pair['staging_ref'] ) {
 				$was = AB_MCP_Sync_Pairs::snapshot( $one['pair'] );
@@ -1603,6 +1628,34 @@ final class AB_MCP_Sync_Pickup {
 			$made += is_array( $pair ) && $one['ref'] === (string) $pair['staging_ref'] ? 1 : 0;
 		}
 		return array( 'made' => $made );
+	}
+
+	/**
+	 * A pair with what both sites changed alike as its base (anew_made()).
+	 *
+	 * @param array    $pair The pair as it is.
+	 * @param string[] $now  The hash of this site and of the copy.
+	 * @return array|null|WP_Error Null where the pair is not active, was moved on already, or changed in between: it stays as it is.
+	 */
+	private static function alike_made( array $pair, array $now ) {
+		if ( 'active' !== $pair['state'] || array( $pair['base_live'], $pair['base_staging'] ) === $now ) {
+			return null;
+		}
+		$was = AB_MCP_Sync_Pairs::snapshot( (int) $pair['id'] );
+		if ( is_wp_error( $was ) ) {
+			return $was;
+		}
+		$set = AB_MCP_Sync_Pairs::rebase(
+			(int) $pair['id'],
+			array(
+				'canon'        => AB_MCP_Sync_Canon::VERSION,
+				'base_live'    => $now[0],
+				'base_staging' => $now[1],
+				'base_origin'  => $pair['base_origin'],
+			),
+			AB_MCP_Sync_Pairs::snapshot_hash( $was )
+		);
+		return is_wp_error( $set ) && in_array( $set->get_error_code(), array( 'ab_mcp_staging_pair_conflict', 'ab_mcp_staging_pair_not_active', 'ab_mcp_staging_pair_changed' ), true ) ? null : $set;
 	}
 
 	/**
@@ -2485,6 +2538,12 @@ final class AB_MCP_Sync_Pickup {
 			return self::said( 'failed' );
 		}
 		$answer = null;
+		$rows   = in_array( $purpose, array( 'inventory', 'objects' ), true );
+		if ( $rows ) {
+			// Only a package of the contents reads the menus and the CSS.
+			require_once __DIR__ . '/class-sync-db-kinds.php';
+			$rows = AB_MCP_Sync_Db_Kind::header_rows();
+		}
 		try {
 			$answer = $fetcher->get(
 				AB_MCP_Sync_Key::site_form( $partner ) . '/?rest_route=/' . AB_MCP_REST_NAMESPACE . AB_MCP_Sync_Order::ROUTE . '&order=' . $order,
@@ -2497,7 +2556,7 @@ final class AB_MCP_Sync_Pickup {
 						AB_MCP_Sync_Order::HEADER  => $secret,
 						AB_MCP_Sync_Order::ACCEPTS => 'modified',
 						AB_MCP_Sync_Order::WIDGETS => '1',
-					),
+					) + ( $rows ? array( AB_MCP_Sync_Order::HEADER_ROWS => '1' ) : array() ),
 				)
 			);
 		} finally {

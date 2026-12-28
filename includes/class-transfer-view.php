@@ -205,6 +205,8 @@ final class AB_MCP_Transfer_View {
 		'header_image'                 => 'Header Image',
 		'header_image_data'            => 'Header Image',
 		'background_image'             => 'Background Image',
+		'background_color'             => 'Background Color',
+		'header_textcolor'             => 'Header Text Color',
 		'date_format'                  => 'Date Format',
 		'time_format'                  => 'Time Format',
 		'start_of_week'                => 'Week Starts On',
@@ -291,6 +293,9 @@ final class AB_MCP_Transfer_View {
 	/** After OUT those of what the site editor keeps, whose sentences lead there (AB_MCP_Sync_Out::SITE). */
 	const OUT_SITE = array( 'site_changed', 'site_saved', 'site_used', 'site_fallback', 'site', 'site_removed' );
 
+	/** The settings of a theme WordPress shows by a name of its own (OPTION_WORDS). */
+	const THEME_WORDS = array( 'background_color', 'background_image', 'header_image', 'header_image_data', 'header_textcolor' );
+
 	/** The page of wp-admin with the field of a setting each website has for itself, as WordPress names it in its menu. */
 	const SETTING_PAGES = array(
 		'locale'                        => 'General',
@@ -348,6 +353,13 @@ final class AB_MCP_Transfer_View {
 			$name = translate( 'Site Language', 'default' );
 		} elseif ( 'option' === $kind ) {
 			$name = self::option_word( (string) $one['ref'] );
+		} elseif ( 'theme_mod' === $kind ) {
+			// Only what WordPress itself shows by a name in the Customizer: the name a theme stores says nothing to a person.
+			$of   = 0 === strpos( (string) $one['ref'], 'option:' ) ? '' : (string) ( explode( '/', (string) $one['ref'], 2 )[1] ?? '' );
+			$name = in_array( $of, self::THEME_WORDS, true ) ? self::option_word( $of ) : '';
+			if ( '' === $name ) {
+				return '';
+			}
 		} elseif ( 'plugin' === $kind ) {
 			$found = self::plugin_name( (string) $one['ref'] );
 			$name  = '' !== $name && $found === (string) $one['ref'] ? $name : $found;
@@ -415,6 +427,8 @@ final class AB_MCP_Transfer_View {
 			'theme_choice'          => _x( 'theme “%s”', 'a change on the copy', 'alphabridge-mcp' ),
 			/* translators: %s: the name of a setting, as WordPress shows it. */
 			'option'                => _x( 'setting “%s”', 'a change on the copy', 'alphabridge-mcp' ),
+			/* translators: %s: the name of a setting of the theme, as WordPress shows it in the Customizer. */
+			'theme_mod'             => _x( 'theme setting “%s”', 'a change on the copy', 'alphabridge-mcp' ),
 		);
 		$word  = $words[ in_array( $kind, array( 'post', 'term' ), true ) ? $kind . ':' . $subtype : $kind ] ?? null;
 		if ( null !== $word ) {
@@ -2219,7 +2233,10 @@ final class AB_MCP_Transfer_View {
 				if ( 'part' === $why ) {
 					// Its sentence says «it»: first what it is.
 					$text = '<p><strong>' . esc_html( self::words_list( self::words_of( $all, $n ), $n ) ) . '</strong></p>' . $text . self::stays_parts( (array) ( $all[0]['parts'] ?? array() ) );
-				} elseif ( ! in_array( $why, array( 'theme', 'protected' ), true ) ) {
+				} elseif ( 'theme' === $why && array() === self::stays_items( $all, 1 ) ) {
+					// None of them has a name a person knows: the line counts them.
+					$words = array();
+				} elseif ( 'protected' !== $why ) {
 					// What the person opens or removes themselves: each with the way to this very one.
 					$words = 'out' === $why ? array_slice( $all, 0, $room - count( $rows ) ) : self::stays_items( $all, $room - count( $rows ), in_array( $why, array( 'draft', 'removed', 'locked', 'password', 'pro' ), true ) );
 					/* translators: %d: how many. */
@@ -2333,6 +2350,30 @@ final class AB_MCP_Transfer_View {
 	}
 
 	/**
+	 * Why a setting of the theme stays on the copy: by the reason the entrance
+	 * gave for it, where it gave one (AB_MCP_Transfer_Held::VERSION and
+	 * UNOFFERED); else that it could not be checked, where the entrance writes
+	 * such settings; else that the click takes none.
+	 *
+	 * @param array $held Its reason: lock and facts; none for no own one.
+	 * @return string Plain text.
+	 */
+	private static function theme_text( array $held ) {
+		$theme = (string) ( $held['facts']['theme'] ?? '' );
+		if ( AB_MCP_Transfer_Held::VERSION === ( $held['lock'] ?? null ) && '' !== $theme ) {
+			/* translators: %s: the name of a theme. «Put this state live» is the button of this page. */
+			return sprintf( __( 'These settings of your theme stay on the copy, because the theme %s has another version there than on the live site. Bring it to the same version on both sites, then click Put this state live again.', 'alphabridge-mcp' ), $theme );
+		}
+		if ( in_array( $held['lock'] ?? null, array( AB_MCP_Transfer_Held::VERSION, AB_MCP_Transfer_Held::UNOFFERED ), true ) ) {
+			return __( 'These settings of your theme stay on the copy, so the live site can look different. If something is missing on the live site, set it there yourself, under Appearance → Customize.', 'alphabridge-mcp' );
+		}
+		if ( null !== AB_MCP_Put_Live::admitted() && null !== AB_MCP_Sync_Engine::writer( 'theme_mod', '' ) ) {
+			return __( 'These settings of your theme could not be checked for the live site, so they stay on the copy. Set them on the live site yourself, under Appearance → Customize.', 'alphabridge-mcp' );
+		}
+		return __( 'The click does not take over the settings of your theme. If you changed one on the copy, set it on the live site yourself, under Appearance → Customize.', 'alphabridge-mcp' );
+	}
+
+	/**
 	 * Why a change stays on the copy and what the person can do, by its
 	 * reason (AB_MCP_Transfer::why_stays(), AB_MCP_Sync_Start::locked()).
 	 *
@@ -2394,7 +2435,7 @@ final class AB_MCP_Transfer_View {
 				/* translators: %s: a folder of the website, e.g. uploads/my-gallery. */
 				return sprintf( __( 'Files in this folder stay on the copy, because the folder is protected: %s. If they belong to the look of your site, bring them to the live site yourself, in the plugin that uses them.', 'alphabridge-mcp' ), 'uploads/' . (string) $one['ref'] );
 			case 'theme':
-				return __( 'The click does not take over the settings of your theme. If you changed one on the copy, set it on the live site yourself, under Appearance → Customize.', 'alphabridge-mcp' );
+				return self::theme_text( (array) ( $one['held'] ?? array() ) );
 			case 'row':
 				foreach ( (array) ( $in['pieces'] ?? array() ) as $piece ) {
 					if ( $key === $piece['kind'] . '|' . $piece['ref'] ) {

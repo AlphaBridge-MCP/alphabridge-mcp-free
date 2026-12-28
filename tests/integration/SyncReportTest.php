@@ -772,8 +772,9 @@ final class SyncReportTest extends TestCase {
 				// A draft of the Customizer (WordPress lets no account edit a
 				// scheduled one, so the export holds that back, decision 9).
 				array( 'op' => 'insert_post', 'args' => array( 'post_type' => 'customize_changeset', 'post_status' => 'draft', 'post_name' => 'f2a6b3a4-1c8d-4b8a-9a3e-1d2c3b4a5f6e', 'post_title' => '', 'post_content' => '{}' ) ),
-				// A theme mod, the menu positions and the additional CSS.
+				// A theme mod, the menu positions and the additional CSS; and the logo, a setting no run writes yet.
 				array( 'op' => 'menu_css_mods', 'as' => 'mods' ),
+				array( 'op' => 'theme_mod', 'name' => 'custom_logo', 'value' => 4711 ),
 				array( 'op' => 'insert_post', 'args' => array( 'post_type' => 'product', 'post_status' => 'publish', 'post_name' => 'shirt', 'post_title' => 'Shirt', 'post_content' => 'Cotton.' ) ),
 			)
 		);

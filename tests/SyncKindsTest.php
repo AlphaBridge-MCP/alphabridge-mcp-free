@@ -343,6 +343,12 @@ final class SyncKindsTest extends TestCase {
 			'option:create'                => array( array( 'option' ), 'create', 'Z8d' ),
 			'option:sanitizer'             => array( array( 'option' ), 'sanitizer', 'Z8' ),
 			'option:reference_unmapped'    => array( array( 'option' ), 'reference_unmapped', 'Z8' ),
+			'theme_mod:unregistered'       => array( array( 'theme_mod' ), 'unregistered', 'Z8' ),
+			'theme_mod:sanitizer'          => array( array( 'theme_mod' ), 'sanitizer', 'Z8' ),
+			'theme_mod:reference_unmapped' => array( array( 'theme_mod' ), 'reference_unmapped', 'Z8' ),
+			'theme_mod:removed_here'       => array( array( 'theme_mod' ), 'removed_here', 'Z8' ),
+			'theme_mod:version'            => array( array( 'theme_mod' ), 'version', 'Z8' ),
+			'theme_mod:unoffered'          => array( array( 'theme_mod' ), 'unoffered', 'Z8' ),
 		);
 	}
 

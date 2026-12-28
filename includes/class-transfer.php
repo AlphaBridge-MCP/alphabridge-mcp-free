@@ -1493,7 +1493,8 @@ final class AB_MCP_Transfer {
 	 * whose files do, and nothing says where it was changed; must_use, a must-use plugin the copy
 	 * has, new there or changed, before pro as well: a host or a tool that
 	 * copies a site locks or hides the copy with one, or keeps it from sending
-	 * mail; theme, a setting of the theme; language, a file of a translation
+	 * mail; theme, a setting of the theme that stays (one that differs and has
+	 * no base is unclear, though nobody decides it on the page); language, a file of a translation
 	 * the live site keeps its own of; file, a file of the uploads no
 	 * takeover writes for its type; protected, a folder of the uploads
 	 * whose files stay, as a plugin protects it; ''
@@ -1549,7 +1550,11 @@ final class AB_MCP_Transfer {
 		if ( $unit && ( 'differs' === $result || 'open' === $files ) ) {
 			return 'differs';
 		}
-		return 'theme_mod' === $kind ? 'theme' : '';
+		if ( 'theme_mod' !== $kind ) {
+			return '';
+		}
+		// Different on the two sites without a pair: nothing says which of them changed it.
+		return 'pair' === $action ? 'unclear' : 'theme';
 	}
 
 	/**
@@ -1557,7 +1562,8 @@ final class AB_MCP_Transfer {
 	 * as far as its entry says so: not a plugin or theme in an older version
 	 * than the one here, or without a version that reads as one, not another unit of the code both sites changed, and
 	 * nothing new of a kind no run makes (AB_MCP_Sync_Kinds::lock(): an area
-	 * of widgets, a setting or the additional CSS this site does not have).
+	 * of widgets, a setting or the additional CSS this site does not have), and
+	 * no setting of a theme where the entrance is here without a writer of them.
 	 * Pro asks more, and with it its own list counts, not this. So the number
 	 * beside «Get Pro» can still be too high in three rare cases: widgets added
 	 * or removed on this site, a new menu item this site may have already, and
@@ -1569,6 +1575,9 @@ final class AB_MCP_Transfer {
 	private static function pro_takes( array $entry ) {
 		$kind   = (string) ( $entry['kind'] ?? '' );
 		$action = $entry['action'] ?? null;
+		if ( 'theme_mod' === $kind && null !== AB_MCP_Put_Live::admitted() && null === AB_MCP_Sync_Engine::writer( $kind, '' ) ) {
+			return false; // The entrance is there, of a version that writes no setting of a theme: none goes with it.
+		}
 		if ( 'environment' !== $kind ) {
 			return 'create' !== $action || null === AB_MCP_Sync_Kinds::lock( $kind, 'create' );
 		}

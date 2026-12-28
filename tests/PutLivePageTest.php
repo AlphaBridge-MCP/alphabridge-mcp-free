@@ -1068,6 +1068,16 @@ final class PutLivePageTest extends TestCase {
 		) as $case => $one ) {
 			self::assertSame( $one[0], \AB_MCP_Transfer::why_stays( $one[1], $one[2] ), $case );
 		}
+		// An open setting of the theme: Pro takes it, but no version of it that has no writer of them.
+		$open = array( $entry( 'theme_mod', 'take_over', 'changed_on_staging' ), $entry( 'theme_mod', 'create', 'only_staging' ) );
+		$why  = static fn(): array => array_map( static fn( array $one ): string => \AB_MCP_Transfer::why_stays( $one, \AB_MCP_Transfer::stayed( $one ) ), $open );
+		self::assertSame( array( 'pro', 'pro' ), $why(), 'Without Pro.' );
+		self::assertTrue( AB_MCP_Put_Live::admit( PutLivePageTestEntrance::class ) );
+		try {
+			self::assertSame( array( 'theme', 'theme' ), $why(), 'The entrance alone.' );
+		} finally {
+			AB_MCP_Put_Live::admit( null );
+		}
 		// WordPress updates itself on the live site: no change of the copy. A copy newer than the live site gives no report at all.
 		foreach ( array( 'locked' => 'deleted_on_staging', 'keep' => 'deleted_against_changed_live' ) as $action => $result ) {
 			self::assertSame( array( 0, 1 ), array( \AB_MCP_Transfer::stayed( $entry( 'theme_mod', $action, $result ) ), \AB_MCP_Transfer::stayed( $entry( 'menu', $action, $result ) ) ), 'A setting of the theme the copy has no more.' );
@@ -1104,6 +1114,60 @@ final class PutLivePageTest extends TestCase {
 			self::assertStringNotContainsString( 'Please make this change directly on the live site.', implode( "\n", $of ), $why );
 		}
 		self::assertStringContainsString( 'The click does not take this along, so the live site stays as it is. If you changed it on the copy, do the same on the live site.', $texts['']['plugin'] );
+	}
+
+	/**
+	 * Prüft: a setting of the theme that stays says the reason the entrance
+	 * named for it: the theme has another version there, or offers it not;
+	 * without one, that it could not be checked, where the entrance writes such
+	 * settings, and that the click takes none where it does not. Only one
+	 * WordPress shows by a name is named, the others are counted. What the
+	 * entrance names beside that (no setting of a theme, one the report does not
+	 * name, a reason the list has no sentence for) changes nothing.
+	 * Sonst: the person is sent to a setting the theme does not show, or reads a
+	 * name only the theme knows.
+	 */
+	public function testASettingOfTheThemeThatStaysSaysTheReasonTheEntranceGave(): void {
+		$name  = static fn( string $kind, string $ref ): array => array( 'kind' => $kind, 'subtype' => '', 'live' => '', 'ref' => $ref, 'name' => '', 'why' => 'pro', 'held' => null );
+		$names = array();
+		foreach ( array( 'eins/background_color', 'eins/zz_version', 'eins/zz_fremd', 'eins/zz_offen', 'option:astra-settings/header_textcolor' ) as $ref ) {
+			$names[ 'theme_mod|' . $ref ] = $name( 'theme_mod', $ref );
+		}
+		$names['option|blogname'] = $name( 'option', 'blogname' );
+		$said                     = array(
+			'theme_mod|eins/background_color' => array( 'lock' => 'theme_mod:version', 'theme' => 'Eins & Zwei' ),
+			'theme_mod|eins/zz_version'       => array( 'lock' => 'theme_mod:version', 'theme' => 'Eins & Zwei' ),
+			'theme_mod|eins/zz_fremd'         => array( 'lock' => 'theme_mod:unoffered' ),
+			'theme_mod|eins/zz_offen'         => array( 'lock' => 'theme_mod:sanitizer' ),
+			'theme_mod|eins/zz_nicht_da'      => array( 'lock' => 'theme_mod:unoffered' ),
+			'option|blogname'                 => array( 'lock' => 'theme_mod:unoffered' ),
+		);
+		$own = new \ReflectionMethod( \AB_MCP_Put_Live::class, 'own_settings' );
+		$out = $own->invoke( null, $said, $names );
+		self::assertSame( array( 'theme_mod|eins/background_color', 'theme_mod|eins/zz_version', 'theme_mod|eins/zz_fremd' ), array_keys( $out ) );
+		$html = static fn(): string => \AB_MCP_Transfer_View::stays_html( array_map( static fn( string $key ): array => array( 'why' => 'theme', 'held' => $out[ $key ]['held'] ?? null ) + $names[ $key ], array_combine( $keys = array_keys( array_diff_key( $names, array( 'option|blogname' => 0 ) ) ), $keys ) ), array(), true );
+		$is   = $html();
+		self::assertStringContainsString( 'These settings of your theme stay on the copy, because the theme Eins &amp; Zwei has another version there than on the live site. Bring it to the same version on both sites, then click Put this state live again.', $is );
+		self::assertStringContainsString( 'These settings of your theme stay on the copy, so the live site can look different. If something is missing on the live site, set it there yourself, under Appearance → Customize.', $is );
+		self::assertStringContainsString( 'The click does not take over the settings of your theme.', $is, 'No entrance that writes them.' );
+		self::assertSame( 1, substr_count( $is, 'theme setting “' ), $is );
+		self::assertStringContainsString( 'theme setting “Background Color”', $is );
+		self::assertStringNotContainsString( 'zz_', $is );
+		self::assertStringNotContainsString( 'header_textcolor', $is );
+		$table = new \ReflectionProperty( \AB_MCP_Sync_Writers::class, 'writers' );
+		$kept  = $table->getValue();
+		$at    = new \ReflectionProperty( \AB_MCP_Put_Live::class, 'entrance' );
+		$was   = $at->getValue();
+		try {
+			$at->setValue( null, PutLivePageTestEntrance::class );
+			$table->setValue( null, array( 'theme_mod' => array( \AB_MCP_Sync_Writers::WHOLE => PutLivePageTestEntrance::class ) ) + $kept );
+			$is = $html();
+		} finally {
+			$at->setValue( null, $was );
+			$table->setValue( null, $kept );
+		}
+		self::assertStringContainsString( 'These settings of your theme could not be checked for the live site, so they stay on the copy. Set them on the live site yourself, under Appearance → Customize.', $is );
+		self::assertStringNotContainsString( 'The click does not take over the settings of your theme.', $is );
 	}
 
 	/**

@@ -77,6 +77,37 @@ final class AB_MCP_Sync_Credentials {
 	const NAME_KEYS = array( 'name', 'key' );
 
 	/**
+	 * The words that make the name of a setting of a theme, or of a field
+	 * below it, the name of a key (looks_like_key()): each a whole word of the
+	 * name in the form of AB_MCP_Redactor::normalize_key(), a number behind it
+	 * aside. Wider than the names of a credential, and only for these: such a
+	 * setting stays on its site, and is counted and named there.
+	 */
+	const KEY_WORDS = array( 'password', 'passwd', 'pwd', 'pass', 'api', 'key', 'token', 'secret', 'auth', 'captcha', 'recaptcha', 'gmap', 'gmaps', 'webhook', 'client_id', 'app_id', 'appid' );
+
+	/** The words of a name whose value may be a color, though KEY_WORDS has another word of it (key_color). */
+	const COLOR_WORDS = array( 'color', 'colour', 'bg', 'background' );
+
+	/** A color as a setting of a theme stores it. */
+	const COLOR = '/^(?:#[0-9a-f]{3,8}|(?:rgb|rgba|hsl|hsla)\([0-9.,%\/ a-z]*\)|var\(\s*--[a-z0-9_-]{1,80}\s*\))\z/i';
+
+	/** How the keys of known services begin or end, as a whole word. */
+	const KEY_SPELLING = '/^(?:AIza|sk_|pk_|AKIA|ghp_|xox|SG\.|EAA|eyJ)|-us[0-9]{1,2}\z/';
+
+	/**
+	 * The path of a symbol in an SVG: the attribute d with nothing but the
+	 * commands of a path, from the first (M or m) on, digits, points, commas,
+	 * signs and space; also as a data address holds it, percent-encoded.
+	 */
+	const SVG_PATH = '~(?:(?<![\w-])|(?<=%20))d(?:=|%3D)(\\\\?["\']|%22|%27)[Mm](?:[MmLlHhVvCcSsQqTtAaZz0-9.,+\s-]|%(?:20|2C|2B|2D|09|0A|0D))*+\1~';
+
+	/** Of a word in a longer text at least so many signs, for KEY_SPELLING: «xoxo» in a sentence is none. */
+	const KEY_IN_TEXT = 16;
+
+	/** A word before one of these endings is the name of a file: of an image, a film, a font, a style or a script, not of an address that answers with data. */
+	const FILE_ENDING = '/^\.(?:jpe?g|png|gif|webp|avif|svg|ico|bmp|mp4|webm|mov|mp3|ogg|pdf|css|js|woff2?|ttf|otf|eot)(?![A-Za-z0-9])/i';
+
+	/**
 	 * The spellings of a key in a text, independent of its structure: the
 	 * name of an attribute, a shortcode attribute, a query (name=), of a
 	 * field of JSON or of a script ("name":, 'name':).
@@ -598,6 +629,176 @@ final class AB_MCP_Sync_Credentials {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Whether a setting of a theme looks like a key of a service or a
+	 * password: by its name or that of a field below it (KEY_WORDS, and what
+	 * names a credential), whatever stands there but nothing, yes and no, and
+	 * a color where the name says so too (COLOR_WORDS); or by a value, also one
+	 * inside a longer text (key_value()). A number is no exception: some keys
+	 * are digits. Such a setting never leaves its site. In doubt it is one: it
+	 * stays on the copy then, and the page names it.
+	 *
+	 * @param string        $name  The setting.
+	 * @param mixed         $value Its value, unpacked.
+	 * @param string[]|null $extra The names a site redacts on top (AB_MCP_Redactor::extra_keys() when null).
+	 * @return bool
+	 */
+	public static function looks_like_key( $name, $value, $extra = null ) {
+		return self::key_below( (string) $name, $value, is_array( $extra ) ? $extra : AB_MCP_Redactor::extra_keys(), null, 0 );
+	}
+
+	/**
+	 * looks_like_key() at one place of the value.
+	 *
+	 * @param string      $name  The name of this field; '' for one of a list.
+	 * @param mixed       $value Value.
+	 * @param string[]    $extra Extra names.
+	 * @param string|null $under The name of the key next above it, null for none.
+	 * @param int         $depth Depth.
+	 * @return bool
+	 */
+	private static function key_below( $name, $value, array $extra, $under, $depth ) {
+		if ( $depth > AB_MCP_Sync_Canon::MAX_DEPTH ) {
+			return true;
+		}
+		$under = self::names_key( $name, $extra ) ? $name : $under;
+		if ( is_string( $value ) ) {
+			$read   = is_serialized( $value ) ? AB_MCP_Sync_Canon::unserialized( $value ) : null;
+			$packed = null === $read ? self::json( $value ) : ( $read['ok'] ? $read['value'] : false );
+			if ( false === $packed && ! ( null !== $read && $read['ok'] ) ) {
+				return true;
+			}
+			if ( null !== $packed && $packed !== $value ) {
+				return self::key_below( $name, $packed, $extra, $under, $depth + 1 );
+			}
+		}
+		if ( is_object( $value ) ) {
+			$value = (array) $value;
+		}
+		if ( is_array( $value ) ) {
+			foreach ( self::NAME_KEYS as $key ) {
+				// A list of name and value: the name is the field.
+				if ( is_string( $value[ $key ] ?? null ) && array_key_exists( 'value', $value ) && self::key_below( $value[ $key ], $value['value'], $extra, $under, $depth + 1 ) ) {
+					return true;
+				}
+			}
+			foreach ( $value as $key => $one ) {
+				if ( self::key_below( is_string( $key ) ? $key : '', $one, $extra, $under, $depth + 1 ) ) {
+					return true;
+				}
+			}
+			return false;
+		}
+		if ( null === $value || is_bool( $value ) || '' === $value ) {
+			return false;
+		}
+		if ( null !== $under ) {
+			return ! is_string( $value ) || 1 !== preg_match( self::COLOR, trim( $value ) ) || array() === array_intersect( self::COLOR_WORDS, self::name_words( $under ) );
+		}
+		return is_string( $value ) && self::key_value( $value, $extra );
+	}
+
+	/**
+	 * The words of a name, as AB_MCP_Redactor::normalize_key() splits it, each
+	 * without the number behind it.
+	 *
+	 * @param string $name Name.
+	 * @return string[]
+	 */
+	private static function name_words( $name ) {
+		$words = (array) preg_split( '/[^a-z0-9\x80-\xFF]+/', AB_MCP_Redactor::normalize_key( $name ), -1, PREG_SPLIT_NO_EMPTY );
+		return array_map( static fn( $word ): string => (string) preg_replace( '/(?<=[^0-9])[0-9]+\z/', '', $word ), $words );
+	}
+
+	/**
+	 * Whether a name is that of a key: one of KEY_WORDS in it, a word of a
+	 * license (AB_MCP_Sync_Kinds::THEME_NEVER_IN), or it names a credential
+	 * (names_credential()). Fields of a license are taken out of a setting
+	 * before (theme_kept()); one inside a text, packed or as JSON, is not, so
+	 * it holds the whole setting.
+	 *
+	 * @param string   $name  Name.
+	 * @param string[] $extra Extra names.
+	 * @return bool
+	 */
+	private static function names_key( $name, array $extra ) {
+		$words = '_' . implode( '_', self::name_words( $name ) ) . '_';
+		foreach ( self::KEY_WORDS as $word ) {
+			if ( false !== strpos( $words, '_' . $word . '_' ) ) {
+				return true;
+			}
+		}
+		foreach ( AB_MCP_Sync_Kinds::THEME_NEVER_IN as $word ) {
+			if ( false !== stripos( $name, $word ) ) {
+				return true;
+			}
+		}
+		return self::names_credential( $name, $extra );
+	}
+
+	/**
+	 * Whether a text is or holds what looks like a key: the text as a whole;
+	 * the name of a field in it (FLAT_KEYS) that is that of a key; and each of
+	 * its words, in every decoding (decodings()): one of a known service of
+	 * KEY_IN_TEXT signs or more, or a long one (long_key()), but the name of a
+	 * file. A raster image written into the text is none, nor the path of a
+	 * symbol (SVG_PATH), in any of its decodings.
+	 *
+	 * @param string   $text  Text.
+	 * @param string[] $extra Extra names.
+	 * @return bool
+	 */
+	private static function key_value( $text, array $extra ) {
+		$text = trim( (string) preg_replace( '#data:image/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+#i', '', $text ) );
+		if ( 1 !== preg_match( '/\s/', $text ) && ( 1 === preg_match( self::KEY_SPELLING, $text ) || self::long_key( $text ) ) ) {
+			return true;
+		}
+		$variants = self::decodings( $text );
+		if ( null === $variants ) {
+			return true;
+		}
+		foreach ( $variants as $variant ) {
+			// Where the pattern gives up, the text counts as it is.
+			$variant = preg_replace( self::SVG_PATH, 'd=""', $variant ) ?? $variant;
+			foreach ( self::FLAT_KEYS as $pattern ) {
+				preg_match_all( $pattern, $variant, $names );
+				foreach ( $names[1] as $name ) {
+					if ( self::names_key( $name, $extra ) ) {
+						return true;
+					}
+				}
+			}
+			preg_match_all( '/SG\.[A-Za-z0-9_.-]+|[A-Za-z0-9_-]{' . self::KEY_IN_TEXT . ',}/', $variant, $words, PREG_OFFSET_CAPTURE );
+			foreach ( $words[0] as list( $word, $at ) ) {
+				if ( 1 === preg_match( self::FILE_ENDING, substr( $variant, $at + strlen( $word ), 8 ) ) ) {
+					continue;
+				}
+				if ( ( strlen( $word ) >= self::KEY_IN_TEXT && 1 === preg_match( self::KEY_SPELLING, $word ) ) || self::long_key( $word ) ) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether a word is as long and mixed as a key: a UUID; or 24 signs or
+	 * more, of small and capital letters and digits, or of letters and digits
+	 * alone in whatever case.
+	 *
+	 * @param string $word Word.
+	 * @return bool
+	 */
+	private static function long_key( $word ) {
+		if ( 1 === preg_match( '/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i', $word ) ) {
+			return true;
+		}
+		if ( strlen( $word ) < 24 || 1 !== preg_match( '/^[A-Za-z0-9_-]+\z/', $word ) || 1 !== preg_match( '/[0-9]/', $word ) ) {
+			return false;
+		}
+		return ( 1 === preg_match( '/[a-z]/', $word ) && 1 === preg_match( '/[A-Z]/', $word ) ) || ( ctype_alnum( $word ) && ! ctype_digit( $word ) );
 	}
 
 	/**

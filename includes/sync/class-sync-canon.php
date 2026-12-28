@@ -807,9 +807,10 @@ final class AB_MCP_Sync_Canon {
 	 * without a class. Only where the settings with that one field as an
 	 * object again, at their top, are the text of the row byte for byte, so
 	 * they can be written back as they were; any other row stays refused. For
-	 * the settings of a theme alone (AB_MCP_Sync_Kind_Option::theme_mods()):
-	 * an option or a field with the same text stays locked (unpack()), and so
-	 * do the menus and the additional CSS of that theme.
+	 * the settings of a theme (AB_MCP_Sync_Kind_Option::theme_mods()), and for
+	 * the menus and the additional CSS of that theme where the live site writes
+	 * such a row (AB_MCP_Sync_Db_Kind::header_rows()): an option or a field
+	 * with the same text stays locked (unpack()).
 	 *
 	 * @param string $raw As stored.
 	 * @return array{ok:bool,value:mixed,why:string} As unserialized().

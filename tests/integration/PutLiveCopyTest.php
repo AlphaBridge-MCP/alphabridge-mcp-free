@@ -57,6 +57,14 @@ final class PutLiveCopyFetcher {
 	}
 }
 
+/** A writer as a newer Pro has it for what shares the row of a theme: it writes that row beside a header image. */
+final class PutLiveCopyHeaderWriter extends PutLiveTestAreaWriter {
+
+	public static function header_rows() {
+		return true;
+	}
+}
+
 final class PutLiveCopyTest extends TestCase {
 
 	use SyncMediaHelpers {
@@ -1726,7 +1734,7 @@ final class PutLiveCopyTest extends TestCase {
 		}
 		ksort( $list );
 		$refs = array_keys( $list );
-		self::assertSame( array_combine( $refs, array_map( static fn( string $ref ): string => in_array( $ref, $gone, true ) ? '' : 'theme', $refs ) ), $list );
+		self::assertSame( array_combine( $refs, array_map( static fn( string $ref ): string => in_array( $ref, $gone, true ) ? '' : ( array( 'locked' => 'theme', 'pair' => 'unclear' )[ self::theme_entries()[ $ref ][1] ] ?? 'pro' ), $refs ) ), $list, 'One a run writes goes with Pro; one that is locked does not, nor one nobody knows who changed, and that is what it says.' );
 		return array( $refs, $put['stay'] );
 	}
 
@@ -1821,6 +1829,33 @@ final class PutLiveCopyTest extends TestCase {
 		self::assertSame( array( array( 'zz_kopf' ), $stay + 1 ), self::theme_named() );
 	}
 
+	/**
+	 * Prüft: both sites set a colour of the theme to the same. The next
+	 * fetching takes that as what both had: one the live site alone changes
+	 * after it is no change of the copy, one the copy alone changes is.
+	 * Sonst: the card calls a colour the person chose on the live site one
+	 * both sites changed, for as long as they differ.
+	 */
+	public function testASettingBothSitesSetAlikeIsWhatBothHadFromThenOn(): void {
+		foreach ( array( 'zz_live', 'zz_kopie' ) as $name ) {
+			set_theme_mod( $name, 'rot' );
+		}
+		self::a_copy();
+		$there = static fn( string $name, string $value ): array => array( 'op' => 'theme_mod', 'name' => $name, 'value' => $value );
+		list( $refs, $stay ) = self::theme_named();
+		foreach ( array( 'zz_live', 'zz_kopie' ) as $name ) {
+			set_theme_mod( $name, 'gelb' );
+		}
+		self::b( array( $there( 'zz_live', 'gelb' ), $there( 'zz_kopie', 'gelb' ) ) );
+		self::assertSame( array( array(), $stay ), self::theme_named() );
+		$pair = self::pair_of( 'theme_mod', get_stylesheet() . '/zz_live' );
+		self::assertSame( array( 'active', $pair['base_staging'] ), array( $pair['state'], $pair['base_live'] ) );
+		set_theme_mod( 'zz_live', 'blau' );
+		self::b( array( $there( 'zz_kopie', 'gruen' ) ) );
+		self::assertSame( array( array( 'zz_kopie' ), $stay + 1 ), self::theme_named() );
+		self::assertSame( array( 'changed_live', 'changed_on_staging' ), array( self::theme_entries()['zz_live'][0], self::theme_entries()['zz_kopie'][0] ) );
+	}
+
 	/** Themes by the names the table has them under (AB_MCP_Sync_Kinds::THEME_ROWS), empty ones, and a child theme. */
 	private const THEMES = array( 'astra', 'kadence', 'astra-kind' );
 
@@ -1889,7 +1924,7 @@ final class PutLiveCopyTest extends TestCase {
 		self::theme_unpaired();
 		self::assertSame( $there, self::theme_named(), 'By the state alone.' );
 		delete_option( AB_MCP_Sync_Start::OPTION );
-		self::assertSame( array( array(), $stay ), self::theme_named(), 'Without the state.' );
+		self::assertSame( array( array( 'option:astra-color-palettes', 'option:astra-settings/zz-beide', 'option:astra-settings/zz-kopie', 'option:astra-settings/zz-live', 'option:astra-settings/zz-neu' ), $stay + 5 ), self::theme_named(), 'Without the state.' );
 	}
 
 	/**
@@ -1922,11 +1957,11 @@ final class PutLiveCopyTest extends TestCase {
 	 * from: a setting of the theme, in the row of WordPress and in that of
 	 * Astra, that is the same on both sites at the first fetching has its pair
 	 * from then on, so one only the live site changes is not named and one the
-	 * copy changes is. One that differs at the first fetching has none: that
-	 * in the row of WordPress is named, that of Astra is not, as nothing says
-	 * who changed it. One only the copy has is new there.
+	 * copy changes is. One that differs at the first fetching has none: it is
+	 * named, in either row, with the sentence that nothing shows who changed
+	 * it. One only the copy has is new there.
 	 * Sonst: red at af995f31, the card calls a change of the live site one of
-	 * the copy.
+	 * the copy; or it says nothing of what is different there.
 	 */
 	public function testASettingOfTheThemeThatIsTheSameAtTheFirstFetchingHasItsPair(): void {
 		self::runs_theme( 'astra' );
@@ -1946,15 +1981,17 @@ final class PutLiveCopyTest extends TestCase {
 		$named = static fn(): array => self::theme_named( array(), new SyncPickupTestFetcher( array(), true ) );
 		$there( array( 'zz-anders' => 'gelb' ) );
 		list( $refs, $stay ) = $named();
-		self::assertSame( array( 'zz-anders' ), $refs, 'Different at the first fetching.' );
+		$apart               = array( 'option:astra-settings/zz-anders', 'zz-anders' );
+		self::assertSame( $apart, $refs, 'Different at the first fetching.' );
+		self::assertSame( array( '2 other items' ), self::stayed()['This is different on the copy and on the live site, and nothing shows where it was changed. If the version on the copy is the right one, make the change directly on the live site.'] ?? null );
 
 		set_theme_mod( 'zz-live', 'blau' );
 		update_option( 'astra-settings', array( 'zz-live' => 'blau' ) + $had );
-		self::assertSame( array( array( 'zz-anders' ), $stay ), $named(), 'Changed on the live site only.' );
+		self::assertSame( array( $apart, $stay ), $named(), 'Changed on the live site only.' );
 
 		$there( array( 'zz-anders' => 'gelb', 'zz-kopie' => 'gelb', 'zz-neu' => 'gelb' ) );
-		self::assertSame( array( array( 'option:astra-settings/zz-kopie', 'zz-anders', 'zz-kopie', 'zz-neu' ), $stay + 3 ), $named(), 'Changed on the copy as well.' );
-		self::assertSame( array( 'only_staging', 'locked' ), self::theme_entries()['zz-neu'] ?? null, 'New on the copy.' );
+		self::assertSame( array( array( 'option:astra-settings/zz-anders', 'option:astra-settings/zz-kopie', 'option:astra-settings/zz-neu', 'zz-anders', 'zz-kopie', 'zz-neu' ), $stay + 4 ), $named(), 'Changed on the copy as well.' );
+		self::assertSame( array( 'only_staging', 'create' ), self::theme_entries()['zz-neu'] ?? null, 'New on the copy.' );
 		self::assertSame( 'active', self::pair_of( 'theme_mod', 'astra/zz-live' )['state'] ?? null );
 		self::assertNotContains( 'theme_mod', array_column( AB_MCP_Transfer::view()['pairs']['pairs'], 'kind' ), 'The list of the pairs names none: nothing here writes them.' );
 	}
@@ -2022,7 +2059,7 @@ final class PutLiveCopyTest extends TestCase {
 		$is = self::theme_entries();
 		self::assertSame( array( 'deleted_live', 'none' ), $is['zz_gleich'] ?? null, 'As the copy began.' );
 		self::assertSame( array( 'deleted_live_changed_staging', 'keep' ), $is['zz_anders'] ?? null, 'Changed on the copy.' );
-		self::assertSame( array( 'only_staging', 'locked' ), $is['zz_neu'] ?? null, 'New on the copy.' );
+		self::assertSame( array( 'only_staging', 'create' ), $is['zz_neu'] ?? null, 'New on the copy.' );
 		self::assertSame( array( 'deleted_on_staging', 'locked' ), $is['zz_weg'] ?? null, 'Missing on the copy, with its pair.' );
 		self::assertArrayHasKey( 'Please make this change directly on the live site.', self::stayed() );
 	}
@@ -2032,8 +2069,8 @@ final class PutLiveCopyTest extends TestCase {
 	 * an empty text, an empty array): those of the copy are new there. One
 	 * that does not read, on the live site or on the copy, or a palette that
 	 * is a broken text: none of its settings is named, those of the other
-	 * options are; nor after it reads again, where it did not when the copy
-	 * was made.
+	 * options are. Once it reads again, where it did not when the copy
+	 * was made, one that differs is named as one nobody can say who changed.
 	 * Sonst: a setting is named that nobody changed.
 	 */
 	public function testAnOptionOfAThemeThatDoesNotReadIsNotOneWithoutSettings(): void {
@@ -2074,7 +2111,7 @@ final class PutLiveCopyTest extends TestCase {
 		update_option( 'template', 'generatepress' );
 		$raw( 'generate_settings', serialize( array( 'zz-eins' => 'rot' ) ) );
 		$there( 'generate_settings', $some );
-		self::assertSame( array(), self::theme_named()[0], 'They did not read when the copy was made.' );
+		self::assertSame( array( 'option:generate_settings/zz-eins' ), self::theme_named()[0], 'They did not read when the copy was made: nothing says who changed it, and that is what the list says.' );
 	}
 
 	/** The row of the settings of the theme in use on site A, as it stands in the database. */
@@ -2127,8 +2164,8 @@ final class PutLiveCopyTest extends TestCase {
 	/**
 	 * Prüft, a setting of the theme that names an image by its number: the
 	 * same image set on both sites, where it has two numbers, is no change of
-	 * the copy; another image on each site with the same number is one. Both
-	 * settings stay locked.
+	 * the copy; another image on each site with the same number is one. The
+	 * logo stays locked, the other setting is open.
 	 * Sonst: red at ed28bc08, the logo a person set on the live site by hand
 	 * stays under «Stayed on the copy», and one with another image is named
 	 * nowhere.
@@ -2155,11 +2192,11 @@ final class PutLiveCopyTest extends TestCase {
 		$locks = array();
 		foreach ( self::of( SyncPickupPairsTest::class, 'entries' ) as $entry ) {
 			if ( 'theme_mod' === $entry['kind'] ) {
-				$locks[ str_replace( get_stylesheet() . '/', '', $entry['live']['ref'] ) ] = array_values( array_unique( array_column( $entry['locks'], 'key' ) ) );
+				$locks[ str_replace( get_stylesheet() . '/', '', $entry['live']['ref'] ) ] = array_values( array_unique( array_column( $entry['locks'] ?? array(), 'key' ) ) );
 			}
 		}
 		ksort( $locks );
-		self::assertSame( array( 'custom_logo' => array( 'theme_mod:*' ), 'header_video' => array( 'theme_mod:*' ) ), $locks );
+		self::assertSame( array( 'custom_logo' => array( 'theme_mod:*' ), 'header_video' => array() ), $locks );
 	}
 
 	/**
@@ -2222,13 +2259,56 @@ final class PutLiveCopyTest extends TestCase {
 		self::assertStringContainsString( 's:17:"header_image_data";O:8:"stdClass":', $row, 'The case, on the copy as well.' );
 		list( $refs, $stay ) = self::theme_named();
 		self::assertSame( array(), $refs );
-		$said = 'The click does not take over the settings of your theme. If you changed one on the copy, set it on the live site yourself, under Appearance → Customize.';
+		$said = 'AlphaBridge Pro takes these live with the same click. Without Pro, make these changes directly on the live site.';
 		self::assertArrayNotHasKey( $said, self::stayed() );
 
 		self::b( array( array( 'op' => 'theme_mod', 'name' => 'header_textcolor', 'value' => 'c0392b' ) ) );
 		self::assertSame( array( array( 'header_textcolor' ), $stay + 1 ), self::theme_named() );
-		self::assertSame( array(), self::stayed()[ $said ] ?? null, 'The sentence, without a list of the settings.' );
+		self::assertSame( array( 'theme setting “Header Text Color”' ), self::stayed()[ $said ] ?? null, 'By the name WordPress shows for it.' );
 		self::assertSame( '333333', get_theme_mod( 'header_textcolor' ) );
+	}
+
+	/**
+	 * Prüft: beside a header image the menus and the additional CSS of the
+	 * theme are read whole on both sites where the writers of this site say
+	 * that they write such a row. Where they do not, as in an older AlphaBridge
+	 * Pro, or there is none, both stay without a pair, as before.
+	 * Sonst: an older Pro gets a row to write that it cannot read, or the menus
+	 * of a site with a header image never go live.
+	 */
+	#[TestWith( array( 'writes' ) )]
+	#[TestWith( array( 'older' ) )]
+	#[TestWith( array( 'none' ) )]
+	public function testMenusAndCssOpenBesideAHeaderImageWhereThisSiteWritesThem( string $pro ): void {
+		require_once ABSPATH . 'wp-admin/includes/class-custom-image-header.php';
+		$image = self::upload_a( 'kopf.jpg', 'image/jpeg', self::jpeg( 100, 25, array( 20, 90, 200 ) ) );
+		( new \Custom_Image_Header( '__return_null' ) )->set_header_image( array( 'attachment_id' => $image, 'url' => wp_get_attachment_url( $image ), 'height' => 25, 'width' => 100 ) );
+		$menu = wp_create_nav_menu( 'Hauptmenue' );
+		self::assertIsInt( $menu );
+		set_theme_mod( 'nav_menu_locations', array( 'primary' => $menu ) );
+		self::assertInstanceOf( \WP_Post::class, wp_update_custom_css_post( 'body { color: red; }' ) );
+		require_once AB_MCP_DIR . 'includes/sync/class-sync-engine.php';
+		$table = new \ReflectionProperty( \AB_MCP_Sync_Writers::class, 'writers' );
+		$kept  = $table->getValue();
+		try {
+			foreach ( 'none' === $pro ? array() : array( 'menu', 'custom_css' ) as $kind ) {
+				self::assertTrue( \AB_MCP_Sync_Writers::register( $kind, \AB_MCP_Sync_Writers::WHOLE, 'writes' === $pro ? PutLiveCopyHeaderWriter::class : PutLiveTestMenuWriter::class ) );
+			}
+			self::a_copy();
+			self::fetched();
+		} finally {
+			$table->setValue( null, $kept );
+		}
+		$is = array();
+		foreach ( self::of( SyncPickupPairsTest::class, 'entries' ) as $entry ) {
+			if ( in_array( $entry['kind'], array( 'menu', 'custom_css' ), true ) ) {
+				$is[ $entry['kind'] ] = $entry['result'];
+			}
+		}
+		ksort( $is );
+		self::assertSame( array_fill_keys( array( 'custom_css', 'menu' ), 'writes' === $pro ? 'equal' : 'new_both' ), $is );
+		self::assertSame( 'writes' === $pro, is_array( self::pair_of( 'menu', (string) $menu ) ), 'A pair only where both are read whole.' );
+		self::assertInstanceOf( \stdClass::class, unserialize( (string) AB_MCP_IT_Sites::option_row( 'a', 'theme_mods_' . get_stylesheet() )['option_value'] )['header_image_data'], 'The case, untouched.' );
 	}
 
 	/**

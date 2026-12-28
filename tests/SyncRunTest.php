@@ -3116,6 +3116,140 @@ final class SyncRunTest extends TestCase {
 		self::assertSame( array( 4, 2, 3, 5, 1 ), array_keys( $out['items'] ), 'By the rank of the writer: the navigation (-1), the part, the page and the global styles (0, by their entries), the reusable block (1).' );
 	}
 
+	/** An object of a plan for falls(). */
+	private static function object( int $seq, string $kind, string $ref, array $over = array() ): array {
+		return $over + array( 'seq' => $seq, 'n' => $seq, 'kind' => $kind, 'subtype' => '', 'op' => 'update', 'staging_ref' => $ref );
+	}
+
+	/** What stays of a plan where the check refused the steps $own: how, by seq. */
+	private static function fallen( array $items, array $own, array $depends = array(), array $lines = array(), array $map = array() ): array {
+		$out = AB_MCP_Sync_Engine::falls( $items, $depends, AB_MCP_Sync_Engine::wholes( $items, array( 'lines' => $lines ), array( 'term' => $map ) ), $own );
+		ksort( $out );
+		return $out;
+	}
+
+	public function testTheThreeSettingsOfTheHomePageStayTogether(): void {
+		$items = array( self::object( 2, 'option', 'show_on_front' ), self::object( 3, 'option', 'page_on_front' ), self::object( 4, 'option', 'page_for_posts' ), self::object( 5, 'option', 'blogname' ), self::object( 6, 'post', '12', array( 'op' => 'create' ) ) );
+		self::assertSame( array( 2 => 'with', 3 => 'own', 4 => 'with' ), self::fallen( $items, array( 3 ) ) );
+		// The page that is to be the home page stays: so do the three.
+		self::assertSame( array( 2 => 'with', 3 => 'with', 4 => 'with', 6 => 'own' ), self::fallen( $items, array( 6 ), array( 3 => array( 1, 6 ) ) ) );
+		self::assertSame( array( 5 => 'own' ), self::fallen( $items, array( 5 ) ) );
+	}
+
+	public function testTheTwoFieldsOfAHeaderImageStayTogether(): void {
+		$items = array( self::object( 2, 'theme_mod', 'eins/header_image' ), self::object( 3, 'theme_mod', 'eins/header_image_data' ), self::object( 4, 'theme_mod', 'eins/background_color' ), self::object( 5, 'theme_mod', 'zwei/header_image' ) );
+		self::assertSame( array( 2 => 'with', 3 => 'own' ), self::fallen( $items, array( 3 ) ) );
+		self::assertSame( array( 2 => 'own', 3 => 'with' ), self::fallen( $items, array( 2 ) ) );
+		self::assertSame( array( 4 => 'own' ), self::fallen( $items, array( 4 ) ) );
+	}
+
+	public function testAMenuStaysWithItsItems(): void {
+		$line  = static fn( int $menu ): array => array( 'identity' => array( 'menus' => array( $menu ) ) );
+		$lines = array( "menu_item\x0031" => $line( 7 ), "menu_item\x0032" => $line( 7 ), "menu_item\x0041" => $line( 8 ), "menu_item\x0051" => $line( 9 ) );
+		$items = array(
+			self::object( 2, 'menu', '7' ),
+			self::object( 3, 'menu_item', '31' ),
+			self::object( 4, 'menu_item', '32', array( 'op' => 'create' ) ),
+			self::object( 5, 'menu', '8' ),
+			self::object( 6, 'menu_item', '41' ),
+			self::object( 7, 'menu_item', '51' ),
+			self::object( 8, 'post', '12' ),
+			// Taken out: an item of the menu 7 (here 70), and a page.
+			self::object( 9, 'menu_item', '', array( 'op' => 'remove', 'live_ref' => '330', 'identity' => array( 'menus' => array( 70 ) ) ) ),
+			self::object( 10, 'post', '', array( 'op' => 'remove', 'live_ref' => '340' ) ),
+		);
+		$map   = array( 7 => 70, 8 => 80 );
+		// An item is refused: its menu and all its items stay; the other menus wait with their items, as they may give a place to it, and so
+		// does the page, which the menu that stays may show. The item of a menu the run does not write itself goes.
+		$fell = array( 2 => 'with', 3 => 'own', 4 => 'with', 5 => 'order', 6 => 'order', 9 => 'with', 10 => 'order' );
+		self::assertSame( $fell, self::fallen( $items, array( 3 ), array(), $lines, $map ) );
+		self::assertSame( array( 3 => 'with', 9 => 'own' ) + $fell, array( 3 => 'with', 9 => 'own' ) + self::fallen( $items, array( 9 ), array(), $lines, $map ), 'One that is taken out counts for its menu here.' );
+		self::assertSame( array( 2 => 'own', 3 => 'with' ) + $fell, array( 2 => 'own', 3 => 'with' ) + self::fallen( $items, array( 2 ), array(), $lines, $map ) );
+		self::assertSame( array( 7 => 'own', 10 => 'order' ), self::fallen( $items, array( 7 ), array(), $lines, $map ), 'No menu gives a place.' );
+		self::assertSame( array( 8 => 'own' ), self::fallen( $items, array( 8 ), array(), $lines, $map ) );
+	}
+
+	/** An area whose line is not in the package does not say which widgets it has now: the areas of the plan stay together. */
+	public function testAWidgetAreaWithoutItsLineKeepsTheOtherAreasWithIt(): void {
+		$items = array( self::object( 2, 'widget_area', 'sidebar-1' ), self::object( 3, 'widget_area', 'sidebar-2' ), self::object( 4, 'post', '12' ) );
+		$line  = array( "widget_area\x00sidebar-1" => array( 'instances' => array( 'text-2' ) ) );
+		self::assertSame( array( 2 => 'with', 3 => 'own' ), self::fallen( $items, array( 3 ), array(), $line ) );
+		$line["widget_area\x00sidebar-2"] = array( 'instances' => array( 'text-3' ) );
+		self::assertSame( array( 3 => 'own' ), self::fallen( $items, array( 3 ), array(), $line ) );
+	}
+
+	/** Each step that stays names the step that is the reason, not the first one refused. */
+	public function testAStepThatStaysNamesTheStepItWaitsFor(): void {
+		$items = array( self::object( 2, 'post', '12' ), self::object( 3, 'option', 'page_on_front' ), self::object( 4, 'option', 'show_on_front' ), self::object( 5, 'menu', '7' ), self::object( 6, 'menu', '8' ), self::object( 7, 'post', '13' ) );
+		$whole = AB_MCP_Sync_Engine::wholes( $items, array( 'lines' => array() ), array() );
+		$fell  = AB_MCP_Sync_Engine::falls( $items, array( 7 => array( 2 ) ), $whole, array( 2, 3, 5 ) );
+		$cause = new ReflectionMethod( AB_MCP_Sync_Engine::class, 'cause' );
+		$for   = static fn( int $seq, array $on = array() ): int => $cause->invoke( null, $seq, $on, $fell, array( 2, 3, 5 ), $items, $whole );
+		self::assertSame( array( 2, 3, 5 ), array( $for( 7, array( 1, 2 ) ), $for( 4 ), $for( 6 ) ) );
+	}
+
+	/** What stays only for a target another run may bring waits; what is held for good, and what hangs on that, does not. */
+	public function testWhatHasNoTargetYetWaitsAndWhatIsRefusedStays(): void {
+		$items = array( self::object( 2, 'option', 'show_on_front' ), self::object( 3, 'option', 'page_on_front' ), self::object( 4, 'option', 'posts_per_page' ), self::object( 5, 'post', '12' ), self::object( 6, 'post', '13' ) );
+		$fell  = static function ( array $locks, array $depends = array() ) use ( $items ): array {
+			$findings = array_map( static fn( $seq, $lock ): array => array( 'seq' => $seq ) + ( null === $lock ? array() : array( 'lock' => $lock ) ), array_keys( $locks ), $locks );
+			return self::sorted( AB_MCP_Sync_Engine::falls_for( $items, $depends, AB_MCP_Sync_Engine::wholes( $items, array( 'lines' => array() ), array() ), $findings ) );
+		};
+		self::assertSame( array( 2 => 'waits', 3 => 'waits' ), $fell( array( 3 => 'option:reference_unmapped' ) ) );
+		self::assertSame( array( 2 => 'waits', 3 => 'waits' ), $fell( array( 3 => 'option:page_unpublished' ) ) );
+		self::assertSame( array( 5 => 'waits' ), $fell( array( 5 => 'post:slug_collision' ) ), 'The name is free once what has it goes with this click.' );
+		self::assertSame( array( 5 => 'waits' ), $fell( array( 5 => 'post:field_unmapped' ) ), 'A field that names a new page or image, as a reference in the content.' );
+		self::assertSame( array( 2 => 'waits', 3 => 'waits', 4 => 'own' ), $fell( array( 3 => 'option:reference_unmapped', 4 => 'option:sanitizer' ) ) );
+		// One of the home page is refused for good: the other is not asked again without it.
+		self::assertSame( array( 2 => 'own', 3 => 'own' ), $fell( array( 3 => 'option:reference_unmapped', 2 => 'option:sanitizer' ) ) );
+		self::assertSame( array( 5 => 'waits', 6 => 'waits' ), $fell( array( 5 => 'post:reference_unmapped' ), array( 6 => array( 5 ) ) ) );
+		self::assertSame( array( 5 => 'own', 6 => 'with' ), $fell( array( 5 => null ), array( 6 => array( 5 ) ) ) );
+		// What did not read in that moment says nothing of the object: asked again as well.
+		$code = static fn( string $code ): array => AB_MCP_Sync_Engine::falls_for( $items, array( 6 => array( 5 ) ), array(), array( array( 'seq' => 5, 'code' => $code ) ) );
+		self::assertSame( array( 5 => 'waits', 6 => 'waits' ), $code( 'ab_mcp_sync_rows_unread' ) );
+		self::assertSame( array( 5 => 'own', 6 => 'with' ), $code( 'ab_mcp_sync_changed' ) );
+	}
+
+	/** The plan leaves out with a refused entry what is whole only together with it, as the check does. */
+	public function testThePlanLeavesOutTheRestOfWhatIsWholeOnlyTogether(): void {
+		$with  = static function ( array $items, array $refused, array $lines = array() ): array {
+			$by  = static fn( array $of ): array => array_map( static fn( array $one ): array => $one + array( 'action' => 'take_over' ), array_column( $of, null, 'n' ) );
+			$out = ( new ReflectionMethod( AB_MCP_Sync_Push::class, 'stays_with' ) )->invoke( null, $by( $items ), $by( $refused ), array( 'lines' => $lines ), array( 'term' => array( 7 => 70 ) ) );
+			return array( array_keys( $out[0] ), array_column( $out[1], 'n' ), array_unique( array_column( $out[1], 'reason' ) ) );
+		};
+		$said  = static fn( int $n ): array => array( "It refers to entry $n, which is locked." );
+		$color = self::object( 9, 'theme_mod', 'eins/background_color' );
+		self::assertSame( array( array( 9 ), array( 3 ), $said( 2 ) ), $with( array( self::object( 3, 'theme_mod', 'eins/header_image_data' ), $color ), array( self::object( 2, 'theme_mod', 'eins/header_image' ) ) ) );
+		self::assertSame( array( array( 9 ), array( 3, 4 ), $said( 2 ) ), $with( array( self::object( 3, 'option', 'page_on_front' ), self::object( 4, 'option', 'show_on_front' ), $color ), array( self::object( 2, 'option', 'page_for_posts' ) ) ) );
+		// An item without its line: its menus by the report.
+		$line = array( "menu_item\x0032" => array( 'identity' => array( 'menus' => array( 7 ) ) ) );
+		self::assertSame( array( array( 9 ), array( 3, 4 ), $said( 2 ) ), $with( array( self::object( 3, 'menu', '7' ), self::object( 4, 'menu_item', '32' ), $color ), array( self::object( 2, 'menu_item', '31', array( 'identity' => array( 'menus' => array( 7 ) ) ) ) ), $line ) );
+		self::assertSame( array( array( 9 ), array(), array() ), $with( array( $color ), array( self::object( 2, 'post', '12' ) ) ) );
+		// Another menu and what is taken out go on: the plan orders them after this.
+		self::assertSame( array( array( 3, 4, 9 ), array(), array() ), $with( array( self::object( 3, 'menu', '8' ), self::object( 4, 'post', '', array( 'op' => 'remove', 'live_ref' => '340' ) ), $color ), array( self::object( 2, 'menu', '7' ) ) ) );
+		// The entry named is the one it belongs to, not the first refused.
+		self::assertSame( array( array( 9 ), array( 3 ), $said( 5 ) ), $with( array( self::object( 3, 'option', 'show_on_front' ), $color ), array( self::object( 2, 'post', '12' ), self::object( 5, 'option', 'page_on_front' ) ) ) );
+	}
+
+	public function testAWidgetMovedBetweenTwoAreasKeepsBothTogether(): void {
+		// wholes() reads what an area had from its pair; here as it gives it.
+		$items = array( self::object( 2, 'widget_area', 'sidebar-1' ), self::object( 3, 'widget_area', 'sidebar-2' ), self::object( 4, 'widget_area', 'sidebar-3' ) );
+		$whole = array( 2 => array( 'widget:text-2' ), 3 => array( 'widget:text-2', 'widget:text-5' ), 4 => array( 'widget:text-9' ) );
+		self::assertSame( array( 2 => 'with', 3 => 'own' ), self::sorted( AB_MCP_Sync_Engine::falls( $items, array(), $whole, array( 3 ) ) ) );
+		self::assertSame( array( 4 => 'own' ), AB_MCP_Sync_Engine::falls( $items, array(), $whole, array( 4 ) ) );
+	}
+
+	/** By seq. */
+	private static function sorted( array $fell ): array {
+		ksort( $fell );
+		return $fell;
+	}
+
+	public function testWhatWaitsForARefusedStepStaysWithIt(): void {
+		$items = array( self::object( 2, 'post', '1' ), self::object( 3, 'post', '2' ), self::object( 4, 'term', '3' ), self::object( 5, 'post', '4' ), self::object( 6, 'post', '', array( 'op' => 'remove' ) ) );
+		self::assertSame( array( 2 => 'own', 3 => 'with', 4 => 'with', 6 => 'order' ), self::fallen( $items, array( 2 ), array( 3 => array( 1, 2 ), 4 => array( 1, 3 ), 5 => array( 1 ), 6 => array( 1, 4 ) ) ) );
+	}
+
 	public function testTheLineOfAnItemIsCheckedAgainstTheReport(): void {
 		$lines = array(
 			'lines' => array( "post\x0012" => array( 'kind' => 'post', 'ref' => '12', 'hash' => str_repeat( 'a', 64 ) ), "post\x0013" => array( 'kind' => 'post', 'ref' => '13', 'hash' => str_repeat( 'a', 64 ) ), "post\x0014" => array( 'kind' => 'post', 'ref' => '14' ) ),

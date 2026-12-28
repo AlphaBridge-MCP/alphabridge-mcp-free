@@ -90,6 +90,100 @@ final class SyncCredentialsTest extends TestCase {
 		self::assertSame( 'b9', AB_MCP_Sync_Credentials::unit( 'acme_pin', 'x', array( 'acme_pin' ) )['state'] );
 	}
 
+	/** @return array<string,array{0:string,1:mixed,2:bool}> A setting of a theme, its value, whether it looks like a key. */
+	public static function settings(): array {
+		$mixed = 'Ab3dEf6hIj9kLm2nOp5qRs8t';
+		return array(
+			'a word of a key in its name'            => array( 'gmap_id', 'karte', true ),
+			'the same in one word'                   => array( 'gmapId', 'karte', true ),
+			'a number behind the word'               => array( 'password_1', 'geheim', true ),
+			'and behind it without a line'           => array( 'zz-token2', 'geheim', true ),
+			'two words'                              => array( 'zz-client-id', '12', true ),
+			'an app id in one word'                  => array( 'fb_appid', '1234567890', true ),
+			'a number is no exception'               => array( 'zz_api', 12345678, true ),
+			'a field below it'                       => array( 'zz_dienst', array( 'an' => true, 'token' => 'abc' ), true ),
+			'a field in a packed text'               => array( 'zz_dienst', '{"dienst":{"zz-key":"abc"}}', true ),
+			'a name in a longer text'                => array( 'zz_fuss', '<div data-key="abc">x</div>', true ),
+			'a list of name and value'               => array( 'zz_felder', array( array( 'name' => 'zz_auth', 'value' => 'abc' ) ), true ),
+			'below a name of a key'                  => array( 'recaptcha', array( 'site' => 'abc' ), true ),
+			'a known beginning'                      => array( 'kartendienst', 'AI' . 'zaSyA1', true ),
+			'another one'                            => array( 'zz_dienst', 'SG' . '.abc.def', true ),
+			'a known end'                            => array( 'zz_dienst', '0123456789abcdef-us12', true ),
+			'a known beginning in a longer text'     => array( 'zz_fuss', 'Karte von https://karten.test/js?v=3&k=AI' . 'zaSyA1234567890abcdef, neu', true ),
+			'24 signs of all sorts'                  => array( 'zz_dienst', $mixed, true ),
+			'23 of them'                             => array( 'zz_dienst', substr( $mixed, 0, 23 ), false ),
+			'24 signs in small letters'              => array( 'zz_dienst', strtolower( $mixed ), true ),
+			'24 signs in capital letters'            => array( 'zz_dienst', strtoupper( $mixed ), true ),
+			'24 letters alone'                       => array( 'zz_wort', 'donaudampfschifffahrtsgesellschaft', false ),
+			'24 digits alone'                        => array( 'zz_zahl', '123456789012345678901234', false ),
+			'a UUID'                                 => array( 'zz_dienst', '123e4567-e89b-12d3-a456-426614174000', true ),
+			'24 of them in the address of a service' => array( 'zz_dienst', 'https://haken.test/dienste/T0/' . $mixed, true ),
+			'a color under the name of a key'        => array( 'key_color', '#123456', false ),
+			'a color of the site there'              => array( 'key-color', 'var(--ast-global-color-0)', false ),
+			'a color by the device there'            => array( 'key-color', array( 'desktop' => 'rgba( 1, 2, 3, 0.5 )', 'mobile' => '' ), false ),
+			'no color there'                         => array( 'key_color', 'abc', true ),
+			'a color without the word'               => array( 'password_1', '#123456', true ),
+			'yes and no'                             => array( 'zz-api', true, false ),
+			'nothing'                                => array( 'zz_api_key_2', '', false ),
+			'nothing in a list'                      => array( 'zz_key', array( 'a' => '', 'b' => array(), 'c' => null, 'd' => false ), false ),
+			'a color'                                => array( 'accent', '#aa0000', false ),
+			'a size'                                 => array( 'button-radius', 50, false ),
+			'a word that only begins so'             => array( 'zz_author', 'Anna', false ),
+			'and one that ends so'                   => array( 'zz-compass', 'Nord', false ),
+			'a greeting'                             => array( 'zz_fuss', 'Danke und xoxo, Anna', false ),
+			'a font'                                 => array( 'body-font-family', "'Open Sans', sans-serif", false ),
+			'the address of an image'                => array( 'background_image', 'https://kopie.test/wp-content/uploads/2026/12/Bild-Mein-Urlaub-2026-1024x768.jpg', false ),
+			'an image in the text itself'            => array( 'zz_bild', 'url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk)', false ),
+		);
+	}
+
+	/** By the name of the setting and of each field below it, and by the value (rule 6). */
+	#[DataProvider( 'settings' )]
+	public function testASettingOfAThemeThatLooksLikeAKey( string $name, mixed $value, bool $is ): void {
+		self::assertSame( $is, AB_MCP_Sync_Credentials::looks_like_key( $name, $value ) );
+		self::assertSame( $is, AB_MCP_Sync_Credentials::looks_like_key( 'zz_gruppe', array( $name => $value ) ), 'As a field of another setting.' );
+	}
+
+	/** What the site redacts on top counts for a setting of its theme as well. */
+	public function testASettingOfAThemeByTheNamesASiteRedacts(): void {
+		// The name next to the value decides, also below a name whose value may be a color.
+		self::assertTrue( AB_MCP_Sync_Credentials::looks_like_key( 'key_color', array( 'password_1' => '#123456' ) ) );
+		self::assertFalse( AB_MCP_Sync_Credentials::looks_like_key( 'key_color', array( 'normal' => '#123456' ) ) );
+		// What a theme notes for itself of a license holds a setting that has it inside a text, where theme_kept() takes nothing out.
+		foreach ( array( '{"color":"#123456","license_code":"abc def"}', 'a:1:{s:13:"purchase_code";s:3:"abc";}', array( 'inner' => '{"licence":{"code":"abc"}}' ) ) as $text ) {
+			self::assertTrue( AB_MCP_Sync_Credentials::looks_like_key( 'zz_gestaltung', $text ) );
+		}
+		self::assertFalse( AB_MCP_Sync_Credentials::looks_like_key( 'zz_gestaltung', '{"color":"#123456","license_code":""}' ) );
+		// An address that answers with data is no file.
+		self::assertTrue( AB_MCP_Sync_Credentials::looks_like_key( 'zz_feed', 'https://example.test/v1/9f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f.json' ) );
+		self::assertFalse( AB_MCP_Sync_Credentials::looks_like_key( 'zz_bild', 'https://example.test/9f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f.webp' ) );
+		self::assertFalse( AB_MCP_Sync_Credentials::looks_like_key( 'zz_kunde', 'abc' ) );
+		self::assertTrue( AB_MCP_Sync_Credentials::looks_like_key( 'zz_kunde', 'abc', array( 'zz_kunde' ) ) );
+	}
+
+	/**
+	 * Prüft: a setting with the symbol of an SVG in its HTML, whose path is of
+	 * whole numbers, is no key, as it stands or in a data address; one with a key
+	 * beside that symbol is, and so is one whose attribute d holds a key, by its
+	 * other letters or without the command every path begins with.
+	 * Sonst: the HTML of a header with a symbol stays on the copy.
+	 */
+	public function testThePathOfASymbolIsNoKeyAndHidesNone(): void {
+		$path = 'M504 256c0-137-111-248-248-248S8 119 8 256s111 248 248 248 248-111 248-248z';
+		$svg  = static fn( string $d, string $more = '' ): string => '<p>Hallo' . $more . '</p><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path d="' . $d . '"/></svg>';
+		$key  = 'AIza' . 'SyZitronenfalter4711Admiral0815';
+		$is   = static fn( string $value ): bool => AB_MCP_Sync_Credentials::looks_like_key( 'zz_kopf', $value );
+		$data = static fn( string $html ): string => '.a{background:url("data:image/svg+xml,' . rawurlencode( $html ) . '")}';
+		foreach ( array( 'raw' => static fn( string $html ): string => $html, 'data' => $data ) as $how => $as ) {
+			self::assertFalse( $is( $as( $svg( $path ) ) ), $how );
+			self::assertFalse( $is( $as( str_replace( '"', "'", $svg( $path ) ) ) ), $how );
+			self::assertTrue( $is( $as( $svg( $path, ' ' . $key ) ) ), $how . ', a key beside it' );
+			self::assertTrue( $is( $as( $svg( $key ) ) ), $how . ', a key in d' );
+			self::assertTrue( $is( $as( $svg( 'M1 2' . $key ) ) ), $how . ', a key behind a path' );
+			self::assertTrue( $is( $as( $svg( '4c8s15z16h23q42a48L15m16C23' ) ) ), $how . ', no path without its first command' );
+		}
+	}
+
 	public function testB9IsCountedAndLeftOutMixedLocks(): void {
 		$acc = AB_MCP_Sync_Canon::acc();
 		self::assertFalse( AB_MCP_Sync_Credentials::note( $acc, 'post', 'meta:api_key', AB_MCP_Sync_Credentials::unit( 'api_key', 'x' ) ) );
