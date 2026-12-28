@@ -11,7 +11,8 @@
  * of A, its forms, the copied link and password in the browser of a visitor
  * of B, and private again; both sites under a public https name
  * (support/https-names.php), with the fetcher of the shipped code. The same
- * way the person sets a restore point on B and removes it (R3a).
+ * way the person sets a restore point on B and removes it (R3a), and has B
+ * go back to one (R3b).
  *
  * No assertion hands a password to PHPUnit: a failure would print it.
  *
@@ -56,7 +57,7 @@ final class SyncCopyBoardTest extends TestCase {
 				unlink( self::names_file( $site ) );
 			}
 		}
-		foreach ( array_merge( self::folder_files(), self::memory_files() ) as $file ) {
+		foreach ( array_merge( self::folder_files(), self::memory_files(), array( self::late_file( 'a' ), self::late_file( 'b' ) ) ) as $file ) {
 			if ( is_file( $file ) || is_link( $file ) ) {
 				unlink( $file );
 			}
@@ -528,6 +529,17 @@ final class SyncCopyBoardTest extends TestCase {
 		return $out;
 	}
 
+	/** The must-use plugin that makes the answer of B to «Back to» come too late (late()). */
+	private static function late_file( string $site ): string {
+		return AB_MCP_IT_Sites::docroot( $site ) . '/wp-content/mu-plugins/ab-it-late.php';
+	}
+
+	/** A waits four seconds for an order from now on, and B answers eight seconds after it went back. */
+	private static function late(): void {
+		file_put_contents( self::late_file( 'a' ), '<?php add_filter( "http_request_args", static function ( $args, $url ) { if ( false !== strpos( $url, "/staging-order" ) ) { $args["timeout"] = 4; } return $args; }, 10, 2 );' );
+		file_put_contents( self::late_file( 'b' ), '<?php add_action( "ab_mcp_restore_point_applied", static function () { sleep( 8 ); } );' );
+	}
+
 	/** «Back to» the point with this id, clicked on the card of A: the card that asks, with the state of B as it is. */
 	private static function asks_back( string $id ): DOMXPath {
 		$card = self::live_card( null, 'ab-restore-points' );
@@ -596,6 +608,50 @@ final class SyncCopyBoardTest extends TestCase {
 		self::sent( array( '_wpnonce' => $nonce ) + $yes, '&ab_notice=points_stale&ab_rp_back=' . $id . '#ab-restore-points' );
 		self::assertSame( array( 'Zurück eins' => 'publish: Neue Arbeit.' ) + $back, self::pages_there(), 'The same «Yes» holds once.' );
 		self::assertSame( array( 200, 200, 200 ), self::sees( 'a' ) );
+	}
+
+	/**
+	 * Prüft: B went back, and its answer comes too late for A: the card of A
+	 * says that the end is not known, not that nothing changed; the question
+	 * its page asks by itself brings what came of it. The «Yes» of before,
+	 * clicked again after more work on B, takes nothing of that back. Not one
+	 * row of the contents of A changes.
+	 * Sonst: the person believes nothing happened, clicks again, and loses
+	 * the work of after the first click.
+	 */
+	public function testAnAnswerThatComesTooLateIsNotKnownFirstAndThenSaid(): void {
+		self::pair();
+		self::public_names();
+		$page = self::b( array( array( 'op' => 'insert_post', 'args' => array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Zurück eins', 'post_content' => 'Wie am Punkt.' ), 'as' => 'id' ) ) )['id'];
+		self::sent( self::fields( self::live_card( null, 'ab-restore-points' ), 'Check again' ), '#ab-restore-points' );
+		$id    = self::points( self::live_card( null, 'ab-restore-points' ) )[0];
+		$write = static fn( string $text ): array => self::b( array( array( 'op' => 'update_post', 'args' => array( 'ID' => $page, 'post_content' => $text ) ) ) );
+		$write( 'Danach geändert.' );
+		$live = self::contents( 'a' );
+		$yes  = self::yes_back( self::asks_back( $id ) );
+
+		self::late();
+		self::sent( $yes, '#ab-restore-points' );
+		unlink( self::late_file( 'a' ) );
+		unlink( self::late_file( 'b' ) );
+		self::assertSame( array( 'Zurück eins' => 'publish: Wie am Punkt.' ), self::pages_there(), 'B went back all the same.' );
+		list( , , $html ) = self::admin_asks( '/wp-admin/admin.php?page=alphabridge-staging' );
+		$card             = self::live_card( $html, 'ab-restore-points' );
+		self::assertSame( 'The copy did not answer in time. Click «Check again» to see whether it worked.', trim( $card->query( '//div[contains(@class, "notice")]' )->item( 0 )->textContent ) );
+		self::assertStringNotContainsString( 'Done: ', $card->document->textContent );
+		$share = self::live_card( $html );
+		self::assertSame( 1, $share->query( '//section[@data-ab-share-due]' )->length, 'The page asks by itself.' );
+		list( $status, , $json ) = self::admin_asks( '/wp-admin/admin-post.php', self::fields( $share, 'Check again' ) + array( 'reply' => 'json', 'due' => '1' ) );
+		self::assertSame( 200, $status );
+		$card = self::live_card( json_decode( $json, true )['points'], 'ab-restore-points' );
+		self::assertMatchesRegularExpression( '/Done: the copy is back at .+\. Put back: 1\. Moved to the trash: 0\./', $card->document->textContent );
+		self::assertSame( 0, $card->query( '//div[contains(@class, "notice")]' )->length );
+
+		$write( 'Neue Arbeit.' );
+		$nonce = self::fields( self::live_card( null, 'ab-restore-points' ), 'Check again' )['_wpnonce'];
+		self::sent( array( '_wpnonce' => $nonce ) + $yes, '&ab_notice=points_stale&ab_rp_back=' . $id . '#ab-restore-points' );
+		self::assertSame( array( 'Zurück eins' => 'publish: Neue Arbeit.' ), self::pages_there() );
+		self::assertSame( $live, self::contents( 'a' ) );
 	}
 
 	/**
