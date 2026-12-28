@@ -2685,7 +2685,10 @@ class AB_MCP_Sync_Post_Writer {
 	 * wp_trash_post(); true only where the post then reads with the status
 	 * trash. Never wp_delete_post(). Not take_out(): a subclass (another
 	 * type of the kind post, in Pro) inherits nothing that takes out, and a
-	 * step remove of a post stays refused.
+	 * step remove of a post stays refused. Where a request ended in
+	 * wp_trash_post() on it (address in the journal: the one it had before,
+	 * AB_MCP_Sync_Out::address_noted()), it is read by that address, and of
+	 * each note of WordPress one stays.
 	 *
 	 * @param int|string $live_id The post here.
 	 * @param array      $journal The journal of the step that made it.
@@ -2701,6 +2704,10 @@ class AB_MCP_Sync_Post_Writer {
 		}
 		if ( ! current_user_can( 'delete_post', (int) $live_id ) ) {
 			return __( 'This account may not delete it (delete_post), so it is not laid into the trash. Ask an account that may delete it to lay it into the trash in wp-admin.', 'alphabridge-mcp' );
+		}
+		$is = $now;
+		if ( isset( $journal['address'] ) ) {
+			$now['row']['post_name'] = (string) $journal['address'];
 		}
 		$held = self::moved( $now, $journal ) ?? self::held( (int) $live_id );
 		if ( null !== $held ) {
@@ -2719,9 +2726,12 @@ class AB_MCP_Sync_Post_Writer {
 		self::restore_meta( $live_id, '_wp_page_template', self::meta_values( $now, '_wp_page_template' ), self::meta_hash( (array) self::meta_values_now( (int) $live_id, '_wp_page_template' ) ) );
 		$read = self::current( $live_id );
 		if ( is_array( $read ) && 'trash' === $read['row']['post_status'] ) {
+			if ( isset( $journal['address'] ) ) {
+				AB_MCP_Sync_Out::noted_once( $live_id );
+			}
 			return true;
 		}
-		return $read === $now
+		return $read === $is
 			? __( 'WordPress did not lay it into the trash (another plugin may refuse it), and it is as it was.', 'alphabridge-mcp' )
 			: new WP_Error( 'ab_mcp_sync_trash_unclear', __( 'WordPress did not lay it into the trash as asked, and it no longer reads as it was. Check it in wp-admin.', 'alphabridge-mcp' ) );
 	}
