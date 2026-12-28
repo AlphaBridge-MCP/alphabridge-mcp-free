@@ -156,8 +156,8 @@ final class AB_MCP_Sync_Engine {
 	/** Bytes of one read of the error log. */
 	const LOG_CHUNK = 65536;
 
-	/** The locks of the check before the first write another run may dissolve (falls_for()): the target is not here yet, or is not published here yet. */
-	const WAITING = '/(?::reference_unmapped|^option:page_unpublished)\z/';
+	/** The locks of the check before the first write another run may dissolve (falls_for()): the target is not here yet, or is not published here yet, or another object still has the name. */
+	const WAITING = '/(?::reference_unmapped|:slug_collision|^option:page_unpublished)\z/';
 
 	/** The codes of a finding that say nothing of the object: something did not read in that moment. */
 	const UNREAD = '/_unread\z/';
@@ -1191,9 +1191,10 @@ final class AB_MCP_Sync_Engine {
 	/**
 	 * falls() for the findings of a check, with waits in place of own and with
 	 * where nothing holds the step but what another run may bring (WAITING):
-	 * a target this site does not have yet, or a page that is not published
-	 * here yet; or where something did not read in that moment (UNREAD). A
-	 * click asks for those again in its next round.
+	 * a target this site does not have yet, a page that is not published here
+	 * yet, or a name that is free once what has it goes; or where something did
+	 * not read in that moment (UNREAD). A click asks for those again in its
+	 * next round.
 	 *
 	 * @param array[]             $items    The objects of the plan.
 	 * @param array<int,int[]>    $depends  The steps each waits for, by seq.
