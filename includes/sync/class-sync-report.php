@@ -691,8 +691,7 @@ final class AB_MCP_Sync_Report {
 			},
 			array( 'AB_MCP_Sync_Proposal', 'given' ),
 			AB_MCP_Sync_Start::settings_removed( $head['source_id'], $staging['lines'], $live['lines'], $pairs ),
-			// Where a click takes widgets it turns plugins off as well.
-			AB_MCP_Sync_Out::takes( 'widget_area', null ) ? AB_MCP_Sync_Widget_Struck::running( $environment['entries'] ) : null
+			array_map( 'strval', array_keys( (array) ( $GLOBALS['wp_registered_widgets'] ?? array() ) ) )
 		);
 		$removed = AB_MCP_Sync_Start::removed( AB_MCP_Sync_Start::had( $head['source_id'], $pairs ), $staging, $live['lines'] );
 		$locked  = AB_MCP_Sync_Start::locked_now( $head['source_id'], $staging['lines'], $live['lines'], $pairs );

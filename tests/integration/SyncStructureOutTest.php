@@ -1794,52 +1794,6 @@ final class SyncStructureOutTest extends TestCase {
 	}
 
 	/**
-	 * Prüft, with a plugin on both sites: a person turns it off on the copy,
-	 * and the click turns it off here as well: its widget goes with its area,
-	 * and the question names it. Turned on there again, it runs here on: the
-	 * widget stays, as the list says.
-	 * Sonst: the list says that a widget stays whose plugin the same click
-	 * turns off.
-	 */
-	#[\PHPUnit\Framework\Attributes\TestWith( array( false ) )]
-	#[\PHPUnit\Framework\Attributes\TestWith( array( true ) )]
-	public function testAWidgetOfAPluginTheClickTurnsOffGoesWithItsArea( bool $on_again ): void {
-		$main = 'ab-it-acme/ab-it-acme.php';
-		$code = "<?php\n/* Plugin Name: AB IT Acme\nVersion: 1.0 */\nif ( ! class_exists( 'AB_IT_Acme_Own', false ) ) {\n\tclass AB_IT_Acme_Own extends WP_Widget {\n\t\tpublic function __construct() {\n\t\t\tparent::__construct( 'acme', 'Acme' );\n\t\t}\n\t}\n}\nadd_action( 'widgets_init', static fn() => register_widget( 'AB_IT_Acme_Own' ) );\n";
-		$at   = array_map( static fn( string $site ): string => \AB_MCP_IT_Sites::docroot( $site ) . '/wp-content/plugins/' . $main, array( 'a', 'b' ) );
-		$were = (array) get_option( 'active_plugins' );
-		$b    = static fn( string $call, ...$args ) => \AB_MCP_IT_Process::calls( 'b', array( 'calls' => array( array( 'call' => $call, 'args' => $args, 'as' => 'gave' ) ) ) );
-		try {
-			foreach ( $at as $file ) {
-				wp_mkdir_p( dirname( $file ) );
-				file_put_contents( $file, $code );
-			}
-			update_option( 'active_plugins', array_merge( $were, array( $main ) ) );
-			self::with_the_widget_of_a_plugin( false );
-			require_once $at[0];
-			register_widget( 'AB_IT_Acme_Own' );
-			$GLOBALS['wp_widget_factory']->widgets['AB_IT_Acme_Own']->_register();
-			self::assertSame( 'sidebar-1', self::widgets_b( 'ab_it_widget_page', 'acme-2' ), 'On there: nothing is taken out.' );
-			$b( 'deactivate_plugins', array( $main ) );
-			self::assertSame( 'nowhere', self::widgets_b( 'ab_it_widget_page', 'acme-2' ) );
-			if ( $on_again ) {
-				$b( 'activate_plugin', $main );
-				self::assertSame( 'wp_inactive_widgets', self::widgets_b( 'ab_it_widget_page', 'acme-2' ) );
-			}
-			$asked = self::asked_of_widgets();
-			self::assertSame( $on_again ? array( array(), false, array( self::TAKEN_OUT ) ) : array( array( 'widget “Kontaktformular” in “Fussbereich”' ), true, array() ), array( $asked['names'], $asked['goes'], $asked['said'] ) );
-		} finally {
-			unregister_widget( 'AB_IT_Acme_Own' );
-			self::without_that_widget();
-			update_option( 'active_plugins', $were );
-			foreach ( $at as $file ) {
-				unlink( $file );
-				rmdir( dirname( $file ) );
-			}
-		}
-	}
-
-	/**
 	 * Prüft: the plugin is on again and the widgets screen lays the widget
 	 * with the inactive ones: it still stays here. A person who moves it back
 	 * into the area has it as before, its area goes with its new order; from
@@ -1931,6 +1885,7 @@ final class SyncStructureOutTest extends TestCase {
 
 			// Here, with the widget in no list and its type registered.
 			$lists = array( 'wp_inactive_widgets' => array(), 'sidebar-1' => array( 'text-2', 'text-4' ), 'sidebar-2' => array( 'text-3' ), 'array_version' => 3 );
+			unset( $GLOBALS['wp_registered_widgets']['acme-2'] );
 			update_option( 'sidebars_widgets', $lists );
 			self::assertSame( array( 'acme-2' ), get_option( \AB_MCP_Sync_Widget_Struck::OPTION ) );
 			$GLOBALS['wp_registered_widgets']['acme-2'] = array( 'id' => 'acme-2' );

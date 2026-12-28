@@ -319,8 +319,7 @@ final class AB_MCP_Sync_Decision {
 	 *                           base of its pair (AB_MCP_Sync_Proposal::given()); null: not asked.
 	 * @param array    $out      The settings of a theme this site removed since the copy was
 	 *                           made, though no pair says so (AB_MCP_Sync_Start::settings_removed()).
-	 * @param string[]|null $running The widgets of this site whose type still runs here after a
-	 *                           click (AB_MCP_Sync_Widget_Struck::running()); null: not asked, all.
+	 * @param string[]|null $running The widgets of this site whose type is registered here; null: not asked, all.
 	 * @return array entries (numbered), counts, blocked, pairs.
 	 */
 	public static function report( array $staging, array $live, array $pairs, callable $complete, array $b9 = array(), $guarded = array(), $apart = null, $here = null, $given = null, array $out = array(), $running = null ) {
@@ -1321,8 +1320,8 @@ final class AB_MCP_Sync_Decision {
 	 * Of an area this site left as it was the widgets of its base WordPress
 	 * took out of it on staging, by their ids here, and whether that is all
 	 * that is another there: the others are the same, in the same order. Where
-	 * a line does not say what its widgets are, it is not. One whose type does
-	 * not run here after the click is none: it went with its plugin.
+	 * a line does not say what its widgets are, it is not. One whose type is not
+	 * registered here either is none: nobody sees it, so it goes as before.
 	 *
 	 * @param array              $item    Item of a pair, removed_instances() of it asked.
 	 * @param array<string,true> $out     struck_there().
