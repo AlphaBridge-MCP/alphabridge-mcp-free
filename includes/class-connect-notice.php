@@ -8,7 +8,8 @@
  * in it (start_url()), so nobody has to find the settings page or type an
  * address. It is there only while no connection works
  * (AB_MCP_Auth::has_working_connection()) and only for accounts that may
- * approve one (AB_MCP_OAuth::approve_capability()). Where signing in with
+ * approve one (AB_MCP_OAuth::approve_capability()), and on no staging copy.
+ * Where signing in with
  * «Connect» is switched off, the button would end at a refusal; the notice
  * then leads to that switch instead.
  *
@@ -106,6 +107,12 @@ class AB_MCP_Connect_Notice {
 		if ( ! in_array( $from, array( 'dashboard', 'plugins' ), true ) || ! current_user_can( AB_MCP_OAuth::approve_capability() ) ) {
 			return '';
 		}
+		// A staging copy holds what its live site stored: the first call, what an
+		// account put away there. Its way to the AI is the card «Is your AI
+		// connected?» (AB_MCP_Admin).
+		if ( AB_MCP_Staging::ROLE_STAGING === AB_MCP_Staging::role() ) {
+			return '';
+		}
 		return AB_MCP_Auth::has_working_connection() ? self::connected_html( $from ) : self::connect_html( $from );
 	}
 
@@ -160,7 +167,7 @@ class AB_MCP_Connect_Notice {
 				self::CONNECT,
 				$from,
 				__( 'AlphaBridge is installed. Two steps are left.', 'alphabridge-mcp' ),
-				__( 'Signing in with “Connect” is switched off on this site. Switch it on in the settings and save. After that, the button to connect Claude is here.', 'alphabridge-mcp' ),
+				__( 'Signing in with “Connect” is switched off on this site. Switch it on in the settings. After that, the button to connect Claude is here.', 'alphabridge-mcp' ),
 				self::settings_button( 'ab-oauth-claude' )
 			);
 		}

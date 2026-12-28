@@ -13946,8 +13946,8 @@ msgstr "Conectar otra app"
 msgid "AlphaBridge is installed. Two steps are left."
 msgstr "AlphaBridge está instalado. Faltan dos pasos."
 
-msgid "Signing in with “Connect” is switched off on this site. Switch it on in the settings and save. After that, the button to connect Claude is here."
-msgstr "El inicio de sesión con «Connect» está desactivado en este sitio. Actívalo en los ajustes y guarda. Después, aquí está el botón para conectar Claude."
+msgid "Signing in with “Connect” is switched off on this site. Switch it on in the settings. After that, the button to connect Claude is here."
+msgstr "El inicio de sesión con «Connect» está desactivado en este sitio. Actívalo en los ajustes. Después, aquí está el botón para conectar Claude."
 
 msgid "Open settings"
 msgstr "Abrir los ajustes"

@@ -146,6 +146,16 @@ final class ConnectNoticeTest extends TestCase {
 		);
 	}
 
+	/** What a copy holds of its live site (a first call, what an account put away there) decides nothing on it: its card «Is your AI connected?» has the way. */
+	public function testAStagingCopyShowsNoneOfThem(): void {
+		self::assertStringContainsString( 'One step is left', AB_MCP_Connect_Notice::render( 'dashboard' ) );
+		AB_MCP_Settings::store_staging( array( 'role' => array( 'value' => 'staging', 'user_id' => 1, 'user_login' => 'user1', 'source' => 'form', 'at' => time() ) ), false );
+		self::assertSame( 'staging', \AB_MCP_Staging::role() );
+		self::assertSame( '', AB_MCP_Connect_Notice::render( 'dashboard' ) );
+		update_option( AB_MCP_Connect_Notice::OPTION_FIRST_CALL, time() );
+		self::assertSame( '', AB_MCP_Connect_Notice::render( 'plugins' ) );
+	}
+
 	public function testAnotherAppLeadsToTheChoiceOnTheSettingsPage(): void {
 		$other = $this->link( $this->notice_on( 'index.php' ), 'Connect another app' );
 
@@ -281,7 +291,7 @@ final class ConnectNoticeTest extends TestCase {
 		$html = $this->notice_on( 'plugins.php' );
 
 		self::assertSame(
-			'AlphaBridge is installed. Two steps are left. Signing in with “Connect” is switched off on this site. Switch it on in the settings and save. After that, the button to connect Claude is here.',
+			'AlphaBridge is installed. Two steps are left. Signing in with “Connect” is switched off on this site. Switch it on in the settings. After that, the button to connect Claude is here.',
 			$this->text( $html )
 		);
 		self::assertStringNotContainsString( 'connect.alphabridge-mcp.com', $html, 'The button would end at a refusal.' );
