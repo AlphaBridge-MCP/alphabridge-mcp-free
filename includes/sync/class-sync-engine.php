@@ -3344,12 +3344,14 @@ final class AB_MCP_Sync_Engine {
 	 *    changed since the step wrote it: left.
 	 * 5. The step does not own it (no call of its own changed it; a part never
 	 *    read back, which an interrupted step leaves: a hash equal to the
-	 *    target proves no ownership; not_reached): left, with why.
+	 *    target proves no ownership; not_reached): left, with why. One that read
+	 *    as the backup after the step was changed since, as nothing of the run
+	 *    stands in it.
 	 *
 	 * @param array       $part   Part of the journal (part, own, own_after, deviated, post, foreign, state, note).
 	 * @param string|null $now    The hash of the part read now; null where it could not be read.
 	 * @param string      $backup The hash of the part in the backup.
-	 * @return array{state:string,why:string,hash?:string,stays?:string} state unchanged, put_back (hash: what the part has to hold as it is put back) or left (why; stays: changed where the step owned it and it was changed since, unread where it did not read).
+	 * @return array{state:string,why:string,hash?:string,stays?:string} state unchanged, put_back (hash: what the part has to hold as it is put back) or left (why; stays: changed where it was changed since the step, unread where it did not read).
 	 */
 	public static function decide( array $part, $now, $backup ) {
 		$name = isset( $part['part'] ) ? (string) $part['part'] : '';
@@ -3388,10 +3390,11 @@ final class AB_MCP_Sync_Engine {
 				'stays' => 'changed',
 			);
 		}
+		$since = isset( $part['post'] ) && hash_equals( (string) $backup, (string) $part['post'] );
 		return array(
 			'state' => 'left',
 			'why'   => self::not_own_why( $part ),
-		);
+		) + ( $since ? array( 'stays' => 'changed' ) : array() );
 	}
 
 	/**

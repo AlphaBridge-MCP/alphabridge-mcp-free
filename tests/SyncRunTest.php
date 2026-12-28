@@ -2178,6 +2178,13 @@ final class SyncRunTest extends TestCase {
 			self::assertSame( 'left', AB_MCP_Sync_Engine::decide( $read, $hash['other'], $hash['backup'] )['state'], 'Changed since: left.' );
 			self::assertSame( 'unchanged', AB_MCP_Sync_Engine::decide( $read, $hash['backup'], $hash['backup'] )['state'] );
 		}
+		// A part no call of the step changed, as the backup when the step ended
+		// (its value was there already): what it holds now a person set since,
+		// and the way back says so.
+		$there = $part( false, false, false, false, $hash['backup'] );
+		$since = AB_MCP_Sync_Engine::decide( $there, $hash['other'], $hash['backup'] );
+		self::assertSame( array( 'left', 'changed' ), array( $since['state'], $since['stays'] ?? null ) );
+		self::assertSame( 'unchanged', AB_MCP_Sync_Engine::decide( $there, $hash['backup'], $hash['backup'] )['state'] );
 		// A part never read back (post null: the request of the step ended in
 		// the call, decision 18) holding its target: a hash equal to the target
 		// proves no ownership, so it is left, with why (before the decision,

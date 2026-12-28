@@ -612,6 +612,10 @@ Ablehnung entsteht, nennt sie den Weg.
   | ja | `T` oder `X` | nein | `left` («changed since the step wrote it») |
   | nein | `W`, `T` oder `X` | nein | `left` («not the step's own»: fremd; nie erreicht; nie zurückgelesen; kein eigener Aufruf veränderte ihn) |
 
+  Las ein Teil, den kein eigener Aufruf veränderte, am Ende des Schritts als
+  `B` (`post`), so hat ihn seither jemand geändert (`stays: changed`): Die
+  Karte zählt ihn wie jede andere seither geänderte Änderung.
+
   Zusätzlich: `own` mit `own_after == T` (als Soll gelesen, der Normalfall)
   geht zurück, wenn `$now == T`; `own` ohne `own_after` besitzt nichts; ein
   Journal älterer Form ohne das Feld `own` besitzt nichts und geht nie zurück
