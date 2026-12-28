@@ -413,7 +413,7 @@ final class PreviewProtectionTest extends TestCase {
 		self::assertTrue( $summary['enabled'] );
 		self::assertSame( '0', $summary['blog_public'] );
 		self::assertSame( '1', $summary['blog_public_before'] );
-		self::assertSame( array( 'user_id' => 7, 'user_login' => 'user7', 'source' => 'tool' ), $summary['set_by'] );
+		self::assertSame( array( 'user_id' => 7, 'source' => 'tool' ), $summary['set_by'] );
 		self::assertMatchesRegularExpression( '/\A\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\z/', $summary['since'] );
 	}
 
@@ -2277,7 +2277,7 @@ final class PreviewProtectionTest extends TestCase {
 		self::assertArrayNotHasKey( 'shared_note', $out );
 		self::assertSame( '0', $out['blog_public'] );
 		self::assertSame( '1', $out['blog_public_before'] );
-		self::assertSame( array( 'user_id' => 7, 'user_login' => 'user7', 'source' => 'tool' ), $out['set_by'] );
+		self::assertSame( array( 'user_id' => 7, 'source' => 'tool' ), $out['set_by'] );
 		self::assertSame( array( 'breeze' ), $out['page_cache']['purged'] );
 		self::assertCount( 3, $out['not_covered'] );
 		self::assertStringContainsString( '/wp-content/uploads/', $out['not_covered'][0] );

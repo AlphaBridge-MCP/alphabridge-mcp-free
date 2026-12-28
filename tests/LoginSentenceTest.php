@@ -101,7 +101,7 @@ final class LoginSentenceTest extends TestCase {
 	public function testASiteInAFolderKnowsItsOwnConsentPage(): void {
 		// WordPress itself may lie in yet another folder; the consent page is
 		// at the site's address.
-		$GLOBALS['ab_test_home_url'] = 'https://example.test/blog';
+		$GLOBALS['ab_test_home'] = 'https://example.test/blog';
 		$GLOBALS['ab_test_site_url'] = 'https://example.test/blog/wp';
 
 		self::assertStringContainsString( self::ADMIN, $this->above_the_form( 'https://example.test/blog/?ab_mcp_oauth=authorize' ) );
@@ -115,7 +115,7 @@ final class LoginSentenceTest extends TestCase {
 		self::assertStringContainsString( self::ADMIN, $this->above_the_form( 'http://example.test/?ab_mcp_oauth=authorize' ) );
 		self::assertStringContainsString( self::ADMIN, $this->above_the_form( 'https://Example.test:443/?ab_mcp_oauth=authorize' ) );
 
-		$GLOBALS['ab_test_home_url'] = 'http://localhost:8080';
+		$GLOBALS['ab_test_home'] = 'http://localhost:8080';
 		self::assertStringContainsString( self::ADMIN, $this->above_the_form( 'http://localhost:8080/?ab_mcp_oauth=authorize' ) );
 		self::assertSame( '', $this->above_the_form( 'http://localhost/?ab_mcp_oauth=authorize' ) );
 	}

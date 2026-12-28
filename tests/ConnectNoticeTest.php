@@ -138,7 +138,7 @@ final class ConnectNoticeTest extends TestCase {
 	#[DataProvider( 'languages' )]
 	public function testTheAddressNamesTheSiteAndTheLanguageAndNothingElse( string $locale, string $lang ): void {
 		$GLOBALS['ab_test_locale']   = $locale;
-		$GLOBALS['ab_test_home_url'] = 'https://example.test/küche?a=1&b=2';
+		$GLOBALS['ab_test_home'] = 'https://example.test/küche?a=1&b=2';
 
 		self::assertSame(
 			'https://connect.alphabridge-mcp.com/start?site=' . rawurlencode( 'https://example.test/küche?a=1&b=2' ) . '&lang=' . $lang,
@@ -150,9 +150,9 @@ final class ConnectNoticeTest extends TestCase {
 		$other = $this->link( $this->notice_on( 'index.php' ), 'Connect another app' );
 
 		self::assertNotNull( $other );
-		self::assertSame( 'https://example.test/wp-admin/options-general.php?page=alphabridge-mcp#ab-choose', $other->getAttribute( 'href' ) );
-		$hero = new \ReflectionMethod( AB_MCP_Admin::class, 'hero_html' );
-		self::assertStringContainsString( 'id="ab-choose"', (string) $hero->invoke( new AB_MCP_Admin(), array(), array() ), 'The place the link names.' );
+		self::assertSame( 'https://example.test/wp-admin/admin.php?page=alphabridge-connection#ab-connect', $other->getAttribute( 'href' ) );
+		$card = new \ReflectionMethod( AB_MCP_Admin::class, 'connect_card_html' );
+		self::assertStringContainsString( 'id="ab-connect"', (string) $card->invoke( new AB_MCP_Admin() ), 'The place the link names.' );
 	}
 
 	/* ------------------------------------------------------ who sees it */
@@ -287,7 +287,7 @@ final class ConnectNoticeTest extends TestCase {
 		self::assertStringNotContainsString( 'connect.alphabridge-mcp.com', $html, 'The button would end at a refusal.' );
 		$open = $this->link( $html, 'Open settings' );
 		self::assertNotNull( $open );
-		self::assertSame( 'https://example.test/wp-admin/options-general.php?page=alphabridge-mcp#ab-oauth-claude', $open->getAttribute( 'href' ) );
+		self::assertSame( 'https://example.test/wp-admin/admin.php?page=alphabridge-connection#ab-oauth-claude', $open->getAttribute( 'href' ) );
 		self::assertNotNull( $this->link( $html, 'Dismiss' ) );
 	}
 
@@ -340,7 +340,7 @@ final class ConnectNoticeTest extends TestCase {
 		$html = $this->notice_on( 'index.php' );
 		self::assertSame( self::EXAMPLES, $this->text( $html ) );
 		self::assertStringContainsString( 'At the moment it can only read. To let it write as well, switch on write access.', $html );
-		self::assertSame( 'https://example.test/wp-admin/options-general.php?page=alphabridge-mcp#ab-mode', $this->link( $html, 'Open settings' )->getAttribute( 'href' ) );
+		self::assertSame( 'https://example.test/wp-admin/admin.php?page=alphabridge-connection#ab-mode', $this->link( $html, 'Open settings' )->getAttribute( 'href' ) );
 
 		AB_MCP_Settings::set( 'site_mode', 'full' );
 		$html = $this->notice_on( 'index.php' );

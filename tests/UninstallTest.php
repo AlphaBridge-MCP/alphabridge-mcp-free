@@ -156,17 +156,7 @@ final class UninstallTest extends TestCase {
 	}
 
 	private function runUninstall(): void {
-		$before          = $GLOBALS['wpdb'] ?? null;
-		$GLOBALS['wpdb'] = new class() {
-			public function get_blog_prefix(): string {
-				return ab_test_blog_prefix();
-			}
-		};
-		try {
-			include dirname( __DIR__ ) . '/uninstall.php';
-		} finally {
-			$GLOBALS['wpdb'] = $before;
-		}
+		include dirname( __DIR__ ) . '/uninstall.php';
 	}
 
 	/**
