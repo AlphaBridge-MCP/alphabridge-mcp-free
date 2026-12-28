@@ -24,8 +24,14 @@ class AB_MCP_Tools_Options_Settings extends AB_MCP_Tools_Base {
 		$r->register(
 			'wp_get_site_settings',
 			array(
-				'description' => 'Get common site settings: title, tagline, home URL (url), WordPress URL (wp_url), admin email, timezone, language, posts per page, date format and permalink structure. timezone is the named timezone, empty when the site uses a fixed UTC offset; permalink is empty for plain permalinks. Needs manage_options. Read-only; takes no arguments. Versions, theme and plugins are reported by wp_site_info.',
+				'description' => 'Get common site settings: title, tagline, home URL (url), WordPress URL (wp_url), timezone, language, posts per page, date format and permalink structure. The administration email address is left out: include_admin_email=true adds admin_email, for when the person asks for it or the request needs it. timezone is the named timezone, empty when the site uses a fixed UTC offset; permalink is empty for plain permalinks. Needs manage_options. Read-only. Versions, theme and plugins are reported by wp_site_info.',
 				'capability'  => 'manage_options',
+				'inputSchema' => array(
+					'type'       => 'object',
+					'properties' => array(
+						'include_admin_email' => array( 'type' => 'boolean', 'description' => 'true adds the administration email address as admin_email. Without it the answer has no such field. Default false.', 'default' => false ),
+					),
+				),
 				'callback'    => array( __CLASS__, 'get_site_settings' ),
 			)
 		);
@@ -34,7 +40,7 @@ class AB_MCP_Tools_Options_Settings extends AB_MCP_Tools_Base {
 		$r->register(
 			'wp_update_site_settings',
 			array(
-				'description' => 'Update the common site settings title, tagline, admin email, timezone and posts per page; fields left out keep their values (wp_get_site_settings reads them). An admin_email that is not a valid address is ignored. Each field is read back: changed lists the fields that took (a value already set counts), adjusted what a filter stored in place of the value sent, failed what did not take. When every field written failed, the call is an error naming that only. undo is the token of an undo point for wp_undo, or null when none could be kept; the writes happen either way. Needs manage_options.',
+				'description' => 'Update the common site settings title, tagline, admin email, timezone and posts per page; fields left out keep their values (wp_get_site_settings reads them, the admin email with include_admin_email=true). An admin_email that is not a valid address is ignored. Each field is read back: changed lists the fields that took (a value already set counts), adjusted what a filter stored in place of the value sent, failed what did not take. When every field written failed, the call is an error naming that only. undo is the token of an undo point for wp_undo, or null when none could be kept; the writes happen either way. Needs manage_options.',
 				'open_world'  => true, // title and tagline show on every page.
 				'capability'  => 'manage_options',
 				'dangerous'   => true,
@@ -54,23 +60,28 @@ class AB_MCP_Tools_Options_Settings extends AB_MCP_Tools_Base {
 	}
 
 	/**
-	 * Get site settings.
+	 * Get site settings. The administration email address is in the answer
+	 * only when the call asks for it: otherwise it is absent, not empty.
 	 *
+	 * @param array $a Args.
 	 * @return array
 	 */
-	public static function get_site_settings() {
-		return array(
+	public static function get_site_settings( $a = array() ) {
+		$out = array(
 			'title'          => get_option( 'blogname' ),
 			'tagline'        => get_option( 'blogdescription' ),
 			'url'            => home_url(),
 			'wp_url'         => site_url(),
-			'admin_email'    => get_option( 'admin_email' ),
 			'timezone'       => get_option( 'timezone_string' ),
 			'language'       => get_option( 'WPLANG' ) ? get_option( 'WPLANG' ) : get_locale(),
 			'posts_per_page' => (int) get_option( 'posts_per_page' ),
 			'date_format'    => get_option( 'date_format' ),
 			'permalink'      => get_option( 'permalink_structure' ),
 		);
+		if ( self::b( $a, 'include_admin_email' ) ) {
+			$out['admin_email'] = get_option( 'admin_email' );
+		}
+		return $out;
 	}
 
 	/**

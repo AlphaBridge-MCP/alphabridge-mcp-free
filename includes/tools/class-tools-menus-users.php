@@ -246,7 +246,7 @@ class AB_MCP_Tools_Menus_Users extends AB_MCP_Tools_Base {
 		$r->register(
 			'wp_list_users',
 			array(
-				'description' => 'List the user accounts of this site, one page at a time, optionally filtered by role or a search term. Returns users (id, login, email, name = display name, roles) and total, the number of matches across all pages. Needs list_users. One account with first and last name and registration date: wp_get_user; profile fields: wp_get_user_meta.',
+				'description' => 'List the user accounts of this site, one page at a time, optionally filtered by role or a search term. Returns users (id, name = display name, roles) and total, the number of matches across all pages. Email addresses and usernames are left out: include_email=true adds email and include_login=true adds login to each user, for when the person asks for them or the request needs them. Needs list_users. One account with first and last name and registration date: wp_get_user; profile fields: wp_get_user_meta.',
 				'capability'  => 'list_users',
 				'inputSchema' => array(
 					'type'       => 'object',
@@ -255,6 +255,8 @@ class AB_MCP_Tools_Menus_Users extends AB_MCP_Tools_Base {
 						'search'   => array( 'type' => 'string', 'description' => 'WordPress picks the fields by the term: with "@" the email, starting with http:// or https:// the URL (on a large multisite network the general fields instead), a number the login (or the exact id), otherwise login, email, URL, nicename and display name; matched anywhere in the field. Omitted: no filter.' ),
 						'per_page' => array( 'type' => 'integer', 'description' => 'Users per page, 1 to 100 (values outside are clamped). Default 20.' ),
 						'page'     => array( 'type' => 'integer', 'description' => 'Page number, starting at 1. Default 1.' ),
+						'include_email' => array( 'type' => 'boolean', 'description' => 'true adds each user\'s email address as email. Without it the answer has no such field. Default false.', 'default' => false ),
+						'include_login' => array( 'type' => 'boolean', 'description' => 'true adds each user\'s username (user_login) as login. Without it the answer has no such field. Default false.', 'default' => false ),
 					),
 				),
 				'callback'    => array( __CLASS__, 'list_users' ),
@@ -264,7 +266,7 @@ class AB_MCP_Tools_Menus_Users extends AB_MCP_Tools_Base {
 		$r->register(
 			'wp_get_user',
 			array(
-				'description' => 'Get one user account by id, login or email. Returns id, login, email, name (display name), first_name, last_name, roles and registered (site time with UTC offset). Needs list_users. No match, or none of the three given, is a not-found error; an account known only by part of its name is found with wp_list_users (search). User meta is read by wp_get_user_meta.',
+				'description' => 'Get one user account by id, login or email. Returns id, name (display name), first_name, last_name, roles and registered (site time with UTC offset). The email address and the username are left out, also when the account was looked up by one of them: include_email=true adds email and include_login=true adds login, for when the person asks for them or the request needs them. Needs list_users. No match, or none of the three given, is a not-found error; an account known only by part of its name is found with wp_list_users (search). User meta is read by wp_get_user_meta.',
 				'capability'  => 'list_users',
 				'inputSchema' => array(
 					'type'       => 'object',
@@ -272,6 +274,8 @@ class AB_MCP_Tools_Menus_Users extends AB_MCP_Tools_Base {
 						'id'    => array( 'type' => 'integer', 'description' => 'User id. Takes precedence over login and email.' ),
 						'login' => array( 'type' => 'string', 'description' => 'Username (user_login), exact. Used when id is not given.' ),
 						'email' => array( 'type' => 'string', 'description' => 'Email address, exact. Used when neither id nor login is given.' ),
+						'include_email' => array( 'type' => 'boolean', 'description' => 'true adds the user\'s email address as email. Without it the answer has no such field. Default false.', 'default' => false ),
+						'include_login' => array( 'type' => 'boolean', 'description' => 'true adds the user\'s username (user_login) as login. Without it the answer has no such field. Default false.', 'default' => false ),
 					),
 				),
 				'callback'    => array( __CLASS__, 'get_user' ),
@@ -513,6 +517,25 @@ class AB_MCP_Tools_Menus_Users extends AB_MCP_Tools_Base {
 	}
 
 	/**
+	 * Username and email address of an account, each only when the call asks
+	 * for it: what was not asked for is absent, not empty.
+	 *
+	 * @param WP_User $user User object.
+	 * @param array   $a    Args of the call.
+	 * @return array
+	 */
+	private static function asked_account_fields( $user, $a ) {
+		$out = array();
+		if ( self::b( $a, 'include_login' ) ) {
+			$out['login'] = $user->user_login;
+		}
+		if ( self::b( $a, 'include_email' ) ) {
+			$out['email'] = $user->user_email;
+		}
+		return $out;
+	}
+
+	/**
 	 * List users.
 	 *
 	 * @param array $a Args.
@@ -530,13 +553,10 @@ class AB_MCP_Tools_Menus_Users extends AB_MCP_Tools_Base {
 		);
 		$out = array();
 		foreach ( $q->get_results() as $u ) {
-			$out[] = array(
-				'id'    => (int) $u->ID,
-				'login' => $u->user_login,
-				'email' => $u->user_email,
-				'name'  => $u->display_name,
-				'roles' => $u->roles,
-			);
+			$row          = array( 'id' => (int) $u->ID ) + self::asked_account_fields( $u, $a );
+			$row['name']  = $u->display_name;
+			$row['roles'] = $u->roles;
+			$out[]        = $row;
 		}
 		return array(
 			'users' => $out,
@@ -562,10 +582,7 @@ class AB_MCP_Tools_Menus_Users extends AB_MCP_Tools_Base {
 		if ( ! $user ) {
 			return new WP_Error( 'ab_mcp_not_found', __( 'User not found. wp_list_users shows the users and their ids.', 'alphabridge-mcp' ) );
 		}
-		return array(
-			'id'         => (int) $user->ID,
-			'login'      => $user->user_login,
-			'email'      => $user->user_email,
+		return array( 'id' => (int) $user->ID ) + self::asked_account_fields( $user, $a ) + array(
 			'name'       => $user->display_name,
 			'first_name' => $user->first_name,
 			'last_name'  => $user->last_name,
