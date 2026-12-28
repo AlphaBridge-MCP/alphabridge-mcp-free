@@ -249,6 +249,13 @@ final class SyncThemeRefsTest extends TestCase {
 		self::assertSame( '[acme box="7"] https://www.live.test/kontakt/', self::written( 'footer_text', '[acme box="7"] https://staging.test/kontakt/' ), 'A page is no file.' );
 	}
 
+	/** A rule of CSS with a selector of an attribute reads as content: the image it names is asked for as well. */
+	public function testAnImageInARuleWithASelectorOfAnAttributeNeedsItsCounterpart(): void {
+		$rule = static fn( string $site, string $file ): string => 'a[target="_blank"]{background:url(' . $site . '/wp-content/uploads/2026/12/' . $file . ')}';
+		self::assertSame( $rule( 'https://www.live.test', 'kopf.jpg' ), self::written( 'css', $rule( 'https://staging.test', 'kopf.jpg' ) ) );
+		self::assertSame( array( array( 'space' => 'post', 'id' => 0 ) ), self::written( 'css', $rule( 'https://staging.test', 'neu.jpg' ) ) );
+	}
+
 	/** In a text of JSON only addresses are written: what its place asks for beyond that stays with its whole setting. */
 	public function testWhatATextOfJsonHoldsBeyondAddressesStays(): void {
 		$stays = array( array( 'space' => 'value', 'id' => 0 ) );

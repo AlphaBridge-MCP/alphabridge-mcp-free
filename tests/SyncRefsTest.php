@@ -405,6 +405,18 @@ final class SyncRefsTest extends TestCase {
 		);
 	}
 
+	/** A number packed alone (serialize( 42 )) is one as well, whatever text holds it. */
+	public function testANumberPackedAloneIsAPossibleReference(): void {
+		foreach ( array( 'i:42;', (string) json_encode( array( serialize( 42 ) ) ) ) as $value ) {
+			$acc = AB_MCP_Sync_Canon::acc();
+			AB_MCP_Sync_Refs::note_possible( $acc, $value, 'meta:x' );
+			self::assertSame( array( 42 ), array_column( $acc['possible'], 'value' ), $value );
+		}
+		$acc = AB_MCP_Sync_Canon::acc();
+		AB_MCP_Sync_Refs::note_possible( $acc, 'i:-42;', 'meta:x' );
+		self::assertSame( array( array(), array() ), array( $acc['possible'], $acc['deep'] ), 'None is below 1.' );
+	}
+
 	public function testPlainNumbersOfTheCoreAndNumbersInTextAreNone(): void {
 		foreach ( array(
 			'[video width="640" height="360" mp4="a.mp4"][/video] [embed width="500" height="300"]https://example.test/v[/embed]',

@@ -439,7 +439,7 @@ final class AB_MCP_Sync_Refs {
 			return;
 		}
 		// Deeper than it is read: the text's own place is incomplete.
-		if ( ( is_array( $inner ) || is_string( $inner ) ) && ! self::note_tree( $acc, $inner, (string) $at, $layers + 1, 0 ) ) {
+		if ( ( is_array( $inner ) || is_string( $inner ) || is_int( $inner ) ) && ! self::note_tree( $acc, $inner, (string) $at, $layers + 1, 0 ) ) {
 			AB_MCP_Sync_Canon::too_deep( $acc, $at );
 		}
 	}
