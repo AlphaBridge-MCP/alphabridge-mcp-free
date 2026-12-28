@@ -215,11 +215,16 @@ A short review on WordPress.org helps other site owners find the plugin: [write 
 
 AlphaBridge MCP sends no telemetry and calls no outside service on its own. Three things reach beyond your site, each only when you start them:
 
-* **The hub, optional.** If you connect through the hub at connect.alphabridge-mcp.com, the free service of AlphaBridge MCP that links your sites to Claude and ChatGPT, it calls your site to set up the connection and to pass on the tool calls you make. It keeps your site's access key encrypted and passes content through without storing it. [Terms](https://connect.alphabridge-mcp.com/legal/terms) and [privacy notice](https://connect.alphabridge-mcp.com/legal/privacy).
+* **The hub, optional.** If you connect through the hub at connect.alphabridge-mcp.com, the free service of AlphaBridge MCP that links your sites to Claude and ChatGPT, it calls your site to set up the connection and to pass on the tool calls you make. The button "Connect Claude" opens the hub in a new tab and hands over this site's address and your language, nothing else; the hub then checks that it can reach your site. It keeps your site's access key encrypted and passes content through without storing it. [Terms](https://connect.alphabridge-mcp.com/legal/terms) and [privacy notice](https://connect.alphabridge-mcp.com/legal/privacy).
 * **The app you connect.** Some apps, such as ChatGPT, identify themselves with a small public file. While you approve such an app on your site, your site fetches that file from the app's address. The request carries no content, cookies or tokens from your site. You can switch this off under ChatGPT → "Switch the direct sign-in off" on the plugin's settings page.
 * **A file you name.** The tool wp_upload_media_from_url downloads the file at the URL you give it.
 
 == Changelog ==
+
+= 4.10.3 =
+* **New: one button from the installed plugin to Claude.** After you activate the plugin, the Dashboard and the Plugins screen show the one step left, with the button "Connect Claude". It checks your site and remembers its address, so you do not have to type it; the settings page has the same button.
+* **New: the login page says why you are there.** When connecting an assistant takes you to your site's login first, a sentence above the form says what the sign-in is for and what comes next.
+* **New: after the first connection, three examples of what to ask**, and, while write access is off, the way to the switch. You can dismiss each of these notices.
 
 = 4.10.2 =
 * Fix: on sites with Rank Math set up, `wp_seo_set` refused every account, administrators included. It now sets the SEO title, description and focus keyword for accounts that Rank Math allows to edit them. AlphaBridge MCP Pro has its own copy of this tool and follows with its next release.
@@ -475,6 +480,9 @@ AlphaBridge MCP sends no telemetry and calls no outside service on its own. Thre
 * Initial development line: MCP endpoint, token auth, tool groups, security hardening (SSRF guards, path traversal guards, capability checks, rate limiting, audit log), 26 bundled translations.
 
 == Upgrade Notice ==
+
+= 4.10.3 =
+Connecting Claude takes one button now, right after you activate the plugin, and the login page says what the sign-in is for. Your connections and settings stay as they are.
 
 = 4.10.2 =
 Fixes setting the SEO title, description and focus keyword on sites with Rank Math. Nothing changes in your settings.
