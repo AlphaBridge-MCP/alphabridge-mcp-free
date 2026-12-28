@@ -69,12 +69,19 @@ final class SyncRemoveTestOptionWriter {
 	/** @var string|null The setting it refuses with the lock of Pro, as the page it names is not published on this site. */
 	public static $unpublished = null;
 
+	/** @var bool Whether it refuses every setting already as the plan is made (the rule plan_check()). */
+	public static $plans = false;
+
 	public static function ref_of( $raw ) {
 		return is_scalar( $raw ) && '' !== (string) $raw ? (string) $raw : null;
 	}
 
 	public static function plan_lock( array $entry, $as_draft, callable $lock ) {
 		return null;
+	}
+
+	public static function plan_check( array $item, array $line ) {
+		return self::$plans ? new \WP_Error( 'ab_mcp_sync_locked', 'A rule of this site holds the setting.' ) : null;
 	}
 
 	public static function target_of( array $line, array $item, array $ctx ) {
@@ -369,6 +376,7 @@ final class SyncRemoveTest extends TestCase {
 		self::assertTrue( AB_MCP_Sync_Out::admit( SyncRemoveTestEntrance::class ) );
 		SyncRemoveTestClick::reset();
 		SyncRemoveTestOptionWriter::$refuses     = false;
+		SyncRemoveTestOptionWriter::$plans       = false;
 		SyncRemoveTestOptionWriter::$unpublished = null;
 		self::$writers = ( new \ReflectionProperty( \AB_MCP_Sync_Writers::class, 'writers' ) )->getValue();
 	}
@@ -4032,15 +4040,18 @@ final class SyncRemoveTest extends TestCase {
 
 	/**
 	 * Prüft: the copy changed three settings and a page, and this site refuses
-	 * one of the settings, or all three: what it refuses stays, once, and is
-	 * told in the list; the others and the page go live with the same click,
-	 * which comes to its end. Pro answers a run that let nothing go with its
-	 * refusal, as today.
+	 * one of the settings, or all three, in the check of the run or already as
+	 * the plan is made (plan): what it refuses stays, once, and is told in the
+	 * list; the others and the page go live with the same click, which comes to
+	 * its end. Pro answers a run that let nothing go, and a plan nothing is left
+	 * of, with its refusal, as today.
 	 * Sonst: one setting a site does not take holds every other change of the click.
 	 */
 	#[\PHPUnit\Framework\Attributes\TestWith( array( 'posts_per_rss' ) )]
 	#[\PHPUnit\Framework\Attributes\TestWith( array( true ) )]
+	#[\PHPUnit\Framework\Attributes\TestWith( array( 'plan' ) )]
 	public function testASettingThisSiteRefusesStaysAndTheRestOfTheClickGoesLive( $refuses ): void {
+		$all  = 'posts_per_rss' !== $refuses;
 		$page = self::on_a( 'page', 'angebot' );
 		update_option( 'posts_per_page', '5' );
 		update_option( 'posts_per_rss', '6' );
@@ -4050,7 +4061,8 @@ final class SyncRemoveTest extends TestCase {
 		SyncRemoveTestClick::$settings       = array( 'posts_per_page', 'posts_per_rss', 'start_of_week' );
 		SyncRemoveTestClick::$whole          = true;
 		SyncRemoveTestClick::$stops          = 'ab_mcp_sync_run_aborted';
-		SyncRemoveTestOptionWriter::$refuses = $refuses;
+		SyncRemoveTestOptionWriter::$refuses = 'plan' === $refuses ? false : $refuses;
+		SyncRemoveTestOptionWriter::$plans   = 'plan' === $refuses;
 		self::copy_of( 'set_on_the_copy', array( 'posts_per_page' => '7', 'posts_per_rss' => '8', 'start_of_week' => '0' ) );
 		self::b( array( array( 'op' => 'update_post', 'args' => array( 'ID' => $page, 'post_content' => 'Neu.' ) ) ) );
 		self::copy_of( 'asked' );
@@ -4059,10 +4071,10 @@ final class SyncRemoveTest extends TestCase {
 		self::assertSame( array( 'done', false ), array( $click['phase'], ! empty( $click['stop'] ) ), (string) wp_json_encode( $click ) );
 		wp_cache_flush();
 		$now = static fn(): array => array( get_option( 'posts_per_page' ), get_option( 'posts_per_rss' ), get_option( 'start_of_week' ), get_post( $page )->post_content );
-		self::assertEquals( true === $refuses ? array( '5', '6', '1', 'Neu.' ) : array( '7', '6', '0', 'Neu.' ), $now() );
-		self::assertCount( true === $refuses ? 3 : 1, $click['pro']['fell'] );
-		self::assertCount( 1, $click['pro']['runs'], 'What stays is tried once.' );
-		self::assertCount( true === $refuses ? 3 : 1, array_merge( ...array_values( self::copy_of( 'stayed' ) ) ) );
+		self::assertEquals( $all ? array( '5', '6', '1', 'Neu.' ) : array( '7', '6', '0', 'Neu.' ), $now() );
+		self::assertCount( 'plan' === $refuses ? 0 : ( $all ? 3 : 1 ), $click['pro']['fell'] );
+		self::assertCount( 'plan' === $refuses ? 0 : 1, $click['pro']['runs'], 'What stays is tried once, and a plan nothing is left of makes no run.' );
+		self::assertCount( $all ? 3 : 1, array_merge( ...array_values( self::copy_of( 'stayed' ) ) ) );
 		self::copy_of( 'undone' );
 		wp_cache_flush();
 		self::assertEquals( array( '5', '6', '1', 'Wie am Anfang.' ), $now() );
