@@ -935,7 +935,7 @@ final class AB_MCP_Put_Live {
 				$e['goal'][ $key ] = array_intersect_key( self::bound( $parts[ $key ], $source ), $live ) + $e['goal'][ $key ];
 			} elseif ( isset( $one['bound'] ) ) {
 				// One the question did not find here is the one the click made since: its pair names it.
-				$made                              = empty( $one['live']['ref'] ) && is_array( $pair ) ? array( 'live' => array( 'ref' => (int) $pair['live_ref'] ) ) : array();
+				$made                              = empty( $one['live']['ref'] ) && is_array( $pair ) ? array( 'live' => array( 'ref' => 'theme_mod' === $kind ? (string) $pair['live_ref'] : (int) $pair['live_ref'] ) ) : array();
 				$e['pro']['list'][ $key ]['bound'] = array_intersect_key( (array) self::pro_bound( $key, $made + $one, $in, $source ), $live ) + $one['bound'];
 			}
 		}
