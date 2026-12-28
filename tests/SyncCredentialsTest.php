@@ -146,6 +146,12 @@ final class SyncCredentialsTest extends TestCase {
 
 	/** What the site redacts on top counts for a setting of its theme as well. */
 	public function testASettingOfAThemeByTheNamesASiteRedacts(): void {
+		// The name next to the value decides, also below a name whose value may be a color.
+		self::assertTrue( AB_MCP_Sync_Credentials::looks_like_key( 'key_color', array( 'password_1' => '#123456' ) ) );
+		self::assertFalse( AB_MCP_Sync_Credentials::looks_like_key( 'key_color', array( 'normal' => '#123456' ) ) );
+		// An address that answers with data is no file.
+		self::assertTrue( AB_MCP_Sync_Credentials::looks_like_key( 'zz_feed', 'https://example.test/v1/9f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f.json' ) );
+		self::assertFalse( AB_MCP_Sync_Credentials::looks_like_key( 'zz_bild', 'https://example.test/9f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f.webp' ) );
 		self::assertFalse( AB_MCP_Sync_Credentials::looks_like_key( 'zz_kunde', 'abc' ) );
 		self::assertTrue( AB_MCP_Sync_Credentials::looks_like_key( 'zz_kunde', 'abc', array( 'zz_kunde' ) ) );
 	}

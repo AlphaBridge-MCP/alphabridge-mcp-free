@@ -3169,6 +3169,25 @@ final class SyncRunTest extends TestCase {
 		self::assertSame( array( 8 => 'own' ), self::fallen( $items, array( 8 ), array(), $lines, $map ) );
 	}
 
+	/** An area whose line is not in the package does not say which widgets it has now: the areas of the plan stay together. */
+	public function testAWidgetAreaWithoutItsLineKeepsTheOtherAreasWithIt(): void {
+		$items = array( self::object( 2, 'widget_area', 'sidebar-1' ), self::object( 3, 'widget_area', 'sidebar-2' ), self::object( 4, 'post', '12' ) );
+		$line  = array( "widget_area\x00sidebar-1" => array( 'instances' => array( 'text-2' ) ) );
+		self::assertSame( array( 2 => 'with', 3 => 'own' ), self::fallen( $items, array( 3 ), array(), $line ) );
+		$line["widget_area\x00sidebar-2"] = array( 'instances' => array( 'text-3' ) );
+		self::assertSame( array( 3 => 'own' ), self::fallen( $items, array( 3 ), array(), $line ) );
+	}
+
+	/** Each step that stays names the step that is the reason, not the first one refused. */
+	public function testAStepThatStaysNamesTheStepItWaitsFor(): void {
+		$items = array( self::object( 2, 'post', '12' ), self::object( 3, 'option', 'page_on_front' ), self::object( 4, 'option', 'show_on_front' ), self::object( 5, 'menu', '7' ), self::object( 6, 'menu', '8' ), self::object( 7, 'post', '13' ) );
+		$whole = AB_MCP_Sync_Engine::wholes( $items, array( 'lines' => array() ), array() );
+		$fell  = AB_MCP_Sync_Engine::falls( $items, array( 7 => array( 2 ) ), $whole, array( 2, 3, 5 ) );
+		$cause = new ReflectionMethod( AB_MCP_Sync_Engine::class, 'cause' );
+		$for   = static fn( int $seq, array $on = array() ): int => $cause->invoke( null, $seq, $on, $fell, array( 2, 3, 5 ), $items, $whole );
+		self::assertSame( array( 2, 3, 5 ), array( $for( 7, array( 1, 2 ) ), $for( 4 ), $for( 6 ) ) );
+	}
+
 	/** What stays only for a target another run may bring waits; what is held for good, and what hangs on that, does not. */
 	public function testWhatHasNoTargetYetWaitsAndWhatIsRefusedStays(): void {
 		$items = array( self::object( 2, 'option', 'show_on_front' ), self::object( 3, 'option', 'page_on_front' ), self::object( 4, 'option', 'posts_per_page' ), self::object( 5, 'post', '12' ), self::object( 6, 'post', '13' ) );
@@ -3200,6 +3219,10 @@ final class SyncRunTest extends TestCase {
 		$line = array( "menu_item\x0032" => array( 'identity' => array( 'menus' => array( 7 ) ) ) );
 		self::assertSame( array( array( 9 ), array( 3, 4 ), $said( 2 ) ), $with( array( self::object( 3, 'menu', '7' ), self::object( 4, 'menu_item', '32' ), $color ), array( self::object( 2, 'menu_item', '31', array( 'identity' => array( 'menus' => array( 7 ) ) ) ) ), $line ) );
 		self::assertSame( array( array( 9 ), array(), array() ), $with( array( $color ), array( self::object( 2, 'post', '12' ) ) ) );
+		// Another menu and what is taken out go on: the plan orders them after this.
+		self::assertSame( array( array( 3, 4, 9 ), array(), array() ), $with( array( self::object( 3, 'menu', '8' ), self::object( 4, 'post', '', array( 'op' => 'remove', 'live_ref' => '340' ) ), $color ), array( self::object( 2, 'menu', '7' ) ) ) );
+		// The entry named is the one it belongs to, not the first refused.
+		self::assertSame( array( array( 9 ), array( 3 ), $said( 5 ) ), $with( array( self::object( 3, 'option', 'show_on_front' ), $color ), array( self::object( 2, 'post', '12' ), self::object( 5, 'option', 'page_on_front' ) ) ) );
 	}
 
 	public function testAWidgetMovedBetweenTwoAreasKeepsBothTogether(): void {

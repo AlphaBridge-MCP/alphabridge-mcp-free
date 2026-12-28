@@ -1109,6 +1109,9 @@ final class TransferAllChooseTest extends TestCase {
 		$unsure = static fn( string $key, array $result = array() ): array => \AB_MCP_Transfer_Held::came_to( ...$run( $result, array( 'findings' => array( $step, self::found( $key ) ) ) ) );
 		self::assertSame( array( 'is' => 'closed', 'fatal' => false, 'unsure' => true ), $unsure( 'probe' ) );
 		self::assertFalse( $unsure( 'log_lines' )['unsure'], 'New lines alone are read.' );
+		// So where the run went on without what its check before the first write refused.
+		$went = $run( array( 'live_ref' => '40', 'draft' => null ), array( 'findings' => array( $step, self::found( 'probe' ) ) ), array( $skip, array( 'seq' => 1, 'op' => 'check', 'state' => 'done', 'result' => array( 'fell' => array( 5 => 'own' ) ) ) ) );
+		self::assertTrue( \AB_MCP_Transfer_Held::came_to( ...$went )['unsure'] );
 		self::assertFalse( $unsure( 'probe', array( 'live_ref' => '40', 'draft' => null ) )['unsure'], 'No draft: the click stops at it.' );
 		foreach ( array(
 			'not held'         => $run( array( 'draft' => array( 'live_ref' => '40', 'held' => false ) ) ),

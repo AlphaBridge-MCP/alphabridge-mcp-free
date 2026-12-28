@@ -1584,7 +1584,7 @@ final class AB_MCP_Sync_Pickup {
 		foreach ( $alike as $entry ) {
 			$now = array( $lines['l'][ "theme_mod\0" . $entry['live']['ref'] ]['hash'] ?? null, $lines['s'][ "theme_mod\0" . $entry['staging']['ref'] ]['hash'] ?? null );
 			if ( is_string( $now[0] ) && is_string( $now[1] ) ) {
-				$out[] = array( 'pair' => (int) $entry['pair']['id'], 'alike' => $now );
+				$out[] = array( 'pair' => (int) $entry['pair']['id'], 'alike' => $now, 'run' => (int) ( $entry['pair']['last_run'] ?? 0 ) );
 			}
 		}
 		return $out;
@@ -1608,7 +1608,8 @@ final class AB_MCP_Sync_Pickup {
 				return $pair;
 			}
 			if ( isset( $one['alike'] ) ) {
-				$moved = null === $pair ? null : self::alike_made( $pair, $one['alike'] );
+				// Not one a run wrote since the report: its base is newer.
+				$moved = null === $pair || (int) ( $pair['last_run'] ?? 0 ) !== $one['run'] ? null : self::alike_made( $pair, $one['alike'] );
 				if ( is_wp_error( $moved ) ) {
 					return $moved;
 				}

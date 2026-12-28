@@ -1032,7 +1032,7 @@ final class AB_MCP_Sync_Engine {
 		}
 		$stays = '';
 		if ( array() !== $fell ) {
-			$stays = self::leave( $run, $step, $result, $steps, $count );
+			$stays = self::leave( $run, $step, $result, $steps, $count, $items, self::wholes( $items, $lines, $known['map'] ) );
 			if ( is_wp_error( $stays ) ) {
 				return $stays;
 			}
@@ -1061,9 +1061,11 @@ final class AB_MCP_Sync_Engine {
 	 * @param array        $result Its result, with findings and fell.
 	 * @param array[]|null $steps  The steps of the run; null to read them.
 	 * @param int          $count  The objects that go.
+	 * @param array[]      $items  The objects of the plan.
+	 * @param array        $wholes wholes().
 	 * @return string|WP_Error What the answer of the check says of them.
 	 */
-	private static function leave( array $run, array $step, array $result, $steps, $count ) {
+	private static function leave( array $run, array $step, array $result, $steps, $count, array $items, array $wholes ) {
 		$run_id = (int) $run['run_id'];
 		$steps  = $steps ?? AB_MCP_Sync_Run::steps( $run_id );
 		if ( is_wp_error( $steps ) ) {
@@ -1080,7 +1082,7 @@ final class AB_MCP_Sync_Engine {
 			if ( ! isset( $result['fell'][ $seq ] ) || 'planned' !== $one['state'] ) {
 				continue;
 			}
-			$for = array_values( array_intersect( array_map( 'intval', (array) $one['depends'] ), array_keys( $result['fell'] ) ) )[0] ?? (int) array_key_first( $own );
+			$for = self::cause( $seq, array_map( 'intval', (array) $one['depends'] ), $result['fell'], array_keys( $own ), $items, $wholes );
 			/* translators: 1: the step it waits for, 2: that step's state, as the tools name it (skipped, failed, …). */
 			$why  = $own[ $seq ] ?? sprintf( __( 'Skipped: waits for step %1$d, which is %2$s.', 'alphabridge-mcp' ), $for, 'skipped' );
 			$left = AB_MCP_Sync_Run::update_step( $run_id, $seq, array( 'state' => 'skipped', 'result' => array( 'message' => $why ) ), 'planned' );
@@ -1091,6 +1093,37 @@ final class AB_MCP_Sync_Engine {
 			$said .= isset( $own[ $seq ] ) ? ' ' . sprintf( __( 'Step %1$d is %2$s. %3$s', 'alphabridge-mcp' ), $seq, 'skipped', $why ) : '';
 		}
 		return $said;
+	}
+
+	/**
+	 * The step one that stays waits for: one it hangs on by its dependencies;
+	 * else one refused that is whole only together with it; else, of what waits
+	 * for its order, the menu or the item that stays; else the first refused.
+	 *
+	 * @param int                 $seq     The step.
+	 * @param int[]               $depends What it hangs on.
+	 * @param array<int,string>   $fell    falls_for().
+	 * @param int[]               $own     The steps refused.
+	 * @param array[]             $items   The objects of the plan.
+	 * @param array<int,string[]> $wholes  wholes().
+	 * @return int
+	 */
+	private static function cause( $seq, array $depends, array $fell, array $own, array $items, array $wholes ) {
+		$on = array_values( array_intersect( $depends, array_keys( $fell ) ) );
+		if ( array() !== $on ) {
+			return (int) $on[0];
+		}
+		foreach ( $own as $one ) {
+			if ( array() !== array_intersect( $wholes[ $one ] ?? array(), $wholes[ $seq ] ?? array() ) ) {
+				return (int) $one;
+			}
+		}
+		foreach ( 'order' === ( $fell[ $seq ] ?? '' ) ? $items : array() as $item ) {
+			if ( in_array( $item['kind'], array( 'menu', 'menu_item' ), true ) && ! in_array( $fell[ (int) $item['seq'] ] ?? 'order', array( 'order' ), true ) ) {
+				return (int) $item['seq'];
+			}
+		}
+		return (int) ( $own[0] ?? 0 );
 	}
 
 	/**
@@ -1184,7 +1217,8 @@ final class AB_MCP_Sync_Engine {
 	 * a widget moved between. A menu counts by its number here, where it has
 	 * one: an item taken out has no other. An item without its line, refused
 	 * for that, names its menus by its identity in the report
-	 * (AB_MCP_Sync_Push::plan()).
+	 * (AB_MCP_Sync_Push::plan()); a widget area without its line does not say
+	 * which widgets it has now, so all areas of the plan stay together then.
 	 *
 	 * @param array[] $items The objects of the plan.
 	 * @param array   $lines lines().
@@ -1195,6 +1229,8 @@ final class AB_MCP_Sync_Engine {
 		$out  = array();
 		$menu = static fn( $id ): string => 'menu:' . ( $map['term'][ (int) $id ] ?? 'new:' . (int) $id );
 		$here = static fn( $id ): string => 'menu:' . (int) $id;
+		$area = static fn( array $item ): bool => 'widget_area' === $item['kind'];
+		$dark = array() !== array_filter( $items, static fn( array $item ): bool => $area( $item ) && ! isset( $lines['lines'][ $item['kind'] . "\0" . (string) $item['staging_ref'] ] ) );
 		foreach ( $items as $item ) {
 			$ref  = (string) $item['staging_ref'];
 			$gone = 'remove' === $item['op'];
@@ -1208,7 +1244,9 @@ final class AB_MCP_Sync_Engine {
 				$of = array( $gone ? $here( $item['live_ref'] ) : $menu( $ref ) );
 			} elseif ( 'menu_item' === $item['kind'] ) {
 				$of = $gone ? array_map( $here, (array) ( $item['identity']['menus'] ?? array() ) ) : array_map( $menu, (array) ( $line['identity']['menus'] ?? $item['identity']['menus'] ?? array() ) );
-			} elseif ( 'widget_area' === $item['kind'] && (int) ( $item['pair_id'] ?? 0 ) > 0 ) {
+			} elseif ( $dark && $area( $item ) ) {
+				$of = array( 'widgets' );
+			} elseif ( $area( $item ) && (int) ( $item['pair_id'] ?? 0 ) > 0 ) {
 				$pair = AB_MCP_Sync_Pairs::get( (int) $item['pair_id'] );
 				$was  = (array) ( $pair['base_extra']['instances']['staging'] ?? array() );
 				$now  = (array) ( $line['instances'] ?? array() );

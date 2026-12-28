@@ -3075,31 +3075,29 @@ final class AB_MCP_Put_Live {
 	 * refused and what hangs on that. Not what only waits for another order
 	 * (order): the next round takes it. Nor what waits for a target the click
 	 * may still bring (waits), such as a new page that waits for its own new
-	 * template: the next round asks for it again. Only where a run wrote
-	 * nothing and something waits for its order does it count, so that the next
-	 * round takes that without it. Reads only.
+	 * template: the next round asks for it again. Reads only.
 	 *
 	 * @param int $run_id The run.
 	 * @return array<string,true>
 	 */
 	private static function fell_of( $run_id ) {
 		$run  = AB_MCP_Sync_Run::get( (int) $run_id );
-		$all  = self::fell_in( $run_id );
-		$last = is_array( $run ) && 'closed_aborted' === $run['state'] && in_array( 'order', $all, true );
-		$fell = array_diff( $all, $last ? array( 'order' ) : array( 'order', 'waits' ) );
+		$fell = array_diff( self::fell_in( $run_id ), array( 'order', 'waits' ) );
 		return is_array( $run ) && array() !== $fell ? array_fill_keys( array_values( array_intersect_key( self::keys_of( $run, false ), $fell ) ), true ) : array();
 	}
 
 	/**
 	 * What the check before the first write of a run let stay, by seq, each
-	 * with how (AB_MCP_Sync_Engine::falls_for()). Reads only.
+	 * with how (AB_MCP_Sync_Engine::falls_for()); none where that check did not
+	 * go over every object of the plan. Reads only.
 	 *
 	 * @param int $run_id The run.
 	 * @return array<int,string>
 	 */
 	private static function fell_in( $run_id ) {
 		$steps = AB_MCP_Sync_Run::steps( (int) $run_id );
-		$check = is_array( $steps ) ? array_column( $steps, 'result', 'op' )['check'] ?? null : null;
+		$step  = is_array( $steps ) ? array_column( $steps, null, 'op' )['check'] ?? null : null;
+		$check = is_array( $step ) && ( 'done' === $step['state'] || true === ( $step['result']['whole'] ?? null ) ) ? $step['result'] : null;
 		return is_array( $check['fell'] ?? null ) ? $check['fell'] : array();
 	}
 

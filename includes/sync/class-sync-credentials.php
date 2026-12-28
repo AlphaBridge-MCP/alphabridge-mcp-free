@@ -104,8 +104,8 @@ final class AB_MCP_Sync_Credentials {
 	/** Of a word in a longer text at least so many signs, for KEY_SPELLING: «xoxo» in a sentence is none. */
 	const KEY_IN_TEXT = 16;
 
-	/** A word before one of these endings is the name of a file. */
-	const FILE_ENDING = '/^\.(?:jpe?g|png|gif|webp|avif|svg|ico|bmp|mp4|webm|mov|mp3|ogg|pdf|css|js|woff2?|ttf|otf|eot|json|html?|php)(?![A-Za-z0-9])/i';
+	/** A word before one of these endings is the name of a file: of an image, a film, a font, a style or a script, not of an address that answers with data. */
+	const FILE_ENDING = '/^\.(?:jpe?g|png|gif|webp|avif|svg|ico|bmp|mp4|webm|mov|mp3|ogg|pdf|css|js|woff2?|ttf|otf|eot)(?![A-Za-z0-9])/i';
 
 	/**
 	 * The spellings of a key in a text, independent of its structure: the
@@ -655,7 +655,7 @@ final class AB_MCP_Sync_Credentials {
 	 * @param string      $name  The name of this field; '' for one of a list.
 	 * @param mixed       $value Value.
 	 * @param string[]    $extra Extra names.
-	 * @param string|null $under The name of a key above it, null for none.
+	 * @param string|null $under The name of the key next above it, null for none.
 	 * @param int         $depth Depth.
 	 * @return bool
 	 */
@@ -663,7 +663,7 @@ final class AB_MCP_Sync_Credentials {
 		if ( $depth > AB_MCP_Sync_Canon::MAX_DEPTH ) {
 			return true;
 		}
-		$under = $under ?? ( self::names_key( $name, $extra ) ? $name : null );
+		$under = self::names_key( $name, $extra ) ? $name : $under;
 		if ( is_string( $value ) ) {
 			$read   = is_serialized( $value ) ? AB_MCP_Sync_Canon::unserialized( $value ) : null;
 			$packed = null === $read ? self::json( $value ) : ( $read['ok'] ? $read['value'] : false );
