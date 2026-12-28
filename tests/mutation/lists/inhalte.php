@@ -1087,7 +1087,7 @@ return array(
 		'search'  => "AB_MCP_Sync_Start::settings_removed( \$head['source_id'], \$staging['lines'], \$live['lines'], \$pairs )",
 		'replace' => "array_fill_keys( array_map( static fn( \$key ) => substr( \$key, strlen( 'theme_mod|' ) ), array_keys( AB_MCP_Sync_Start::as_began( \$head['source_id'], \$staging['lines'], \$live['lines'] ) ) ), '' )",
 		'run'     => $it( 'PutLiveCopyTest', 'testASettingOfTheThemeTheLiveSiteRemovedIsNotNewOnTheCopy' ),
-		'expect'  => "/^\+    'zz_anders' => 'theme',/m",
+		'expect'  => "/^\+    'zz_anders' => 'pro',/m",
 	),
 	array(
 		'id'      => 'inhalte/theme-pair-other-lock',
