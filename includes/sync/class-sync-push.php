@@ -1625,8 +1625,8 @@ final class AB_MCP_Sync_Push {
 			return new WP_Error( 'ab_mcp_sync_push_pair', sprintf( __( 'The pair %1$d of entry %2$d is %3$s since the report, and only an active pair is written over. Make a new report (wp_site_diff) and plan again.', 'alphabridge-mcp' ), (int) $item['pair_id'], $n, $pair['state'] ) );
 		}
 		$based = ! ( AB_MCP_Sync_Out::step( $item ) || AB_MCP_Sync_Out::removes( $item ) ) || in_array( $pair['base_origin'] ?? null, AB_MCP_Sync_Out::ORIGINS, true );
-		if ( 'remove' === $item['op'] && ! hash_equals( (string) $pair['base_live'], (string) $hash ) && ( ! isset( $item['given'] ) || null === AB_MCP_Sync_Proposal::given( $item['live_ref'], $hash, $pair['base_live'], (array) $item['given'] ) ) ) {
-			$based = false;
+		if ( 'remove' === $item['op'] && ! hash_equals( (string) $pair['base_live'], (string) $hash ) ) {
+			$based = $based && isset( $item['given'] ) && null !== AB_MCP_Sync_Proposal::given( $item['live_ref'], $hash, $pair['base_live'], (array) $item['given'] );
 		}
 		if ( ! $based ) {
 			/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on this site, 3: entry number of the report, 4: pair number. */

@@ -999,9 +999,8 @@ final class AB_MCP_Sync_Decision {
 		foreach ( $gone as $i => $item ) {
 			$by = array() === $there ? null : call_user_func( $given, (string) $item['l']['ref'], (string) $item['l']['hash'], (string) $item['pair']['base_live'], $there );
 			if ( null !== $by ) {
-				$item['sides']['live'] = 'unchanged';
-				$item['locks']         = array();
-				$items[ $i ]           = self::table_result( $item, '3', 3, null ) + array( 'given' => $by );
+				$item        = array_replace( $item, array( 'sides' => array_replace( $item['sides'], array( 'live' => 'unchanged' ) ), 'locks' => array() ) );
+				$items[ $i ] = self::table_result( $item, '3', 3, null ) + array( 'given' => $by );
 			}
 		}
 	}
