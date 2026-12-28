@@ -3198,6 +3198,7 @@ final class SyncRunTest extends TestCase {
 		self::assertSame( array( 2 => 'waits', 3 => 'waits' ), $fell( array( 3 => 'option:reference_unmapped' ) ) );
 		self::assertSame( array( 2 => 'waits', 3 => 'waits' ), $fell( array( 3 => 'option:page_unpublished' ) ) );
 		self::assertSame( array( 5 => 'waits' ), $fell( array( 5 => 'post:slug_collision' ) ), 'The name is free once what has it goes with this click.' );
+		self::assertSame( array( 5 => 'waits' ), $fell( array( 5 => 'post:field_unmapped' ) ), 'A field that names a new page or image, as a reference in the content.' );
 		self::assertSame( array( 2 => 'waits', 3 => 'waits', 4 => 'own' ), $fell( array( 3 => 'option:reference_unmapped', 4 => 'option:sanitizer' ) ) );
 		// One of the home page is refused for good: the other is not asked again without it.
 		self::assertSame( array( 2 => 'own', 3 => 'own' ), $fell( array( 3 => 'option:reference_unmapped', 2 => 'option:sanitizer' ) ) );
