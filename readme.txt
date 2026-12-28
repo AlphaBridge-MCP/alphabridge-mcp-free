@@ -61,7 +61,7 @@ You need nothing else for it: no WordPress MCP Adapter, no extra plugin, no serv
 2. Click "Connect Claude": the button is in the notice on the Plugins screen and the Dashboard, and under Settings → AlphaBridge MCP. It checks your site and remembers its address.
 3. Open [AlphaBridge in Claude](https://claude.ai/directory/alphabridge), click Connect and approve on your own site's login-protected consent screen.
 
-Claude asks only for your site's address. It then works on your site in the browser, in the desktop app and on the phone. To connect without the hub, add your site's MCP address as a custom connector instead.
+Claude then works on your site in the browser, in the desktop app and on the phone. To connect without the hub, add your site's MCP address as a custom connector instead.
 
 = Connect ChatGPT to WordPress =
 
