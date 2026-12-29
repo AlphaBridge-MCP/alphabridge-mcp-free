@@ -2691,7 +2691,7 @@ final class AB_MCP_Put_Live {
 			$in = $in ?? self::entrance( $e );
 			$e  = self::open( $e, $in ) ? self::stopped( $e, '' ) : $e;
 		}
-		$e          = AB_MCP_Put_Live_Theme::logo_back( $e );
+		$e          = AB_MCP_Put_Live_Theme::css_back( AB_MCP_Put_Live_Theme::logo_back( $e ) );
 		$e['phase'] = 'done';
 		$e['fetch'] = false;
 		$e['ended'] = time();
@@ -2737,14 +2737,16 @@ final class AB_MCP_Put_Live {
 				} elseif ( $here ) {
 					$e['named'][] = self::pro_name( (string) $key, $one );
 				} else {
-					$rest[] = (string) $key;
+					$rest[ $key ] = true;
 				}
 			}
+			// What is set for a theme this site does not run waits for that theme, whose sentence says why.
+			$rest = array_diff_key( $rest, self::unswitched( $e ) ? AB_MCP_Put_Live_Theme::waiting( $rest, self::theme_there( $now ) ) : array() );
 			$e['behind'] = array_values( $stays );
 			// What names a menu that is not here and stays waits for it alone,
 			// whose sentence says why: its items, an area with its navigation.
 			$menus = array_keys( array_filter( $stays, static fn( $key ): bool => 0 === ( $e['pro']['list'][ $key ]['live']['ref'] ?? 0 ), ARRAY_FILTER_USE_KEY ) );
-			foreach ( $rest as $key ) {
+			foreach ( array_keys( $rest ) as $key ) {
 				if ( array() === array_intersect( self::context( $now, false )['menus'][ $key ] ?? array(), $menus ) ) {
 					$open[ $key ] = true;
 				}
@@ -2860,6 +2862,7 @@ final class AB_MCP_Put_Live {
 		$held  = array();
 		$still = array();
 		$ended = false;
+		$waits = false;
 		foreach ( $entries as $e ) {
 			$read = (string) $in['report']['report_id'] === (string) $e['read'][0];
 			if ( 'undone' === $e['phase'] && ( $read || $made < (int) $e['moved'] ) ) {
@@ -2885,6 +2888,7 @@ final class AB_MCP_Put_Live {
 					) : array();
 				}
 				$ended = $ended || ( 'done' === $e['phase'] && empty( $e['stop'] ) );
+				$waits = $waits || ( 'done' === $e['phase'] && self::unswitched( $e ) );
 			}
 		}
 		$listed = false === $listed ? self::listed( $in ) : $listed;
@@ -2914,6 +2918,11 @@ final class AB_MCP_Put_Live {
 		$going  = self::going( $in, $list );
 		$counts = $going['goes'] + $going['brought'] + $list;
 		$quiet  = null === $listed ? array() : $listed[ self::QUIET ];
+		// What is set for the theme the click did not switch to waits for it (end()); nor does what listed() counts of it as staying.
+		$waits  = $waits ? AB_MCP_Put_Live_Theme::waiting( $names + $counts, self::theme_there( $in ) ) : array();
+		$less   = count( array_diff_key( array_intersect_key( $names, $waits ), $counts, $quiet ) );
+		$names  = array_diff_key( $names, $waits );
+		$counts = array_diff_key( $counts, $waits );
 		$goes   = array_diff_key( $counts, array_diff_key( $gone, $open ) );
 		$tried  = array_intersect_key( $goes, $open );
 		$left   = array_diff_key( $names, $counts, $quiet );
@@ -2924,7 +2933,7 @@ final class AB_MCP_Put_Live {
 		}
 		// The files of the translations that stay are one change, whether the click tried them or not.
 		$stay   = count( array_diff_key( $tried, $names ) ) + count( self::folded( array_intersect_key( $names, $tried ) + $left ) ) - count( self::folded( $left ) );
-		$stay  += count( array_diff_key( $open, $names, $counts ) ) + (int) ( null === $listed ? $going['stay'] : $listed['stay'] ) + (int) ( $put['wait'] ?? 0 );
+		$stay  += count( array_diff_key( $open, $names, $counts ) ) + (int) ( null === $listed ? $going['stay'] : $listed['stay'] ) + (int) ( $put['wait'] ?? 0 ) - $less;
 		return array(
 			'n'      => count( $goes ) - count( $tried ) + $stay,
 			'goes'   => count( $goes ) - count( $tried ),
@@ -4114,6 +4123,8 @@ final class AB_MCP_Put_Live {
 		foreach ( null === $listed ? array() : $listed['list'] as $key => $one ) {
 			// Each thing of the list with what the question binds of it (N3 of «Pro-Klick», F4).
 			$listed['list'][ $key ]['bound'] = self::pro_bound( (string) $key, $one, $in, $source );
+			// The slug of a navigation, by which settle() finds the one WordPress makes here; its name there is its title.
+			$listed['list'][ $key ] += array_filter( array( 'slug' => self::context( $in, false )['slugs'][ $key ] ?? '' ) );
 		}
 		// What the click leaves on the copy, as the card and the list say it.
 		$left         = (array) self::remains( $in, array(), $listed );
@@ -4244,8 +4255,30 @@ final class AB_MCP_Put_Live {
 	 * @return string
 	 */
 	private static function theme_of( $in ) {
+		return (string) ( self::theme_there( $in )['stylesheet'] ?? '' );
+	}
+
+	/**
+	 * The theme that runs on the copy with its parent (stylesheet, template), by
+	 * the report of an entrance; empty for none that reads.
+	 *
+	 * @param array|null $in The entrance of the person.
+	 * @return array
+	 */
+	private static function theme_there( $in ) {
 		$context = self::context( $in, true );
-		return (string) ( $context['env']['s']['theme_choice']['theme_choice']['stylesheet'] ?? '' );
+		return array_intersect_key( (array) ( $context['env']['s']['theme_choice']['theme_choice'] ?? array() ), array( 'stylesheet' => '', 'template' => '' ) );
+	}
+
+	/**
+	 * Whether a click came to its end and the theme switch of its list did not
+	 * happen. One that stopped goes on with everything.
+	 *
+	 * @param array $e The entry of the click.
+	 * @return bool
+	 */
+	private static function unswitched( array $e ) {
+		return is_array( $e['pro'] ) && empty( $e['stop'] ) && isset( $e['pro']['list'][ AB_MCP_Put_Live_Theme::CHOICE ] ) && ! isset( $e['pro']['took'][ AB_MCP_Put_Live_Theme::CHOICE ] );
 	}
 
 	/**
@@ -4319,7 +4352,7 @@ final class AB_MCP_Put_Live {
 	 *
 	 * @param array|null $in  The entrance of the person.
 	 * @param bool       $env Whether the lines of the environment are read too.
-	 * @return array{versions:array<string,string>,widgets:array<string,string[]>,menus:array<string,string[]>,pages:array<string,string>,env:array|null}|null
+	 * @return array{versions:array<string,string>,widgets:array<string,string[]>,menus:array<string,string[]>,pages:array<string,string>,slugs:array<string,string>,env:array|null}|null
 	 */
 	private static function context( $in, $env ) {
 		$active = AB_MCP_Sync_Anchor::active();
@@ -4337,6 +4370,7 @@ final class AB_MCP_Put_Live {
 			$widgets  = array();
 			$menus    = array();
 			$pages    = array();
+			$slugs    = array();
 			foreach ( (array) $lines['lines'] as $line ) {
 				if ( is_array( $line ) && isset( $line['kind'], $line['ref'], $line['hash'] ) ) {
 					$ref              = AB_MCP_Sync_Post_Writer::bytes( $line['ref'] );
@@ -4344,6 +4378,9 @@ final class AB_MCP_Put_Live {
 					$versions[ $key ] = (string) $line['hash'];
 					if ( 'option' === $line['kind'] && in_array( $ref, AB_MCP_Sync_Out::PLACES, true ) && 'post' === ( $line['refs'][0]['space'] ?? null ) ) {
 						$pages[ $key ] = self::key( 'post', (string) $line['refs'][0]['id'] );
+					}
+					if ( 'post' === $line['kind'] && 'wp_navigation' === ( $line['identity']['post_type'] ?? null ) ) {
+						$slugs[ $key ] = AB_MCP_Sync_Post_Writer::bytes( $line['identity']['post_name'] ?? '' );
 					}
 					if ( 'widget_area' === $line['kind'] && is_array( $line['instances'] ?? null ) ) {
 						$widgets[ $ref ] = array_map( 'strval', array_values( $line['instances'] ) );
@@ -4362,6 +4399,7 @@ final class AB_MCP_Put_Live {
 					'widgets'  => $widgets,
 					'menus'    => $menus,
 					'pages'    => $pages,
+					'slugs'    => $slugs,
 					'env'      => false,
 					'takes'    => null,
 					'found'    => $found,
@@ -4397,6 +4435,7 @@ final class AB_MCP_Put_Live {
 			'widgets'  => self::$context[ $id ]['widgets'],
 			'menus'    => self::$context[ $id ]['menus'],
 			'pages'    => self::$context[ $id ]['pages'],
+			'slugs'    => self::$context[ $id ]['slugs'],
 			'env'      => false === self::$context[ $id ]['env'] ? null : self::$context[ $id ]['env'],
 		);
 	}

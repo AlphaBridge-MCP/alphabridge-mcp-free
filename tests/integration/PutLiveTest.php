@@ -7885,6 +7885,40 @@ final class PutLiveTest extends TestCase {
 		self::assertSame( $now, \AB_MCP_Put_Live_Theme::given_up( $was, $now, $list, array() ), 'Not one a person took away.' );
 	}
 
+	/** @return array<string, array{0: string}> The source of a preprocessor in the entry. */
+	public static function sources_of_css(): array {
+		return array(
+			'its source alone' => array( '$ab-farbe: #123456;' ),
+			'nothing'          => array( '' ),
+		);
+	}
+
+	/**
+	 * The entry of additional CSS the click made goes with «Undo» only while it
+	 * holds nothing. Prüft, with one that holds no CSS but the source a
+	 * preprocessor keeps beside it: it stays whole, linked by its theme. One that
+	 * holds neither goes, and its link with it.
+	 * Sonst: what a person wrote on the live site is gone.
+	 */
+	#[DataProvider( 'sources_of_css' )]
+	public function testUndoTakesTheEntryOfTheCssOnlyWhereItHoldsNothing( string $source ): void {
+		self::pair();
+		AB_MCP_Transfer::load();
+		$to   = 'ab-it-neu';
+		$made = wp_update_custom_css_post( '', array( 'stylesheet' => $to, 'preprocessed' => $source ) );
+		self::assertInstanceOf( \WP_Post::class, $made );
+		update_option( "theme_mods_$to", array( 'custom_css_post_id' => $made->ID, 'ab_farbe' => 'rot' ) );
+		$moved = array( 'from' => get_option( 'stylesheet' ), 'to' => $to, 'css' => array( 'link' => null, 'id' => $made->ID ) );
+		$after = \AB_MCP_Put_Live_Theme::css_back( array( 'phase' => 'undone', 'pro' => array( 'runs' => array(), 'moved' => $moved ) ) );
+		clean_post_cache( $made->ID );
+		wp_cache_delete( "theme_mods_$to", 'options' );
+		wp_cache_delete( 'alloptions', 'options' );
+		$there = get_post( $made->ID );
+		self::assertSame( '' === $source ? null : $source, $there->post_content_filtered ?? null );
+		self::assertSame( ( '' === $source ? array() : array( 'custom_css_post_id' => $made->ID ) ) + array( 'ab_farbe' => 'rot' ), get_option( "theme_mods_$to" ) );
+		self::assertSame( '' === $source ? array_diff_key( $moved, array( 'css' => 0 ) ) : $moved, $after['pro']['moved'] );
+	}
+
 	/**
 	 * What needs a menu that stays is not said a second time. Prüft, with a
 	 * menu the live site does not have, whose position another menu came to

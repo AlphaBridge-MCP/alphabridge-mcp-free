@@ -203,6 +203,7 @@ final class SyncSafeCallsTest extends TestCase {
 		),
 		'class-sync-db-kinds.php' => array(
 			'__' => array( 1, 'the refusals and errors the tools wp_site_* pass on, in the language of the site as they are made; the locale of the site and its bundled translation are read, no value the takeover compares or hashes; checked_before() alone reads a placeholder of a value not shown, and a credential it finds there hides that value in the answer, never a write (branch 13 text/z8, Codex rounds 1 and 2).' ),
+			'sanitize_title' => array( 1, 'AB_MCP_Sync_Kind_Custom_Css::theme_of(): the name WordPress gives the CSS post, made of the folder of its theme by the same call; both are read from their rows.' ),
 			'wp_get_theme' => array( 1, 'AB_MCP_Sync_Kind_Custom_Css::post_form(): the version of the theme of the stylesheet from its files, packed with the CSS (decision 25), no stored value compared.' ),
 		),
 		'class-sync-backup.php' => array(

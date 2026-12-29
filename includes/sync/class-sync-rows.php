@@ -575,6 +575,19 @@ final class AB_MCP_Sync_Rows {
 	}
 
 	/**
+	 * The title of the entry of additional CSS of a name, which is the folder of
+	 * its theme as it is (AB_MCP_Sync_Kind_Custom_Css::theme_of()).
+	 *
+	 * @param string $name Name of the entry (post_name).
+	 * @return string '' for none, or where it does not read.
+	 */
+	public static function css_title( $name ) {
+		global $wpdb;
+		$rows = self::select( $wpdb->prepare( "SELECT post_title FROM {$wpdb->posts} WHERE post_type = 'custom_css' AND post_name = %s ORDER BY ID LIMIT 1", (string) $name ) );
+		return (string) ( $rows[0]['post_title'] ?? '' );
+	}
+
+	/**
 	 * The type of one post: whether a number is the id of one (a revision
 	 * too).
 	 *
