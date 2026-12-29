@@ -66,6 +66,7 @@
             <file>PutLiveFieldsTest.php</file>
             <file>PutLiveAcfTest.php</file>
             <file>PutLiveElementorTest.php</file>
+            <file>PutLiveFormsTest.php</file>
             <file>ClickCoreReleaseTest.php</file>
         </testsuite>
         <testsuite name="content">

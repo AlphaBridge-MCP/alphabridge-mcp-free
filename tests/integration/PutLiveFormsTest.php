@@ -50,6 +50,9 @@ final class PutLiveFormsTest extends TestCase {
 		$this->media_set_up();
 		AB_MCP_Transfer::load();
 		require_once AB_MCP_DIR . 'includes/sync/class-sync-start.php';
+		foreach ( self::TYPES as $type ) {
+			register_post_type( $type, array( 'public' => false ) );
+		}
 	}
 
 	protected function tearDown(): void {
@@ -58,6 +61,7 @@ final class PutLiveFormsTest extends TestCase {
 		AB_MCP_Sync_Pickup::$clock    = null;
 		AB_MCP_Sync_Pickup::cancel();
 		self::copy( 'leave_copy' );
+		array_map( 'unregister_post_type', self::TYPES );
 		foreach ( array_keys( self::TABLES ) as $table ) {
 			foreach ( array( 'a', 'b' ) as $site ) {
 				$GLOBALS['wpdb']->query( 'DROP TABLE IF EXISTS `' . AB_MCP_IT_Sites::prefix( $site ) . $table . '`' ); // phpcs:ignore WordPress.DB
