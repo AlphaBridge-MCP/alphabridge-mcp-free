@@ -64,6 +64,14 @@
  * old theme runs again, the entry goes with its pair and the link is as noted
  * (css_back()), only while it is empty: CSS a person wrote there since stays.
  *
+ * The navigation WordPress makes: for a block theme it makes one of the menu of
+ * the site, on each site by itself, as somebody visits it. So where the copy has
+ * one that is new, settle() looks for the one WordPress made here after the
+ * switch (navigation_made()) and binds it as an area, and the run of the contents
+ * writes that of the copy into it. Never one a person made or changed here. The
+ * Undo gives it back what WordPress put into it; it stays, as with a switch in
+ * wp-admin, and so does its pair: the next click finds it by that.
+ *
  * Not seen: a change made while the request runs in which WordPress moves
  * widgets and menus, which WordPress itself overwrites, as with a switch in
  * wp-admin. A theme or plugin that moves widgets or positions of its own
@@ -258,9 +266,9 @@ final class AB_MCP_Put_Live_Theme {
 	/**
 	 * movable() right before a step that may switch to $to, with a hash of the
 	 * settings of each widget and of each menu without its positions (menus),
-	 * and which areas and menus are as their pairs have them (clean); and the
-	 * logo the switch leaves behind (logo). Names, numbers and hashes, no
-	 * contents.
+	 * and which areas and menus are as their pairs have them (clean); the
+	 * logo the switch leaves behind (logo); and the highest number of a
+	 * navigation here (last). Names, numbers and hashes, no contents.
 	 *
 	 * @param array      $list The list of the click.
 	 * @param string     $to   The theme the click switches to.
@@ -284,6 +292,7 @@ final class AB_MCP_Put_Live_Theme {
 			'pairs'   => array(),
 			'settled' => false,
 			'logo'    => self::logo( (string) ( $last['logo'] ?? '' ) ),
+			'last'    => self::last_navigation(),
 		) + array_intersect_key( (array) $last, array( 'css' => null ) );
 		$names = array_keys( $areas );
 		foreach ( $list as $one ) {
@@ -482,12 +491,40 @@ final class AB_MCP_Put_Live_Theme {
 		return is_array( $mods ) && isset( $mods['custom_css_post_id'] ) ? (int) $mods['custom_css_post_id'] : null;
 	}
 
+	/** @return int|null The highest number of a navigation of this site, 0 for none; null where it does not read. */
+	private static function last_navigation() {
+		global $wpdb;
+		$last = $wpdb->get_var( "SELECT COALESCE( MAX( ID ), 0 ) FROM {$wpdb->posts} WHERE post_type = 'wp_navigation'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- as the table holds it now.
+		return null === $last ? null : (int) $last;
+	}
+
+	/**
+	 * The navigation WordPress made on this site after the switch: the only one
+	 * of that name, newer than those of before, published and as WordPress makes
+	 * it (WP_Navigation_Fallback): the time of its last save is that of its first,
+	 * and it has no revision. That is asked after its version is read, so what is
+	 * bound is never one a person changed meanwhile.
+	 *
+	 * @param int|null $last   last_navigation() before the switch.
+	 * @param string   $name   The name (slug) of the navigation of the copy.
+	 * @param array    $source The source of this site.
+	 * @return array|null form() of it; null for none.
+	 */
+	private static function navigation_made( $last, $name, array $source ) {
+		global $wpdb;
+		$ids  = null === $last || '' === $name ? array() : $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'wp_navigation' AND post_name = %s", $name ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- as the table holds it now.
+		$form = 1 === count( $ids ) && (int) $ids[0] > $last ? self::form( 'post', $ids[0], $source ) : null;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- as the table holds it now.
+		return null !== $form && null !== $wpdb->get_var( $wpdb->prepare( "SELECT p.ID FROM {$wpdb->posts} p WHERE p.ID = %d AND p.post_status = 'publish' AND p.post_date_gmt = p.post_modified_gmt AND NOT EXISTS ( SELECT 1 FROM {$wpdb->posts} r WHERE r.post_parent = p.ID AND r.post_type = 'revision' )", $ids[0] ) ) ? $form : null;
+	}
+
 	/**
 	 * Before the click fetches anew: once a run of it switched the theme and
 	 * WordPress moved widgets and menus, each widget area and menu of the
 	 * list that passes (see the head of the file) goes along: its pair gets
 	 * what this site has now as its base, and the list binds that; so does the
-	 * entry css_made() makes, while it is empty. Where
+	 * entry css_made() makes, while it is empty, and the navigation WordPress
+	 * made (navigation_made()), whose pair back() leaves. Where
 	 * WordPress did not move them yet, or a pair is not written, nothing
 	 * changes, and the next fetching asks again.
 	 *
@@ -561,6 +598,24 @@ final class AB_MCP_Put_Live_Theme {
 			$pro['list'][ $key ]['bound']['live'] = $form['hash'];
 			$bind[ $key ]                         = array( self::CSS, $name, $name, $form, array() );
 		}
+		$navigations = array();
+		foreach ( array_diff_key( $pro['list'], $e['took'], $pro['took'] ) as $key => $one ) {
+			if ( 'wp_navigation' !== ( $one['subtype'] ?? '' ) || ! isset( $one['bound'] ) || ! empty( $one['live']['ref'] ) ) {
+				continue;
+			}
+			$form = self::navigation_made( $was['last'] ?? null, (string) ( $one['name'] ?? '' ), $source );
+			$pair = null === $form ? null : AB_MCP_Sync_Pairs::find_live( self::source_id(), 'post', (string) $form['ref'] );
+			// One with a pair is another's, but for that a request made which ended before it said so.
+			if ( null === $form || ( null !== $pair && ( ! is_array( $pair ) || $pair['base_staging'] !== self::mark( $e, $key ) ) ) ) {
+				continue;
+			}
+			$one['live']          = array( 'ref' => (int) $form['ref'] );
+			$one['bound']['ref']  = (int) $form['ref'];
+			$one['bound']['live'] = $form['hash'];
+			$pro['list'][ $key ]  = $one;
+			$navigations[ $key ]  = true;
+			$bind[ $key ]         = array( 'post', (string) $form['ref'], (string) $one['staging']['ref'], $form, array() );
+		}
 		$was['settled'] = true;
 		$bound          = self::bound( $e, $bind, $keep );
 		if ( null === $bound ) {
@@ -570,7 +625,7 @@ final class AB_MCP_Put_Live_Theme {
 			}
 			$was['settled'] = false;
 		}
-		$was['pairs'] = $bound ?? $e['pro']['moved']['pairs'];
+		$was['pairs'] = array_diff_key( $bound ?? $e['pro']['moved']['pairs'], $navigations );
 		$pro['moved'] = $was;
 		$e['pro']     = $pro;
 		return $e;
