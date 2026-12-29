@@ -500,19 +500,19 @@ final class AB_MCP_Put_Live_Theme {
 
 	/**
 	 * The navigation WordPress made on this site after the switch: the only one
-	 * of that name, newer than those of before, published and as WordPress makes
+	 * of that slug, newer than those of before, published and as WordPress makes
 	 * it (WP_Navigation_Fallback): the time of its last save is that of its first,
 	 * and it has no revision. That is asked after its version is read, so what is
 	 * bound is never one a person changed meanwhile.
 	 *
 	 * @param int|null $last   last_navigation() before the switch.
-	 * @param string   $name   The name (slug) of the navigation of the copy.
+	 * @param string   $slug   The slug of the navigation of the copy (post_name), which WordPress takes from the menu.
 	 * @param array    $source The source of this site.
 	 * @return array|null form() of it; null for none.
 	 */
-	private static function navigation_made( $last, $name, array $source ) {
+	private static function navigation_made( $last, $slug, array $source ) {
 		global $wpdb;
-		$ids  = null === $last || '' === $name ? array() : $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'wp_navigation' AND post_name = %s", $name ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- as the table holds it now.
+		$ids  = null === $last ? array() : $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'wp_navigation' AND post_name = %s", $slug ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- as the table holds it now.
 		$form = 1 === count( $ids ) && (int) $ids[0] > $last ? self::form( 'post', $ids[0], $source ) : null;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- as the table holds it now.
 		return null !== $form && null !== $wpdb->get_var( $wpdb->prepare( "SELECT p.ID FROM {$wpdb->posts} p WHERE p.ID = %d AND p.post_status = 'publish' AND p.post_date_gmt = p.post_modified_gmt AND NOT EXISTS ( SELECT 1 FROM {$wpdb->posts} r WHERE r.post_parent = p.ID AND r.post_type = 'revision' )", $ids[0] ) ) ? $form : null;
@@ -599,11 +599,13 @@ final class AB_MCP_Put_Live_Theme {
 			$bind[ $key ]                         = array( self::CSS, $name, $name, $form, array() );
 		}
 		$navigations = array();
+		$slugs       = array_count_values( array_column( $pro['list'], 'slug' ) );
 		foreach ( array_diff_key( $pro['list'], $e['took'], $pro['took'] ) as $key => $one ) {
-			if ( 'wp_navigation' !== ( $one['subtype'] ?? '' ) || ! isset( $one['bound'] ) || ! empty( $one['live']['ref'] ) ) {
+			// Of two of the copy with one slug, nothing says which is the one of WordPress.
+			if ( 'wp_navigation' !== ( $one['subtype'] ?? '' ) || ! isset( $one['bound'], $one['slug'] ) || 1 !== $slugs[ $one['slug'] ] || ! empty( $one['live']['ref'] ) ) {
 				continue;
 			}
-			$form = self::navigation_made( $was['last'] ?? null, (string) ( $one['name'] ?? '' ), $source );
+			$form = self::navigation_made( $was['last'] ?? null, $one['slug'], $source );
 			$pair = null === $form ? null : AB_MCP_Sync_Pairs::find_live( self::source_id(), 'post', (string) $form['ref'] );
 			// One with a pair is another's, but for that a request made which ended before it said so.
 			if ( null === $form || ( null !== $pair && ( ! is_array( $pair ) || $pair['base_staging'] !== self::mark( $e, $key ) ) ) ) {

@@ -4123,6 +4123,8 @@ final class AB_MCP_Put_Live {
 		foreach ( null === $listed ? array() : $listed['list'] as $key => $one ) {
 			// Each thing of the list with what the question binds of it (N3 of «Pro-Klick», F4).
 			$listed['list'][ $key ]['bound'] = self::pro_bound( (string) $key, $one, $in, $source );
+			// The slug of a navigation, by which settle() finds the one WordPress makes here; its name there is its title.
+			$listed['list'][ $key ] += array_filter( array( 'slug' => self::context( $in, false )['slugs'][ $key ] ?? '' ) );
 		}
 		// What the click leaves on the copy, as the card and the list say it.
 		$left         = (array) self::remains( $in, array(), $listed );
@@ -4350,7 +4352,7 @@ final class AB_MCP_Put_Live {
 	 *
 	 * @param array|null $in  The entrance of the person.
 	 * @param bool       $env Whether the lines of the environment are read too.
-	 * @return array{versions:array<string,string>,widgets:array<string,string[]>,menus:array<string,string[]>,pages:array<string,string>,env:array|null}|null
+	 * @return array{versions:array<string,string>,widgets:array<string,string[]>,menus:array<string,string[]>,pages:array<string,string>,slugs:array<string,string>,env:array|null}|null
 	 */
 	private static function context( $in, $env ) {
 		$active = AB_MCP_Sync_Anchor::active();
@@ -4368,6 +4370,7 @@ final class AB_MCP_Put_Live {
 			$widgets  = array();
 			$menus    = array();
 			$pages    = array();
+			$slugs    = array();
 			foreach ( (array) $lines['lines'] as $line ) {
 				if ( is_array( $line ) && isset( $line['kind'], $line['ref'], $line['hash'] ) ) {
 					$ref              = AB_MCP_Sync_Post_Writer::bytes( $line['ref'] );
@@ -4375,6 +4378,9 @@ final class AB_MCP_Put_Live {
 					$versions[ $key ] = (string) $line['hash'];
 					if ( 'option' === $line['kind'] && in_array( $ref, AB_MCP_Sync_Out::PLACES, true ) && 'post' === ( $line['refs'][0]['space'] ?? null ) ) {
 						$pages[ $key ] = self::key( 'post', (string) $line['refs'][0]['id'] );
+					}
+					if ( 'post' === $line['kind'] && 'wp_navigation' === ( $line['identity']['post_type'] ?? null ) ) {
+						$slugs[ $key ] = AB_MCP_Sync_Post_Writer::bytes( $line['identity']['post_name'] ?? '' );
 					}
 					if ( 'widget_area' === $line['kind'] && is_array( $line['instances'] ?? null ) ) {
 						$widgets[ $ref ] = array_map( 'strval', array_values( $line['instances'] ) );
@@ -4393,6 +4399,7 @@ final class AB_MCP_Put_Live {
 					'widgets'  => $widgets,
 					'menus'    => $menus,
 					'pages'    => $pages,
+					'slugs'    => $slugs,
 					'env'      => false,
 					'takes'    => null,
 					'found'    => $found,
@@ -4428,6 +4435,7 @@ final class AB_MCP_Put_Live {
 			'widgets'  => self::$context[ $id ]['widgets'],
 			'menus'    => self::$context[ $id ]['menus'],
 			'pages'    => self::$context[ $id ]['pages'],
+			'slugs'    => self::$context[ $id ]['slugs'],
 			'env'      => false === self::$context[ $id ]['env'] ? null : self::$context[ $id ]['env'],
 		);
 	}
