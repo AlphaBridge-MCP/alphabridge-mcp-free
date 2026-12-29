@@ -11648,6 +11648,10 @@ msgid "“%1$s” stays on the copy: it is built with Elementor, and Elementor i
 msgstr "«%1$s» se queda en la copia: está hecha con Elementor, y Elementor no está activo en el sitio de producción. Instala y activa Elementor allí y después haz clic de nuevo en Publicar este estado."
 
 #, php-format
+msgid "The form “%s” stays on the copy, because it is set there to send no messages (demo_mode or skip_mail under Additional Settings). Take that line out on the copy, then click Put this state live again."
+msgstr "El formulario «%s» se queda en la copia, porque allí está configurado para no enviar mensajes (demo_mode o skip_mail en «Ajustes adicionales»). Quita esa línea en la copia y después haz clic de nuevo en Publicar este estado."
+
+#, php-format
 msgid "“%1$s” stays on the copy, because it shows a form the click does not take along. Create this form on the live site, in the same plugin, and make the changes to “%1$s” there by hand. The other changes are not affected."
 msgstr "«%1$s» se queda en la copia, porque muestra un formulario que el clic no lleva consigo. Crea este formulario en el sitio de producción, en el mismo plugin, y haz allí a mano los cambios de «%1$s». Los demás cambios no se ven afectados."
 
@@ -13419,6 +13423,14 @@ msgstr "%1$s «%2$s»"
 
 msgid "This did not go live completely: on the live site it is a draft your visitors do not see. Open the draft, compare it with the copy and publish it."
 msgstr "No se publicó del todo: en el sitio de producción es un borrador que tus visitantes no ven. Abre el borrador, compáralo con la copia y publícalo."
+
+#, php-format
+msgid "Messages from the form “%1$s” go to %2$s."
+msgstr "Los mensajes del formulario «%1$s» van a %2$s."
+
+#, php-format
+msgid "The form “%1$s” goes live. Its messages still go to %2$s there. If you want another address, change it in the form on the live site."
+msgstr "El formulario «%1$s» se publica. Allí sus mensajes siguen llegando a %2$s. Si quieres otra dirección, cámbiala en el formulario del sitio de producción."
 
 #, php-format
 msgid "New on your live site: %s."

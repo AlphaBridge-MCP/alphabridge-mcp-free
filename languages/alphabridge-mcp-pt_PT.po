@@ -11648,6 +11648,10 @@ msgid "“%1$s” stays on the copy: it is built with Elementor, and Elementor i
 msgstr "«%1$s» fica na cópia: foi feita com o Elementor, e o Elementor não está ativo no site de produção. Instale e ative o Elementor lá e depois clique de novo em Publicar este estado."
 
 #, php-format
+msgid "The form “%s” stays on the copy, because it is set there to send no messages (demo_mode or skip_mail under Additional Settings). Take that line out on the copy, then click Put this state live again."
+msgstr "O formulário «%s» fica na cópia, porque lá está configurado para não enviar mensagens (demo_mode ou skip_mail em «Definições adicionais»). Retire essa linha na cópia e depois clique de novo em Publicar este estado."
+
+#, php-format
 msgid "“%1$s” stays on the copy, because it shows a form the click does not take along. Create this form on the live site, in the same plugin, and make the changes to “%1$s” there by hand. The other changes are not affected."
 msgstr "«%1$s» fica na cópia, porque mostra um formulário que o clique não leva consigo. Crie este formulário no site de produção, no mesmo plugin, e faça lá à mão as alterações de «%1$s». As outras alterações não são afetadas."
 
@@ -13419,6 +13423,14 @@ msgstr "%1$s «%2$s»"
 
 msgid "This did not go live completely: on the live site it is a draft your visitors do not see. Open the draft, compare it with the copy and publish it."
 msgstr "Isto não foi publicado por completo: no site de produção é um rascunho que os seus visitantes não veem. Abra o rascunho, compare-o com a cópia e publique-o."
+
+#, php-format
+msgid "Messages from the form “%1$s” go to %2$s."
+msgstr "As mensagens do formulário «%1$s» vão para %2$s."
+
+#, php-format
+msgid "The form “%1$s” goes live. Its messages still go to %2$s there. If you want another address, change it in the form on the live site."
+msgstr "O formulário «%1$s» fica online. Lá, as suas mensagens continuam a ir para %2$s. Se quiser outro endereço, altere-o no formulário do site de produção."
 
 #, php-format
 msgid "New on your live site: %s."
