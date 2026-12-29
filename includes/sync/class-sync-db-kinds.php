@@ -35,6 +35,7 @@ require_once __DIR__ . '/class-sync-canon.php';
 require_once __DIR__ . '/class-sync-json.php';
 require_once __DIR__ . '/class-sync-refs.php';
 require_once __DIR__ . '/class-sync-field-refs.php';
+require_once __DIR__ . '/class-sync-forms.php';
 require_once __DIR__ . '/class-sync-acf.php';
 require_once __DIR__ . '/class-sync-credentials.php';
 require_once __DIR__ . '/class-sync-net.php';
@@ -612,7 +613,9 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 		}
 		// The elements a visitor sees it through, beside its form like the time of its last save.
 		$used = AB_MCP_Sync_Elementor::used( $meta );
-		return self::with_modified( AB_MCP_Sync_Canon::finish( 'post', (string) $id, $identity, $form, $acc ), $row ) + ( array() === $used ? array() : array( 'builder' => $used ) );
+		// The forms of other plugins it shows, each with its entry on this site.
+		$forms = AB_MCP_Sync_Forms::named( array( $row['post_content'] ) );
+		return self::with_modified( AB_MCP_Sync_Canon::finish( 'post', (string) $id, $identity, $form, $acc ), $row ) + ( array() === $used ? array() : array( 'builder' => $used ) ) + ( array() === $forms ? array() : array( 'forms' => $forms ) );
 	}
 
 	/**
@@ -1540,6 +1543,7 @@ class AB_MCP_Sync_Kind_Widget_Area extends AB_MCP_Sync_Db_Kind {
 		$instances = array();
 		$ids       = array();
 		$packed    = array();
+		$texts     = array();
 		foreach ( is_array( $areas[ $ref ] ) ? $areas[ $ref ] : array() as $widget ) {
 			$widget = (string) $widget;
 			if ( ! preg_match( '/^(.+)-(\d+)\z/', $widget, $m ) ) {
@@ -1573,6 +1577,7 @@ class AB_MCP_Sync_Kind_Widget_Area extends AB_MCP_Sync_Db_Kind {
 			$packed[]    = array( $widget, null === $settings ? '' : serialize( $settings ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- the settings as the row stores them.
 			// The net over the raw value, after the readers of the instance.
 			AB_MCP_Sync_Net::check( $acc, $mark, 'widget_area', $at, $settings, $ctx );
+			$texts = array_merge( $texts, AB_MCP_Sync_Forms::texts_of_widget( $base, $settings ) );
 		}
 		$result = AB_MCP_Sync_Canon::finish( 'widget_area', $ref, array( 'area' => $ref ), array( 'area' => $ref, 'instances' => $instances ), $acc );
 		// The ids of the instances of its form, in order, beside the form
@@ -1581,6 +1586,11 @@ class AB_MCP_Sync_Kind_Widget_Area extends AB_MCP_Sync_Db_Kind {
 		$result['instances'] = $ids;
 		// Of each of them the hash of its settings: WordPress gives the number of a widget that was deleted to the next new one.
 		$result['widgets'] = array_map( static fn( array $one ): string => AB_MCP_Sync_Canon::hash( $one ), $instances );
+		// The forms of other plugins they show, as canonical_of() names those of a post.
+		$forms = AB_MCP_Sync_Forms::named( $texts );
+		if ( array() !== $forms ) {
+			$result['forms'] = $forms;
+		}
 		// The widgets WordPress took out of an area of this site, whichever: once out, no list says which one.
 		$struck = self::struck( $areas );
 		if ( array() !== $struck ) {

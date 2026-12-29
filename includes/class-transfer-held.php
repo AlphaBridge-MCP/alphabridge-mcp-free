@@ -463,7 +463,8 @@ final class AB_MCP_Transfer_Held {
 
 	/**
 	 * Why an entry the report holds back stays, as why(), where its page is one
-	 * of a page builder, or an image whose files lie where code decides
+	 * of a page builder, shows a form that does not go along (form, AB_MCP_Sync_Forms), or is an
+	 * image whose files lie where code decides
 	 * (ELSEWHERE); null for every other lock. With another lock beside
 	 * it, what its sentence asks for would not be enough: only the builder
 	 * itself is named then.
@@ -473,6 +474,12 @@ final class AB_MCP_Transfer_Held {
 	 */
 	public static function of_entry( array $entry ) {
 		$keys = array_column( (array) ( $entry['locks'] ?? array() ), 'key' );
+		if ( ! empty( $entry['form'] ) ) {
+			return array(
+				'lock'  => (string) ( $keys[0] ?? '' ),
+				'facts' => array( 'form' => '1' ) + ( 'conflict' === ( $entry['result'] ?? null ) ? array( 'both' => '1' ) : array() ),
+			);
+		}
 		if ( in_array( 'post:builder', $keys, true ) ) {
 			return array(
 				'lock'  => 'post:builder',
@@ -535,7 +542,8 @@ final class AB_MCP_Transfer_Held {
 	 * is not published here (UNPUBLISHED); an image whose files lie where code
 	 * decides (ELSEWHERE); a file another lock of attachment: holds, whether
 	 * another file lies at its place here (its fact file) or not;
-	 * a page of a page builder, by what keeps it back; else, also where nothing says which, the general one.
+	 * it shows a form the click does not take along (its fact form); a page of a page
+	 * builder, by what keeps it back; else, also where nothing says which, the general one.
 	 *
 	 * @param array  $why  why(); none for a piece an image of which stays.
 	 * @param string $name Its name; '' where it is not known.
@@ -601,6 +609,14 @@ final class AB_MCP_Transfer_Held {
 				$name,
 				$facts['slug']
 			);
+		}
+		if ( '' !== $lock && isset( $facts['form'], $facts['both'] ) ) {
+			// What the person did on this site stands, and the advice to do it is not said again.
+			return __( 'Both sites changed this since you made the copy, so the click keeps the version of the live site. If you still want your change from the copy, make it on the live site as well.', 'alphabridge-mcp' );
+		}
+		if ( '' !== $lock && isset( $facts['form'] ) ) {
+			/* translators: %1$s: the name of the page, pattern, template or widget area, twice. */
+			return sprintf( __( '“%1$s” stays on the copy, because it shows a form the click does not take along. Create this form on the live site, in the same plugin, and make the changes to “%1$s” there by hand. The other changes are not affected.', 'alphabridge-mcp' ), $name );
 		}
 		switch ( $lock ) {
 			case 'post:builder_inactive':

@@ -588,6 +588,50 @@ final class AB_MCP_Sync_Rows {
 	}
 
 	/**
+	 * A form that is a post (AB_MCP_Sync_Forms), the first that fits and is
+	 * not in the trash.
+	 *
+	 * @param string     $type  Its type.
+	 * @param string     $by    number, title, or of Contact Form 7 hash (the beginning of its field _hash) and old (its field _old_cf7_unit_id).
+	 * @param string|int $value What it is.
+	 * @return array{0:int,1:int} Its number and the time it was made (modified_at()); 0 for none, or where it does not read.
+	 */
+	public static function form_post( $type, $by, $value ) {
+		global $wpdb;
+		if ( ! self::has( array( 'posts', 'postmeta' ) ) ) {
+			return array( 0, 0 );
+		}
+		$fits = array(
+			'number' => 'p.ID = %d',
+			'title'  => 'p.post_title = %s',
+			'hash'   => "p.ID IN ( SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_hash' AND meta_value LIKE %s )",
+			'old'    => "p.ID IN ( SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_old_cf7_unit_id' AND meta_value = %s )",
+		);
+		$rows = self::select( $wpdb->prepare( "SELECT p.ID, p.post_date_gmt FROM {$wpdb->posts} AS p WHERE p.post_type = %s AND p.post_status NOT IN ( 'trash', 'auto-draft' ) AND {$fits[ $by ]} ORDER BY p.ID ASC LIMIT 1", (string) $type, 'hash' === $by ? $wpdb->esc_like( (string) $value ) . '%' : $value ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- tables from $wpdb, the condition from the list above.
+		return isset( $rows[0] ) ? array( (int) $rows[0]['ID'], self::modified_at( $rows[0]['post_date_gmt'] ) ) : array( 0, 0 );
+	}
+
+	/**
+	 * A form that is a row of a table of its plugin (AB_MCP_Sync_Forms), where
+	 * this site has the table.
+	 *
+	 * @param string[] $of Table without the prefix, column of the time, and the column and value of a row in the trash, where it has one.
+	 * @param int      $id Its number.
+	 * @return array{0:int,1:int} As form_post().
+	 */
+	public static function form_row( array $of, $id ) {
+		global $wpdb;
+		if ( ! self::has( array( 'posts' ) ) || ! isset( $wpdb->prefix ) ) {
+			return array( 0, 0 );
+		}
+		$table = (string) $wpdb->prefix . $of[0];
+		$there = self::select( $wpdb->prepare( 'SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $table ) );
+		$rows  = empty( $there ) ? null : self::select( $wpdb->prepare( "SELECT * FROM `{$table}` WHERE id = %d", (int) $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the name from AB_MCP_Sync_Forms::PLUGINS.
+		$row   = $rows[0] ?? null;
+		return null === $row || ( isset( $of[3] ) && $of[3] === (string) ( $row[ $of[2] ] ?? '' ) ) ? array( 0, 0 ) : array( (int) $id, self::modified_at( $row[ $of[1] ] ?? null ) );
+	}
+
+	/**
 	 * The type of one post: whether a number is the id of one (a revision
 	 * too).
 	 *

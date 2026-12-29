@@ -1389,6 +1389,7 @@ final class AB_MCP_Sync_Engine {
 		// The page here that gives up the address of this one in the step before it (AB_MCP_Sync_Push::address_first()).
 		$prepared += array_intersect_key( $item, array( 'over' => true, 'back' => true ) );
 		$ok        = $w::precheck( $prepared, $live_id, (int) $ctx['now'] );
+		$ok        = is_wp_error( $ok ) ? $ok : AB_MCP_Sync_Forms::refusal( $line, (string) $item['kind'], $live_id, $ctx['source'] );
 		if ( is_wp_error( $ok ) ) {
 			return self::finding( $item, $ok->get_error_message(), $ok );
 		}
@@ -1852,10 +1853,12 @@ final class AB_MCP_Sync_Engine {
 		}
 		$prepared += array_intersect_key( $item, array( 'back' => true ) );
 		$ok        = $w::precheck( $prepared, $live_id, (int) $ctx['now'] );
+		$ok        = is_wp_error( $ok ) ? $ok : AB_MCP_Sync_Forms::refusal( $line, (string) $item['kind'], $live_id, $ctx['source'] );
 		if ( is_wp_error( $ok ) ) {
-			// A page that became the home page since the check: the click leaves it and goes on (AB_MCP_Transfer_Held::drafts()).
-			$home = 'post:home' === ( ( (array) $ok->get_error_data() )['lock']['key'] ?? null );
-			return self::fail_step( $run_id, $seq, 'begun', $ok->get_error_message(), $journal, false, $home ? self::finding( $item + array( 'seq' => $seq ), $ok->get_error_message(), $ok ) : null );
+			// A page that became the home page since the check, or whose form this site does not have any more: the click leaves it and goes on (AB_MCP_Transfer_Held::drafts()).
+			$why  = (array) $ok->get_error_data();
+			$left = 'post:home' === ( $why['lock']['key'] ?? null ) || isset( $why['facts']['form'] );
+			return self::fail_step( $run_id, $seq, 'begun', $ok->get_error_message(), $journal, false, $left ? self::finding( $item + array( 'seq' => $seq ), $ok->get_error_message(), $ok ) : null );
 		}
 		$current = null === $live_id ? null : $w::current( $live_id );
 		if ( is_wp_error( $current ) ) {
