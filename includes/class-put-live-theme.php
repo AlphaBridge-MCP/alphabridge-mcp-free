@@ -238,7 +238,10 @@ final class AB_MCP_Put_Live_Theme {
 	public static function waiting( array $all, array $there ) {
 		list( $stylesheet, $template ) = AB_MCP_Theme_Switch_State::active();
 		$theirs                        = (string) ( $there['stylesheet'] ?? '' );
-		$rows                          = '' === $theirs || $theirs === $stylesheet ? array() : array( 'theme_mods_' . $theirs => true );
+		$rows                          = '' === $theirs || $theirs === $stylesheet ? array() : array(
+			'theme_mods_' . $theirs                     => true,
+			self::CSS . '|' . sanitize_title( $theirs ) => true,
+		);
 		foreach ( ( $there['template'] ?? $template ) === $template ? array() : AB_MCP_Sync_Kinds::THEME_ROWS as $row => $one ) {
 			$rows += $one['theme'] === $there['template'] ? array( $row => true ) : array();
 		}
@@ -246,7 +249,7 @@ final class AB_MCP_Put_Live_Theme {
 			$all,
 			static function ( $key ) use ( $rows ): bool {
 				list( $kind, $ref ) = explode( '|', (string) $key, 2 ) + array( 1 => '' );
-				return isset( $rows[ 'theme_mod' === $kind ? AB_MCP_Sync_Kinds::theme_row_of( $ref ) : ( self::CSS === $kind ? 'theme_mods_' . $ref : '' ) ] );
+				return isset( $rows[ 'theme_mod' === $kind ? AB_MCP_Sync_Kinds::theme_row_of( $ref ) : (string) $key ] );
 			},
 			ARRAY_FILTER_USE_KEY
 		);
@@ -380,7 +383,7 @@ final class AB_MCP_Put_Live_Theme {
 	 */
 	private static function css_made( array $e, callable $keep ) {
 		$to  = (string) $e['pro']['moved']['to'];
-		$key = self::CSS . '|' . $to;
+		$key = self::CSS . '|' . sanitize_title( $to );
 		$css = $e['pro']['moved']['css'] ?? null;
 		if ( ! isset( $e['pro']['list'][ $key ]['bound'] ) || isset( $e['pro']['took'][ $key ] ) || ! empty( $css['id'] ) ) {
 			return $e;
@@ -427,14 +430,14 @@ final class AB_MCP_Put_Live_Theme {
 			return $e;
 		}
 		$to  = (string) $was['to'];
-		$key = self::CSS . '|' . $to;
+		$key = self::CSS . '|' . sanitize_title( $to );
 		$id  = $was['css']['id'] > 0 ? (int) $was['css']['id'] : self::css_entry( $to );
 		$row = AB_MCP_Sync_Rows::post( $id );
 		if ( null === $row || ( is_array( $row ) && '' !== $row['post_content'] ) ) {
 			return $e;
 		}
 		$pair = AB_MCP_Sync_Pairs::transaction( static fn() => self::pair_back( $e, $key, null ) );
-		if ( is_wp_error( $pair ) || null !== AB_MCP_Sync_Pairs::find_staging( self::source_id( array_keys( $e['pro']['runs'] ) ), self::CSS, $to ) ) {
+		if ( is_wp_error( $pair ) || null !== AB_MCP_Sync_Pairs::find_staging( self::source_id( array_keys( $e['pro']['runs'] ) ), self::CSS, sanitize_title( $to ) ) ) {
 			return $e;
 		}
 		unset( $e['pro']['moved']['pairs'][ $key ] );
@@ -549,13 +552,14 @@ final class AB_MCP_Put_Live_Theme {
 			$pro['list'][ $key ] = $one;
 			unset( $was['stays'][ $key ] );
 		}
-		$key  = self::CSS . '|' . $was['to'];
-		$form = empty( $was['css']['id'] ) || isset( $pro['took'][ $key ] ) ? null : self::form( self::CSS, $was['to'], $source );
+		$name = sanitize_title( $was['to'] ); // As WordPress names the entry, and the report the CSS.
+		$key  = self::CSS . '|' . $name;
+		$form = empty( $was['css']['id'] ) || isset( $pro['took'][ $key ] ) ? null : self::form( self::CSS, $name, $source );
 		if ( null !== $form && (int) $was['css']['id'] === (int) $form['identity']['post'] && '' === ( AB_MCP_Sync_Rows::post( $was['css']['id'] )['post_content'] ?? null ) ) {
-			$pro['list'][ $key ]['live']          = array( 'ref' => $was['to'] );
-			$pro['list'][ $key ]['bound']['ref']  = $was['to'];
+			$pro['list'][ $key ]['live']          = array( 'ref' => $name );
+			$pro['list'][ $key ]['bound']['ref']  = $name;
 			$pro['list'][ $key ]['bound']['live'] = $form['hash'];
-			$bind[ $key ]                         = array( self::CSS, $was['to'], $was['to'], $form, array() );
+			$bind[ $key ]                         = array( self::CSS, $name, $name, $form, array() );
 		}
 		$was['settled'] = true;
 		$bound          = self::bound( $e, $bind, $keep );

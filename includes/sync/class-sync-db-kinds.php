@@ -1796,6 +1796,26 @@ class AB_MCP_Sync_Kind_Custom_Css extends AB_MCP_Sync_Db_Kind {
 	}
 
 	/**
+	 * The folder of the theme a CSS post is of. WordPress names the post by
+	 * sanitize_title() of that folder, so where the folder has capital letters
+	 * (Divi) the two are not the same; its title is the folder as it is. The ref
+	 * stays the name of the post.
+	 *
+	 * @param string $name  The name of the post.
+	 * @param string $title Its title.
+	 * @return string The name where neither the theme that runs nor the title is that theme.
+	 */
+	private static function theme_of( $name, $title = '' ) {
+		$runs = AB_MCP_Sync_Rows::option( 'stylesheet' );
+		foreach ( array( (string) ( $runs['value'] ?? '' ), (string) $title ) as $theme ) {
+			if ( sanitize_title( $theme ) === (string) $name ) {
+				return $theme;
+			}
+		}
+		return (string) $name;
+	}
+
+	/**
 	 * The CSS by its ref (read()), with its content where asked (export()).
 	 *
 	 * @param string $ref     Ref.
@@ -1809,7 +1829,7 @@ class AB_MCP_Sync_Kind_Custom_Css extends AB_MCP_Sync_Db_Kind {
 			$id     = (int) substr( $ref, $at + 1 );
 			$result = $this->post_form( $id, $source, $content );
 		} else {
-			$mods = self::option_array( 'theme_mods_' . $ref );
+			$mods = self::option_array( 'theme_mods_' . self::theme_of( $ref ) );
 			if ( null === $mods ) {
 				$acc             = AB_MCP_Sync_Canon::acc();
 				$acc['unread'][] = 'theme_mods';
@@ -1841,7 +1861,8 @@ class AB_MCP_Sync_Kind_Custom_Css extends AB_MCP_Sync_Db_Kind {
 			$acc['unread'][] = 'posts';
 			return AB_MCP_Sync_Canon::finish( 'custom_css', '@' . $id, array(), array(), $acc );
 		}
-		$mods = self::option_array( 'theme_mods_' . $row['post_name'] );
+		$theme = self::theme_of( $row['post_name'], $row['post_title'] );
+		$mods  = self::option_array( 'theme_mods_' . $theme );
 		if ( null === $mods ) {
 			$acc['unread'][] = 'theme_mods';
 			$mods            = array();
@@ -1880,7 +1901,7 @@ class AB_MCP_Sync_Kind_Custom_Css extends AB_MCP_Sync_Db_Kind {
 			// The source of a preprocessor (post_content_filtered) is neither
 			// in the form nor checked for credentials: it is not packed, only
 			// whether there is one (the engine locks such CSS, branch 11).
-			$version           = (string) wp_get_theme( (string) $row['post_name'] )->get( 'Version' );
+			$version           = (string) wp_get_theme( $theme )->get( 'Version' );
 			$result['content'] = array(
 				'meta'  => array(),
 				'row'   => array(
