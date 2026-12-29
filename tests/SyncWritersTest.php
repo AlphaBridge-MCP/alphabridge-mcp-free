@@ -419,6 +419,8 @@ final class SyncWritersTest extends TestCase {
 				array( 'class-sync-copy.php', 'css_entry', "''" ),
 				// Whether the writers of the menus and of the CSS write a row of a theme with a header image (both kinds are registered whole).
 				array( 'class-sync-db-kinds.php', 'header_rows', "''" ),
+				// Whether the writer of the options (registered whole) writes the logo.
+				array( 'class-sync-engine.php', 'writes_logo', 'AB_MCP_Sync_Option_Schema::LOGO' ),
 				array( 'class-sync-engine.php', 'writer_of', 'self::subtype_in($journal)' ),
 				array( 'class-sync-engine.php', 'check_item', "\$item['subtype']??null" ),
 				// The items a menu takes with it, before it goes and once the way back laid them in again.
@@ -448,7 +450,7 @@ final class SyncWritersTest extends TestCase {
 				array( 'class-sync-single.php', 'written', '(string)$subtype' ),
 			),
 			$calls,
-			'the twenty-four calls, each in its function with the subtype it asks' . $hint
+			'the twenty-five calls, each in its function with the subtype it asks' . $hint
 		);
 		$substitute = array_values( array_filter( $calls, static fn( array $call ): bool => false !== strpos( $call[2], '??' ) || 0 === strpos( $call[2], 'self::subtype_in(' ) ) );
 		self::assertSame( array( 'writer_of', 'check_item', 'planned_parents', 'verdict' ), array_column( $substitute, 1 ), 'four calls give a substitute for a missing subtype' . $hint );
