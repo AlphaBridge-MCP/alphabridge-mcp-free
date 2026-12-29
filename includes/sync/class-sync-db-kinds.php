@@ -1805,7 +1805,7 @@ class AB_MCP_Sync_Kind_Custom_Css extends AB_MCP_Sync_Db_Kind {
 	 * @param string $title Its title.
 	 * @return string The name where neither the theme that runs nor the title is that theme.
 	 */
-	private static function theme_of( $name, $title = '' ) {
+	private static function theme_of( $name, $title ) {
 		$runs = AB_MCP_Sync_Rows::option( 'stylesheet' );
 		foreach ( array( (string) ( $runs['value'] ?? '' ), (string) $title ) as $theme ) {
 			if ( sanitize_title( $theme ) === (string) $name ) {
@@ -1829,7 +1829,7 @@ class AB_MCP_Sync_Kind_Custom_Css extends AB_MCP_Sync_Db_Kind {
 			$id     = (int) substr( $ref, $at + 1 );
 			$result = $this->post_form( $id, $source, $content );
 		} else {
-			$mods = self::option_array( 'theme_mods_' . self::theme_of( $ref ) );
+			$mods = self::option_array( 'theme_mods_' . self::theme_of( $ref, AB_MCP_Sync_Rows::css_title( $ref ) ) );
 			if ( null === $mods ) {
 				$acc             = AB_MCP_Sync_Canon::acc();
 				$acc['unread'][] = 'theme_mods';
