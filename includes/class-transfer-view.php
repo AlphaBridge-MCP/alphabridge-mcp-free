@@ -3278,7 +3278,7 @@ final class AB_MCP_Transfer_View {
 		}
 		// Empty where the pair is unclear and the two sites hold the same by now: then no colon without a list.
 		$items = self::effect_html( (array) $decide['effect'], (int) $row['n'] );
-		$html  = '<p>' . esc_html( self::decide_lead( $row, '' !== $items ) ) . '</p>' . $items;
+		$html  = '<p>' . esc_html( self::decide_lead( $row, '' !== $items ) ) . '</p>' . $items . self::mails_html( (array) ( $decide['forms'] ?? array() ) );
 		if ( (int) ( $decide['live'] ?? 0 ) > 0 ) {
 			/* translators: %s: date and time. */
 			$html .= '<p class="ab-note">' . esc_html( sprintf( __( 'Last changed on the live site: %s.', 'alphabridge-mcp' ), self::when( (int) $decide['live'] ) ) ) . '</p>';

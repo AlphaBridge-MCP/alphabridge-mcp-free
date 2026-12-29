@@ -2193,6 +2193,7 @@ final class AB_MCP_Transfer {
 			'way'      => 'form',
 			'form'     => (string) $plan['form'],
 			'effect'   => $plan['effect'],
+			'forms'    => self::forms_of( $plan ),
 			'live'     => $live instanceof WP_Post ? AB_MCP_Sync_Rows::modified_at( $live->post_modified_gmt ) : 0,
 			'staging'  => (int) ( $plan['staging_at'] ?? 0 ),
 			// A conflict of an active pair, checked above: the copy wins
@@ -2271,11 +2272,22 @@ final class AB_MCP_Transfer {
 				'op'      => (string) ( $object['op'] ?? '' ),
 			);
 		}
-		$out['with'] = array_values( $out['with'] );
-		// Where the messages of a form that goes with it go.
-		$forms        = array_filter( (array) ( $plan['objects'] ?? array() ), static fn( $one ): bool => is_array( $one ) && AB_MCP_Sync_Forms::TYPE === ( $one['subtype'] ?? null ) && isset( $one['staging_ref'] ) );
-		$out['forms'] = AB_MCP_Sync_Forms::mails( (string) ( $plan['report_hash'] ?? '' ), array_map( 'intval', array_column( $forms, 'live_ref', 'staging_ref' ) + array_fill_keys( array_column( $forms, 'staging_ref' ), 0 ) ) );
+		$out['with']  = array_values( $out['with'] );
+		$out['forms'] = self::forms_of( $plan );
 		return $out;
+	}
+
+	/**
+	 * Where the messages of each form a plan writes go
+	 * (AB_MCP_Sync_Forms::mails()): that of the piece itself, or one that goes
+	 * with it.
+	 *
+	 * @param array $plan AB_MCP_Sync_Push::plan_for_person().
+	 * @return array[]
+	 */
+	private static function forms_of( array $plan ) {
+		$forms = array_filter( (array) ( $plan['objects'] ?? array() ), static fn( $one ): bool => is_array( $one ) && AB_MCP_Sync_Forms::TYPE === ( $one['subtype'] ?? null ) && isset( $one['staging_ref'] ) );
+		return AB_MCP_Sync_Forms::mails( (string) ( $plan['report_hash'] ?? '' ), array_map( 'intval', array_column( $forms, 'live_ref', 'staging_ref' ) + array_fill_keys( array_column( $forms, 'staging_ref' ), 0 ) ) );
 	}
 
 	/**
