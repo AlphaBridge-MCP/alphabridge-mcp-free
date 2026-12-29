@@ -192,7 +192,7 @@ final class AB_MCP_Sync_Forms {
 	 * @param string[] $texts The contents (post_content, texts_of_widget()).
 	 * @param array    $acc   Accumulator (refs).
 	 * @param string   $at    Where they stand.
-	 * @return string[] Each a list as AB_MCP_Sync_Canon::encode() writes it: plugin, id, title, number and time of the entry (0 for none).
+	 * @return string[] Each a list as AB_MCP_Sync_Canon::encode() writes it: plugin, id, title, number and time of the entry (0 for none; of a form that is gone the number of its block, without a time).
 	 */
 	public static function named( array $texts, array &$acc, $at ) {
 		$out = array();
@@ -206,8 +206,10 @@ final class AB_MCP_Sync_Forms {
 					'strength' => 'strong',
 				);
 			}
-			if ( self::$named ) {
-				$out[] = AB_MCP_Sync_Canon::encode( array_merge( array_slice( $call, 0, 3 ), $entry ) );
+			// Of a form that is gone the number its block still has.
+			$numbers = $entry[0] > 0 || empty( $call['block'] ) ? array( $entry ) : array_map( static fn( int $id ): array => array( $id, 0 ), array_values( array_unique( $call['block'] ) ) );
+			foreach ( self::$named ? $numbers : array() as $number ) {
+				$out[] = AB_MCP_Sync_Canon::encode( array_merge( array_slice( $call, 0, 3 ), $number ) );
 			}
 		}
 		return $out;
@@ -234,7 +236,7 @@ final class AB_MCP_Sync_Forms {
 	 * @param string[]          $here  That of the object it would be written over on this site; none for a new one.
 	 * @param array<int,int>    $pairs The numbers of the forms of TYPE on the copy that have an active pair => their number here.
 	 * @param array<int,string> $made  The numbers of those the same run creates before it => their hash.
-	 * @return array{held:array[],free:int[]} held: the calls that hold it, each as read() gives it, without a plugin where it does not read; free: the numbers there of the forms it waits for no more.
+	 * @return array{held:array[],free:int[]} held: the calls that hold it, each as read() gives it, without a plugin where it does not read; free: the numbers there of the forms of Contact Form 7 it waits for no more.
 	 */
 	public static function judged( array $there, array $here, array $pairs, array $made ) {
 		$out  = array(
@@ -253,7 +255,8 @@ final class AB_MCP_Sync_Forms {
 			if ( null === $call ) {
 				$out['held'][] = array( '?', '', '', 0, 0 );
 			} elseif ( isset( $same[ self::key( $call ) ] ) || self::same( $call, $pairs ) ) {
-				$out['free'][] = $call[3];
+				// The number of a post: that of a form of another plugin can be one of a table of its own.
+				$out['free'] = array_merge( $out['free'], self::CF7 === $call[0] && $call[3] > 0 ? array( $call[3] ) : array() );
 			} elseif ( ! self::before( $call, $made ) ) {
 				$out['held'][] = $call;
 			}
@@ -301,7 +304,18 @@ final class AB_MCP_Sync_Forms {
 	 * @return bool
 	 */
 	private static function hashed( array $call ) {
-		return self::CF7 === $call[0] && 1 === preg_match( '/^[0-9a-f]{7,}\z/', $call[1] );
+		return self::CF7 === $call[0] && self::is_hash( $call[1] );
+	}
+
+	/**
+	 * Whether a value is a hash of Contact Form 7, or its beginning long enough
+	 * to find a form by.
+	 *
+	 * @param mixed $value Value.
+	 * @return bool
+	 */
+	public static function is_hash( $value ) {
+		return is_string( $value ) && 1 === preg_match( '/^[0-9a-f]{7,}\z/', $value );
 	}
 
 	/**
@@ -498,7 +512,7 @@ final class AB_MCP_Sync_Forms {
 			return AB_MCP_Sync_Rows::form_post( $of['type'], 'old', (int) substr( $id, 1 ) );
 		}
 		$ways = array(
-			'hash'   => 1 === preg_match( '/^[0-9a-f]{7,}\z/', $id ) ? $id : null,
+			'hash'   => self::is_hash( $id ) ? $id : null,
 			'number' => (int) $id > 0 ? (int) $id : null,
 			'title'  => '' !== $title ? $title : null,
 		);

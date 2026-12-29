@@ -558,6 +558,53 @@ final class PutLiveFormsTest extends TestCase {
 	}
 
 	/**
+	 * Prüft, a form deleted on the copy whose page there still has its block, or
+	 * its shortcode, and got another text: the live site shows the form at the
+	 * same place already, so the page goes live with its text, and the form stays.
+	 * Sonst: red at b6245d47 for the block, whose number the page waits for.
+	 */
+	#[TestWith( array( false ) )]
+	#[TestWith( array( true ) )]
+	public function testAPageGoesLiveWithTheCallOfAFormDeletedOnTheCopy( bool $block ): void {
+		$id   = self::cf7( 'a', 'Kontakt', '2026-11-02 08:00:00', self::fields( '1111111', '@example.com' ) );
+		$call = self::shown( 'cf7', $id, 'Kontakt', '1111111', $block );
+		$page = self::copy( 'page_a', 'kontakt', self::para( 'Alt.' ) . $call );
+		self::cf7( 'a', 'Newsletter', '2026-11-02 08:00:00', self::fields( '2222222', '@example.com' ) );
+		self::copy( 'a_copy' );
+		foreach ( array( 'posts' => 'ID', 'postmeta' => 'post_id' ) as $table => $column ) {
+			$GLOBALS['wpdb']->delete( AB_MCP_IT_Sites::prefix( 'b' ) . $table, array( $column => $id ) ); // phpcs:ignore WordPress.DB
+		}
+		self::edited( array( $page => self::para( 'Neu.' ) . $call ) );
+		self::assertSame( 1, self::question(), wp_json_encode( self::said(), JSON_UNESCAPED_UNICODE ) );
+		self::copy( 'yes' );
+		self::assertSame( array( self::para( 'Neu.' ) . $call, 'publish' ), array( self::copy( 'text_a', $page ), get_post_status( $id ) ) );
+	}
+
+	/**
+	 * Prüft, what a report frees of the numbers an object names: that of a form
+	 * of Contact Form 7 alone, and that of its block where the form is gone. A
+	 * form of another plugin can have the number of any post.
+	 */
+	public function testOnlyAFormOfContactForm7FreesTheNumberOfAPost(): void {
+		$line = static fn( array $call ): string => \AB_MCP_Sync_Canon::encode( $call );
+		$ninja = $line( array( 'ninja-forms', '5', '', 5, 1700000000 ) );
+		$gone  = $line( array( 'contact-form-7', '1111111', 'Kontakt', 12, 0 ) );
+		self::assertSame( array( 'held' => array(), 'free' => array( 12 ) ), \AB_MCP_Sync_Forms::judged( array( $ninja, $gone ), array( $ninja, $line( array( 'contact-form-7', '1111111', 'Kontakt', 12, 1700000000 ) ) ), array(), array() ) );
+	}
+
+	/** Prüft, the hash in the identity of a form: one Contact Form 7 finds a form by, and none of another shape. */
+	#[TestWith( array( '1111111', true ) )]
+	#[TestWith( array( '', false ) )]
+	#[TestWith( array( 'kein-hash', false ) )]
+	public function testOnlyAHashNamesAForm( string $hash, bool $names ): void {
+		$fields          = self::fields( '1111111', '@example.com' );
+		$fields['_hash'] = $hash;
+		$id              = self::cf7( 'a', 'Kontakt', '2026-11-02 08:00:00', $fields );
+		$read            = \AB_MCP_Sync_Db_Kinds::for_pair( 'post' )->canonical( array( 'kind' => 'post', 'ref' => (string) $id, 'source' => \AB_MCP_Sync_Inventory::source( array( home_url() ), 60 ) ) );
+		self::assertSame( $names ? $hash : '', $read['identity']['theme'] );
+	}
+
+	/**
 	 * Prüft, a new form on a new page, once this site has a writer for the type:
 	 * the form is made first, with all it is made of; the page then names it, by
 	 * its shortcode as it is, in its block by its number here as well. What this

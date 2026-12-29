@@ -611,7 +611,7 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 		}
 		// A form is named by its hash: one of the same title made on the other site is another one.
 		foreach ( $of_cf7 ? $meta : array() as $one ) {
-			$theme = '_hash' === $one['key'] ? $one['value'] : $theme;
+			$theme = '_hash' === $one['key'] && AB_MCP_Sync_Forms::is_hash( $one['value'] ) ? $one['value'] : $theme;
 		}
 		$identity = array(
 			'post_type' => $row['post_type'],
