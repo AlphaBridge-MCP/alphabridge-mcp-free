@@ -2,7 +2,7 @@
 /**
  * What the theme switch of «Put this state live» moves on the live site by
  * itself: the widget areas and the menu positions; and the logo a switch
- * leaves behind.
+ * leaves behind, and the entry for the additional CSS of the new theme.
  *
  * switch_theme() only notes the switch. The next request that reaches init
  * moves the widgets into the areas of the new theme and the menus to its
@@ -56,6 +56,14 @@
  * again (logo_back()), only where it still holds that number: one a person
  * chose since stays. A theme switch outside the click keeps nothing.
  *
+ * The additional CSS of the theme switched to: a run changes CSS and never makes
+ * it, and this site may never have had any for that theme. Where the list of the
+ * click names it, settle() makes the empty entry WordPress would make
+ * (css_made()) and binds it as an area, and the run of the contents fills it.
+ * The click notes first that none was there and what the theme linked. Once the
+ * old theme runs again, the entry goes with its pair and the link is as noted
+ * (css_back()), only while it is empty: CSS a person wrote there since stays.
+ *
  * Not seen: a change made while the request runs in which WordPress moves
  * widgets and menus, which WordPress itself overwrites, as with a switch in
  * wp-admin. A theme or plugin that moves widgets or positions of its own
@@ -87,6 +95,9 @@ final class AB_MCP_Put_Live_Theme {
 
 	/** The option that holds the logo of the site in every theme. */
 	const LOGO = 'site_logo';
+
+	/** The kind settle() makes the entry of for the theme switched to. AlphaBridge Pro names that CSS in its list only where this is there. */
+	const CSS = 'custom_css';
 
 	/** For the hash of the settings of a widget that has none (settings()). */
 	const NONE = 'none';
@@ -243,7 +254,7 @@ final class AB_MCP_Put_Live_Theme {
 			'pairs'   => array(),
 			'settled' => false,
 			'logo'    => self::logo( (string) ( $last['logo'] ?? '' ) ),
-		);
+		) + array_intersect_key( (array) $last, array( 'css' => null ) );
 		$names = array_keys( $areas );
 		foreach ( $list as $one ) {
 			$kind = (string) ( $one['kind'] ?? '' );
@@ -329,10 +340,124 @@ final class AB_MCP_Put_Live_Theme {
 	}
 
 	/**
+	 * The entry of additional CSS for the theme switched to, empty as WordPress
+	 * makes it, where the list names that CSS and this site has none for that
+	 * theme. The click keeps first what the theme linked (link, null for nothing),
+	 * then the number of the entry (id). One a request made that ended before it
+	 * said so is found by its name and linked: WordPress makes a second one where
+	 * the settings of the theme say there is none.
+	 *
+	 * @param array    $e    The entry of the click.
+	 * @param callable $keep See settle().
+	 * @return array The entry.
+	 */
+	private static function css_made( array $e, callable $keep ) {
+		$to  = (string) $e['pro']['moved']['to'];
+		$key = self::CSS . '|' . $to;
+		$css = $e['pro']['moved']['css'] ?? null;
+		if ( ! isset( $e['pro']['list'][ $key ]['bound'] ) || isset( $e['pro']['took'][ $key ] ) || ! empty( $css['id'] ) ) {
+			return $e;
+		}
+		if ( null === $css ) {
+			if ( ! empty( $e['pro']['list'][ $key ]['live']['ref'] ) || 0 !== self::css_entry( $to ) ) {
+				return $e;
+			}
+			$new                        = $e;
+			$new['pro']['moved']['css'] = array(
+				'link' => self::css_link( $to ),
+				'id'   => 0,
+			);
+			if ( ! $keep( $new ) ) {
+				return $e;
+			}
+			$e = $new;
+		}
+		$id = self::css_entry( $to );
+		if ( 0 === $id ) {
+			$made = wp_update_custom_css_post( '', array( 'stylesheet' => $to ) );
+			$id   = $made instanceof WP_Post ? (int) $made->ID : 0;
+		} elseif ( self::css_link( $to ) !== $id ) {
+			set_theme_mod( 'custom_css_post_id', $id );
+		}
+		$e['pro']['moved']['css']['id'] = $id;
+		return $e;
+	}
+
+	/**
+	 * The entry css_made() made goes again, with its revisions and its pair,
+	 * and the theme links what it linked before; where the theme of before
+	 * runs, no run is open and the entry is empty (the run that filled it is
+	 * taken back first). One with CSS in it stays whole: a person wrote that
+	 * since. What the database does not take counts as with the logo
+	 * (logo_back()). At the end of the click, where it stops and in its Undo.
+	 *
+	 * @param array $e The entry of the click.
+	 * @return array The entry.
+	 */
+	public static function css_back( array $e ) {
+		$was = $e['pro']['moved'] ?? null;
+		if ( ! isset( $was['css'] ) || self::running() !== $was['from'] || null !== AB_MCP_Sync_Run::open_run() ) {
+			return $e;
+		}
+		$to  = (string) $was['to'];
+		$key = self::CSS . '|' . $to;
+		$id  = $was['css']['id'] > 0 ? (int) $was['css']['id'] : self::css_entry( $to );
+		$row = AB_MCP_Sync_Rows::post( $id );
+		if ( null === $row || ( is_array( $row ) && '' !== $row['post_content'] ) ) {
+			return $e;
+		}
+		$pair = AB_MCP_Sync_Pairs::transaction( static fn() => self::pair_back( $e, $key, null ) );
+		if ( is_wp_error( $pair ) || null !== AB_MCP_Sync_Pairs::find_staging( self::source_id( array_keys( $e['pro']['runs'] ) ), self::CSS, $to ) ) {
+			return $e;
+		}
+		unset( $e['pro']['moved']['pairs'][ $key ] );
+		if ( is_array( $row ) ) {
+			wp_delete_post( $id, true );
+			if ( false !== AB_MCP_Sync_Rows::post( $id ) ) {
+				if ( 'undone' === $e['phase'] ) {
+					$e['pro']['moved']['failed'] = 1 + (int) ( $was['failed'] ?? 0 );
+					unset( $e['pro']['moved']['css'] );
+				}
+				return $e;
+			}
+		}
+		if ( $id > 0 && self::css_link( $to ) === $id ) {
+			$mods = AB_MCP_Theme_Switch_State::stored_option( 'theme_mods_' . $to );
+			if ( null === $was['css']['link'] ) {
+				unset( $mods['custom_css_post_id'] );
+			} else {
+				$mods['custom_css_post_id'] = $was['css']['link'];
+			}
+			AB_MCP_Theme_Switch_State::put( 'theme_mods_' . $to, $mods );
+		}
+		unset( $e['pro']['moved']['css'] );
+		return $e;
+	}
+
+	/**
+	 * @param string $theme A theme.
+	 * @return int The number of the entry of its additional CSS, linked or not; 0 for none.
+	 */
+	private static function css_entry( $theme ) {
+		global $wpdb;
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'custom_css' AND post_name = %s ORDER BY ID LIMIT 1", sanitize_title( $theme ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- as the table holds it now.
+	}
+
+	/**
+	 * @param string $theme A theme.
+	 * @return int|null What its settings say of the entry of its additional CSS, -1 for none there; null where they say nothing.
+	 */
+	private static function css_link( $theme ) {
+		$mods = AB_MCP_Theme_Switch_State::stored_option( 'theme_mods_' . $theme );
+		return is_array( $mods ) && isset( $mods['custom_css_post_id'] ) ? (int) $mods['custom_css_post_id'] : null;
+	}
+
+	/**
 	 * Before the click fetches anew: once a run of it switched the theme and
 	 * WordPress moved widgets and menus, each widget area and menu of the
 	 * list that passes (see the head of the file) goes along: its pair gets
-	 * what this site has now as its base, and the list binds that. Where
+	 * what this site has now as its base, and the list binds that; so does the
+	 * entry css_made() makes, while it is empty. Where
 	 * WordPress did not move them yet, or a pair is not written, nothing
 	 * changes, and the next fetching asks again.
 	 *
@@ -351,6 +476,9 @@ final class AB_MCP_Put_Live_Theme {
 		if ( null === $source ) {
 			return $e;
 		}
+		$e            = self::css_made( $e, $keep );
+		$pro          = $e['pro'];
+		$was          = $pro['moved'];
 		$was['stays'] = array();
 		$now          = self::positions( $was['to'] );
 		$made         = self::computed( $was );
@@ -394,6 +522,14 @@ final class AB_MCP_Put_Live_Theme {
 			$pro['list'][ $key ] = $one;
 			unset( $was['stays'][ $key ] );
 		}
+		$key  = self::CSS . '|' . $was['to'];
+		$form = empty( $was['css']['id'] ) || isset( $pro['took'][ $key ] ) ? null : self::form( self::CSS, $was['to'], $source );
+		if ( null !== $form && (int) $was['css']['id'] === (int) $form['identity']['post'] && '' === ( AB_MCP_Sync_Rows::post( $was['css']['id'] )['post_content'] ?? null ) ) {
+			$pro['list'][ $key ]['live']          = array( 'ref' => $was['to'] );
+			$pro['list'][ $key ]['bound']['ref']  = $was['to'];
+			$pro['list'][ $key ]['bound']['live'] = $form['hash'];
+			$bind[ $key ]                         = array( self::CSS, $was['to'], $was['to'], $form, array() );
+		}
 		$was['settled'] = true;
 		$bound          = self::bound( $e, $bind, $keep );
 		if ( null === $bound ) {
@@ -416,7 +552,7 @@ final class AB_MCP_Put_Live_Theme {
 	 * a run left as a rest or unclear stays (it holds what the run made). Not
 	 * while a run of the click is open, whose plan holds them; where the
 	 * database refuses, the next call tries again. And the row of the logo
-	 * goes (logo_back()).
+	 * and the entry of the CSS go (logo_back(), css_back()).
 	 *
 	 * @param array $e The entry of the click.
 	 * @return array The entry.
@@ -426,17 +562,12 @@ final class AB_MCP_Put_Live_Theme {
 		$pairs = $e['pro']['moved']['pairs'] ?? array();
 		$open  = array() === $pairs ? null : AB_MCP_Sync_Run::open_run();
 		if ( array() === $pairs || is_wp_error( $open ) || ( is_array( $open ) && isset( $e['pro']['runs'][ (int) $open['run_id'] ] ) ) ) {
-			return $e;
+			return self::css_back( $e );
 		}
 		$done = AB_MCP_Sync_Pairs::transaction(
 			static function () use ( $e, $pairs ) {
 				foreach ( $pairs as $key => $before ) {
-					list( $kind, $ref ) = explode( '|', (string) $key, 2 );
-					$pair               = AB_MCP_Sync_Pairs::find_staging( self::source_id( array_keys( $e['pro']['runs'] ) ), $kind, $ref );
-					if ( is_array( $pair ) && $pair['base_staging'] === self::mark( $e, $key ) && 'active' === $pair['state'] && null === $pair['last_run'] ) {
-						$print = AB_MCP_Sync_Pairs::snapshot_hash( AB_MCP_Sync_Pairs::snapshot( (int) $pair['id'] ) );
-						$pair  = null === $before ? AB_MCP_Sync_Pairs::discard( (int) $pair['id'], $print ) : AB_MCP_Sync_Pairs::restore( (int) $pair['id'], $before, $print );
-					}
+					$pair = self::pair_back( $e, $key, $before );
 					if ( is_wp_error( $pair ) ) {
 						return $pair;
 					}
@@ -450,7 +581,26 @@ final class AB_MCP_Put_Live_Theme {
 			}
 			$e['pro']['moved']['settled'] = false;
 		}
-		return $e;
+		return self::css_back( $e );
+	}
+
+	/**
+	 * One pair settle() gave a new base, as it was before, where nothing wrote
+	 * it since; within a transaction.
+	 *
+	 * @param array       $e      The entry of the click.
+	 * @param string      $key    The key of the thing.
+	 * @param string|null $before Its snapshot before, null for one made here.
+	 * @return mixed|WP_Error
+	 */
+	private static function pair_back( array $e, $key, $before ) {
+		list( $kind, $ref ) = explode( '|', (string) $key, 2 );
+		$pair               = AB_MCP_Sync_Pairs::find_staging( self::source_id( array_keys( $e['pro']['runs'] ) ), $kind, $ref );
+		if ( is_array( $pair ) && $pair['base_staging'] === self::mark( $e, $key ) && 'active' === $pair['state'] && null === $pair['last_run'] ) {
+			$print = AB_MCP_Sync_Pairs::snapshot_hash( AB_MCP_Sync_Pairs::snapshot( (int) $pair['id'] ) );
+			$pair  = null === $before ? AB_MCP_Sync_Pairs::discard( (int) $pair['id'], $print ) : AB_MCP_Sync_Pairs::restore( (int) $pair['id'], $before, $print );
+		}
+		return $pair;
 	}
 
 	/* ------------------------------------------------------------- the Undo */

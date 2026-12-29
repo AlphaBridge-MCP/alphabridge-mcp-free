@@ -2691,7 +2691,7 @@ final class AB_MCP_Put_Live {
 			$in = $in ?? self::entrance( $e );
 			$e  = self::open( $e, $in ) ? self::stopped( $e, '' ) : $e;
 		}
-		$e          = AB_MCP_Put_Live_Theme::logo_back( $e );
+		$e          = AB_MCP_Put_Live_Theme::css_back( AB_MCP_Put_Live_Theme::logo_back( $e ) );
 		$e['phase'] = 'done';
 		$e['fetch'] = false;
 		$e['ended'] = time();
