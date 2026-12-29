@@ -368,11 +368,8 @@ final class AB_MCP_Transfer_All {
 	}
 
 	/**
-	 * A step of a chain or of its way back under the lock of the chains (LOCK).
-	 * A request the server ends in it (its time or its memory is used up) runs
-	 * no finally: the lock goes at the end of PHP then, after every other
-	 * function there, and only the row that still holds the value of this
-	 * request (as that of a click, AB_MCP_Put_Live::gated()).
+	 * A step of a chain or of its way back under the lock of the chains (LOCK),
+	 * which goes with the request (AB_MCP_Sync_Order::freed()).
 	 *
 	 * @param callable $fn   The step.
 	 * @param string   $busy What it says where another request holds the lock.
@@ -383,22 +380,11 @@ final class AB_MCP_Transfer_All {
 		if ( null === $lock ) {
 			return new WP_Error( 'ab_mcp_transfer_all_busy', (string) $busy );
 		}
-		$held = true;
-		$free = static function () use ( &$held, $lock ): void {
-			if ( $held ) {
-				AB_MCP_Sync_Order::unlock( self::LOCK, $lock );
-			}
-		};
-		register_shutdown_function(
-			static function () use ( $free ): void {
-				register_shutdown_function( $free );
-			}
-		);
+		$free = AB_MCP_Sync_Order::freed( self::LOCK, $lock );
 		try {
 			return $fn();
 		} finally {
-			AB_MCP_Sync_Order::unlock( self::LOCK, $lock );
-			$held = false;
+			$free();
 		}
 	}
 
@@ -1905,7 +1891,8 @@ final class AB_MCP_Transfer_All {
 	 * said as whole (sentence 14); used and copy, what its step left open and
 	 * why (AB_MCP_Transfer::WAITS): this site uses it now, or it is a new image
 	 * whose staging copy did not say it has it, this too only where all else
-	 * went back, as rest.
+	 * went back, as rest; ended, what the server ended two requests of the Undo
+	 * in (AB_MCP_Sync_Revert::begun_again()).
 	 * A run of the code (its units under code.units, objects empty) counts
 	 * each unit by its name as an object (AB_MCP_Transfer::result_of(), by
 	 * its steps that write on this site): a plugin its way back left out (a
@@ -1937,6 +1924,7 @@ final class AB_MCP_Transfer_All {
 			'findings' => 0,
 			'used'     => 0,
 			'copy'     => 0,
+			'ended'    => 0,
 			'moved'    => 0,
 		);
 		if ( ! is_array( $back ) ) {
@@ -1978,7 +1966,8 @@ final class AB_MCP_Transfer_All {
 		$out['changed']   = count( array_keys( $left, 'changed', true ) );
 		$out['used']      = count( array_keys( $left, 'used', true ) );
 		$out['copy']      = count( array_keys( $left, 'copy', true ) );
-		$out['findings'] += count( $left ) - $out['changed'] - $out['used'] - $out['copy'];
+		$out['ended']     = count( array_keys( $left, 'ended', true ) );
+		$out['findings'] += count( $left ) - $out['changed'] - $out['used'] - $out['copy'] - $out['ended'];
 		$out['later']     = is_array( $later ) ? count( array_diff_key( array_fill_keys( $later, true ), $left ) ) : (int) $later;
 		// Held before it read its runs: every run of the click is left.
 		$out['pending'] += array() === (array) ( $back['runs'] ?? array() ) ? (int) ( $back['left'] ?? 0 ) : 0;

@@ -530,8 +530,9 @@ final class AB_MCP_Sync_Push {
 			return self::accept_refused( $select, $entries );
 		}
 		// The staging lines of the report (their hashes bind the packages of
-		// objects to what the report compared).
-		$staging = AB_MCP_Sync_Report::packages( $found['head']['packages'] );
+		// objects to what the report compared): of a setting of a theme no more
+		// than that hash.
+		$staging = AB_MCP_Sync_Report::packages( $found['head']['packages'], array( 'AB_MCP_Sync_Report', 'light' ) );
 		if ( is_wp_error( $staging ) ) {
 			return $staging;
 		}
@@ -1105,7 +1106,16 @@ final class AB_MCP_Sync_Push {
 		}
 		return AB_MCP_Sync_Engine::lines(
 			array(
-				'plan'        => array( 'packages' => $selection['packages'] ),
+				'plan'        => array(
+					'packages' => $selection['packages'],
+					'objects'  => array_map(
+						static fn( array $entry ): array => array(
+							'kind'        => $entry['kind'],
+							'staging_ref' => AB_MCP_Sync_Post_Writer::bytes( $entry['staging']['ref'] ?? '' ),
+						),
+						$entries
+					),
+				),
 				'report_hash' => $report_hash,
 			)
 		);

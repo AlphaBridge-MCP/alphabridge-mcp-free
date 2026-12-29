@@ -7159,6 +7159,19 @@ final class PutLiveTest extends TestCase {
 
 	/* ------------------------------------------ «Undo» without a report */
 
+	/** The page a step of the card opens: its HTML, and in $fetch the form of the fetching below it. */
+	private static function page_after( ?string &$fetch = null ): string {
+		$_GET = array( 'ab_notice' => 'put_live' );
+		try {
+			$transfer = AB_MCP_Transfer::view();
+			$html     = (string) ( new \ReflectionMethod( \AB_MCP_Admin::class, 'transfer_pickup_html' ) )->invokeArgs( new \AB_MCP_Admin(), array( &$transfer ) );
+			$fetch    = (string) ( new \ReflectionMethod( \AB_MCP_Admin::class, 'transfer_fetch_html' ) )->invokeArgs( new \AB_MCP_Admin(), array( &$transfer ) );
+			return $html;
+		} finally {
+			$_GET = array();
+		}
+	}
+
 	/** The card of the click on the page «Staging» a day later, when the last report holds no more: its HTML, '' for none; $step: the page a step of the card opens; $fetch: the form of the fetching below it. */
 	private static function a_day_later( bool $step = false, ?string &$fetch = null ): string {
 		\AB_MCP_Sync_Report::$clock = static fn(): int => time() + DAY_IN_SECONDS + MINUTE_IN_SECONDS;
@@ -8403,5 +8416,389 @@ final class PutLiveTest extends TestCase {
 			restore_error_handler();
 		}
 		self::assertGreaterThan( 0, (int) $click['undone'] );
+	}
+
+	/* ------------------------------- a request the server ends (3g) */
+
+	/** What «Undo» says of the change the server ended two requests in. */
+	private const ENDED_TWICE = '1 change is still live, because the server ended the request twice while it was being undone. Click Undo to try it again.';
+
+	/** What the card says once the check of the copy ended twice at one place. */
+	private const CHECK_ENDED = 'Checking the copy stopped twice before its end. This usually means that this site has too little memory for it. Nothing changed on your live site. Raise the memory limit of PHP (memory_limit) in the settings of your hosting, then click “Put this state live” again.';
+
+	/** $calls for the person in a request of its own that the server ends right before the first command that starts with $starts and holds $holds: the last error PHP names at its end. */
+	private static function request_ended( array $calls, string $starts, array $holds, string $mode = 'shutdown' ): ?array {
+		$ends = \AB_MCP_IT_Process::abort(
+			'a',
+			array(
+				'require' => array( AB_MCP_DIR . 'includes/class-transfer.php' ),
+				'queries' => array( array( 'hook' => 'ab_it_ends', 'starts' => $starts, 'contains' => $holds ) ),
+				'hooks'   => array( array( 'hook' => 'ab_it_ends', 'point' => 'the server ends it', 'mode' => $mode ) ),
+				'calls'   => array_merge( array( array( 'call' => 'wp_set_current_user', 'args' => array( get_current_user_id() ) ), array( 'call' => 'AB_MCP_Transfer::load' ) ), $calls ),
+			)
+		);
+		wp_cache_flush();
+		return $ends['marker']['error'] ?? null;
+	}
+
+	/** A request of «Undo» of the click with $print that the server ends right before the page $id goes back. */
+	private static function undo_ended( string $print, int $id, string $mode = 'shutdown' ): void {
+		global $wpdb;
+		self::request_ended( array_fill( 0, 3, array( 'call' => 'AB_MCP_Put_Live::undo', 'args' => array( $print, true ) ) ), 'UPDATE', array( $wpdb->posts, 'Gleich.', (string) $id ), $mode );
+	}
+
+	/**
+	 * Prüft, with a page changed on the copy and a new one, both live: the
+	 * server ends the request of «Undo» twice right before the page goes back.
+	 * The new page goes back all the same, nothing tries the changed one a third
+	 * time by itself, and the card says that it is still live and why, beside
+	 * «Undo». A click begins to count anew: ended twice there again, the card
+	 * says the same; once the server lets it through, also after one more end,
+	 * the page is as before, and the card says that the whole live site is.
+	 * Sonst: red at 8f98e60a, the page stays as on the copy, «Undo» is gone.
+	 */
+	#[TestWith( array( 'shutdown' ) )]
+	#[TestWith( array( 'timeout' ) )]
+	public function testAChangeTheServerEndedTheUndoInTwiceGoesBackWithTheNextClick( string $mode ): void {
+		list( $here ) = self::both_changed( array(), static fn(): array => self::b( array( array( 'op' => 'insert_post', 'args' => self::args( 'page', 'neu1', 'Neu 1.' ), 'as' => 'neu1' ) ) ), array( 'seite' ) );
+		$id           = $here['seite'];
+		$before       = self::as_is( $id );
+		self::put_live( (string) self::asked()['print'] );
+		$click = self::click_now();
+		$print = (string) $click['print'];
+		$live  = self::as_is( $id );
+		self::assertSame( array( 'done', false ), array( $click['phase'], $before === $live ) );
+		self::assertSame( array( 'neu1' ), self::published() );
+
+		for ( $twice = 0; $twice < 2; $twice++ ) {
+			self::undo_ended( $print, $id, $mode );
+			self::assertStringNotContainsString( self::ENDED_TWICE, self::card(), 'Once: it goes on.' );
+			self::undo_ended( $print, $id, $mode );
+			self::undo_all( $print );
+			$runs = self::ways( self::click_runs( (string) $click['id'] ) );
+			$card = self::card();
+			self::assertStringContainsString( self::ENDED_TWICE, $card );
+			self::assertStringNotContainsString( 'could not be fully undone', $card );
+			self::assertStringNotContainsString( 'as it was before', $card );
+			self::assertSame( array( $live, array() ), array( self::as_is( $id ), self::published() ), 'The other one went back.' );
+			self::assertStringNotContainsString( ' data-ab-auto="undo', AB_MCP_Transfer_View::put_html( AB_MCP_Transfer::view() ), 'Nothing tries it by itself.' );
+			self::assertSame( $runs, self::ways( self::click_runs( (string) $click['id'] ) ) );
+		}
+
+		self::undo_ended( $print, $id, $mode );
+		self::undo_by_itself();
+		self::assertSame( $before, self::as_is( $id ) );
+		self::assertGreaterThan( 0, (int) self::click_now()['undone'] );
+		$card = self::card();
+		self::assertStringContainsString( 'Undone. Your live site is as it was before.', $card );
+		self::assertStringNotContainsString( self::ENDED_TWICE, $card );
+	}
+
+	/**
+	 * Prüft: the same for the new page, which the server ended the request in
+	 * right after what it held was kept: with the next click it lies in the trash.
+	 * Sonst: red at 8f98e60a, it stays live.
+	 */
+	public function testANewPageTheServerEndedTheUndoInTwiceGoesOutWithTheNextClick(): void {
+		global $wpdb;
+		self::new_pages( 1 );
+		self::put_live( (string) self::asked()['print'] );
+		$print = (string) self::click_now()['print'];
+		foreach ( array( 1, 2 ) as $time ) {
+			self::request_ended( array_fill( 0, 3, array( 'call' => 'AB_MCP_Put_Live::undo', 'args' => array( $print, true ) ) ), 'INSERT', array( $wpdb->postmeta, "'_wp_trash_meta_status'" ) );
+		}
+		self::undo_all( $print );
+		self::assertSame( array( 'neu1' ), self::published() );
+		self::assertStringContainsString( self::ENDED_TWICE, self::card() );
+		self::undo_by_itself();
+		self::assertSame( array(), self::published() );
+		self::assertStringContainsString( 'Undone. Your live site is as it was before.', self::card() );
+	}
+
+	/** A click that put one new page live, and the first request of its «Undo», ended while WordPress lays the page into the trash, before the command that starts with $starts and holds $holds: its print and the page. */
+	private static function undo_ended_on_the_way( string $starts, string $holds ): array {
+		global $wpdb;
+		self::new_pages( 1 );
+		self::put_live( (string) self::asked()['print'] );
+		$print = (string) self::click_now()['print'];
+		$id    = (int) get_page_by_path( 'neu1' )->ID;
+		self::request_ended( array_fill( 0, 3, array( 'call' => 'AB_MCP_Put_Live::undo', 'args' => array( $print, true ) ) ), $starts, array( 'INSERT' === $starts ? $wpdb->postmeta : $wpdb->posts, $holds ) );
+		return array( $print, $id );
+	}
+
+	/**
+	 * Prüft: the server ends a request of «Undo» once while WordPress lays a new
+	 * page into the trash: once it noted the state of before, once it noted the
+	 * address too, or once the address has the ending of the trash, each time
+	 * before the state changes, so the page is still live. «Undo» goes on and
+	 * lays it into the trash whole, the card says that all is as before, and it
+	 * lies there as after an «Undo» nothing ended: each note once, and WordPress
+	 * restores it under its address.
+	 * Sonst: the page stays live at an address with «__trashed», the card says
+	 * that it could not be fully undone, and «Undo» is gone; or it lies in the
+	 * trash with its notes twice.
+	 */
+	#[TestWith( array( 'INSERT', "'_wp_desired_post_slug'", 'neu1', 2 ) )]
+	#[TestWith( array( 'UPDATE', '__trashed', 'neu1', 3 ) )]
+	#[TestWith( array( 'UPDATE', "'trash'", 'neu1__trashed', 3 ) )]
+	public function testANewPageTheServerEndedOnItsWayIntoTheTrashGoesThereWhole( string $starts, string $holds, string $address, int $noted ): void {
+		list( $print, $id ) = self::undo_ended_on_the_way( $starts, $holds );
+		self::assertSame( array( 'publish', $address, $noted ), array( get_post( $id )->post_status, get_post( $id )->post_name, count( (array) \AB_MCP_Sync_Out::notes( $id ) ) ), 'In the middle of it.' );
+		self::undo_all( $print );
+		wp_cache_flush();
+		$notes = (array) \AB_MCP_Sync_Out::notes( $id );
+		self::assertSame( array( 'trash', 'neu1__trashed' ), array( get_post( $id )->post_status, get_post( $id )->post_name ), self::card() );
+		self::assertStringContainsString( 'Undone. Your live site is as it was before.', self::card() );
+		self::assertSame( array( array( 'publish' ), array( 'neu1' ), 1 ), array( $notes['_wp_trash_meta_status'] ?? null, $notes['_wp_desired_post_slug'] ?? null, count( $notes['_wp_trash_meta_time'] ?? array() ) ), 'Each note once.' );
+		wp_untrash_post( $id );
+		self::assertSame( array( 'neu1', array() ), array( get_post( $id )->post_name, \AB_MCP_Sync_Out::notes( $id ) ), 'Restored under its address.' );
+	}
+
+	/**
+	 * Prüft: the same, and since then a person gave the page another title, or
+	 * the address WordPress noted is not the one the click wrote: the page stays
+	 * as it is, and the card names it.
+	 * Sonst: «Undo» lays a page a person changed into the trash.
+	 */
+	#[TestWith( array( 'title' ) )]
+	#[TestWith( array( 'address' ) )]
+	public function testANewPageChangedSinceTheServerEndedItsWayIntoTheTrashStays( string $what ): void {
+		global $wpdb;
+		list( $print, $id ) = self::undo_ended_on_the_way( 'UPDATE', "'trash'" );
+		if ( 'title' === $what ) {
+			$wpdb->update( $wpdb->posts, array( 'post_title' => 'Von Hand' ), array( 'ID' => $id ) );
+		} else {
+			update_post_meta( $id, '_wp_desired_post_slug', 'anders' );
+		}
+		wp_cache_flush();
+		$is = array( self::as_is( $id ), \AB_MCP_Sync_Out::notes( $id ) );
+		self::undo_all( $print );
+		wp_cache_flush();
+		self::assertSame( 'publish', get_post( $id )->post_status );
+		self::assertSame( $is, array( self::as_is( $id ), \AB_MCP_Sync_Out::notes( $id ) ) );
+		self::assertStringContainsString( '1 change could not be fully undone. More settings → Takeover shows which one and what to do.', self::card() );
+	}
+
+	/**
+	 * Prüft: the server ends the check of the copy twice at the same place, in
+	 * the comparing or in the making of the question. The next step ends the
+	 * click with the sentence that says why and what helps, nothing went live,
+	 * and the button stands without its mark; the page that says so does not go
+	 * on with the fetching by itself. A new click begins anew, and once
+	 * the server lets it through, the question stands.
+	 * Sonst: red at 8f98e60a, «Checking the copy…» stands and nothing says why;
+	 * at 6cfcd837 the sentence goes with the next request of the page.
+	 */
+	#[TestWith( array( 'report' ) )]
+	#[TestWith( array( 'done' ) )]
+	public function testACheckTheServerEndsTwiceAtOnePlaceSaysWhyAndANewClickBeginsAnew( string $stage ): void {
+		self::new_pages( 1 );
+		$runs = self::runs();
+		for ( $clicks = 0; $clicks < 2; $clicks++ ) {
+			self::checked_until( static fn(): bool => $stage === ( AB_MCP_Sync_Pickup::state()['stage'] ?? null ) );
+			foreach ( array( 1, 2 ) as $time ) {
+				self::request_ended( array( array( 'call' => 'AB_MCP_Put_Live::step', 'args' => array( '', '', true ) ) ), 'SELECT', array( AB_MCP_Sync_Schema::table( 'pairs' ) ) );
+				self::assertSame( array( 'check', $stage ), array( self::click_now()['phase'] ?? null, AB_MCP_Sync_Pickup::state()['stage'] ) );
+				self::assertStringContainsString( 'Checking the copy…', self::card() );
+			}
+			$said = self::put();
+			self::assertInstanceOf( \WP_Error::class, $said );
+			self::assertSame( self::CHECK_ENDED, $said->get_error_message() );
+			self::assertSame( array(), self::click_now(), 'The click ended.' );
+			$html = AB_MCP_Transfer_View::put_html( AB_MCP_Transfer::view(), $said->get_error_message(), false );
+			self::assertStringContainsString( self::CHECK_ENDED, self::text( $html ) );
+			self::assertStringNotContainsString( ' data-ab-auto="put', $html );
+			AB_MCP_Transfer::keep_outcome( $said );
+			$html = self::page_after( $fetch );
+			self::assertStringContainsString( self::CHECK_ENDED, self::text( $html ) );
+			self::assertStringNotContainsString( ' data-ab-auto="', $fetch, 'The page that says it does not go on into the same end by itself.' );
+		}
+		self::assertSame( array( 'n' => 1, 'm' => 0 ), self::asked()['count'] );
+		self::assertSame( $runs, self::runs() );
+	}
+
+	/**
+	 * Prüft: the server ends the check while it writes pairs in one transaction:
+	 * nothing of them is kept, and the locks of the fetching, of the click and of
+	 * every change on this site go with the request all the same.
+	 * Sonst: red at 6cfcd837, the database takes the removal of the locks back
+	 * with the transaction, and every click for up to five minutes says that a
+	 * fetch is already running.
+	 */
+	public function testACheckTheServerEndsInATransactionGivesItsLocksBack(): void {
+		global $wpdb;
+		self::new_pages( 1 );
+		$wpdb->query( 'DELETE FROM `' . AB_MCP_Sync_Schema::table( 'pairs' ) . "` WHERE kind = 'term'" ); // phpcs:ignore WordPress.DB
+		self::checked_until( static fn(): bool => 'pairs' === ( AB_MCP_Sync_Pickup::state()['stage'] ?? null ) );
+		$end = self::request_ended( array( array( 'call' => 'AB_MCP_Put_Live::step', 'args' => array( '', '', true ) ) ), 'INSERT', array( AB_MCP_Sync_Schema::table( 'pairs' ) ) );
+		self::assertNull( $end );
+		self::assertSame( array( null, null, null ), array( \AB_MCP_IT_Sites::option_row( 'a', AB_MCP_Sync_Pickup::OPTION_LOCK ), \AB_MCP_IT_Sites::option_row( 'a', AB_MCP_Transfer_All::LOCK ), \AB_MCP_IT_Sites::option_row( 'a', \AB_MCP_Change_Lock::OPTION ) ) );
+	}
+
+	/**
+	 * Prüft: where PHP itself said of both ends that its memory was used up, the
+	 * card says so, with the limit those requests had; where one of the two ended
+	 * otherwise, it says only what that usually means.
+	 * Sonst: a guess stands where the cause is known, or a cause where it is not.
+	 */
+	#[TestWith( array( 'memory', 'memory', true ) )]
+	#[TestWith( array( 'timeout', 'memory', false ) )]
+	#[TestWith( array( 'memory', 'shutdown', false ) )]
+	public function testACheckThatRanOutOfMemoryTwiceNamesTheLimit( string $first, string $second, bool $names ): void {
+		self::new_pages( 1 );
+		self::checked_until( static fn(): bool => 'done' === ( AB_MCP_Sync_Pickup::state()['stage'] ?? null ) );
+		foreach ( array( $first, $second ) as $mode ) {
+			$error = self::request_ended( array( array( 'call' => 'AB_MCP_Put_Live::step', 'args' => array( '', '', true ) ) ), 'SELECT', array( AB_MCP_Sync_Schema::table( 'pairs' ) ), $mode );
+			self::assertSame( 'memory' === $mode, str_starts_with( (string) ( $error['message'] ?? '' ), 'Allowed memory size of 201326592 bytes exhausted' ), (string) wp_json_encode( $error ) );
+		}
+		$said = self::put();
+		self::assertInstanceOf( \WP_Error::class, $said );
+		self::assertSame( $names ? str_replace( 'This usually means that this site has too little memory for it.', 'This site has too little memory for it: PHP allows it only 192 MB.', self::CHECK_ENDED ) : self::CHECK_ENDED, $said->get_error_message() );
+	}
+
+	/**
+	 * Prüft: a check whose requests the server ends, each once it got on, goes on
+	 * to its question; and one end alone, before one that went through, is none
+	 * of two.
+	 * Sonst: a copy the site takes in piece by piece never gets its question.
+	 */
+	#[TestWith( array( true ) )]
+	#[TestWith( array( false ) )]
+	public function testACheckThatGetsOnGoesOnThoughTheServerEndsItsRequests( bool $each ): void {
+		self::new_pages( 1 );
+		$ends  = 0;
+		$noted = null;
+		// What a request notes of itself, as it comes to its end.
+		add_action(
+			'delete_transient_ab_mcp_put_live_ends',
+			static function () use ( &$noted ): void {
+				$noted = get_transient( 'ab_mcp_put_live_ends' );
+			}
+		);
+		self::checked_until(
+			static function () use ( &$ends, &$noted, $each ): bool {
+				if ( 'check' === ( self::click_now()['phase'] ?? null ) ) {
+					if ( $each || 'report' === AB_MCP_Sync_Pickup::state()['stage'] ) {
+						// Ended after its last step was kept, before it came to its end.
+						set_transient( 'ab_mcp_put_live_ends', $noted, HOUR_IN_SECONDS );
+						++$ends;
+					}
+					return false;
+				}
+				return true;
+			}
+		);
+		remove_all_actions( 'delete_transient_ab_mcp_put_live_ends' );
+		self::assertGreaterThan( $each ? 2 : 0, $ends );
+		self::assertFalse( get_transient( 'ab_mcp_put_live_ends' ), 'Nothing of it stays once a request came to its end.' );
+		self::assertSame( 'confirm', self::click_now()['phase'] ?? null );
+	}
+
+	/**
+	 * Prüft: all of a click is live, and the server ends each request of the
+	 * fetching after it, before that gets anywhere. After two the click stands
+	 * still, and the card says how far it came with both ways, on and back; no
+	 * request goes on by itself. «Undo» takes all of it back, though that
+	 * fetching never came through; so it does after one more try that ended so.
+	 * Sonst: red at 8eab6776, «Putting live…» stands, and «Undo» comes ten
+	 * minutes later.
+	 */
+	#[TestWith( array( false ) )]
+	#[TestWith( array( true ) )]
+	public function testAClickTheServerEndsTwiceAfterItsLastChangeStandsStillWithBothWays( bool $again ): void {
+		self::new_pages( 2 );
+		$before = self::live_now();
+		self::all_live_and_ended_twice();
+		$print = (string) self::click_now()['print'];
+		for ( $tries = 0; $tries < ( $again ? 2 : 1 ); $tries++ ) {
+			if ( $tries > 0 ) {
+				self::fetching_ended();
+				self::fetching_ended();
+			}
+			self::assertSame( '', self::put() );
+			$html = AB_MCP_Transfer_View::put_html( AB_MCP_Transfer::view() );
+			self::assertStringContainsString( 'Stopped after 2 of 2 changes. Open your live site and look at it. If it works, click Put this state live to go on. If it does not, click Undo. Undo', self::text( $html ) );
+			self::assertStringNotContainsString( ' data-ab-auto="', $html );
+		}
+		self::undo_by_itself();
+		self::assertSame( array(), self::published() );
+		self::assertSame( $before, array_intersect_key( self::live_now(), $before ) );
+		self::assertStringContainsString( 'Undone. Your live site is as it was before.', self::card() );
+		self::assertSame( $print, (string) self::click_now()['print'] );
+	}
+
+	/**
+	 * Prüft: once the server lets the fetching through again, the click that
+	 * stood still goes on with «Put this state live» to its end.
+	 */
+	public function testAClickThatStoodStillGoesOnToItsEnd(): void {
+		self::new_pages( 2 );
+		self::all_live_and_ended_twice();
+		self::assertSame( '', self::put() );
+		self::assertStringContainsString( 'Stopped after 2 of 2 changes. Open your live site', self::card() );
+		self::put();
+		self::put_live( '', null, false );
+		self::assertSame( array( 'done', false ), array( self::click_now()['phase'], ! empty( self::click_now()['stop'] ) ), self::card() );
+		self::assertSame( array( 'neu1', 'neu2' ), self::published() );
+		self::assertStringNotContainsString( 'Stopped after', self::card() );
+	}
+
+	/** A click over two new pages until both are live, then two requests of the page that the server ends as the fetching after them begins. */
+	private static function all_live_and_ended_twice(): void {
+		self::put( 'go', (string) self::asked()['print'] );
+		for ( $i = 0; $i < 60 && 2 > count( self::published() ); $i++ ) {
+			self::put();
+		}
+		self::assertSame( array( 'neu1', 'neu2' ), self::published() );
+		foreach ( array( 1, 2 ) as $time ) {
+			self::fetching_ended();
+			self::assertStringContainsString( 'Putting live… 2 of 2', self::card() );
+		}
+	}
+
+	/** Steps of a click until the server ends one as it begins to fetch. */
+	private static function fetching_ended(): void {
+		self::request_ended( array_fill( 0, 3, array( 'call' => 'AB_MCP_Put_Live::step', 'args' => array( '', '', true ) ) ), 'SELECT option_value FROM', array( "'" . AB_MCP_Sync_Pickup::OPTION . "'" ) );
+	}
+
+	/** «Put this state live» clicked and the steps the page sends, each one piece as where little memory is left, until $there. */
+	private static function checked_until( callable $there ): void {
+		$room                         = \AB_MCP_Sync_Resources::$room;
+		\AB_MCP_Sync_Resources::$room = PHP_INT_MAX;
+		try {
+			for ( $i = 0; $i < 60; $i++ ) {
+				$said = self::put();
+				self::assertSame( '', $said, is_wp_error( $said ) ? $said->get_error_message() : '' );
+				if ( $there() ) {
+					return;
+				}
+			}
+		} finally {
+			\AB_MCP_Sync_Resources::$room = $room;
+		}
+		self::fail( 'The check did not come there.' );
+	}
+
+	/**
+	 * Prüft: the server ended a request of a click in the middle of its second
+	 * change of two. The card says how far it came, and beside it no number of
+	 * what is not live yet, as that is one of before the click.
+	 * Sonst: red at 8f98e60a, «2 changes on the copy, not live yet» beside
+	 * «Stopped after 1 of 2 changes».
+	 */
+	public function testBesideHowFarAClickCameStandsNoNumberOfWhatIsNotLiveYet(): void {
+		global $wpdb;
+		self::new_pages( 2 );
+		$click = self::asked();
+		self::assertStringNotContainsString( 'Stopped after', self::card() );
+		self::put( 'go', (string) $click['print'] );
+		for ( $i = 0; $i < 60 && array() === self::published(); $i++ ) {
+			self::put();
+		}
+		self::assertCount( 1, self::published() );
+		self::request_ended( array( array( 'call' => 'AB_MCP_Put_Live::step', 'args' => array( '', '', true ) ) ), 'INSERT', array( $wpdb->posts ) );
+		$card = self::card();
+		self::assertStringContainsString( 'Stopped after 1 of 2 changes', $card );
+		self::assertStringNotContainsString( 'not live yet', $card );
 	}
 }

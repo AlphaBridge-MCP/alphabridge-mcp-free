@@ -87,10 +87,10 @@ class AB_MCP_Admin {
 			'staging_pickup_allowed'                   => array( 'success', __( 'Fetching is switched on: the live site fetches its changes from here again. Switch it off here at any time.', 'alphabridge-mcp' ) ),
 			'staging_pickup_forbidden'                 => array( 'success', __( 'Fetching is switched off: the live site fetches nothing from here, and the packages it fetched are removed. Switch fetching on here to let it fetch again.', 'alphabridge-mcp' ) ),
 			'staging_trust_sync_order_role'            => array( 'error', __( 'Nothing was changed: fetching is switched on or off only on a confirmed staging site with its live site paired. Check the role and the pair above, then try again.', 'alphabridge-mcp' ) ),
-			'staging_trust_sync_order_store'           => array( 'error', __( 'Fetching may not be switched off in full: the database refused the write, or a fetched package could not be removed. Once the database of this site accepts changes again and the protected folder (ab-mcp-store) has write permission, switch fetching off again.', 'alphabridge-mcp' ) ),
+			'staging_trust_sync_order_store'           => array( 'error', AB_MCP_Guidance::with_cause( __( 'Fetching may not be switched off in full: the database refused the write, or a fetched package could not be removed. Once the database of this site accepts changes again and the protected folder (ab-mcp-store) has write permission, switch fetching off again.', 'alphabridge-mcp' ), 'options' ) ),
 			'staging_anchor_unknown'                   => array( 'error', __( 'Nothing was changed: the action was not to fetch the key, to enter a pairing code or to confirm the key.', 'alphabridge-mcp' ) ),
 			'staging_trust_sync_key_role'              => array( 'error', __( 'Nothing was made: only a confirmed staging site has a key. Confirm the role staging site above first.', 'alphabridge-mcp' ) ),
-			'staging_trust_sync_key_failed'            => array( 'error', __( 'Nothing was saved: the new key of this staging site could not be made or did not read back from the database, and the old key was removed, so this site signs nothing. Once the database of this site accepts changes again and the PHP extension sodium is there, confirm the role or make the key again.', 'alphabridge-mcp' ) ),
+			'staging_trust_sync_key_failed'            => array( 'error', AB_MCP_Guidance::with_cause( __( 'Nothing was saved: the new key of this staging site could not be made or did not read back from the database, and the old key was removed, so this site signs nothing. Once the database of this site accepts changes again and the PHP extension sodium is there, confirm the role or make the key again.', 'alphabridge-mcp' ), 'options' ) ),
 			'staging_trust_sync_anchor_role'           => array( 'error', __( 'Nothing was done: only the confirmed production site anchors the key of a staging site. Confirm the role production site above first.', 'alphabridge-mcp' ) ),
 			'staging_trust_sync_anchor_pair'           => array( 'error', __( 'Nothing was done: this production site has no staging site paired. Enter the address of the staging site above first.', 'alphabridge-mcp' ) ),
 			'staging_trust_sync_anchor_not_https'      => array( 'error', __( 'Nothing was fetched: the key is fetched only over https, and the address of the staging site stored here is not an https:// address. Enter the pairing code of the staging site instead.', 'alphabridge-mcp' ) ),
@@ -104,15 +104,15 @@ class AB_MCP_Admin {
 			'staging_trust_sync_anchor_fingerprint'    => array( 'error', __( 'Not confirmed: the fingerprint is not the one of the prepared key. Load this page again, compare the fingerprint with the one the staging site shows, and confirm again.', 'alphabridge-mcp' ) ),
 			'staging_trust_sync_anchor_retired'        => array( 'error', __( 'Nothing was prepared or confirmed: this key of the staging site was confirmed here before and then replaced or revoked (the pair was removed or changed), so it is not confirmed again. 1. On the staging site, open AlphaBridge → Staging and click «Renew the key» under «Key of this staging site». 2. Here, enter its new pairing code or fetch the key again. 3. Compare the fingerprint with the one the staging site shows and confirm it.', 'alphabridge-mcp' ) ),
 			'staging_trust_sync_anchor_retired_unclear' => array( 'error', AB_MCP_Sync_Anchor::retired_unclear()->get_error_message() ),
-			'staging_trust_sync_anchor_retire_failed'  => array( 'error', __( 'The new key was not confirmed: the key it replaces could not be kept as replaced (the database refused the write), and without that the old key could be confirmed again. The old key stays confirmed. Once the database of this site accepts changes again, confirm the new key again here.', 'alphabridge-mcp' ) ),
+			'staging_trust_sync_anchor_retire_failed'  => array( 'error', AB_MCP_Guidance::with_cause( __( 'The new key was not confirmed: the key it replaces could not be kept as replaced (the database refused the write), and without that the old key could be confirmed again. The old key stays confirmed. Once the database of this site accepts changes again, confirm the new key again here.', 'alphabridge-mcp' ), 'options' ) ),
 			'staging_trust_staging_busy'               => array( 'error', __( 'Nothing was changed: the pair or the key of the staging site is being changed on this site at this moment, for example by the report of a staging copy. Wait a minute, then do it again.', 'alphabridge-mcp' ) ),
 			// Sentence 15 for the person; the error of the assistant and the
 			// hub keeps its technical words (AB_MCP_Staging::store_failed()).
-			'staging_trust_staging_store'              => array( 'error', __( 'That did not work: the change could not be saved. Please try again. If it happens again, the database of this site is not accepting changes at the moment; try again later.', 'alphabridge-mcp' ) ),
-			'staging_trust_staging_withdraw'           => array( 'error', __( 'Nothing was changed: the staging copy prepared on this site could not be withdrawn (the database refused or changed the write), and a copy made before could still connect. Once the database of this site accepts changes again, save again.', 'alphabridge-mcp' ) ),
-			'staging_trust_sync_anchor_revoke_failed'  => array( 'error', __( 'Nothing was saved: the pair stays as it was, because the confirmed key of the staging site could not be kept as revoked (the database refused the write), and without that it could be confirmed here again. Once the database of this site accepts changes again, remove or change the pair again.', 'alphabridge-mcp' ) ),
-			'staging_trust_sync_anchor_write_failed'   => array( 'error', __( 'The key was not confirmed: the anchor did not read back from the database. Once the database of this site accepts changes again, confirm the key again here.', 'alphabridge-mcp' ) ),
-			'staging_trust_sync_mac_failed'            => array( 'error', __( 'This staging site has its key, but the secret its fetch addresses are signed with could not be stored (the database refused the write). Once the database of this site accepts changes again, make the package again; the key and its confirmation on the production site stay.', 'alphabridge-mcp' ) ),
+			'staging_trust_staging_store'              => array( 'error', AB_MCP_Guidance::with_cause( __( 'That did not work: the change could not be saved. Please try again. If it happens again, the database of this site is not accepting changes at the moment; try again later.', 'alphabridge-mcp' ), 'options' ) ),
+			'staging_trust_staging_withdraw'           => array( 'error', AB_MCP_Guidance::with_cause( __( 'Nothing was changed: the staging copy prepared on this site could not be withdrawn (the database refused or changed the write), and a copy made before could still connect. Once the database of this site accepts changes again, save again.', 'alphabridge-mcp' ), 'options' ) ),
+			'staging_trust_sync_anchor_revoke_failed'  => array( 'error', AB_MCP_Guidance::with_cause( __( 'Nothing was saved: the pair stays as it was, because the confirmed key of the staging site could not be kept as revoked (the database refused the write), and without that it could be confirmed here again. Once the database of this site accepts changes again, remove or change the pair again.', 'alphabridge-mcp' ), 'options' ) ),
+			'staging_trust_sync_anchor_write_failed'   => array( 'error', AB_MCP_Guidance::with_cause( __( 'The key was not confirmed: the anchor did not read back from the database. Once the database of this site accepts changes again, confirm the key again here.', 'alphabridge-mcp' ), 'options' ) ),
+			'staging_trust_sync_mac_failed'            => array( 'error', AB_MCP_Guidance::with_cause( __( 'This staging site has its key, but the secret its fetch addresses are signed with could not be stored (the database refused the write). Once the database of this site accepts changes again, make the package again; the key and its confirmation on the production site stay.', 'alphabridge-mcp' ), 'options' ) ),
 		);
 	}
 
@@ -1774,7 +1774,7 @@ class AB_MCP_Admin {
 			case 'running':
 				return __( 'A fetch is running. Check again in a moment.', 'alphabridge-mcp' );
 			case 'unsaved':
-				return __( 'That did not work: the change could not be saved. Please try again. If it happens again, the database of this site is not accepting changes at the moment; try again later.', 'alphabridge-mcp' );
+				return AB_MCP_Guidance::with_cause( __( 'That did not work: the change could not be saved. Please try again. If it happens again, the database of this site is not accepting changes at the moment; try again later.', 'alphabridge-mcp' ), 'options' );
 			case 'failed':
 				return self::copy_failed();
 			case 'address':
@@ -1806,7 +1806,7 @@ class AB_MCP_Admin {
 	 * @return string Unescaped text.
 	 */
 	private static function copy_failed() {
-		return __( 'The check could not be saved on this site; the card shows the last result. Check again. If it stays so, the database of this site is not accepting changes at the moment; check again later.', 'alphabridge-mcp' );
+		return AB_MCP_Guidance::with_cause( __( 'The check could not be saved on this site; the card shows the last result. Check again. If it stays so, the database of this site is not accepting changes at the moment; check again later.', 'alphabridge-mcp' ), 'options' );
 	}
 
 	/**
@@ -2154,7 +2154,7 @@ class AB_MCP_Admin {
 		}
 		$consent = AB_MCP_Site_Mode::record_copy_consent( get_current_user_id() );
 		if ( null === $consent ) {
-			$this->transfer_done( new WP_Error( 'ab_mcp_copy_unsaved', __( 'No staging copy was prepared: your agreement could not be saved, because the database of this site is not accepting changes at the moment. Try again later on the page AlphaBridge → Staging.', 'alphabridge-mcp' ) ) );
+			$this->transfer_done( new WP_Error( 'ab_mcp_copy_unsaved', AB_MCP_Guidance::with_cause( __( 'No staging copy was prepared: your agreement could not be saved, because the database of this site is not accepting changes at the moment. Try again later on the page AlphaBridge → Staging.', 'alphabridge-mcp' ), 'options' ) ) );
 		}
 		$this->staging_copy_prepared( AB_MCP_Sync_Copy::prepare( get_current_user_id() ), $consent );
 	}
@@ -4304,9 +4304,11 @@ class AB_MCP_Admin {
 		$put = self::put_outcome( $transfer );
 		if ( null !== $put ) {
 			// Where only the small card says the end of an «Undo», once, no
-			// fetching begins by itself on this page (transfer_fetch_html()).
+			// fetching begins by itself on this page (transfer_fetch_html());
+			// nor where the server ended the check of the copy twice, as it
+			// would go on into the same end.
 			if ( is_array( $transfer['put'] ?? null ) ) {
-				$transfer['put']['ended'] = ! self::whole_card( $transfer, (string) $put['text'] ) && AB_MCP_Transfer_View::put_ended( $transfer );
+				$transfer['put']['ended'] = 'ab_mcp_put_live_check_ended' === ( $put['code'] ?? '' ) || ( ! self::whole_card( $transfer, (string) $put['text'] ) && AB_MCP_Transfer_View::put_ended( $transfer ) );
 			}
 		}
 		return $this->copy_ready_html( $transfer, $pair, null === $put ? '' : (string) $put['text'], null === $put || ! empty( $put['ok'] ), null !== $put ) . ( null !== $lage && 'none' !== $lage['state'] ? $this->place_html( $lage ) : '' );
@@ -6867,7 +6869,7 @@ class AB_MCP_Admin {
 			// «Remove old connections» beside sentence 10 (handle_tokens_left_out()).
 			'left_out_removed' => array( 'success', __( 'Old connections removed. The connections you made on this site are still there.', 'alphabridge-mcp' ) ),
 			'left_out_none'    => array( 'success', __( 'Old connections removed. The connections you made on this site are still there.', 'alphabridge-mcp' ) ),
-			'left_out_kept'    => array( 'error', __( 'That did not work: the change could not be saved. Please try again. If it happens again, the database of this site is not accepting changes at the moment; try again later.', 'alphabridge-mcp' ) ),
+			'left_out_kept'    => array( 'error', AB_MCP_Guidance::with_cause( __( 'That did not work: the change could not be saved. Please try again. If it happens again, the database of this site is not accepting changes at the moment; try again later.', 'alphabridge-mcp' ), 'options' ) ),
 			'left_out_busy'    => array( 'error', __( 'Nothing was changed: the pair or the key of the staging site is being changed on this site at this moment, for example by the report of a staging copy. Wait a minute, then do it again.', 'alphabridge-mcp' ) ),
 			'audit_cleared' => array( 'success', __( 'Log cleared.', 'alphabridge-mcp' ) ),
 			'review_dismissed' => array( 'success', __( 'Noted — the plugin will not ask for a review again.', 'alphabridge-mcp' ) ),
@@ -6882,7 +6884,7 @@ class AB_MCP_Admin {
 			'preview_off'      => array( 'success', __( 'The password protection is off: visitors see the site again, and the search engine visibility is back as it was before.', 'alphabridge-mcp' ) ),
 			'preview_not_staging' => array( 'error', __( 'That did not work: only a staging copy can be shared or made private. Nothing was changed.', 'alphabridge-mcp' ) ),
 			'preview_stale'    => array( 'error', __( 'This page was out of date. Nothing was changed. Please try again.', 'alphabridge-mcp' ) ),
-			'preview_kept'     => array( 'error', __( 'That did not work: the change could not be saved. Please try again. If it happens again, the database of this site is not accepting changes at the moment; try again later.', 'alphabridge-mcp' ) ),
+			'preview_kept'     => array( 'error', AB_MCP_Guidance::with_cause( __( 'That did not work: the change could not be saved. Please try again. If it happens again, the database of this site is not accepting changes at the moment; try again later.', 'alphabridge-mcp' ), 'options' ) ),
 			'staging_saved'    => array( 'success', __( 'Saved: the role of this site, the address of the other site and the host.', 'alphabridge-mcp' ) . ( 'staging_saved' === $_GET['ab_notice'] ? self::saved_next() : '' ) ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput -- compared only.
 			// «Staging first» (AB_MCP_Staging_Gate).
 			'staging_first_saved'        => array( 'success', __( 'Saved: Staging first.', 'alphabridge-mcp' ) ),

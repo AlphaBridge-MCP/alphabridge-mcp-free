@@ -349,7 +349,7 @@ final class AB_MCP_Sync_Engine {
 			// A record of the run that does not read back as it was written
 			// (AB_MCP_Sync_Run::records()): nothing is decided on it.
 			/* translators: 1: run number, 2: the fields of its record that do not read back, as the tools name them (plan, budget, …), separated by commas. */
-			return new WP_Error( 'ab_mcp_sync_run_unread', sprintf( __( 'Run %1$d is not changed: its record (%2$s) does not read back as it was written (a marker of its bytes that does not hold), so nothing of the run is decided on it. That record is damaged. Check the objects of the run by hand in wp-admin.', 'alphabridge-mcp' ), (int) $run['run_id'], implode( ', ', $now['unread'] ) ) );
+			return new WP_Error( 'ab_mcp_sync_run_unread', AB_MCP_Guidance::with_cause( sprintf( __( 'Run %1$d is not changed: its record (%2$s) does not read back as it was written (a marker of its bytes that does not hold), so nothing of the run is decided on it. That record is damaged. Check the objects of the run by hand in wp-admin.', 'alphabridge-mcp' ), (int) $run['run_id'], implode( ', ', $now['unread'] ) ), 'record', AB_MCP_Sync_Schema::table( 'runs' ) ) );
 		}
 		if ( (string) $now['state'] !== (string) $run['state'] ) {
 			/* translators: 1: run number, 2: its state as this call read it, 3: its state now; both as the tools name them (open, interrupted, …). */
@@ -718,7 +718,9 @@ final class AB_MCP_Sync_Engine {
 
 	/**
 	 * The lines of the packages of objects of a run, by kind NUL staging
-	 * ref, each checked for its report; and the objects held here.
+	 * ref, each checked for its report; and the objects held here. Of the
+	 * settings of a theme only those an object of the plan names, where it has
+	 * its objects (AB_MCP_Sync_Report::light() says why).
 	 *
 	 * @param array $run Run.
 	 * @return array{lines:array,held:array<string,string>}|WP_Error
@@ -728,6 +730,8 @@ final class AB_MCP_Sync_Engine {
 		$lines = array();
 		$held  = array();
 		$media = array();
+		$named = isset( $plan['objects'] ) ? array_fill_keys( array_map( static fn( array $one ): string => (string) $one['staging_ref'], array_filter( (array) $plan['objects'], static fn( $one ): bool => is_array( $one ) && 'theme_mod' === ( $one['kind'] ?? null ) && isset( $one['staging_ref'] ) ) ), true ) : null;
+		$needs = null === $named ? null : static fn( array $line ): ?array => 'theme_mod' !== ( $line['kind'] ?? null ) || ( isset( $line['ref'] ) && isset( $named[ AB_MCP_Sync_Post_Writer::bytes( $line['ref'] ) ] ) ) ? $line : null;
 		foreach ( isset( $plan['packages'] ) && is_array( $plan['packages'] ) ? $plan['packages'] : array() as $package_id ) {
 			// A package of media (branch 10): its index of files, by the
 			// attachment of the staging site and the path; its bytes are read
@@ -750,7 +754,7 @@ final class AB_MCP_Sync_Engine {
 				}
 				continue;
 			}
-			$taken = AB_MCP_Sync_Import::taken( $package_id, 'objects' );
+			$taken = AB_MCP_Sync_Import::taken( $package_id, 'objects', null, $needs );
 			if ( is_wp_error( $taken ) ) {
 				return $taken;
 			}
@@ -3340,12 +3344,14 @@ final class AB_MCP_Sync_Engine {
 	 *    changed since the step wrote it: left.
 	 * 5. The step does not own it (no call of its own changed it; a part never
 	 *    read back, which an interrupted step leaves: a hash equal to the
-	 *    target proves no ownership; not_reached): left, with why.
+	 *    target proves no ownership; not_reached): left, with why. One that read
+	 *    as the backup after the step was changed since, as nothing of the run
+	 *    stands in it.
 	 *
 	 * @param array       $part   Part of the journal (part, own, own_after, deviated, post, foreign, state, note).
 	 * @param string|null $now    The hash of the part read now; null where it could not be read.
 	 * @param string      $backup The hash of the part in the backup.
-	 * @return array{state:string,why:string,hash?:string,stays?:string} state unchanged, put_back (hash: what the part has to hold as it is put back) or left (why; stays: changed where the step owned it and it was changed since, unread where it did not read).
+	 * @return array{state:string,why:string,hash?:string,stays?:string} state unchanged, put_back (hash: what the part has to hold as it is put back) or left (why; stays: changed where it was changed since the step, unread where it did not read).
 	 */
 	public static function decide( array $part, $now, $backup ) {
 		$name = isset( $part['part'] ) ? (string) $part['part'] : '';
@@ -3384,10 +3390,11 @@ final class AB_MCP_Sync_Engine {
 				'stays' => 'changed',
 			);
 		}
+		$since = isset( $part['post'] ) && hash_equals( (string) $backup, (string) $part['post'] );
 		return array(
 			'state' => 'left',
 			'why'   => self::not_own_why( $part ),
-		);
+		) + ( $since ? array( 'stays' => 'changed' ) : array() );
 	}
 
 	/**
@@ -5500,8 +5507,16 @@ final class AB_MCP_Sync_Engine {
 		if ( is_wp_error( $backup ) ) {
 			return $backup->get_error_message();
 		}
+		// The request that ended was laying it into the trash: compared, and laid there, by the address WordPress noted.
+		$now     = 'trash_out' === $how && ! empty( $step['parts']['resumed'] ) ? $w::current( $live_id ) : null;
+		$address = is_array( $now ) ? AB_MCP_Sync_Out::address_noted( $live_id, $now['row'] ) : null;
+		if ( is_string( $address ) ) {
+			$source['address']  = $address;
+			$journal['address'] = $address;
+		}
 		// One a request that ended left half made (as_left()) is no target: its parts were read just now.
 		$hash = empty( $object['left'] ) ? $w::live_hash( $live_id, AB_MCP_Sync_Acf::source( $source, $object ) ) : (string) ( $object['target'] ?? '' );
+		$hash = false === $address ? null : $hash;
 		if ( null === $hash || ! isset( $object['target'] ) || ! hash_equals( (string) $object['target'], $hash ) ) {
 			/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on this site, 3: step number. */
 			return sprintf( __( 'The %1$s %2$s no longer hashes to the target of step %3$d (changed since it was written, or not readable whole).', 'alphabridge-mcp' ), $object['kind'], $live_id, (int) $took['record']['seq'] );

@@ -234,11 +234,12 @@ final class AB_MCP_Sync_Kinds {
 	 * What WordPress or a theme notes for itself among the settings of a
 	 * theme, by the name of the key at any depth (measured at Astra 4.14.5
 	 * and Kadence 1.6.0.2; the widgets as WordPress keeps them when the theme
-	 * is switched), and by THEME_NEVER_IN any key with one of these words in
+	 * is switched; astra_font_url: where Astra keeps the fonts it made of
+	 * its settings on this site), and by THEME_NEVER_IN any key with one of these words in
 	 * its name: nobody sets it in the Customizer, so it is no setting, never
 	 * compared and never counted (theme_never(), theme_kept()).
 	 */
-	const THEME_NEVER = array( 'theme-auto-version', 'is_theme_queue_running', 'initial_version', 'sidebars_widgets', 'wp_classic_sidebars' );
+	const THEME_NEVER = array( 'theme-auto-version', 'is_theme_queue_running', 'initial_version', 'astra_font_url', 'sidebars_widgets', 'wp_classic_sidebars' );
 
 	/** See THEME_NEVER; in lower case. */
 	const THEME_NEVER_IN = array( 'license', 'licence', 'purchase_code' );

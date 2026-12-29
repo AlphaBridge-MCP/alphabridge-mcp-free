@@ -612,6 +612,10 @@ Ablehnung entsteht, nennt sie den Weg.
   | ja | `T` oder `X` | nein | `left` («changed since the step wrote it») |
   | nein | `W`, `T` oder `X` | nein | `left` («not the step's own»: fremd; nie erreicht; nie zurückgelesen; kein eigener Aufruf veränderte ihn) |
 
+  Las ein Teil, den kein eigener Aufruf veränderte, am Ende des Schritts als
+  `B` (`post`), so hat ihn seither jemand geändert (`stays: changed`): Die
+  Karte zählt ihn wie jede andere seither geänderte Änderung.
+
   Zusätzlich: `own` mit `own_after == T` (als Soll gelesen, der Normalfall)
   geht zurück, wenn `$now == T`; `own` ohne `own_after` besitzt nichts; ein
   Journal älterer Form ohne das Feld `own` besitzt nichts und geht nie zurück
@@ -1164,14 +1168,22 @@ Ablehnung entsteht, nennt sie den Weg.
   mit `resumed`). Geschrieben wird dabei nichts zweimal, denn ein Teil geht nur
   zurück, wo er noch hält, was der Lauf schrieb, und einer, der schon zurück
   ist, gilt als zurück. Ein neues Objekt, das schon draussen ist, gilt als
-  draussen, wenn der Schritt vorher sicherte, was es hielt (`kept`). Ein Teil,
+  draussen, wenn der Schritt vorher sicherte, was es hielt (`kept`). Eine neue
+  Seite, auf deren Weg in den Papierkorb die Anfrage endete, geht fertig
+  dorthin, wenn die Notizen von WordPress (alter Zustand, alte Adresse) zu ihr
+  passen und sie unter der notierten Adresse genau so ist, wie der Lauf sie
+  schrieb (`AB_MCP_Sync_Out::address_noted()`); sonst bleibt sie und wird
+  gezählt. Ein Teil,
   den die Anfrage halb zurücklegte, bleibt, und die Karte zählt ihn als nicht
   ganz zurückgenommen, nie als von jemandem geändert. Endet dieselbe Anfrage
-  dort ein zweites Mal, wird der Schritt `unclear`, und der Rückweg geht mit
-  den übrigen weiter. Schritte des Codes bleiben wie bisher beim geprüften
-  Schliessen.
+  dort ein zweites Mal, wird der Schritt `failed` mit `again` und
+  `for: ended`, und der Rückweg geht mit den übrigen weiter: Von selbst
+  versucht es niemand ein drittes Mal. Die Karte nennt den Grund, der Knopf
+  «Undo» bleibt, und ein Klick der Person macht mit dem Schritt weiter wie
+  oben (`resumed` und `kept` gehen auf den neuen Rückweg über) und zählt neu.
+  Schritte des Codes bleiben wie bisher beim geprüften Schliessen.
   Legte sie ein vom Klick herausgenommenes Menü zurück, wird der
-  Schritt `failed` mit `again` statt `unclear`,
+  Schritt schon beim ersten Mal `failed` mit `again`,
   und das nächste «Undo» legt zurück, was fehlt, denn der Schreiber des Menüs
   ergänzt nur (`take_in()`). Bis dahin behält das Menü, das seine Position nahm,
   sie samt seinen Einträgen (`AB_MCP_Sync_Out::items_out()`). Steht an seiner Position inzwischen ein anderes Menü,

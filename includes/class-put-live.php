@@ -114,6 +114,9 @@ final class AB_MCP_Put_Live {
 	 */
 	const OPTION = 'ab_mcp_put_live';
 
+	/** @var bool Whether this request goes on with a click (ended_here()) and is not at its end (came_through()). */
+	private static $goes = false;
+
 	/**
 	 * The buttons the card never names as a way (H3): they stand under
 	 * «More settings» → «Takeover» only.
@@ -180,6 +183,11 @@ final class AB_MCP_Put_Live {
 	 * (past()), whose pairs that left unclear or never made: step, it goes on
 	 * with the next request; end, it is over. An entrance without it leaves a
 	 * run the server ended as before: no click goes past it (broke()).
+	 *
+	 * And prepare( $report_id ), asked once a report is fetched, before
+	 * listed(): what that needs over the report and takes much memory, found and
+	 * kept; true where it was found only now, so the next request asks the
+	 * question where little memory is left (prepares()).
 	 */
 	const SEAM = array( 'names', 'listed', 'step', 'runs', 'accept_back' );
 
@@ -277,6 +285,9 @@ final class AB_MCP_Put_Live {
 
 	/** @var array<string,true> What that click wrote so far, by key (its took; confirmed(), K5). */
 	private static $made = array();
+
+	/** @var array|null The report that step goes over (report of entrance()), read once for all confirmed() is asked in it. */
+	private static $over = null;
 
 	/** @var array[] What context() read of a report, by report and source (one at a time). */
 	private static $context = array();
@@ -432,7 +443,14 @@ final class AB_MCP_Put_Live {
 	 * @return string|WP_Error What the card says once ('' where its state says it).
 	 */
 	public static function step( $do, $print, $confirmed, $fetcher = null ) {
-		return self::gated( $confirmed, static fn() => self::locked( (string) $do, (string) $print, $fetcher ) );
+		return self::gated(
+			$confirmed,
+			static function () use ( $do, $print, $fetcher ) {
+				$said = self::locked( (string) $do, (string) $print, $fetcher );
+				self::came_through();
+				return $said;
+			}
+		);
 	}
 
 	/**
@@ -462,11 +480,8 @@ final class AB_MCP_Put_Live {
 	/**
 	 * The gates of step() and undo() (Regel 4, H4): the nonce checked, the
 	 * live site with the confirmed key, or for an Undo without one (alone()), a
-	 * person, the lock of the chains; then $fn. A request the server ends in $fn (its time or its memory is
-	 * used up) runs no finally: the lock goes at the end of PHP then, after
-	 * every other function there, so that no transaction it rolls back takes
-	 * the removal back, and only the row that still holds the value of this
-	 * request.
+	 * person, the lock of the chains, which goes with the request
+	 * (AB_MCP_Sync_Order::freed()); then $fn.
 	 *
 	 * @param bool     $confirmed True only after the nonce of the form was checked.
 	 * @param callable $fn        The step, the lock held.
@@ -488,22 +503,11 @@ final class AB_MCP_Put_Live {
 				if ( null === $lock ) {
 					return self::busy();
 				}
-				$held = true;
-				$free = static function () use ( &$held, $lock ): void {
-					if ( $held ) {
-						AB_MCP_Sync_Order::unlock( AB_MCP_Transfer_All::LOCK, $lock );
-					}
-				};
-				register_shutdown_function(
-					static function () use ( $free ): void {
-						register_shutdown_function( $free );
-					}
-				);
+				$free = AB_MCP_Sync_Order::freed( AB_MCP_Transfer_All::LOCK, $lock );
 				try {
 					return $fn();
 				} finally {
-					AB_MCP_Sync_Order::unlock( AB_MCP_Transfer_All::LOCK, $lock );
-					$held = false;
+					$free();
 				}
 			}
 		);
@@ -575,6 +579,17 @@ final class AB_MCP_Put_Live {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Is a click or the Undo of one under way, of whoever it is (runs())? What
+	 * a writer leaves for the time after it, such as a file the theme makes of
+	 * its settings, waits until none is. Reads only.
+	 *
+	 * @return bool
+	 */
+	public static function at_work() {
+		return array() !== array_filter( self::entries(), array( __CLASS__, 'runs' ) );
 	}
 
 	/**
@@ -658,6 +673,11 @@ final class AB_MCP_Put_Live {
 			}
 		}
 		if ( null !== $e && 'take' === $e['phase'] ) {
+			if ( self::ended_here( $entries[ $at ] ) > 1 ) {
+				// Nothing got on between two ends: it stands still, and the card names both ways, on and back.
+				$entries[ $at ] = array( 'twice' => true ) + self::stopped( $entries[ $at ], '' );
+				return self::save( $entries ) ? '' : self::unkept();
+			}
 			return self::take( $entries, $at, $fetcher );
 		}
 		if ( null !== $e && 'check' === $e['phase'] && ! self::rests( $e ) ) {
@@ -1326,7 +1346,8 @@ final class AB_MCP_Put_Live {
 	 * «Yes» began it (late) and the question is the one it confirmed, to
 	 * everything it says and binds (binds()), the click goes on as after
 	 * «Yes» (begin()); else the new question stands. A refusal of
-	 * the fetching ends the click without a run, with its sentence.
+	 * the fetching ends the click without a run, with its sentence; so does a
+	 * check the server ended twice at the same place (ended_here()).
 	 *
 	 * @param array[]     $entries The entries.
 	 * @param int         $at      The entry of the click.
@@ -1335,14 +1356,32 @@ final class AB_MCP_Put_Live {
 	 * @return string|WP_Error
 	 */
 	private static function check( array $entries, $at, $fetcher, $begin ) {
-		$said = self::fetch( $entries[ $at ], $begin, $fetcher );
+		if ( self::ended_here( $entries[ $at ] ) > 1 ) {
+			$limit  = self::ends()['limit'];
+			$button = __( 'Put this state live', 'alphabridge-mcp' );
+			unset( $entries[ $at ] );
+			self::save( $entries );
+			return $limit > 0
+				/* translators: 1: the memory limit of PHP in MB, 2: the button «Put this state live». */
+				? new WP_Error( 'ab_mcp_put_live_check_ended', sprintf( __( 'Checking the copy stopped twice before its end. This site has too little memory for it: PHP allows it only %1$d MB. Nothing changed on your live site. Raise the memory limit of PHP (memory_limit) in the settings of your hosting, then click “%2$s” again.', 'alphabridge-mcp' ), (int) round( $limit / MB_IN_BYTES ), $button ) )
+				/* translators: %s: the button «Put this state live». */
+				: new WP_Error( 'ab_mcp_put_live_check_ended', sprintf( __( 'Checking the copy stopped twice before its end. This usually means that this site has too little memory for it. Nothing changed on your live site. Raise the memory limit of PHP (memory_limit) in the settings of your hosting, then click “%s” again.', 'alphabridge-mcp' ), $button ) );
+		}
+		$fetches = $begin || ! self::fetched();
+		$said    = self::fetch( $entries[ $at ], $begin, $fetcher );
 		if ( is_wp_error( $said ) ) {
 			unset( $entries[ $at ] );
 			self::save( $entries );
 			return $said;
 		}
 		$entries[ $at ]['moved'] = time();
-		if ( ! self::fetched() ) {
+		$asks                    = self::fetched() && ! ( $fetches && AB_MCP_Sync_Resources::tight() );
+		if ( $asks && self::prepares() ) {
+			// What it found is kept.
+			self::got_on();
+			$asks = ! AB_MCP_Sync_Resources::tight();
+		}
+		if ( ! $asks ) {
 			self::save( $entries );
 			return '';
 		}
@@ -1375,6 +1414,132 @@ final class AB_MCP_Put_Live {
 		}
 		self::save( $entries );
 		return '';
+	}
+
+	/**
+	 * How many requests in a row the server ended (its time or its memory was
+	 * used up) at the place where this one goes on with the click, while the
+	 * copy is checked (check()) or it goes live (locked()): kept beside the
+	 * clicks (ends_key()) before this one does anything, so that the next one
+	 * knows; came_through() says at the end of a request that it was none of
+	 * them. A click that got on since (place()) begins to count anew.
+	 *
+	 * @param array $e The entry of the click.
+	 * @return int
+	 */
+	private static function ended_here( array $e ) {
+		$was   = self::ends();
+		$place = self::place( $e );
+		$ended = $was['click'] !== (string) $e['id'] ? 0 : ( $place === $was['place'] ? $was['ended'] + 1 : 1 );
+		self::keep_ends(
+			array(
+				'click'  => (string) $e['id'],
+				'place'  => $place,
+				'ended'  => $ended,
+				'memory' => 0,
+				'limit'  => 1 === $ended || ( $ended > 1 && $was['limit'] > 0 ) ? $was['memory'] : 0,
+			)
+		);
+		if ( ! self::$goes ) {
+			register_shutdown_function( array( self::class, 'note_end' ) );
+		}
+		self::$goes = true;
+		return $ended;
+	}
+
+	/**
+	 * At the end of a request that goes on with a click and did not come to its
+	 * end: where PHP says that its memory was used up, the limit it had, for the
+	 * request that counts that end (ended_here()).
+	 *
+	 * @internal A shutdown function.
+	 */
+	public static function note_end() {
+		$error = self::$goes ? error_get_last() : null;
+		if ( is_array( $error ) && E_ERROR === $error['type'] && 1 === preg_match( '/^Allowed memory size of (\d+) bytes exhausted/', (string) $error['message'], $of ) ) {
+			self::keep_ends( array( 'memory' => (int) $of[1] ) + self::ends() );
+		}
+	}
+
+	/**
+	 * This request of a click got on, though it is not at its end (check()):
+	 * what the server ended before counts no more.
+	 */
+	private static function got_on() {
+		self::keep_ends( array( 'ended' => 0 ) + self::ends() );
+	}
+
+	/**
+	 * This request of a click came to its end (ended_here()).
+	 */
+	private static function came_through() {
+		if ( self::$goes ) {
+			self::$goes = false;
+			delete_transient( self::ends_key() );
+		}
+	}
+
+	/**
+	 * @return string The transient of ends(): gone with each request that came to its end, and by itself within an hour.
+	 */
+	private static function ends_key() {
+		return self::OPTION . '_ends';
+	}
+
+	/**
+	 * What ended_here() kept: the click, the place, how many requests ended there
+	 * in a row; memory, the memory limit in bytes
+	 * the last one that ended used up (note_end(), 0 where it ended otherwise),
+	 * and limit, that of the last of those counted where each of them did.
+	 *
+	 * @return array{click:string,place:string,ended:int,memory:int,limit:int}
+	 */
+	private static function ends() {
+		$kept = get_transient( self::ends_key() );
+		return ( is_array( $kept ) ? $kept : array() ) + array(
+			'click'  => '',
+			'place'  => '',
+			'ended'  => 0,
+			'memory' => 0,
+			'limit'  => 0,
+		);
+	}
+
+	/**
+	 * @param array $ends As ends().
+	 */
+	private static function keep_ends( array $ends ) {
+		set_transient( self::ends_key(), $ends, HOUR_IN_SECONDS );
+	}
+
+	/**
+	 * Where a click stands, as a print that moves with each thing it gets done:
+	 * its part and round, what it took, how far its newest run is
+	 * (AB_MCP_Sync_Run::far()), and while it fetches the print of the fetching
+	 * (AB_MCP_Sync_Pickup::footprint()); not that where the next request begins
+	 * the fetching anew, as then nothing of the one before counts.
+	 *
+	 * @param array $e The entry.
+	 * @return string
+	 */
+	private static function place( array $e ) {
+		$pro = (array) $e['pro'];
+		return md5(
+			(string) wp_json_encode(
+				array(
+					$e['phase'],
+					! empty( $e['stop'] ),
+					! empty( $e['fetch'] ),
+					count( (array) $e['rounds'] ),
+					count( (array) $e['took'] ),
+					array_intersect_key( $pro, array_flip( array( 'part', 'round', 'from', 'fetch', 'chain', 'fresh' ) ) ),
+					count( (array) ( $pro['took'] ?? array() ) ),
+					count( (array) ( $pro['runs'] ?? array() ) ),
+					'take' === $e['phase'] ? AB_MCP_Sync_Run::far() : '',
+					'check' === $e['phase'] || ! empty( $e['fetch'] ) ? AB_MCP_Sync_Pickup::footprint() : '',
+				)
+			)
+		);
 	}
 
 	/**
@@ -1473,7 +1638,8 @@ final class AB_MCP_Put_Live {
 		if ( ! is_array( $entries[ $at ]['pro'] ) ) {
 			return self::round( $entries, $at, $now );
 		}
-		return $fetched ? '' : self::pro_go( $entries, $at, null, $now );
+		// Where little memory is left, the next request does the first step without what the question took.
+		return $fetched || AB_MCP_Sync_Resources::tight() ? '' : self::pro_go( $entries, $at, null, $now );
 	}
 
 	/**
@@ -2015,14 +2181,14 @@ final class AB_MCP_Put_Live {
 				}
 				$e['fetch']        = true;
 				$e['pro']['fetch'] = false;
+				$fetched           = $begin || ! self::fetched();
 				$said              = self::fetch( $e, $begin, $fetcher );
-				$fetched           = true;
 				if ( is_wp_error( $said ) ) {
 					$entries[ $at ] = self::stopped( $e, $said->get_error_message() );
 					break;
 				}
 				$entries[ $at ] = $e;
-				if ( ! self::fetched() ) {
+				if ( ! self::fetched() || ( $fetched && AB_MCP_Sync_Resources::tight() ) ) {
 					break;
 				}
 				$entries[ $at ]['fetch'] = false;
@@ -2170,11 +2336,13 @@ final class AB_MCP_Put_Live {
 			// confirmed() answers for the list of this click while its step goes on (F4).
 			self::$asked = $click['list'];
 			self::$made  = $click['took'];
+			self::$over  = is_array( $in ) ? array( 'report' => $in['report'] ) : null;
 			try {
 				$said = $class::step( (string) $part, $click, $keep );
 			} finally {
 				self::$asked = null;
 				self::$made  = array();
+				self::$over  = null;
 			}
 			$entries[ $at ]['pro']['begins'] = 0;
 		}
@@ -2971,6 +3139,7 @@ final class AB_MCP_Put_Live {
 	 */
 	private static function stopped( array $e, $cause ) {
 		$e['stop']  = true;
+		$e['twice'] = false;
 		$e['held']  = (string) $cause;
 		$e['fetch'] = false;
 		// The bases its theme switch gave go back; going on gives them anew.
@@ -4141,7 +4310,7 @@ final class AB_MCP_Put_Live {
 		$id = (string) $in['report']['report_id'] . '|' . (string) $active['source_id'];
 		if ( ! isset( self::$context[ $id ] ) ) {
 			$found = AB_MCP_Sync_Report::find( (string) $in['report']['report_id'], (string) $active['source_id'] );
-			$lines = is_array( $found ) ? AB_MCP_Sync_Report::packages( (array) $found['head']['packages'] ) : null;
+			$lines = is_array( $found ) ? AB_MCP_Sync_Report::packages( (array) $found['head']['packages'], array( 'AB_MCP_Sync_Report', 'light' ) ) : null;
 			if ( ! is_array( $lines ) ) {
 				return null;
 			}
@@ -4373,7 +4542,7 @@ final class AB_MCP_Put_Live {
 		$key    = self::pro_key( $entry );
 		$was    = self::$asked[ $key ]['bound'] ?? null;
 		$source = null;
-		$now    = '' === $key || ! is_array( $was ) ? null : self::pro_bound( $key, $entry, self::entrance(), $source );
+		$now    = '' === $key || ! is_array( $was ) ? null : self::pro_bound( $key, $entry, self::$over ?? self::entrance(), $source );
 		if ( ! is_array( $now ) ) {
 			return false;
 		}
@@ -4545,8 +4714,21 @@ final class AB_MCP_Put_Live {
 	}
 
 	/**
+	 * Whether the entrance found something over the report only now that its
+	 * list needs and that takes much memory (its voluntary method prepare(),
+	 * beside SEAM); it keeps it, so another request need not.
+	 *
+	 * @return bool
+	 */
+	private static function prepares() {
+		$id = AB_MCP_Sync_Report::mine();
+		return is_string( $id ) && null !== self::$entrance && method_exists( self::$entrance, 'prepare' ) && true === call_user_func( array( self::$entrance, 'prepare' ), $id );
+	}
+
+	/**
 	 * A step of a fetching for the click: it brings the contents of what the
-	 * click can take next (leaves()).
+	 * click can take next (leaves()). None where it is done already and the
+	 * request before left the rest to this one (AB_MCP_Sync_Resources::tight()).
 	 *
 	 * @param array       $e       The entry.
 	 * @param bool        $begin   Whether the fetching begins.
@@ -4554,6 +4736,9 @@ final class AB_MCP_Put_Live {
 	 * @return mixed As AB_MCP_Sync_Pickup::begin() and go_on().
 	 */
 	private static function fetch( array $e, $begin, $fetcher ) {
+		if ( ! $begin && self::fetched() ) {
+			return '';
+		}
 		self::$fetching = $e;
 		try {
 			return $begin ? AB_MCP_Sync_Pickup::begin( true, $fetcher, self::namer() ) : AB_MCP_Sync_Pickup::go_on( $fetcher, self::namer() );
@@ -4629,6 +4814,7 @@ final class AB_MCP_Put_Live {
 			'moved'     => $now,
 			'phase'     => 'check',
 			'stop'      => false,
+			'twice'     => false,
 			'held'      => '',
 			'report_id' => '',
 			'count'     => array(
@@ -4922,6 +5108,8 @@ final class AB_MCP_Put_Live {
 				'half'  => $broke['half'],
 				'what'  => '' === $broke['key'] ? null : self::thing( $e, $broke['key'], $in ),
 			),
+			// The server ended two requests of it at one place (ended_here()).
+			'twice'  => ! empty( $e['twice'] ),
 			'lapsed' => self::licence_ended( $e ),
 			'print'  => (string) $e['print'],
 			'n'      => (int) $e['count']['n'],

@@ -482,6 +482,49 @@ final class AB_MCP_Sync_Out {
 	}
 
 	/**
+	 * The address a post outside the trash had before a request ended in
+	 * wp_trash_post() on it, as the notes of WordPress say it: it notes the
+	 * status first, then the address, gives the post the address of the trash,
+	 * and only then the status trash. Each status noted is the one the post has,
+	 * and each address noted the one it has now or had before that ending.
+	 *
+	 * @param int   $live_id The post here.
+	 * @param array $row     Its row.
+	 * @return string|false|null Null where nothing is noted; false where the notes do not fit it, or do not read.
+	 */
+	public static function address_noted( $live_id, array $row ) {
+		$notes = self::notes( $live_id );
+		if ( null === $notes || array() === $notes ) {
+			return null === $notes ? false : null;
+		}
+		$name = (string) $row['post_name'];
+		$was  = array_values( array_unique( $notes['_wp_desired_post_slug'] ?? array( $name ) ) );
+		$fits = array( (string) $row['post_status'] ) === array_values( array_unique( $notes['_wp_trash_meta_status'] ?? array() ) )
+			&& 1 === count( $was ) && in_array( $name, array( $was[0], _truncate_post_slug( $was[0], 191 ) . '__trashed' ), true );
+		return $fits ? $was[0] : false;
+	}
+
+	/**
+	 * Of each note of the trash (NOTES) on a post only the newest: WordPress
+	 * notes them again where it lays a post there that a request ended with
+	 * before (address_noted()).
+	 *
+	 * @param int $live_id The post here.
+	 */
+	public static function noted_once( $live_id ) {
+		$last = array();
+		foreach ( (array) AB_MCP_Sync_Rows::meta( 'post', (int) $live_id ) as $note ) {
+			if ( ! in_array( $note['key'], self::NOTES, true ) ) {
+				continue;
+			}
+			if ( isset( $last[ $note['key'] ] ) ) {
+				delete_metadata_by_mid( 'post', $last[ $note['key'] ] );
+			}
+			$last[ $note['key'] ] = $note['meta_id'];
+		}
+	}
+
+	/**
 	 * What belongs to a post beside its rows once a step brought it out of the
 	 * trash: the notes gone, with which WordPress would delete it too early at a
 	 * later stay there, and the comments back that went there with it.

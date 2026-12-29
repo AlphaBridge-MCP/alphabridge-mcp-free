@@ -410,7 +410,7 @@ final class AB_MCP_Sync_Copy {
 				: __( 'This site is already a staging copy; prepare a copy on the live site.', 'alphabridge-mcp' );
 		}
 		if ( 'ab_mcp_sync_copy_store' === $code ) {
-			return __( 'Nothing was prepared: another change is being saved, or the database refused the write. Try again in a moment. If it keeps failing, the database of this site is not accepting changes at the moment; try again later.', 'alphabridge-mcp' );
+			return AB_MCP_Guidance::with_cause( __( 'Nothing was prepared: another change is being saved, or the database refused the write. Try again in a moment. If it keeps failing, the database of this site is not accepting changes at the moment; try again later.', 'alphabridge-mcp' ), 'options' );
 		}
 		return '';
 	}

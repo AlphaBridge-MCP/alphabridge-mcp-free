@@ -532,7 +532,8 @@ final class AB_MCP_Sync_Pickup {
 	 * The files in the protected store of the package the pickup goes on
 	 * with ($state['current']) that arrived so far: a part of a package that
 	 * arrives moves the pickup on, though its state stays the same until the
-	 * package is complete (Behebung S5). 0 where none goes on or none
+	 * package is complete (Behebung S5). While the report is made, its parts
+	 * so far, for the same reason. 0 where none goes on or none
 	 * arrived, -1 where the store cannot be read. Reads only; the import as
 	 * it is.
 	 *
@@ -541,10 +542,14 @@ final class AB_MCP_Sync_Pickup {
 	 */
 	private static function arrived( array $state ) {
 		$id = is_array( $state['current'] ?? null ) ? (string) ( $state['current']['package_id'] ?? '' ) : '';
-		if ( '' === $id ) {
+		if ( '' === $id && ( 'report' !== $state['stage'] || ! is_string( $state['report_id'] ?? null ) ) ) {
 			return 0;
 		}
 		self::load();
+		if ( '' === $id ) {
+			$files = AB_MCP_Protected_Store::files( 'reports', $state['report_id'] );
+			return is_wp_error( $files ) ? -1 : count( $files );
+		}
 		$groups = AB_MCP_Protected_Store::groups( 'in' );
 		if ( is_wp_error( $groups ) ) {
 			return -1;
@@ -570,7 +575,8 @@ final class AB_MCP_Sync_Pickup {
 	}
 
 	/**
-	 * Run a function of the pickup for a person, under the lock.
+	 * Run a function of the pickup for a person, under the lock, which goes with
+	 * the request (AB_MCP_Sync_Order::freed()), so the next click goes on at once.
 	 *
 	 * @param callable $run The function.
 	 * @return string|WP_Error
@@ -582,10 +588,11 @@ final class AB_MCP_Sync_Pickup {
 				if ( null === $lock ) {
 					return self::said( 'running' );
 				}
+				$free = AB_MCP_Sync_Order::freed( self::OPTION_LOCK, $lock );
 				try {
 					return $run();
 				} finally {
-					AB_MCP_Sync_Order::unlock( self::OPTION_LOCK, $lock );
+					$free();
 				}
 			}
 		);
@@ -607,6 +614,7 @@ final class AB_MCP_Sync_Pickup {
 		if ( null === $lock ) {
 			return self::not_idle();
 		}
+		$free = AB_MCP_Sync_Order::freed( self::OPTION_LOCK, $lock );
 		try {
 			$state = self::mine();
 			if ( null === $state || 'done' !== $state['stage'] || ! is_string( $state['report_id'] ?? null ) || ! hash_equals( (string) $state['report_id'], (string) $report_id ) ) {
@@ -616,7 +624,7 @@ final class AB_MCP_Sync_Pickup {
 			return $fn();
 		} finally {
 			self::$idle = null;
-			AB_MCP_Sync_Order::unlock( self::OPTION_LOCK, $lock );
+			$free();
 		}
 	}
 
@@ -762,7 +770,8 @@ final class AB_MCP_Sync_Pickup {
 	}
 
 	/**
-	 * Steps of the pickup for BUDGET seconds.
+	 * Steps of the pickup for BUDGET seconds, one alone where little memory is
+	 * left (AB_MCP_Sync_Resources::tight()).
 	 *
 	 * @param array         $state   State.
 	 * @param object|null   $fetcher See begin().
@@ -805,7 +814,7 @@ final class AB_MCP_Sync_Pickup {
 					return $step;
 				}
 				$first = false;
-			} while ( 'done' !== $state['stage'] && false !== $step && self::now() < $until );
+			} while ( 'done' !== $state['stage'] && false !== $step && self::now() < $until && ! AB_MCP_Sync_Resources::tight() );
 		} finally {
 			self::$names = null;
 		}
@@ -2746,6 +2755,7 @@ final class AB_MCP_Sync_Pickup {
 		if ( null === $lock ) {
 			return null;
 		}
+		$free = AB_MCP_Sync_Order::freed( self::OPTION_LOCK, $lock );
 		try {
 			$fetcher = null === $fetcher ? new AB_MCP_Sync_Fetcher() : $fetcher;
 			$refs    = array_map( 'strval', array_values( $refs ) );
@@ -2754,7 +2764,7 @@ final class AB_MCP_Sync_Pickup {
 			$package = self::order( 'objects', null, $fetcher, $for, array_map( static fn( string $ref ): array => array( 'kind' => 'attachment', 'ref' => $ref ), $refs ) );
 			$lines   = is_array( $package ) ? AB_MCP_Sync_Import::passing( $package, array( 'purpose' => 'objects', 'report_hash' => $for ), $fetcher ) : null;
 		} finally {
-			AB_MCP_Sync_Order::unlock( self::OPTION_LOCK, $lock );
+			$free();
 		}
 		if ( null === $lines ) {
 			return null;
@@ -2803,6 +2813,7 @@ final class AB_MCP_Sync_Pickup {
 				if ( null === $lock ) {
 					return 'running';
 				}
+				$free = AB_MCP_Sync_Order::freed( self::OPTION_LOCK, $lock );
 				try {
 					$print = AB_MCP_Sync_Anchor::pair_print();
 					if ( null === $print ) {
@@ -2824,7 +2835,7 @@ final class AB_MCP_Sync_Pickup {
 					update_option( self::OPTION_STATUS, $found, false );
 					return self::copy_status() === $found ? $found : 'failed';
 				} finally {
-					AB_MCP_Sync_Order::unlock( self::OPTION_LOCK, $lock );
+					$free();
 				}
 			}
 		);
@@ -2981,6 +2992,7 @@ final class AB_MCP_Sync_Pickup {
 				if ( null === $lock ) {
 					return self::board_end( 'nothing', 'running', self::copy_board() );
 				}
+				$free = AB_MCP_Sync_Order::freed( self::OPTION_LOCK, $lock );
 				try {
 					$print = AB_MCP_Sync_Anchor::pair_print();
 					if ( null === $print ) {
@@ -3017,7 +3029,7 @@ final class AB_MCP_Sync_Pickup {
 					$end['code'] = self::silent( $end['code'], $fetcher );
 					return self::board_kept( $end, $print, $do, $found );
 				} finally {
-					AB_MCP_Sync_Order::unlock( self::OPTION_LOCK, $lock );
+					$free();
 				}
 			}
 		);
@@ -3217,6 +3229,7 @@ final class AB_MCP_Sync_Pickup {
 		if ( null === $lock ) {
 			return;
 		}
+		$free = AB_MCP_Sync_Order::freed( self::OPTION_LOCK, $lock );
 		try {
 			$found = self::copy_board();
 			if ( null === $found ) {
@@ -3225,7 +3238,7 @@ final class AB_MCP_Sync_Pickup {
 				update_option( self::OPTION_BOARD, $found, false );
 			}
 		} finally {
-			AB_MCP_Sync_Order::unlock( self::OPTION_LOCK, $lock );
+			$free();
 		}
 	}
 

@@ -111,6 +111,12 @@
             <file>SyncRemoveTest.php</file>
         </testsuite>
     </testsuites>
+    <!-- A limit of memory as a site has one, set before WordPress loads:
+         GitHub runs PHP without one, and then no memory is ever little
+         (AB_MCP_Sync_Resources::tight()). -->
+    <php>
+        <ini name="memory_limit" value="2G"/>
+    </php>
     <!-- After each test the time limit of the command line again
          (support/class-it-time-limit.php, required by bootstrap.php), and
          the edition Free again (support/class-it-edition.php). -->

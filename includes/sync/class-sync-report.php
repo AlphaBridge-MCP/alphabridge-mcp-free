@@ -85,8 +85,8 @@ final class AB_MCP_Sync_Report {
 	/** Entries of one answer at most (the first 200, then a cursor). */
 	const PAGE = 200;
 
-	/** Entries of one stored part. */
-	const PART = 1000;
+	/** Entries of one stored part: each is packed, and read back, as one text, which has to fit into what little memory a small host leaves. */
+	const PART = 250;
 
 	/** Packages of the environment of the staging site at most (one series). */
 	const MAX_ENVIRONMENT = 50;
@@ -200,6 +200,8 @@ final class AB_MCP_Sync_Report {
 			AB_MCP_Protected_Store::remove( 'reports', $gid );
 			return $put;
 		}
+		// The report reads both anew: not held twice.
+		unset( $staging, $env );
 		return self::step(
 			array(
 				'gid'   => $gid,
@@ -263,13 +265,14 @@ final class AB_MCP_Sync_Report {
 	 * WordPress on the staging site its manifests name (the highest, where
 	 * an update ran between two packages of a series).
 	 *
-	 * @param string[] $packages Package ids.
+	 * @param string[]      $packages Package ids.
+	 * @param callable|null $needs    What the caller needs of a line, never less than kind and ref (AB_MCP_Sync_Import::taken()).
 	 * @return array|WP_Error compose() and wordpress.
 	 */
-	public static function packages( array $packages ) {
+	public static function packages( array $packages, ?callable $needs = null ) {
 		$taken = array();
 		foreach ( $packages as $id ) {
-			$one = AB_MCP_Sync_Import::taken( $id );
+			$one = AB_MCP_Sync_Import::taken( $id, 'inventory', null, $needs );
 			if ( is_wp_error( $one ) ) {
 				return self::refusal( $one->get_error_code(), $one->get_error_message(), '', self::ANCHOR_TRUST );
 			}
@@ -281,6 +284,18 @@ final class AB_MCP_Sync_Report {
 		}
 		$staging['wordpress'] = self::wordpress_of( $taken );
 		return $staging;
+	}
+
+	/**
+	 * A line of packages() for a reader that needs of a setting of a theme its
+	 * hash alone: a starter template sets two thousand, and each line whole would
+	 * take the memory of a small host.
+	 *
+	 * @param array $line The line.
+	 * @return array
+	 */
+	public static function light( array $line ) {
+		return 'theme_mod' === ( $line['kind'] ?? null ) ? array_intersect_key( $line, array_flip( array( 'kind', 'ref', 'hash' ) ) ) : $line;
 	}
 
 	/**
@@ -680,7 +695,8 @@ final class AB_MCP_Sync_Report {
 		$removed = AB_MCP_Sync_Start::removed( AB_MCP_Sync_Start::had( $head['source_id'], $pairs ), $staging, $live['lines'] );
 		$locked  = AB_MCP_Sync_Start::locked_now( $head['source_id'], $staging['lines'], $live['lines'], $pairs );
 		$began   = AB_MCP_Sync_Start::as_began( $head['source_id'], $staging['lines'], $live['lines'] );
-		unset( $live['lines'] );
+		// All of them compared: not held while the parts of the report are packed and written.
+		unset( $live['lines'], $staging['lines'], $pairs );
 		$takes = array(
 			'take_over' => 0,
 			'create'    => 0,

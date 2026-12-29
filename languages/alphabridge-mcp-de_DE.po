@@ -6159,6 +6159,9 @@ msgstr "Teile"
 msgid "Finding"
 msgstr "Befund"
 
+msgid "The server ended the request twice in this step."
+msgstr "Der Server beendete die Anfrage bei diesem Schritt zweimal."
+
 #, php-format
 msgid "undo step %1$d of no. %2$d: %3$s"
 msgstr "Schritt %1$d von Nr. %2$d rückgängig: %3$s"
@@ -13000,6 +13003,14 @@ msgstr "Angehalten nach %1$d von %2$d Änderungen. Öffne deine Live-Website und
 msgid "This is only half on your live site: %s. Click Undo; that brings back what was there before. Then click Put this state live again. If it stops here a second time, install or update it on the live site yourself."
 msgstr "Das ist erst halb auf deiner Live-Website: %s. Klick auf „Rückgängig“; das bringt zurück, was vorher dort war. Klick danach nochmals auf „Diesen Stand live stellen“. Hält es hier ein zweites Mal an, installiere oder aktualisiere es auf der Live-Website selbst."
 
+#, php-format
+msgid "Checking the copy stopped twice before its end. This usually means that this site has too little memory for it. Nothing changed on your live site. Raise the memory limit of PHP (memory_limit) in the settings of your hosting, then click “%s” again."
+msgstr "Das Prüfen der Kopie brach zweimal vor dem Ende ab. Meist heißt das, dass diese Website dafür zu wenig Speicher hat. Auf deiner Live-Website hat sich nichts geändert. Erhöhe die Speichergrenze von PHP (memory_limit) in den Einstellungen deines Hostings und klicke dann nochmals auf „%s“."
+
+#, php-format
+msgid "Checking the copy stopped twice before its end. This site has too little memory for it: PHP allows it only %1$d MB. Nothing changed on your live site. Raise the memory limit of PHP (memory_limit) in the settings of your hosting, then click “%2$s” again."
+msgstr "Das Prüfen der Kopie brach zweimal vor dem Ende ab. Diese Website hat dafür zu wenig Speicher: PHP erlaubt ihr nur %1$d MB. Auf deiner Live-Website hat sich nichts geändert. Erhöhe die Speichergrenze von PHP (memory_limit) in den Einstellungen deines Hostings und klicke dann nochmals auf „%2$s“."
+
 msgid "Paused. To go on, click Put this state live."
 msgstr "Angehalten. Zum Weitermachen klicke auf „Diesen Stand live stellen“."
 
@@ -13154,6 +13165,12 @@ msgid "The new images stay on the live site, because its staging copy no longer 
 msgstr "Die neuen Bilder bleiben auf der Live-Website, weil ihre Staging-Kopie sie nicht mehr hat oder nicht erreichbar war. Vielleicht sind es die einzigen Exemplare. Brauchst du sie nicht mehr, lösche sie unter „Medien“."
 
 #, php-format
+msgid "%1$d change is still live, because the server ended the request twice while it was being undone. Click %2$s to try it again."
+msgid_plural "%1$d changes are still live, because the server ended the request twice while they were being undone. Click %2$s to try them again."
+msgstr[0] "%1$d Änderung ist noch live, weil der Server die Anfrage beim Zurücknehmen zweimal beendet hat. Klicke auf „%2$s“, um es nochmals zu versuchen."
+msgstr[1] "%1$d Änderungen sind noch live, weil der Server die Anfrage beim Zurücknehmen zweimal beendet hat. Klicke auf „%2$s“, um es nochmals zu versuchen."
+
+#, php-format
 msgid "%d change could not be fully undone. More settings → Takeover shows which one and what to do."
 msgid_plural "%d changes could not be fully undone. More settings → Takeover shows which ones and what to do."
 msgstr[0] "%d Änderung ließ sich nicht ganz rückgängig machen. Unter „Weitere Einstellungen“ → „Übernahme“ siehst du, welche und was zu tun ist."
@@ -13164,6 +13181,22 @@ msgstr "Das hat nicht geklappt: Deine Live-Website konnte ihren Fortschritt nich
 
 msgid "Technical detail: the database of this site refused a write to its options table."
 msgstr "Technische Angabe: Die Datenbank dieser Website hat einen Schreibvorgang in ihre Options-Tabelle abgelehnt."
+
+msgid "Technical detail: this is stored in the options table of the database. The database user of WordPress needs the rights INSERT, UPDATE and DELETE on that table."
+msgstr "Technische Angabe: Das wird in der Options-Tabelle der Datenbank gespeichert. Der Datenbankbenutzer von WordPress braucht auf dieser Tabelle die Rechte INSERT, UPDATE und DELETE."
+
+msgid "Technical detail: the safe place is outside the web root. In the uploads folder, Apache and LiteSpeed read the .htaccess of the folder, IIS its web.config."
+msgstr "Technische Angabe: Der sichere Ort liegt außerhalb des Web-Roots. Im Upload-Ordner lesen Apache und LiteSpeed die .htaccess des Ordners, IIS seine web.config."
+
+msgid "Technical detail: WordPress uses WP_TEMP_DIR or, where it is not set, the temporary folder of the system (get_temp_dir())."
+msgstr "Technische Angabe: WordPress nutzt WP_TEMP_DIR oder, wo das nicht gesetzt ist, den temporären Ordner des Systems (get_temp_dir())."
+
+#, php-format
+msgid "Technical detail: the record is in the table %s."
+msgstr "Technische Angabe: Der Datensatz steht in der Tabelle %s."
+
+msgid "Technical detail: this needs a steady connection to the database and named locks (GET_LOCK)."
+msgstr "Technische Angabe: Das braucht eine stabile Verbindung zur Datenbank und benannte Sperren (GET_LOCK)."
 
 #, php-format
 msgid "Put all live (%d)"

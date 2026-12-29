@@ -67,6 +67,17 @@ final class AB_MCP_Sync_Resources {
 	/** Bytes of memory a run needs: 128 MiB. */
 	const MIN_MEMORY = 134217728;
 
+	/**
+	 * Bytes of memory that have to be left for one more piece of a work in the
+	 * same request (tight()): a step of a fetching, the question of a click, the
+	 * Customizer of a theme. Measured with the two thousand settings of a starter
+	 * template: 40 MB.
+	 */
+	const ROOM = 67108864;
+
+	/** @var int The memory that has to be left; a test sets it greater. */
+	public static $room = self::ROOM;
+
 	/** Below this many times the need a criterion is tight. */
 	const TIGHT = 1.5;
 
@@ -339,6 +350,18 @@ final class AB_MCP_Sync_Resources {
 		AB_MCP_Sync_Rows::post_ids( null, 0, AB_MCP_Sync_Rows::MAX_PAGE );
 		$out['rows_seconds'] = microtime( true ) - $start;
 		return $out;
+	}
+
+	/**
+	 * Whether this request has too little memory left for one more piece of a
+	 * work that keeps where it stands, so the next request does that (ROOM). No
+	 * limit, or one that does not read, is room enough.
+	 *
+	 * @return bool
+	 */
+	public static function tight() {
+		$limit = self::bytes_of( (string) ini_get( 'memory_limit' ) );
+		return $limit > 0 && $limit - memory_get_usage( true ) < self::$room;
 	}
 
 	/**

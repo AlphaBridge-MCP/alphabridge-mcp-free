@@ -373,11 +373,12 @@ final class AB_MCP_Sync_Import {
 	 *                               package of objects (the run, branch 8; its
 	 *                               report is in the kept expectation).
 	 * @param mixed|null $deadline   Null, or a deadline of AB_MCP_Sync_Deadline::at().
+	 * @param callable|null $needs   function ( array $line ): array|null, what the caller needs of a line, null for none of it; asked as each is read, so the memory never holds the rest.
 	 * @return array|WP_Error manifest (the array verify() read), lines (the
 	 *                        objects, in order), held (kind, SHA-256 of the
 	 *                        ref, code of each object held here).
 	 */
-	public static function taken( $package_id, $purpose = 'inventory', $deadline = null ) {
+	public static function taken( $package_id, $purpose = 'inventory', $deadline = null, ?callable $needs = null ) {
 		if ( ! is_string( $package_id ) || ! preg_match( AB_MCP_Sync_Key::ID, $package_id ) ) {
 			return new WP_Error( 'ab_mcp_sync_import_package', __( 'A package is named by the 32 hex characters wp_site_export named it with. Pass the package_id as the staging site gave it.', 'alphabridge-mcp' ) );
 		}
@@ -437,7 +438,7 @@ final class AB_MCP_Sync_Import {
 			$packer = AB_MCP_Sync_Packers::need( 'code' );
 			return is_wp_error( $packer ) ? $packer : AB_MCP_Sync_Packers::answer( 'code', $packer, 'taken', array( $found['gid'], $manifest, $have ) );
 		}
-		$lines = self::lines( $found['gid'], $manifest, $package_id, $deadline );
+		$lines = self::lines( $found['gid'], $manifest, $package_id, $deadline, $needs );
 		if ( is_wp_error( $lines ) ) {
 			return $lines;
 		}
@@ -468,9 +469,10 @@ final class AB_MCP_Sync_Import {
 	 * @param array      $manifest   The manifest verify() read.
 	 * @param string     $package_id Package.
 	 * @param mixed|null $deadline   Null, or a deadline of AB_MCP_Sync_Deadline::at().
+	 * @param callable|null $needs   See taken().
 	 * @return array|WP_Error The lines, in order.
 	 */
-	private static function lines( $gid, array $manifest, $package_id, $deadline ) {
+	private static function lines( $gid, array $manifest, $package_id, $deadline, ?callable $needs = null ) {
 		$lines = array();
 		$total = 0;
 		foreach ( $manifest['chunks'] as $i => $chunk ) {
@@ -500,7 +502,10 @@ final class AB_MCP_Sync_Import {
 					// Its reason as this site words it, for every reader of the line.
 					$object['locks'][ $k ]['reason'] = self::lock_entry( $lock['key'] ?? '' )['reason'] ?? null;
 				}
-				$lines[] = $object;
+				$object = null === $needs || ! is_array( $object ) ? $object : $needs( $object );
+				if ( null !== $object ) {
+					$lines[] = $object;
+				}
 			}
 		}
 		return $lines;

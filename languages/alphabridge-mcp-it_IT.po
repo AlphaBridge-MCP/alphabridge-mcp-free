@@ -6159,6 +6159,9 @@ msgstr "Parti"
 msgid "Finding"
 msgstr "Rilievo"
 
+msgid "The server ended the request twice in this step."
+msgstr "Il server ha interrotto la richiesta due volte in questo passaggio."
+
 #, php-format
 msgid "undo step %1$d of no. %2$d: %3$s"
 msgstr "annulla il passaggio %1$d del n. %2$d: %3$s"
@@ -13000,6 +13003,14 @@ msgstr "Fermato dopo %1$d di %2$d modifiche. Apri il tuo sito di produzione e gu
 msgid "This is only half on your live site: %s. Click Undo; that brings back what was there before. Then click Put this state live again. If it stops here a second time, install or update it on the live site yourself."
 msgstr "Questo è solo a metà sul tuo sito di produzione: %s. Fai clic su Ripristina: riporta ciò che c’era prima. Poi fai di nuovo clic su Metti online questo stato. Se si ferma qui una seconda volta, installalo o aggiornalo tu stesso sul sito di produzione."
 
+#, php-format
+msgid "Checking the copy stopped twice before its end. This usually means that this site has too little memory for it. Nothing changed on your live site. Raise the memory limit of PHP (memory_limit) in the settings of your hosting, then click “%s” again."
+msgstr "Il controllo della copia si è interrotto due volte prima della fine. Di solito significa che questo sito ha troppo poca memoria per farlo. Sul tuo sito di produzione non è cambiato nulla. Aumenta il limite di memoria di PHP (memory_limit) nelle impostazioni del tuo hosting, poi fai di nuovo clic su “%s”."
+
+#, php-format
+msgid "Checking the copy stopped twice before its end. This site has too little memory for it: PHP allows it only %1$d MB. Nothing changed on your live site. Raise the memory limit of PHP (memory_limit) in the settings of your hosting, then click “%2$s” again."
+msgstr "Il controllo della copia si è interrotto due volte prima della fine. Questo sito ha troppo poca memoria per farlo: PHP gli concede solo %1$d MB. Sul tuo sito di produzione non è cambiato nulla. Aumenta il limite di memoria di PHP (memory_limit) nelle impostazioni del tuo hosting, poi fai di nuovo clic su “%2$s”."
+
 msgid "Paused. To go on, click Put this state live."
 msgstr "In pausa. Per continuare, fai clic su Metti online questo stato."
 
@@ -13154,6 +13165,12 @@ msgid "The new images stay on the live site, because its staging copy no longer 
 msgstr "Le nuove immagini restano sul sito di produzione, perché la loro copia di staging non le ha più o non è stato possibile raggiungerla. Forse sono gli unici esemplari. Se non ti servono più, eliminale in Media."
 
 #, php-format
+msgid "%1$d change is still live, because the server ended the request twice while it was being undone. Click %2$s to try it again."
+msgid_plural "%1$d changes are still live, because the server ended the request twice while they were being undone. Click %2$s to try them again."
+msgstr[0] "%1$d modifica è ancora online, perché il server ha interrotto la richiesta due volte durante l’annullamento. Fai clic su %2$s per riprovare."
+msgstr[1] "%1$d modifiche sono ancora online, perché il server ha interrotto la richiesta due volte durante l’annullamento. Fai clic su %2$s per riprovare."
+
+#, php-format
 msgid "%d change could not be fully undone. More settings → Takeover shows which one and what to do."
 msgid_plural "%d changes could not be fully undone. More settings → Takeover shows which ones and what to do."
 msgstr[0] "%d modifica non è stata annullata del tutto. Altre impostazioni → Trasferimento mostra quale e cosa fare."
@@ -13164,6 +13181,22 @@ msgstr "Non ha funzionato: il tuo sito di produzione non è riuscito a salvare i
 
 msgid "Technical detail: the database of this site refused a write to its options table."
 msgstr "Dettaglio tecnico: il database di questo sito ha rifiutato una scrittura nella sua tabella delle opzioni."
+
+msgid "Technical detail: this is stored in the options table of the database. The database user of WordPress needs the rights INSERT, UPDATE and DELETE on that table."
+msgstr "Dettaglio tecnico: questo viene salvato nella tabella delle opzioni del database. L’utente del database di WordPress ha bisogno dei permessi INSERT, UPDATE e DELETE su questa tabella."
+
+msgid "Technical detail: the safe place is outside the web root. In the uploads folder, Apache and LiteSpeed read the .htaccess of the folder, IIS its web.config."
+msgstr "Dettaglio tecnico: il posto sicuro è fuori dalla radice web. Nella cartella uploads, Apache e LiteSpeed leggono il file .htaccess della cartella, IIS il suo web.config."
+
+msgid "Technical detail: WordPress uses WP_TEMP_DIR or, where it is not set, the temporary folder of the system (get_temp_dir())."
+msgstr "Dettaglio tecnico: WordPress usa WP_TEMP_DIR o, dove non è impostata, la cartella temporanea del sistema (get_temp_dir())."
+
+#, php-format
+msgid "Technical detail: the record is in the table %s."
+msgstr "Dettaglio tecnico: il record si trova nella tabella %s."
+
+msgid "Technical detail: this needs a steady connection to the database and named locks (GET_LOCK)."
+msgstr "Dettaglio tecnico: questo richiede una connessione stabile al database e blocchi con nome (GET_LOCK)."
 
 #, php-format
 msgid "Put all live (%d)"

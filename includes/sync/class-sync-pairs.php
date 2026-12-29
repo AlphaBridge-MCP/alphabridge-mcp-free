@@ -1526,6 +1526,21 @@ final class AB_MCP_Sync_Pairs {
 	}
 
 	/**
+	 * Roll back a transaction of transaction() that the request leaves open, as
+	 * AB_MCP_Sync_Run::roll_back_left() does for those of the runs: before a
+	 * lock goes at the shutdown, so that its removal stays. Sends nothing where
+	 * none is open.
+	 *
+	 * @return void
+	 */
+	public static function roll_back_left() {
+		if ( self::$depth > 0 ) {
+			self::$depth = 0;
+			$GLOBALS['wpdb']->query( 'ROLLBACK' );
+		}
+	}
+
+	/**
 	 * Run writes of pairs in one transaction of the database: committed when
 	 * $fn returns anything but a WP_Error, rolled back otherwise, on an
 	 * exception and, by the database itself, when the process ends before

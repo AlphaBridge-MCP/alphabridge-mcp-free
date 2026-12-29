@@ -4,7 +4,7 @@
  * point 4; plan E6, E21, F25–F33). Test code only: the shipped code knows
  * nothing of it (ShippedCodeKnowsNoTestFetcherTest scans for AB_MCP_Test_).
  *
- * Three modes, each with its own proof in the marker file:
+ * Four modes, each with its own proof in the marker file:
  * - shutdown:    exit as a request that ends there; the shutdown functions
  *                run (the rescues of the plugin take hold). Proof: the
  *                marker says fired, and a shutdown function registered at
@@ -21,6 +21,11 @@
  *                shutdown_ran, and the last error E_ERROR with that text.
  *                The limit counts CPU time on Linux and macOS (PHP builds
  *                without ZTS), so the loop works, sleeping would not.
+ * - memory:      the memory limit of the request is set to MEMORY and one
+ *                allocation goes past it, so PHP stops with its fatal error
+ *                «Allowed memory size of … bytes exhausted» (E_ERROR) and runs
+ *                the shutdown functions. Proof: fired, shutdown_ran, and the
+ *                last error E_ERROR with that text.
  *
  * The marker file is written before the abort, so that a parent can tell
  * the abort at this point from any other end of the process (a wp_die(), an
@@ -47,7 +52,10 @@
 final class AB_MCP_Test_Abort {
 
 	/** The modes. */
-	const MODES = array( 'shutdown', 'no_shutdown', 'timeout' );
+	const MODES = array( 'shutdown', 'no_shutdown', 'timeout', 'memory' );
+
+	/** The memory limit of the mode memory. */
+	const MEMORY = '192M';
 
 	/** Default seconds of the time limit in the mode timeout. */
 	const SECONDS = 1;
@@ -168,6 +176,11 @@ final class AB_MCP_Test_Abort {
 		);
 		if ( 'shutdown' === $mode ) {
 			exit( 0 );
+		}
+		if ( 'memory' === $mode ) {
+			ini_set( 'memory_limit', self::MEMORY );
+			$spent = str_repeat( 'x', 1 << 30 );
+			exit( strlen( $spent ) > 0 ? 96 : 0 ); // Not reached.
 		}
 		set_time_limit( max( 1, (int) $seconds ) );
 		$spin = (string) $point;

@@ -279,6 +279,23 @@ final class AB_MCP_Sync_Run {
 	}
 
 	/**
+	 * How far the newest run is: its number and how many of its steps are no
+	 * longer planned, for whether a work of several requests got on. Reads only;
+	 * '' where that does not read.
+	 *
+	 * @return string
+	 */
+	public static function far() {
+		if ( true !== self::ready() ) {
+			return '';
+		}
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table names are ours.
+		$row = $wpdb->get_row( 'SELECT s.run_id AS run, SUM( s.state <> \'planned\' ) AS far FROM `' . AB_MCP_Sync_Schema::table( 'steps' ) . '` AS s WHERE s.run_id = ( SELECT MAX( r.run_id ) FROM `' . AB_MCP_Sync_Schema::table( 'runs' ) . '` AS r ) GROUP BY s.run_id', ARRAY_A );
+		return is_array( $row ) ? (int) $row['run'] . ':' . (int) $row['far'] : '';
+	}
+
+	/**
 	 * The steps of a run, by seq.
 	 *
 	 * @param int $run_id Run.
@@ -384,7 +401,7 @@ final class AB_MCP_Sync_Run {
 		foreach ( $runs as $i => $of ) {
 			if ( isset( $of['unread'] ) || ! is_array( $of['plan'] ) || ( 'revert' === $of['type'] && ( $i > 0 || $id === (int) $of['run_id'] ) ) ) {
 				/* translators: 1: run number, 2: the fields of its record that do not read back, as the tools name them (plan, budget, …), separated by commas. */
-				return new WP_Error( 'ab_mcp_sync_run_unread', sprintf( __( 'The record of run %1$d (%2$s) does not read back as it was written, so nothing is decided on it: no way back that rests on it is planned, put back or closed as checked. That record is damaged. Check the objects of the run by hand in wp-admin; where it swapped a plugin or theme, put the old version back there with the version of before.', 'alphabridge-mcp' ), (int) $of['run_id'], implode( ', ', $of['unread'] ?? array( 'plan' ) ) ) );
+				return new WP_Error( 'ab_mcp_sync_run_unread', AB_MCP_Guidance::with_cause( sprintf( __( 'The record of run %1$d (%2$s) does not read back as it was written, so nothing is decided on it: no way back that rests on it is planned, put back or closed as checked. That record is damaged. Check the objects of the run by hand in wp-admin; where it swapped a plugin or theme, put the old version back there with the version of before.', 'alphabridge-mcp' ), (int) $of['run_id'], implode( ', ', $of['unread'] ?? array( 'plan' ) ) ), 'record', AB_MCP_Sync_Schema::table( 'runs' ) ) );
 			}
 		}
 		if ( null === $step ) {
@@ -421,7 +438,7 @@ final class AB_MCP_Sync_Run {
 	 */
 	private static function step_unread( $seq, $run_id, array $fields ) {
 		/* translators: 1: step number, 2: run number, 3: the fields of its record that do not read back, as the tools name them (parts, result, …), separated by commas. */
-		return new WP_Error( 'ab_mcp_sync_revert_unread', sprintf( __( 'The record of step %1$d of run %2$d (%3$s) does not read back as it was written, so nothing is decided on it: no way back that rests on it is planned or put back. That record is damaged. Check its object by hand in wp-admin.', 'alphabridge-mcp' ), $seq, $run_id, implode( ', ', $fields ) ) );
+		return new WP_Error( 'ab_mcp_sync_revert_unread', AB_MCP_Guidance::with_cause( sprintf( __( 'The record of step %1$d of run %2$d (%3$s) does not read back as it was written, so nothing is decided on it: no way back that rests on it is planned or put back. That record is damaged. Check its object by hand in wp-admin.', 'alphabridge-mcp' ), $seq, $run_id, implode( ', ', $fields ) ), 'record', AB_MCP_Sync_Schema::table( 'steps' ) ) );
 	}
 
 	/* ------------------------------------------------------------- write */
