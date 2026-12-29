@@ -83,6 +83,20 @@ final class PutLiveFormsTest extends TestCase {
 		return $id;
 	}
 
+	/** The table a plugin has for its forms, on the live site before the copy is made, with one form. */
+	private static function table( string $table ): void {
+		global $wpdb;
+		$made = self::TABLES[ $table ];
+		$wpdb->query( 'CREATE TABLE `' . AB_MCP_IT_Sites::prefix( 'a' ) . "$table` ( id int NOT NULL AUTO_INCREMENT, title varchar(150) NOT NULL, `$made` datetime NULL, status varchar(20) NULL, is_trash tinyint NOT NULL DEFAULT 0, PRIMARY KEY (id) )" ); // phpcs:ignore WordPress.DB
+		self::row( 'a', $table, 'Kontakt', '2026-11-02 08:00:00' );
+	}
+
+	/** A form in it: its number. */
+	private static function row( string $site, string $table, string $title, string $made ): int {
+		$GLOBALS['wpdb']->insert( AB_MCP_IT_Sites::prefix( $site ) . $table, array( 'title' => $title, self::TABLES[ $table ] => $made ) ); // phpcs:ignore WordPress.DB
+		return (int) $GLOBALS['wpdb']->insert_id;
+	}
+
 	/** How a page shows a form of these two plugins: as its shortcode or as its block. */
 	private static function shown( string $plugin, int $id, string $title, string $hash, bool $block ): string {
 		if ( 'cf7' === $plugin ) {
@@ -159,6 +173,90 @@ final class PutLiveFormsTest extends TestCase {
 		self::assertSame( 0, self::question() );
 		self::copy( 'yes' );
 		self::assertSame( 'Wie am Anfang.', self::copy( 'text_a', $page ) );
+		self::assertSame( array( sprintf( self::STAYS, 'Angebot' ) ), self::stays() );
+		$row = array_column( AB_MCP_Transfer::view()['entrance']['pieces'], null, 'ref' )[ (string) $page ];
+		self::assertSame( array( null, 'ab_mcp_sync_locked' ), array( $row['form'], $row['refused']['code'] ?? null ), '«Takeover» has no button for it.' );
+	}
+
+	/**
+	 * Prüft, the shortcodes of five more plugins, whose forms are posts of
+	 * their own type or rows of a table of their own: a page with a form from
+	 * before the copy was made goes live; one with a new form stays, also
+	 * where the live site has made another form of that number since; one
+	 * whose form is in the trash of the live site stays.
+	 * Sonst: red at a42cee3d, each of them goes live.
+	 */
+	#[TestWith( array( 'forminator_form', '' ) )]
+	#[TestWith( array( 'ninja_form', 'nf3_forms' ) )]
+	#[TestWith( array( 'fluentform', 'fluentform_forms' ) )]
+	#[TestWith( array( 'formidable', 'frm_forms' ) )]
+	#[TestWith( array( 'gravityform', 'gf_form' ) )]
+	public function testTheFormsOfTheOtherPlugins( string $tag, string $table ): void {
+		global $wpdb;
+		$make = static fn( string $site, string $title, string $made ): int => '' === $table ? self::form( $site, 'forminator', $title, $made ) : self::row( $site, $table, $title, $made );
+		'' === $table || self::table( $table );
+		$old  = $make( 'a', 'Alt', '2026-11-02 08:00:00' );
+		$gone = $make( 'a', 'Weg', '2026-11-02 08:00:00' );
+		self::copy( 'a_copy' );
+		$new   = $make( 'b', 'Anfrage', '2026-12-29 10:00:00' );
+		$newer = $make( 'b', 'Umfrage', '2026-12-29 10:01:00' );
+		self::assertSame( $new, $make( 'a', 'Newsletter', '2026-12-29 11:00:00' ), 'The case: that number is another form on the live site.' );
+		$a = AB_MCP_IT_Sites::prefix( 'a' );
+		$trash = array( '' => array( 'post_status' => 'trash' ), 'frm_forms' => array( 'status' => 'trash' ), 'gf_form' => array( 'is_trash' => 1 ) )[ $table ] ?? null;
+		null === $trash ? $wpdb->delete( $a . $table, array( 'id' => $gone ) ) : $wpdb->update( $a . ( '' === $table ? 'posts' : $table ), $trash, array( '' === $table ? 'ID' : 'id' => $gone ) ); // phpcs:ignore WordPress.DB
+		foreach ( array( 'alt' => $old, 'neu' => $new, 'nur-kopie' => $newer, 'weg' => $gone ) as $name => $id ) {
+			self::on_b( self::args( 'page', $name, self::code( "[$tag id=\"$id\"]" ) ) );
+		}
+		self::on_b( self::args( 'page', 'ohne-nummer', self::code( "[$tag]" ) ) );
+		self::assertSame( 1, self::question() );
+		self::assertStringStartsWith( self::LIVE, self::copy( 'yes' ) );
+		self::assertSame( array( 'alt' ), array_values( array_intersect( array_keys( self::copy( 'public_a' ) ), array( 'alt', 'neu', 'nur-kopie', 'weg', 'ohne-nummer' ) ) ) );
+		self::assertEqualsCanonicalizing( array_map( static fn( string $name ): string => sprintf( self::STAYS, $name ), array( 'neu', 'nur-kopie', 'weg', 'ohne-nummer' ) ), self::stays() );
+	}
+
+	/** Prüft, a shortcode of a plugin whose table is on neither site: nobody can say which form it is, so the page stays. */
+	public function testAFormWithoutItsTableHoldsItsPage(): void {
+		self::copy( 'a_copy' );
+		self::on_b( self::args( 'page', 'anfrage', self::code( '[gravityform id="3" title="false"]' ) ) );
+		self::assertSame( 0, self::question() );
+		self::copy( 'yes' );
+		self::assertArrayNotHasKey( 'anfrage', self::copy( 'public_a' ) );
+		self::assertSame( array( sprintf( self::STAYS, 'anfrage' ) ), self::stays() );
+	}
+
+	/**
+	 * Prüft, a form deleted on the live site between the question and the
+	 * first write, and right before the page is written: the page stays
+	 * whole, with its reason, and the plain page goes live.
+	 */
+	#[TestWith( array( false ) )]
+	#[TestWith( array( true ) )]
+	public function testAFormThatGoesAfterTheQuestionHoldsItsPage( bool $late ): void {
+		$id    = self::form( 'a', 'wpforms', 'Kontakt', '2026-11-02 08:00:00' );
+		$page  = self::copy( 'page_a', 'angebot' );
+		$plain = self::copy( 'page_a', 'schlicht' );
+		self::copy( 'a_copy' );
+		self::edited( array( $page => self::code( "[wpforms id=\"$id\"]" ), $plain => 'Neu.' ) );
+		self::assertSame( 2, self::question() );
+		$gone = static function () use ( $id ): void {
+			$GLOBALS['wpdb']->delete( $GLOBALS['wpdb']->posts, array( 'ID' => $id ) ); // phpcs:ignore WordPress.DB
+		};
+		$seen = 0;
+		// The form is asked for once in the check before the first write, and once more before the page is written.
+		$look = static function ( $query ) use ( $gone, &$seen ) {
+			if ( str_contains( (string) $query, "post_type = 'wpforms'" ) && str_contains( (string) $query, 'post_date_gmt' ) && 2 === ++$seen ) {
+				$gone();
+			}
+			return $query;
+		};
+		$late ? add_filter( 'query', $look ) : $gone();
+		try {
+			self::copy( 'yes' );
+		} finally {
+			remove_filter( 'query', $look );
+		}
+		self::assertSame( $late ? 2 : 0, min( 2, $seen ) );
+		self::assertSame( array( 'Wie am Anfang.', 'Neu.' ), array( self::copy( 'text_a', $page ), self::copy( 'text_a', $plain ) ) );
 		self::assertSame( array( sprintf( self::STAYS, 'Angebot' ) ), self::stays() );
 	}
 
