@@ -1287,7 +1287,8 @@ Papierkorb. Dasselbe gilt für `wp_delete_post` mit `force`. Dass etwas fehlt, s
 
 Eine Seite (Beitrag, Muster, Vorlage, Widget-Bereich) bleibt auf der Kopie, wenn sie ein Formular zeigt, das Live nicht
 sicher als dasselbe hat. Die Tabelle der sieben Plugins steht an einer Stelle: `AB_MCP_Sync_Forms::PLUGINS`. Ein Formular
-von Contact Form 7 ist selbst ein Stück (nächster Abschnitt); von den anderen Plugins nimmt der Klick keines mit.
+von Contact Form 7 oder WPForms Lite ist selbst ein Stück (nächste Abschnitte); von den anderen Plugins nimmt der Klick
+keines mit.
 
 - **Dasselbe Formular** heisst: gleiche Nummer und gleiche Erstellzeit. Gesucht wird der Eintrag wie im Plugin selbst;
   Contact Form 7 nimmt zuerst den Hash, dann die Nummer, dann den Titel. Der alte Shortcode `[contact-form 1 "…"]`
@@ -1311,7 +1312,8 @@ von Contact Form 7 ist selbst ein Stück (nächster Abschnitt); von den anderen 
   Datenbanken verschiedene Zeitzonen, kann dasselbe Formular als ein anderes gelten; die Seite bleibt dann.
 - **Codeblock und `[[…]]`** sind keine Aufrufe. Ein Codeblock, in dem die Klammer unverschlüsselt steht (von Hand
   geschrieben), ist einer: WordPress führt ihn aus.
-- **Nicht erkannt**: Formulare in Elementor und in Widgets der Formular-Plugins selbst, Popup Maker, die Blöcke der fünf
+- **Nicht erkannt**: Formulare in Elementor und in Feldern von ACF, in Widgets der Formular-Plugins selbst (ausser dem von
+  WPForms), Popup Maker, die Blöcke der fünf
   Plugins neben Contact Form 7 und WPForms und die weiteren Namen ihrer Shortcodes (`ninja_forms`,
   `ninja_forms_display_form`). Solche Seiten gehen wie bisher.
 - Gelesen, nicht mit den Plugins selbst gefahren: Typ, Tabellen und Spalten von Forminator, Ninja Forms, Fluent Forms und
@@ -1347,6 +1349,32 @@ Seite stehen, und die Liste nennt beide.
 - **Ein Formular, das auf der Kopie keine Nachrichten verschickt** (`demo_mode`, `skip_mail`), bleibt dort, solange das auf
   Live es tut oder fehlt (`silent()`). Ein Plugin, das den Versand mit eigenem Code abschaltet, wird nicht erkannt.
 - Nennt ein Paket der KI eine Seite, deren Aufruf auf Live schon steht und deren Formular dort gelöscht ist, wartet sie.
+
+## Formulare von WPForms Lite als eigenes Stück
+
+Der Typ `wpforms` wird gelesen, verglichen und gepaart wie ein Formular von Contact Form 7. Welche Typen es gibt und was je
+Typ verglichen wird, steht an einer Stelle: `AB_MCP_Sync_Forms::TYPES`. Ohne Schreiber für den Typ bleiben Formular und
+Seite stehen, und die Liste nennt beide.
+
+- **Nur wo WPForms als Lite läuft** (`AB_MCP_Sync_Exclusions::owns_forms()`). Mit der bezahlten Fassung auf einer der beiden
+  Websites, oder wenn das Plugin dort aus ist, gilt nur der Abschnitt «Formulare anderer Plugins».
+- **Verglichen** werden Titel, Beschreibung und das JSON in `post_content`, ohne die eigene Nummer darin (`id`). Die
+  Reihenfolge von allem, was WPForms nummeriert, zählt mit: Felder, Auswahlmöglichkeiten, Benachrichtigungen,
+  Bestätigungen. Nicht verglichen: `post_name` und was WPForms nebenher notiert (`FORM_META_KEYS`). Jedes andere Feld hält
+  das Formular zurück, ebenso ein Schlagwort (`wpforms_form_tag`).
+- **Nummer und Erstellzeit gehören zur Identität** (im Feld `theme`): Zwei nach dem Kopieren gemachte Formulare mit gleichem
+  Titel sind zwei.
+- **Ein Dienst oder eine Zahlung im Formular** hält es zurück: ein Eintrag unter `providers` mit mehr als `__lock__`, oder
+  ein eingeschalteter Anbieter unter `payments` (`enable…`). Einen leeren Eintrag hinterlässt der Baukasten bei jedem
+  Speichern; er zählt nicht.
+- **Verweise:** Die Nummer in Shortcode, Block (`formId`) und im Widget `wpforms-widget` wird umgeschrieben. Führt eine
+  Bestätigung auf eine Seite, ist deren Nummer ein Verweis; steht der Typ der Bestätigung auf etwas anderem, bleibt die
+  Nummer von früher, wie sie ist. Die Angaben aus der Zeit vor den Bestätigungen (`settings.confirmation_page`) werden
+  nicht umgeschrieben.
+- **In Feldern** (ACF, Elementor) wird die Nummer umgeschrieben, wenn das Formular ein Paar hat oder im selben Lauf davor
+  kommt. Sonst geht die Seite wie bisher, mit der Nummer der Kopie (`in_field()`).
+- **HTML in einer Nachricht** wird aus dem JSON gelesen. Was ausserhalb der Liste von WordPress liegt, hält das Formular
+  zurück.
 
 ## Nicht als Mutation geführt
 
