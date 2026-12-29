@@ -605,10 +605,10 @@ final class AB_MCP_Put_Live_Theme {
 			if ( 'wp_navigation' !== ( $one['subtype'] ?? '' ) || ! isset( $one['bound'], $one['slug'] ) || 1 !== $slugs[ $one['slug'] ] || ! empty( $one['live']['ref'] ) ) {
 				continue;
 			}
-			$form = self::navigation_made( $was['last'] ?? null, $one['slug'], $source );
-			$pair = null === $form ? null : AB_MCP_Sync_Pairs::find_live( self::source_id(), 'post', (string) $form['ref'] );
-			// One with a pair is another's, but for that a request made which ended before it said so.
-			if ( null === $form || ( null !== $pair && ( ! is_array( $pair ) || $pair['base_staging'] !== self::mark( $e, $key ) ) ) ) {
+			$form  = self::navigation_made( $was['last'] ?? null, $one['slug'], $source );
+			$pairs = null === $form ? array() : array( AB_MCP_Sync_Pairs::find_live( self::source_id(), 'post', (string) $form['ref'] ), AB_MCP_Sync_Pairs::find_staging( self::source_id(), 'post', (string) $one['staging']['ref'] ) );
+			// Neither of the two has a pair, but for the one a request made which ended before it said so.
+			if ( null === $form || array() !== array_filter( $pairs, static fn( $pair ): bool => null !== $pair && ( ! is_array( $pair ) || $pair['base_staging'] !== self::mark( $e, $key ) ) ) ) {
 				continue;
 			}
 			$one['live']          = array( 'ref' => (int) $form['ref'] );
