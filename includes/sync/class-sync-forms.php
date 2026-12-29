@@ -235,7 +235,10 @@ final class AB_MCP_Sync_Forms {
 	 * @return array<int,array{name:string,to:string[],stays:bool}> stays: the addresses are those of this site, not of the copy.
 	 */
 	public static function mails( $report_hash, array $forms ) {
-		$w   = array() === $forms ? null : AB_MCP_Sync_Engine::writer( 'post', self::TYPE );
+		if ( array() === $forms ) {
+			return array();
+		}
+		$w   = AB_MCP_Sync_Engine::writer( 'post', self::TYPE );
 		$ids = null === $w || ! method_exists( $w, 'mails' ) ? array() : AB_MCP_Sync_Import::own_for( (string) $report_hash );
 		$out = array();
 		foreach ( is_array( $ids ) ? $ids : array() as $id ) {

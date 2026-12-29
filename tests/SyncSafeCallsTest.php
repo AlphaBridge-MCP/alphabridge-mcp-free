@@ -493,6 +493,9 @@ final class SyncSafeCallsTest extends TestCase {
 			'WP_Font_Utils::get_allowed_font_mime_types' => array( 1, 'font(): the four types of fonts the core lets the font library upload, a constant list of the core (Z8b branch 8).' ),
 			'wp_get_current_user'       => array( 1, 'admit(): the account the types it may upload are asked for.' ),
 		),
+		'class-sync-forms.php' => array(
+			'__' => array( 1, 'why a form that sends no messages on the copy stays there, for the person and the refusal of its write, in the language of the site as it is made; no value the takeover compares or hashes.' ),
+		),
 		'class-sync-grant.php' => array(
 			'__' => array( 1, 'the refusals and errors the tools wp_site_* pass on, in the language of the site as they are made; the locale of the site and its bundled translation are read, no value the takeover compares or hashes; checked_before() alone reads a placeholder of a value not shown, and a credential it finds there hides that value in the answer, never a write (branch 13 text/z8, Codex rounds 1 and 2).' ),
 		),
