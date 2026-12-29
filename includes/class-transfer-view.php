@@ -285,7 +285,7 @@ final class AB_MCP_Transfer_View {
 	const USED = 5;
 
 	/** The reasons of the list «Stayed on the copy» (AB_MCP_Transfer::why_stays(), AB_MCP_Sync_Start::locked()) in the order they stand in. */
-	const REASONS = array( 'draft', 'gone', 'removed', 'out', 'part', 'locked', 'password', 'setting', 'switch', 'both', 'differs', 'must_use', 'pro', 'unclear', 'row', '', 'language', 'file', 'protected', 'theme' );
+	const REASONS = array( 'draft', 'gone', 'removed', 'out', 'part', 'struck', 'locked', 'password', 'setting', 'switch', 'both', 'differs', 'must_use', 'pro', 'unclear', 'row', '', 'language', 'file', 'protected', 'theme' );
 
 	/** The reasons a page or post deleted on the copy stays on the live site (AB_MCP_Sync_Out::each()), in the order the question names them; then those of a menu item, category or tag, which has no trash. */
 	const OUT = array( 'comments', 'front', 'posts_page', 'under', 'trash', 'changed', 'saved', 'rest', 'used', 'linked', 'default', 'above', 'edited', 'menu_place', 'menu_next', 'menu_items', 'menu_used', 'back', 'held_menu', 'held_link', 'empty', 'removed', 'other' );
@@ -2233,10 +2233,20 @@ final class AB_MCP_Transfer_View {
 		$out    = self::trash_rows( array_filter( $stays, static fn( array $one ): bool => 'out' === ( $one['why'] ?? null ) ) );
 		foreach ( $stays as $key => $one ) {
 			$why  = (string) ( $one['why'] ?? '' );
-			$text = self::stays_text( (string) $key, $one, $in );
+			$text = self::stays_text( (string) $key, 'struck' === $why ? array( 'why' => '' ) + $one : $one, $in );
 			if ( '' === $why && ( AB_MCP_Transfer_Held::UNPUBLISHED === ( $one['held']['lock'] ?? null ) || isset( $one['held']['name'] ) ) ) {
 				// The settings of the home page have one name: one line for them.
 				$groups[ $why ][ $text ] = array( $one );
+				continue;
+			}
+			if ( 'struck' === $why ) {
+				foreach ( self::struck_texts( $one ) as $said ) {
+					$groups[ $why ][ $said ][] = $one;
+				}
+				if ( null === AB_MCP_Put_Live::admitted() && ! $one['struck']['alone'] ) {
+					// No click of Free takes an area: what else is another in it is made here.
+					$groups[''][ $text ][] = $one;
+				}
 				continue;
 			}
 			// Two menus can have one sentence, but each what was removed from it.
@@ -2263,6 +2273,9 @@ final class AB_MCP_Transfer_View {
 				if ( 'part' === $why ) {
 					// Its sentence says «it»: first what it is.
 					$text = '<p><strong>' . esc_html( self::words_list( self::words_of( $all, $n ), $n ) ) . '</strong></p>' . $text . self::stays_parts( (array) ( $all[0]['parts'] ?? array() ) );
+				} elseif ( 'struck' === $why ) {
+					// Its sentence names the widget and the area.
+					$words = array();
 				} elseif ( 'theme' === $why && array() === self::stays_items( $all, 1 ) ) {
 					// None of them has a name a person knows: the line counts them.
 					$words = array();
@@ -2279,6 +2292,30 @@ final class AB_MCP_Transfer_View {
 			$html .= array() === $rows ? '' : self::stays_rows( $rows, $ns, array_sum( array_map( 'count', $texts ) ), 'ab-staging-transfer__piece' );
 		}
 		return $html . '</ul>' . ( $card ? '' : '<p class="ab-note">' . esc_html__( 'The click does not take over settings of plugins or the data plugins keep for themselves, entries of a form for example. That keeps the data of your live site untouched. What you set in a plugin on the copy, set it in the same plugin on the live site.', 'alphabridge-mcp' ) . '</p>' ) . '</div>';
+	}
+
+	/**
+	 * Why each widget WordPress took out of an area on the copy stays here, and
+	 * where a click takes areas and something else of this one is another as
+	 * well, what that waits for.
+	 *
+	 * @param array $one The area, with struck.
+	 * @return string[] Plain text.
+	 */
+	private static function struck_texts( array $one ) {
+		$area = (string) ( $GLOBALS['wp_registered_sidebars'][ (string) $one['live'] ]['name'] ?? $one['live'] );
+		$out  = array();
+		foreach ( $one['struck']['widgets'] as $id ) {
+			$name = trim( (string) preg_replace( '/\s+/u', ' ', wp_html_excerpt( self::widget_name( $id ), 60, '…' ) ) );
+			/* translators: 1: the title of a widget, or how its text begins, or its kind, 2: the name of its widget area. */
+			$text = sprintf( __( 'The widget “%1$s” stays in “%2$s” on your live site. WordPress took it out on the copy; that happens when the plugin or theme of a widget is not active there.', 'alphabridge-mcp' ), $name, $area );
+			if ( ! $one['struck']['alone'] && null !== AB_MCP_Put_Live::admitted() ) {
+				/* translators: %1$s: the name of a widget area; it stands twice. “Inactive widgets” and Appearance → Widgets: as WordPress names them in this language. */
+				$text .= ' ' . sprintf( __( 'Your other changes in “%1$s” wait for it. Once its plugin or theme is active on the copy again, open Appearance → Widgets there and move the widget from “Inactive widgets” back into “%1$s”. The next click then takes them along. Or make these changes on your live site yourself.', 'alphabridge-mcp' ), $area );
+			}
+			$out[] = $text;
+		}
+		return $out;
 	}
 
 	/**

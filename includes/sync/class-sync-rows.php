@@ -507,6 +507,21 @@ final class AB_MCP_Sync_Rows {
 		return $out;
 	}
 
+	/**
+	 * The rows with the settings of the widgets (widget_<type>), by their
+	 * names, each value as stored.
+	 *
+	 * @return array<string,string>|null
+	 */
+	public static function widget_rows() {
+		global $wpdb;
+		if ( ! self::has( array( 'options' ) ) ) {
+			return null;
+		}
+		$rows = self::select( $wpdb->prepare( "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_name ASC", $wpdb->esc_like( 'widget_' ) . '%' ) );
+		return null === $rows ? null : array_column( $rows, 'option_value', 'option_name' );
+	}
+
 	/* ------------------------------------------------------------ users */
 
 	/**

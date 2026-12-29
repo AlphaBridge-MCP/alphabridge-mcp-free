@@ -1387,6 +1387,41 @@ final class SyncReportTest extends TestCase {
 		}
 	}
 
+	/**
+	 * Prüft: a widget the staging site says WordPress took out there holds its
+	 * area, with an entrance that takes widgets and without one, and the entry
+	 * names it by its id here; alone where the others are the same in the same
+	 * order. Not alone with one changed, removed, moved or new beside it, or
+	 * where a line does not say what its widgets are. Of an area this site
+	 * changed as well, or that has the widget, nothing is said.
+	 * Sonst: the widget goes off the live site, or the other changes of the
+	 * area wait and nobody is told.
+	 */
+	public function testAWidgetWordPressTookOutOnStagingHoldsItsArea(): void {
+		$area = static fn( string $hash, array $widgets, array $over = array() ): array => self::line( 'widget_area', 'sidebar-1', array( 'area' => 'sidebar-1' ), self::h( $hash ), $over + array( 'instances' => array_keys( $widgets ), 'widgets' => array_map( array( self::class, 'h' ), array_values( $widgets ) ) ) );
+		$pair = self::pair( 7, 'widget_area', 'sidebar-1', 'sidebar-1', 'active', array( 'base_extra' => array( 'instances' => array( 'live' => array( 'text-5', 'acme-6', 'text-7' ), 'staging' => array( 'text-2', 'acme-3', 'text-4' ) ) ) ) );
+		$out  = array( 'struck' => array( \AB_MCP_Sync_Canon::hash( 'other-9' ), \AB_MCP_Sync_Canon::hash( 'acme-3' ) ) );
+		$here = array( 'text-5' => 'a', 'acme-6' => 'b', 'text-7' => 'c' );
+		$is   = static fn( bool $alone ): array => array( 'locked', array( 'widget_area:remove_instance' ), array( 'widgets' => array( 'acme-6' ), 'alone' => $alone ) );
+		foreach ( array(
+			'alone'             => array( $is( true ), $area( 's1', array( 'text-2' => 'a', 'text-4' => 'c' ), $out ) ),
+			'one changed'       => array( $is( false ), $area( 's1', array( 'text-2' => 'a', 'text-4' => 'x' ), $out ) ),
+			'one removed'       => array( $is( false ), $area( 's1', array( 'text-2' => 'a' ), $out ) ),
+			'one moved'         => array( $is( false ), $area( 's1', array( 'text-4' => 'c', 'text-2' => 'a' ), $out ) ),
+			'one new'           => array( $is( false ), $area( 's1', array( 'text-2' => 'a', 'text-4' => 'c', 'text-8' => 'd' ), $out ) ),
+			'widgets not said'  => array( $is( false ), $area( 's1', array( 'text-2' => 'a', 'text-4' => 'c' ), $out + array( 'widgets' => array() ) ) ),
+			'back in its area'  => array( array( 'take_over', array(), null ), $area( 's1', array( 'acme-3' => 'b', 'text-2' => 'a', 'text-4' => 'c' ), $out ) ),
+			'changed here too'  => array( array( 'locked', array( 'widget_area:remove_instance' ), null ), $area( 's1', array( 'text-2' => 'a', 'text-4' => 'c' ), $out ), 'l1' ),
+		) as $case => $one ) {
+			$says = static function () use ( $one, $area, $here, $pair ): array {
+				$entry = self::of( self::report( array( $one[1] ), array( $area( $one[2] ?? 'l0', $here ) ), array( $pair ), static fn(): bool => true ), 'widget_area', 'sidebar-1' );
+				return array( $entry['action'], self::keys( $entry ), $entry['struck'] ?? null );
+			};
+			self::assertSame( $one[0], self::with_entrance( array( 'widget_area' ), $says ), $case );
+			self::assertSame( $one[0], $says(), $case . ', without an entrance.' );
+		}
+	}
+
 	public function testAWidgetAreaWithAnInstanceRemovedOnStagingIsLockedAsAWhole(): void {
 		$area  = static fn( string $state, array $ids ): array => self::line( 'widget_area', 'sidebar-1', array( 'area' => 'sidebar-1' ), self::h( $state ), array( 'instances' => $ids ) );
 		$extra = array( 'instances' => array( 'live' => array( 'text-5', 'block-7' ), 'staging' => array( 'text-2', 'block-3' ) ) );

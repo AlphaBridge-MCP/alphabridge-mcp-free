@@ -1675,6 +1675,257 @@ final class SyncStructureOutTest extends TestCase {
 		}
 	}
 
+	/* ------------------------------- a widget WordPress took out there */
+
+	/** What the list says of the widget of a plugin WordPress took out of its area on the copy. */
+	private const TAKEN_OUT = 'The widget “Kontaktformular” stays in “Fussbereich” on your live site. WordPress took it out on the copy; that happens when the plugin or theme of a widget is not active there.';
+
+	/** And after it, where something else of that area is changed as well. */
+	private const WAITS_FOR_IT = ' Your other changes in “Fussbereich” wait for it. Once its plugin or theme is active on the copy again, open Appearance → Widgets there and move the widget from “Inactive widgets” back into “Fussbereich”. The next click then takes them along. Or make these changes on your live site yourself.';
+
+	/** An area with the widget of a plugin between two others, on both sites, a page changed on the copy so that a question stands, and the click that lists the area; the plugin runs here, unless a case says otherwise. */
+	private static function with_the_widget_of_a_plugin( bool $here = true ): void {
+		self::widgets_a();
+		update_option( 'widget_acme', array( 2 => array( 'title' => 'Kontaktformular' ), '_multiwidget' => 1 ) );
+		update_option( 'sidebars_widgets', array( 'wp_inactive_widgets' => array(), 'sidebar-1' => array( 'text-2', 'acme-2', 'text-4' ), 'sidebar-2' => array( 'text-3' ), 'array_version' => 3 ) );
+		$page = self::live( 'on_a', 'page', 'seite' );
+		self::live( 'a_copy' );
+		self::b( array( array( 'op' => 'update_post', 'args' => array( 'ID' => $page, 'post_content' => 'Neu.' ) ) ) );
+		self::live( 'with_the_click' );
+		SyncRemoveTestClick::$whole            = true;
+		SyncRemoveTestClick::$also             = array( 'widget_area|sidebar-1', 'widget_area|sidebar-2' );
+		SyncStructureOutTestEntrance::$kinds[] = 'widget_area';
+		register_sidebar( array( 'id' => 'sidebar-1', 'name' => 'Fussbereich' ) );
+		if ( $here ) {
+			require_once __DIR__ . '/support/widget-ways.php';
+			ab_it_widget_plugin();
+		}
+	}
+
+	/** After such a case: the area, the widget and its type are gone here. */
+	private static function without_that_widget(): void {
+		unregister_sidebar( 'sidebar-1' );
+		unregister_widget( 'AB_IT_Acme_Widget' );
+		unset( $GLOBALS['wp_registered_widgets']['acme-2'] );
+		delete_option( 'widget_acme' );
+	}
+
+	/** A new question: the widgets it names, whether the click takes the area, how many changes it says stay, and what the list says of widgets. */
+	private static function asked_of_widgets(): array {
+		if ( 'confirm' === ( self::copy_of( 'click' )['phase'] ?? null ) ) {
+			self::asked_anew();
+		} else {
+			self::copy_of( 'asked' );
+		}
+		return array(
+			'names' => self::asks()['names'],
+			'goes'  => isset( self::copy_of( 'click' )['pro']['list']['widget_area|sidebar-1'] ),
+			'stay'  => 1 === preg_match( '/(\d+) changes? will not go live\./', self::live( 'question' )[0], $n ) ? (int) $n[1] : 0,
+			'said'  => array_values( preg_grep( '/widget/i', array_keys( self::copy_of( 'stayed' ) ) ) ),
+		);
+	}
+
+	/**
+	 * Prüft: the plugin of a widget is off on the copy, and someone opens the
+	 * widgets screen there or switches the theme, also while AlphaBridge is off
+	 * there: WordPress takes the widget
+	 * out of its area and keeps its settings. The question names nothing that
+	 * is deleted and counts nothing that stays, the list says why the widget
+	 * stays, and after «Yes» the areas here are as they were.
+	 * Sonst: a widget nobody touched disappears from the live site.
+	 */
+	#[\PHPUnit\Framework\Attributes\TestWith( array( 'ab_it_widget_page' ) )]
+	#[\PHPUnit\Framework\Attributes\TestWith( array( 'ab_it_widget_theme' ) )]
+	#[\PHPUnit\Framework\Attributes\TestWith( array( 'ab_it_widget_page_unnoted' ) )]
+	public function testAWidgetWordPressTookOutOfItsAreaStaysHere( string $way ): void {
+		self::with_the_widget_of_a_plugin();
+		try {
+			$was = get_option( 'sidebars_widgets' );
+			self::assertSame( 'nowhere', self::widgets_b( $way, 'acme-2' ) );
+			self::assertSame( array( 'names' => array(), 'goes' => false, 'stay' => 0, 'said' => array( self::TAKEN_OUT ) ), self::asked_of_widgets() );
+			self::copy_of( 'yes' );
+			wp_cache_flush();
+			self::assertSame( $was, get_option( 'sidebars_widgets' ) );
+		} finally {
+			self::without_that_widget();
+		}
+	}
+
+	/**
+	 * Prüft: the copy runs another theme. A widget of a plugin WordPress took
+	 * out there stays here, as the list says; one of the theme that runs here
+	 * is not said to stay, for it goes with its theme, and it counts as
+	 * nothing. The one change that stays is the theme.
+	 * Sonst: the list promises a widget that is gone after the «Yes».
+	 */
+	#[\PHPUnit\Framework\Attributes\TestWith( array( false ) )]
+	#[\PHPUnit\Framework\Attributes\TestWith( array( true ) )]
+	public function testAWidgetOfTheThemeTheCopyRunsNoMoreIsNotSaidToStay( bool $of_theme ): void {
+		self::with_the_widget_of_a_plugin();
+		$folder = static fn(): string => __DIR__ . '/support';
+		try {
+			self::b( array( array( 'op' => 'update_option', 'name' => 'stylesheet', 'value' => 'twentytwentyone' ), array( 'op' => 'update_option', 'name' => 'template', 'value' => 'twentytwentyone' ) ) );
+			self::assertSame( 'nowhere', self::widgets_b( 'ab_it_widget_theme', 'acme-2' ) );
+			if ( $of_theme ) {
+				add_filter( 'stylesheet_directory', $folder );
+			}
+			self::assertSame( array( 'names' => array(), 'goes' => false, 'stay' => 1, 'said' => $of_theme ? array() : array( self::TAKEN_OUT ) ), self::asked_of_widgets() );
+		} finally {
+			remove_filter( 'stylesheet_directory', $folder );
+			self::without_that_widget();
+		}
+	}
+
+	/**
+	 * Prüft: the plugin of that widget does not run here either: nobody sees
+	 * the widget here, so its area goes as before, with the other changes in
+	 * it, and the question names the widget.
+	 * Sonst: the list says that a widget stays nobody sees, and the area waits
+	 * for a plugin the person has no more.
+	 */
+	public function testAWidgetWhosePluginDoesNotRunHereEitherGoesWithItsArea(): void {
+		self::with_the_widget_of_a_plugin( false );
+		try {
+			self::assertSame( 'nowhere', self::widgets_b( 'ab_it_widget_page', 'acme-2' ) );
+			self::assertSame( array( 'names' => array( 'widget “Kontaktformular” in “Fussbereich”' ), 'goes' => true, 'stay' => 0, 'said' => array() ), self::asked_of_widgets() );
+		} finally {
+			self::without_that_widget();
+		}
+	}
+
+	/**
+	 * Prüft: the plugin is on again and the widgets screen lays the widget
+	 * with the inactive ones: it still stays here. A person who moves it back
+	 * into the area has it as before, its area goes with its new order; from
+	 * then on her hand counts: moved to the inactive ones, it goes here as
+	 * well, and the question names it.
+	 * Sonst: switching the plugin on again takes the widget off the live site,
+	 * or what a person removes herself stays for good.
+	 */
+	public function testAWidgetWordPressTookOutStaysHereUntilAPersonMovesIt(): void {
+		self::with_the_widget_of_a_plugin();
+		try {
+			self::assertSame( 'nowhere', self::widgets_b( 'ab_it_widget_page', 'acme-2' ) );
+			self::assertSame( 'wp_inactive_widgets', self::widgets_b( 'ab_it_widget_plugin_on', 'ab_it_widget_page', 'acme-2' ) );
+			self::assertSame( array( 'names' => array(), 'goes' => false, 'stay' => 0, 'said' => array( self::TAKEN_OUT ) ), self::asked_of_widgets() );
+			self::assertSame( 'sidebar-1', self::widgets_b( 'ab_it_widget_plugin_on', 'ab_it_widget_saved', 'sidebar-1', array( 'acme-2', 'text-2', 'text-4' ), 'acme-2' ) );
+			self::assertSame( array( 'names' => array(), 'goes' => true, 'stay' => 0, 'said' => array() ), self::asked_of_widgets() );
+			self::assertSame( 'wp_inactive_widgets', self::widgets_b( 'ab_it_widget_plugin_on', 'ab_it_widget_saved', 'sidebar-1', array( 'text-2', 'text-4' ), 'acme-2' ) );
+			self::assertSame( array( 'names' => array( 'widget “Kontaktformular” in “Fussbereich”' ), 'goes' => true, 'stay' => 0, 'said' => array() ), self::asked_of_widgets() );
+		} finally {
+			self::without_that_widget();
+		}
+	}
+
+	/**
+	 * Prüft: a person deletes the widget of a plugin on the widgets screen,
+	 * out of its area, or out of the inactive ones after WordPress took it out
+	 * of there: it goes here as well, and the question names it.
+	 * Sonst: what a person deletes on the copy stays on the live site.
+	 */
+	#[\PHPUnit\Framework\Attributes\TestWith( array( 'screen', false ) )]
+	#[\PHPUnit\Framework\Attributes\TestWith( array( 'screen', true ) )]
+	#[\PHPUnit\Framework\Attributes\TestWith( array( 'editor', true ) )]
+	public function testAWidgetOfAPluginAPersonDeletesGoesHereAsWell( string $way, bool $taken_out ): void {
+		self::with_the_widget_of_a_plugin();
+		try {
+			if ( $taken_out ) {
+				self::assertSame( 'nowhere', self::widgets_b( 'ab_it_widget_page', 'acme-2' ) );
+				self::assertSame( 'wp_inactive_widgets', self::widgets_b( 'ab_it_widget_plugin_on', 'ab_it_widget_page', 'acme-2' ) );
+			}
+			self::assertSame( 'gone', self::widgets_b( 'ab_it_widget_plugin_on', 'ab_it_widget_deleted', $way, $taken_out ? 'wp_inactive_widgets' : 'sidebar-1', 'acme-2' ) );
+			self::assertSame( array( 'names' => array( 'widget “Kontaktformular” in “Fussbereich”' ), 'goes' => true, 'stay' => 0, 'said' => array() ), self::asked_of_widgets() );
+		} finally {
+			self::without_that_widget();
+		}
+	}
+
+	/**
+	 * Prüft: a person takes the widget of a plugin that is active there out of
+	 * its area in the Customizer with blocks, which leaves it in no list: it
+	 * goes here as well, and the question names it.
+	 * Sonst: it stays here, and the list says that WordPress took it out.
+	 */
+	public function testAWidgetOfAPluginThatIsOnTakenOutInTheCustomizerGoesHereAsWell(): void {
+		self::with_the_widget_of_a_plugin();
+		$plugin = \AB_MCP_IT_Sites::docroot( 'b' ) . '/wp-content/mu-plugins/ab-it-acme.php';
+		try {
+			wp_mkdir_p( dirname( $plugin ) );
+			file_put_contents( $plugin, '<?php require_once ' . var_export( __DIR__ . '/support/widget-ways.php', true ) . "; add_action( 'widgets_init', 'ab_it_widget_plugin' );" ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export -- code for the copy.
+			self::assertSame( 'nowhere', self::widgets_b( 'ab_it_widget_deleted', 'customizer-blocks', 'sidebar-1', 'acme-2' ) );
+			$asked = self::asked_of_widgets();
+			self::assertSame( array( array( 'widget “Kontaktformular” in “Fussbereich”' ), true, array() ), array( $asked['names'], $asked['goes'], $asked['said'] ) );
+		} finally {
+			unlink( $plugin );
+			self::without_that_widget();
+		}
+	}
+
+	/**
+	 * Prüft: the same on the classic widgets screen, where WordPress drops the
+	 * widget only as a person moves another one, and lays it with the inactive
+	 * ones only where the theme was switched before: opened once the plugin is
+	 * on again, the screen has it there; not while the plugin is off. Moved
+	 * back, the area goes with the next click. On the live site the same
+	 * screen changes nothing.
+	 * Sonst: the list sends the person to a widget the screen does not show.
+	 */
+	public function testTheClassicScreenOfTheCopyShowsAWidgetWordPressTookOut(): void {
+		self::with_the_widget_of_a_plugin();
+		$classic = static fn(): bool => false;
+		$page    = $GLOBALS['pagenow'] ?? null;
+		try {
+			self::assertSame( 'sidebar-1', self::widgets_b( 'ab_it_widget_page_classic', 'acme-2' ), 'Opened alone it takes nothing out.' );
+			self::areas_b( array( 'text-4', 'text-2' ), array( 'text-3' ) );
+			self::assertSame( 'nowhere', self::widgets_b( 'ab_it_widget_page_classic', 'acme-2' ) );
+			self::assertSame( array( 'names' => array(), 'goes' => false, 'stay' => 1, 'said' => array( self::TAKEN_OUT . self::WAITS_FOR_IT ) ), self::asked_of_widgets() );
+			self::assertSame( 'wp_inactive_widgets', self::widgets_b( 'ab_it_widget_plugin_on', 'ab_it_widget_page_classic', 'acme-2' ) );
+			self::assertSame( 'sidebar-1', self::widgets_b( 'ab_it_widget_plugin_on', 'ab_it_widget_saved', 'sidebar-1', array( 'text-4', 'acme-2', 'text-2' ), 'acme-2' ) );
+			self::assertSame( array( 'names' => array(), 'goes' => true, 'stay' => 0, 'said' => array() ), self::asked_of_widgets() );
+
+			// Here, with the widget in no list and its type registered.
+			$lists = array( 'wp_inactive_widgets' => array(), 'sidebar-1' => array( 'text-2', 'text-4' ), 'sidebar-2' => array( 'text-3' ), 'array_version' => 3 );
+			unset( $GLOBALS['wp_registered_widgets']['acme-2'] );
+			update_option( 'sidebars_widgets', $lists );
+			self::assertSame( array( 'acme-2' ), get_option( \AB_MCP_Sync_Widget_Struck::OPTION ) );
+			$GLOBALS['wp_registered_widgets']['acme-2'] = array( 'id' => 'acme-2' );
+			$GLOBALS['pagenow']                         = 'widgets.php';
+			add_filter( 'use_widgets_block_editor', $classic );
+			do_action( 'sidebar_admin_setup' );
+			self::assertSame( $lists, get_option( 'sidebars_widgets' ) );
+		} finally {
+			remove_filter( 'use_widgets_block_editor', $classic );
+			$GLOBALS['pagenow'] = $page;
+			unset( $GLOBALS['wp_registered_widgets']['acme-2'] );
+			self::without_that_widget();
+		}
+	}
+
+	/**
+	 * Prüft: another widget of the same area says something else on the copy:
+	 * the area stays whole and counts, and the list says what it waits for;
+	 * without a click that takes areas, that the change is made here. Once the
+	 * widget is back in its area, the next click takes the area.
+	 * Sonst: the other change waits for good, and nobody reads why.
+	 */
+	public function testTheOtherChangesOfAnAreaWaitForTheWidgetWordPressTookOut(): void {
+		self::with_the_widget_of_a_plugin();
+		try {
+			self::b( array( array( 'op' => 'update_option', 'name' => 'widget_text', 'value' => array( 4 => array( 'title' => 'Hallo', 'text' => 'Neu.' ) ) + get_option( 'widget_text' ) ) ) );
+			self::assertSame( 'nowhere', self::widgets_b( 'ab_it_widget_page', 'acme-2' ) );
+			self::assertSame( array( 'names' => array(), 'goes' => false, 'stay' => 1, 'said' => array( self::TAKEN_OUT . self::WAITS_FOR_IT ) ), self::asked_of_widgets() );
+			\AB_MCP_Put_Live::admit( null );
+			$stayed = self::copy_of( 'stayed' );
+			self::assertSame( array( array(), array( 'widgets in “Fussbereich”' ) ), array( $stayed[ self::TAKEN_OUT ] ?? null, $stayed['Please make this change directly on the live site.'] ?? null ), 'Without a click that takes areas.' );
+			self::assertTrue( \AB_MCP_Put_Live::admit( SyncRemoveTestClick::class ) );
+			self::assertSame( 'wp_inactive_widgets', self::widgets_b( 'ab_it_widget_plugin_on', 'ab_it_widget_page', 'acme-2' ) );
+			self::assertSame( 'sidebar-1', self::widgets_b( 'ab_it_widget_plugin_on', 'ab_it_widget_saved', 'sidebar-1', array( 'text-2', 'acme-2', 'text-4' ), 'acme-2' ) );
+			self::assertSame( array( 'names' => array(), 'goes' => true, 'stay' => 0, 'said' => array() ), self::asked_of_widgets() );
+		} finally {
+			self::without_that_widget();
+		}
+	}
+
 	/* ------------------------------------------- the notes of the copy */
 
 	/** Calls in a process of the copy as its administrator, or as nobody. */

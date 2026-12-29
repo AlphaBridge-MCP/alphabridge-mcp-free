@@ -160,6 +160,7 @@ final class AB_MCP_Sync_Import {
 		'refs'            => 'refs',
 		'size'            => 'size',
 		'status'          => 'status',
+		'struck'          => 'hashes',
 		'target'          => 'name',
 		'twin'            => 'twins',
 		'unread'          => 'names',
@@ -273,7 +274,7 @@ final class AB_MCP_Sync_Import {
 	const POSSIBLE_FIELDS = array( 'at' => 'name' );
 
 	/** The fields of a line besides its identity, status, locks and the time of its last save (modified), which a line a credential holds never carries. */
-	const LINE_OPEN = array( 'b9', 'builder', 'canon', 'complete', 'hash', 'instances', 'mapped', 'mapped_possible', 'meta', 'possible', 'post_status', 'refs', 'size', 'unread', 'widgets' );
+	const LINE_OPEN = array( 'b9', 'builder', 'canon', 'complete', 'hash', 'instances', 'mapped', 'mapped_possible', 'meta', 'possible', 'post_status', 'refs', 'size', 'struck', 'unread', 'widgets' );
 
 	/** Seconds one call fetches at most; what is left, the next one does. */
 	const BUDGET = 60;

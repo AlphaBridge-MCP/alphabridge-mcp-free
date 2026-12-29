@@ -180,6 +180,8 @@ $ab_mcp_options = array(
 	'ab_mcp_sync_start_lock',
 	// When a person last saved each widget area (AB_MCP_Sync_Widget_Times).
 	'ab_mcp_widget_times',
+	// The widgets WordPress took out of their areas by itself (AB_MCP_Sync_Widget_Struck).
+	'ab_mcp_widgets_struck',
 	// What was deleted for good out of the trash of a staging copy (AB_MCP_Sync_Gone).
 	'ab_mcp_sync_gone',
 	// The pickup of the production site (T5): its state, its open order, its lock.

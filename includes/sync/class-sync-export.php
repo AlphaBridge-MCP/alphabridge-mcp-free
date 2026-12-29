@@ -1536,7 +1536,7 @@ final class AB_MCP_Sync_Export {
 	 *
 	 * @param array $object   An object of the inventory (AB_MCP_Sync_Inventory::entry()).
 	 * @param bool  $modified Whether the order announced modified.
-	 * @param bool  $widgets  Whether it announced the hash of each widget of an area (widgets, in the order of instances; AB_MCP_Sync_Order::WIDGETS).
+	 * @param bool  $widgets  Whether it announced the hash of each widget of an area (widgets, in the order of instances; AB_MCP_Sync_Order::WIDGETS); with it the widgets WordPress took out of an area go as well (struck, the hash of each id).
 	 * @return array
 	 */
 	public static function line( array $object, $modified = false, $widgets = false ) {
@@ -1571,7 +1571,7 @@ final class AB_MCP_Sync_Export {
 			'refs'            => self::fields( $object['refs'], array( 'at', 'id', 'login', 'space', 'strength' ) ),
 			'possible'        => self::fields( $object['possible'], array( 'at' ) ),
 			'b9'              => array_values( array_map( 'strval', $credentials['b9'] ) ),
-		) + array_intersect_key( $object, array_flip( array( 'builder', 'instances', 'meta', 'post_status', ...( true === $widgets ? array( 'widgets' ) : array() ) ) ) );
+		) + array_intersect_key( $object, array_flip( array( 'builder', 'instances', 'meta', 'post_status', ...( true === $widgets ? array( 'struck', 'widgets' ) : array() ) ) ) );
 		return $open + $date;
 	}
 

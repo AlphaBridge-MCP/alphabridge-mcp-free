@@ -31,11 +31,12 @@ function ab_it_widget_new( string $area, string $title, string $text ): string {
 	return $answer->is_error() ? (string) wp_json_encode( $answer->get_data() ) : (string) $answer->get_data()['id'];
 }
 
-/** A text widget taken out of its area by one of the ways; what WordPress refused, else nothing. */
+/** A widget taken out of its area by one of the ways; what WordPress refused, else nothing. */
 function ab_it_widget_without( string $way, string $area, string $id ): array {
 	require_once ABSPATH . 'wp-admin/includes/admin.php';
 	ab_it_widget_areas();
-	$number = (int) substr( $id, 5 );
+	$base   = substr( $id, 0, (int) strrpos( $id, '-' ) );
+	$number = (int) substr( $id, strlen( $base ) + 1 );
 	$lists  = (array) get_option( 'sidebars_widgets' );
 	$left   = array_values( array_diff( $lists[ $area ], array( $id ) ) );
 	if ( 'screen' === $way ) {
@@ -45,7 +46,7 @@ function ab_it_widget_without( string $way, string $area, string $id ): array {
 			throw new RuntimeException( 'wp_die' );
 		};
 		add_filter( 'wp_die_handler', $die );
-		$_POST = array( 'savewidgets' => wp_create_nonce( 'save-sidebar-widgets' ), 'id_base' => 'text', 'widget-id' => $id, 'sidebar' => $area, 'multi_number' => '', 'widget_number' => (string) $number, 'delete_widget' => '1' );
+		$_POST = array( 'savewidgets' => wp_create_nonce( 'save-sidebar-widgets' ), 'id_base' => $base, 'widget-id' => $id, 'sidebar' => $area, 'multi_number' => '', 'widget_number' => (string) $number, 'delete_widget' => '1' );
 		$_REQUEST = $_POST;
 		ob_start();
 		try {
@@ -83,4 +84,83 @@ function ab_it_widget_without( string $way, string $area, string $id ): array {
 		}
 	}
 	return array();
+}
+
+/** The type of widget of a plugin that is active in this process, its widgets with the settings stored so far. */
+function ab_it_widget_plugin(): void {
+	if ( ! class_exists( 'AB_IT_Acme_Widget', false ) ) {
+		class AB_IT_Acme_Widget extends WP_Widget {
+			public function __construct() {
+				parent::__construct( 'acme', 'Acme' );
+			}
+			public function widget( $args, $instance ) {}
+		}
+	}
+	register_widget( 'AB_IT_Acme_Widget' );
+	$GLOBALS['wp_widget_factory']->widgets['AB_IT_Acme_Widget']->_register();
+}
+
+/** One of these calls while that plugin is active. */
+function ab_it_widget_plugin_on( string $call, ...$args ) {
+	ab_it_widget_plugin();
+	return $call( ...$args );
+}
+
+/** Where a widget is as stored: its list, nowhere, or gone where it has no settings any more. */
+function ab_it_widget_where( string $id ): string {
+	$at = strrpos( $id, '-' );
+	if ( ! isset( ( (array) get_option( 'widget_' . substr( $id, 0, $at ) ) )[ (int) substr( $id, $at + 1 ) ] ) ) {
+		return 'gone';
+	}
+	foreach ( (array) get_option( 'sidebars_widgets' ) as $list => $ids ) {
+		if ( in_array( $id, (array) $ids, true ) ) {
+			return (string) $list;
+		}
+	}
+	return 'nowhere';
+}
+
+/** The widgets screen opened: where this widget is then. */
+function ab_it_widget_page( string $id ): string {
+	ab_it_widgets_visited();
+	return ab_it_widget_where( $id );
+}
+
+/** The same while AlphaBridge is off as well, so that nothing notes it. */
+function ab_it_widget_page_unnoted( string $id ): string {
+	remove_action( 'update_option_sidebars_widgets', array( 'AB_MCP_Sync_Widget_Struck', 'stored' ) );
+	return ab_it_widget_page( $id );
+}
+
+/** The classic widgets screen opened (wp-admin/widgets-form.php up to retrieve_widgets()): where this widget is then. */
+function ab_it_widget_page_classic( string $id ): string {
+	ab_it_widget_areas();
+	add_filter( 'use_widgets_block_editor', '__return_false' );
+	$GLOBALS['pagenow'] = 'widgets.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the screen, as WordPress names it.
+	do_action( 'sidebar_admin_setup' );
+	register_sidebar( array( 'id' => 'wp_inactive_widgets', 'name' => 'Inactive Widgets' ) );
+	retrieve_widgets();
+	return ab_it_widget_where( $id );
+}
+
+/** Another theme with the same areas switched on: where this widget is then. */
+function ab_it_widget_theme( string $id ): string {
+	ab_it_widget_areas();
+	do_action( 'after_switch_theme', 'Before', wp_get_theme() );
+	return ab_it_widget_where( $id );
+}
+
+/** An area saved with these widgets by the block editor for widgets: where this widget is then, or what WordPress refused. */
+function ab_it_widget_saved( string $area, array $ids, string $id ): string {
+	ab_it_widget_areas();
+	$request = new WP_REST_Request( 'PUT', "/wp/v2/sidebars/$area" );
+	$request->set_body_params( array( 'widgets' => $ids ) );
+	$answer = rest_do_request( $request );
+	return $answer->is_error() ? (string) wp_json_encode( $answer->get_data() ) : ab_it_widget_where( $id );
+}
+
+/** A widget deleted for good by one of the ways: where it is then. */
+function ab_it_widget_deleted( string $way, string $area, string $id ): string {
+	$said = ab_it_widget_without( $way, $area, $id );
+	return array() === $said ? ab_it_widget_where( $id ) : (string) wp_json_encode( $said );
 }

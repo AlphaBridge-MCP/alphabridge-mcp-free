@@ -690,7 +690,8 @@ final class AB_MCP_Sync_Report {
 				return AB_MCP_Sync_Out::comes_back( (int) $pair['live_ref'], (string) ( $is['post_type'] ?? '' ), (string) ( $is['post_name'] ?? '' ), is_array( $above ) ? (int) $above['live_ref'] : 0 );
 			},
 			array( 'AB_MCP_Sync_Proposal', 'given' ),
-			AB_MCP_Sync_Start::settings_removed( $head['source_id'], $staging['lines'], $live['lines'], $pairs )
+			AB_MCP_Sync_Start::settings_removed( $head['source_id'], $staging['lines'], $live['lines'], $pairs ),
+			array_map( 'strval', array_keys( (array) ( $GLOBALS['wp_registered_widgets'] ?? array() ) ) )
 		);
 		$removed = AB_MCP_Sync_Start::removed( AB_MCP_Sync_Start::had( $head['source_id'], $pairs ), $staging, $live['lines'] );
 		$locked  = AB_MCP_Sync_Start::locked_now( $head['source_id'], $staging['lines'], $live['lines'], $pairs );
@@ -713,6 +714,16 @@ final class AB_MCP_Sync_Report {
 			// An area the copy has no more, where another theme runs there: it went with its theme (AB_MCP_Transfer::stayed()).
 			if ( 'widget_area' === $entry['kind'] && 'deleted_on_staging' === $entry['result'] ) {
 				$report['entries'][ $i ]['other_theme'] = true;
+			}
+			// A widget of the theme that runs here goes with it as well, for WordPress takes it out here once the other one runs: nobody is told that it stays.
+			if ( isset( $entry['struck'] ) ) {
+				$stay = array_values( array_filter( $entry['struck']['widgets'], static fn( string $id ): bool => ! AB_MCP_Sync_Widget_Struck::of_theme( $id ) ) );
+				if ( array() !== $stay ) {
+					$report['entries'][ $i ]['struck']['widgets'] = $stay;
+				} else {
+					unset( $report['entries'][ $i ]['struck'] );
+					$report['entries'][ $i ] += $entry['struck']['alone'] ? array( 'other_theme' => true ) : array();
+				}
 			}
 		}
 		foreach ( $environment['entries'] as $entry ) {
