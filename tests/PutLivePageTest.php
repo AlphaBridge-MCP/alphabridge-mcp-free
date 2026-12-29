@@ -977,7 +977,7 @@ final class PutLivePageTest extends TestCase {
 	 * Sonst: it says «setting “sticky_posts”».
 	 */
 	public function testEverySettingAClickTakesHasAWord(): void {
-		foreach ( \AB_MCP_Sync_Option_Schema::EVERYDAY as $name ) {
+		foreach ( array_merge( \AB_MCP_Sync_Option_Schema::EVERYDAY, array( \AB_MCP_Sync_Option_Schema::LOGO ) ) as $name ) {
 			$word = AB_MCP_Transfer_View::change_word( array( 'kind' => 'option', 'subtype' => '', 'live' => '0', 'ref' => $name, 'name' => '' ) );
 			self::assertTrue( '' !== $word && false === strpos( $word, $name ), $name . ': ' . $word );
 		}
@@ -1026,6 +1026,7 @@ final class PutLivePageTest extends TestCase {
 			'the language of the site'      => array( 'setting', $unit( 'core', 'none', 'differs', 'locale' ), 1 ),
 			'the version of WordPress'      => array( '', $unit( 'core', 'none', 'differs', 'wordpress' ), 0 ),
 			'the tagline'                   => array( 'pro', $entry( 'option', 'take_over', 'changed_on_staging', $set( 'blogdescription' ) ), 2 ),
+			'the logo'                      => array( 'pro', $entry( 'option', 'take_over', 'changed_on_staging', $set( 'site_logo' ) ), 2 ),
 			'a plugin older there'          => array( '', $versions( '1.2', '1.10', 'take_over', 'changed_on_staging' ), 2 ),
 			'a plugin older there, both'    => array( 'both', $versions( '1.2', '1.10', 'choose', 'conflict' ), 2 ),
 			'a plugin newer there'          => array( 'pro', $versions( '1.10', '1.2', 'take_over', 'changed_on_staging' ), 2 ),

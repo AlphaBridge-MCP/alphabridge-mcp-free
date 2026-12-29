@@ -787,9 +787,18 @@ verschieden den Anfangsstand. Was bleibt und warum:
   im Paket steht er mit `serialize()` gepackt, das Kopfbild als Feldliste, ohne
   die Felder, die keine Einstellung sind (`theme_kept()`): Wer schreibt, behält
   diese von der eigenen Website. Auf ihrer Website bleiben, mit der Sperre
-  `theme_mod:*`: das Logo (WordPress schreibt daneben `site_logo`), was nach
-  einem Schlüssel oder Kennwort aussieht (`theme_mod:key`), und was einen Ordner
-  des Servers nennt (`theme_mod:path`). Die letzten zwei bekommen kein Paar.
+  `theme_mod:*`: was nach einem Schlüssel oder Kennwort aussieht
+  (`theme_mod:key`), und was einen Ordner des Servers nennt (`theme_mod:path`).
+  Beide bekommen kein Paar.
+- Das Logo ist ein Stück der Website, die Option `site_logo`, bei jedem Theme:
+  Gelesen wird, was WordPress zeigt, also ihre Zeile, und nur ohne sie
+  `custom_logo` aus den Einstellungen des laufenden Themes
+  (`AB_MCP_Sync_Kind_Option::shown_logo()`). Ein `custom_logo` neben der Zeile
+  wird nicht verglichen. Hält es eine Adresse statt einer Nummer (Themes vor
+  WordPress 4.5), bleibt es auf der Kopie. Schreibt der Schreiber der Optionen
+  das Logo nicht (`AB_MCP_Sync_Engine::writes_logo()`, älteres AlphaBridge Pro),
+  geht es mit keinem Lauf. Eine Kopie auf älterem Stand schickt es noch als
+  Theme-Einstellung: Bis beide aktualisiert sind, kann es doppelt zählen.
 - Was nach einem Schlüssel aussieht, sagen der Name, auch der eines Unterfelds
   (`KEY_WORDS`), und der Wert, auch in einem längeren Text. Felder einer
   Lizenz fehlen im Paket; steht eines in einem gepackten Text oder in JSON,
@@ -908,9 +917,7 @@ verschieden den Anfangsstand. Was bleibt und warum:
   von vor der Aktualisierung trägt der Anfangsstand dafür noch den alten
   Abdruck oder keinen; Abhilfe ist eine neue Kopie. Keine veröffentlichte
   Fassung kennt den Anfangsstand.
-- Bei Astra und Kadence kann die Option `site_logo` das gelesene `custom_logo`
-  überstimmen: Die Website zeigt dann ein anderes Logo, als verglichen wird.
-  Die fünf Logos von Kadence und `background-media` von Astra in der Tabelle
+- Die fünf Logos von Kadence und `background-media` von Astra in der Tabelle
   stammen aus der Registrierung und der Konfiguration der Themes, nicht aus
   gespeicherten Werten.
 - Geschrieben wird keine Theme-Einstellung. Wer sie später schreibt, schreibt

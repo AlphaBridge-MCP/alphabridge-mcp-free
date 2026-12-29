@@ -209,6 +209,11 @@ return array(
 			'core' => array( array( 'wp-includes/theme.php', 2154, "set_theme_mod( 'custom_css_post_id', \$r );" ) ),
 			'plan' => 'Entscheid 25 (custom_css: nur vorhandenes ändern)',
 		),
+		'theme_mod:custom_logo'          => array(
+			'why'  => 'WordPress shows the logo of the option site_logo wherever that row is there, so the logo is one setting of the site, that option.',
+			'core' => array( array( 'wp-includes/blocks/site-logo.php', 130, 'function _override_custom_logo_theme_mod(' ), array( 'wp-includes/blocks/site-logo.php', 149, "update_option( 'site_logo', \$value );" ) ),
+			'plan' => 'Bauplan Klick-Logo vom 29.12.2026, Abschnitt 4 und E1',
+		),
 		'theme_mod:*'                    => array(
 			'why'  => 'set_theme_mod() writes through one filter and update_option(), without the sanitizers and capabilities of the Customizer settings: locked until those (Z8d).',
 			'core' => array( array( 'wp-includes/theme.php', 1105, 'function set_theme_mod(' ) ),

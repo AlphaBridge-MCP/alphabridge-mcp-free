@@ -28,6 +28,7 @@ namespace AlphaBridge\Tests;
 use AB_MCP_Sync_Canon;
 use AB_MCP_Sync_Engine;
 use AB_MCP_Sync_Kinds;
+use AB_MCP_Sync_Option_Schema;
 use AB_MCP_Sync_Push;
 use AB_MCP_Sync_Said;
 use AB_MCP_Sync_Writers;
@@ -85,6 +86,13 @@ final class CssWriterOfTheRules {
 
 /** A class of this test in the place of the option writer, which is in Pro: no rule of the plan. */
 final class OptionWriterOfTheRules {
+}
+
+/** The same as it writes the logo (AB_MCP_Sync_Engine::writes_logo()). */
+final class OptionWriterOfTheLogo {
+	public static function logo() {
+		return true;
+	}
 }
 
 /**
@@ -219,6 +227,23 @@ final class SyncPlanLockTest extends TestCase {
 		self::assertSame( $none, self::verdict( $entry ), 'Every other kind registered.' );
 		self::assertTrue( AB_MCP_Sync_Writers::register( $kind, AB_MCP_Sync_Writers::WHOLE, $class ) );
 		self::assertSame( array( $kind, 'update' ), array( self::verdict( $entry )['item']['kind'], self::verdict( $entry )['item']['op'] ), 'Registered again.' );
+	}
+
+	/**
+	 * Prüft: the plan takes the logo only where the writer of the options says
+	 * that it writes it, and any other option with every writer of them.
+	 * Sonst: an older AlphaBridge Pro stops its run at a logo whose row this
+	 * site does not have, or writes one it cannot put back.
+	 */
+	public function testTheLogoIsPlannedOnlyWithAWriterThatSaysItWritesIt(): void {
+		$logo = array( 'kind' => 'option', 'subtype' => '', 'staging' => array( 'ref' => AB_MCP_Sync_Option_Schema::LOGO ) );
+		foreach ( array( OptionWriterOfTheRules::class => false, OptionWriterOfTheLogo::class => true ) as $class => $takes ) {
+			AB_MCP_Sync_Writers::reset();
+			self::assertTrue( AB_MCP_Sync_Writers::register( 'option', AB_MCP_Sync_Writers::WHOLE, $class ) );
+			$is = self::verdict( $logo );
+			self::assertSame( $takes ? 'update' : 'The kind option is not written by a run of this version.', $is['item']['op'] ?? $is['locked']['reason'], $class );
+			self::assertSame( 'update', self::verdict( array( 'staging' => array( 'ref' => 'blogname' ) ) + $logo )['item']['op'] ?? null, $class );
+		}
 	}
 
 	public function testThePlanAsksTheWriterOfTheSubtypeOfAnEntry(): void {

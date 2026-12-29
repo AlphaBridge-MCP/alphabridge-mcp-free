@@ -48,6 +48,14 @@ final class SyncOptionSchemaTest extends TestCase {
 		}
 	}
 
+	/** Prüft: the logo, which populate_options() does not create, has the rule of the site icon; an option of a plugin has none. */
+	public function testTheLogoHasTheRuleOfTheSiteIcon(): void {
+		self::assertSame( AB_MCP_Sync_Option_Schema::CORE['site_icon'], AB_MCP_Sync_Option_Schema::schema( AB_MCP_Sync_Option_Schema::LOGO ) );
+		self::assertArrayNotHasKey( AB_MCP_Sync_Option_Schema::LOGO, AB_MCP_Sync_Option_Schema::CORE );
+		self::assertSame( AB_MCP_Sync_Option_Schema::CORE['blogname'], AB_MCP_Sync_Option_Schema::schema( 'blogname' ) );
+		self::assertNull( AB_MCP_Sync_Option_Schema::schema( 'woocommerce_currency' ) );
+	}
+
 	public static function rules(): array {
 		return array(
 			'int'           => array( 'start_of_week', array( '1', '0' ), array( '-1', '1.5', '', 'zehn' ) ),

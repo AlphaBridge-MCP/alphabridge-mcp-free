@@ -297,6 +297,15 @@ final class AB_MCP_Sync_Option_Schema {
 	);
 
 	/**
+	 * The logo of the site: one setting beside CORE, as populate_options()
+	 * does not create its row; a person sets it in everyday work
+	 * (everyday()). WordPress keeps it in this option, and a site that set it
+	 * before WordPress 5.8 only among the settings of its theme
+	 * (custom_logo): AB_MCP_Sync_Kind_Option::shown_logo() reads both.
+	 */
+	const LOGO = 'site_logo';
+
+	/**
 	 * Of CORE beside EVERYDAY, what has a field on a settings screen of
 	 * WordPress too (some on certain sites only): it never goes live by
 	 * itself, and changed on the copy it counts among what stays there
@@ -317,6 +326,27 @@ final class AB_MCP_Sync_Option_Schema {
 		'use_balanceTags',
 		'blog_charset',
 	);
+
+	/**
+	 * The schema of an option: its entry of CORE; of the logo that of the site
+	 * icon, an image as well.
+	 *
+	 * @param string $name The name exactly as the row has it.
+	 * @return array|null Null for an option without one.
+	 */
+	public static function schema( $name ) {
+		return self::CORE[ self::LOGO === (string) $name ? 'site_icon' : (string) $name ] ?? null;
+	}
+
+	/**
+	 * Whether a person sets an option in everyday work: EVERYDAY, and the logo.
+	 *
+	 * @param string $name The name of the option.
+	 * @return bool
+	 */
+	public static function everyday( $name ) {
+		return self::LOGO === (string) $name || in_array( (string) $name, self::EVERYDAY, true );
+	}
 
 	/**
 	 * What the takeover does with one stored option row.
@@ -359,8 +389,9 @@ final class AB_MCP_Sync_Option_Schema {
 				'target' => $resolved['name'],
 			);
 		}
-		if ( isset( self::CORE[ $name ] ) ) {
-			return self::answer( 'core', 'option:' . $name, null, null ) + array( 'schema' => self::CORE[ $name ] );
+		$schema = self::schema( $name );
+		if ( null !== $schema ) {
+			return self::answer( 'core', 'option:' . $name, null, null ) + array( 'schema' => $schema );
 		}
 		$lock = AB_MCP_Sync_Kinds::lock( 'option', 'unclassified' );
 		return self::answer( 'unclassified', $lock['key'], $lock['stage'], $lock['reason'] );

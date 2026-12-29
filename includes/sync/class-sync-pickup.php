@@ -222,7 +222,7 @@ final class AB_MCP_Sync_Pickup {
 	/**
 	 * What the stage pairs gives a pair (takes()), by kind: its subtypes,
 	 * null for every one; an option by its name
-	 * (AB_MCP_Sync_Option_Schema::EVERYDAY). What a run can write, also where
+	 * (AB_MCP_Sync_Option_Schema::everyday()). What a run can write, also where
 	 * only the writers of AlphaBridge Pro do; and the settings of a theme,
 	 * which none writes yet (open_locks()): the pair says which site changed
 	 * one. A list of what may.
@@ -2106,7 +2106,7 @@ final class AB_MCP_Sync_Pickup {
 	/**
 	 * Whether the stage pairs gives an object of this kind a pair at all, by
 	 * the state the copy began from or where both sites are the same (TAKES;
-	 * an option of EVERYDAY).
+	 * an option a person sets in everyday work).
 	 *
 	 * @param string $kind    Pair kind.
 	 * @param string $subtype Subtype, '' for none.
@@ -2115,7 +2115,7 @@ final class AB_MCP_Sync_Pickup {
 	 */
 	public static function takes( $kind, $subtype, $ref ) {
 		if ( 'option' === $kind ) {
-			return in_array( (string) $ref, AB_MCP_Sync_Option_Schema::EVERYDAY, true );
+			return AB_MCP_Sync_Option_Schema::everyday( $ref );
 		}
 		return array_key_exists( $kind, self::TAKES ) && ( null === self::TAKES[ $kind ] || in_array( (string) $subtype, self::TAKES[ $kind ], true ) );
 	}
