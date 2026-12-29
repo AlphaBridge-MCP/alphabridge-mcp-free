@@ -2043,7 +2043,8 @@ final class AB_MCP_Transfer {
 	 * object that goes with it (with: single.with), whether the click can
 	 * take it (goes: can_go()), and where it cannot yet, the keys of the new
 	 * objects it waits for alone (after: case 0 of AB_MCP_Sync_Single, the
-	 * new parent of a new page), none where anything else holds it;
+	 * new parent of a new page; and case 9 for a new form that waits itself,
+	 * for the page it leads to), none where anything else holds it;
 	 * AB_MCP_Put_Live adds the versions (AB_MCP_Put_Live::parts()).
 	 *
 	 * @param array $entry The entry.
@@ -2056,7 +2057,7 @@ final class AB_MCP_Transfer {
 		}
 		sort( $with );
 		$held = (array) ( $entry['single']['held'] ?? array() );
-		$new  = array_filter( $held, static fn( array $site ): bool => 0 === ( $site['case'] ?? null ) );
+		$new  = array_filter( $held, static fn( array $site ): bool => 0 === ( $site['case'] ?? null ) || ( 9 === ( $site['case'] ?? null ) && isset( $site['id'] ) && isset( AB_MCP_Sync_Forms::TYPES[ $site['subtype'] ?? '' ] ) ) );
 		return array(
 			'n'       => (int) $entry['n'],
 			'kind'    => (string) $entry['kind'],
