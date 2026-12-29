@@ -1175,7 +1175,7 @@ final class AB_MCP_Sync_Decision {
 			if ( 'active' === ( $item['pair']['state'] ?? null ) ) {
 				$pairs[ (int) $item['s']['ref'] ] = (int) $item['pair']['live_ref'];
 			} elseif ( 'create' === $item['action'] && AB_MCP_Sync_Single::written( $item['kind'], $item['subtype'] ) ) {
-				$made[ (int) $item['s']['ref'] ] = (string) $item['s']['identity']['theme'];
+				$made[ (int) $item['s']['ref'] ] = (string) AB_MCP_Sync_Post_Writer::bytes( $item['s']['identity']['theme'] ?? '' );
 			}
 		}
 		foreach ( null === $forms ? array() : $items as $i => $item ) {
@@ -1207,7 +1207,8 @@ final class AB_MCP_Sync_Decision {
 		if ( isset( $item['forms'][ (int) $id ] ) ) {
 			return true;
 		}
-		return AB_MCP_Sync_Forms::TYPE === ( $there['subtype'] ?? null ) && ( ! empty( $item['form'] ) || 1 === ( $here[ (string) ( $there['s']['identity']['theme'] ?? '' ) ] ?? 0 ) );
+		$hash = $there['s']['identity']['theme'] ?? '';
+		return AB_MCP_Sync_Forms::TYPE === ( $there['subtype'] ?? null ) && ( ! empty( $item['form'] ) || ( is_string( $hash ) && 1 === ( $here[ $hash ] ?? 0 ) ) );
 	}
 
 	/**
@@ -1467,8 +1468,9 @@ final class AB_MCP_Sync_Decision {
 		}
 		$here = array();
 		foreach ( $items as $item ) {
-			if ( AB_MCP_Sync_Forms::TYPE === $item['subtype'] && ! empty( $item['l']['identity']['theme'] ) ) {
-				$here[] = (string) $item['l']['identity']['theme'];
+			$hash = AB_MCP_Sync_Forms::TYPE === $item['subtype'] ? $item['l']['identity']['theme'] ?? '' : '';
+			if ( is_string( $hash ) && '' !== $hash ) {
+				$here[] = $hash;
 			}
 		}
 		$here  = array_count_values( $here );
