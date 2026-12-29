@@ -1247,6 +1247,7 @@ final class AB_MCP_Sync_Export {
 			$readers[ $kind ] = null === $found ? 'AB_MCP_Sync_Db_Kind' : get_class( $found );
 		}
 		$reader = $readers[ $kind ];
+		$type   = 'post' === $kind && is_array( $object['content']['row'] ?? null ) ? $object['content']['row']['post_type'] ?? null : null;
 		$acc    = array(
 			'locks'       => isset( $object['locks'] ) && is_array( $object['locks'] ) ? $object['locks'] : array(),
 			'credentials' => isset( $object['credentials'] ) && is_array( $object['credentials'] ) ? $object['credentials'] + array( 'b9' => array(), 'mixed' => array() ) : array( 'b9' => array(), 'mixed' => array() ),
@@ -1263,7 +1264,7 @@ final class AB_MCP_Sync_Export {
 					} else {
 						// A column the kind reads as WordPress unpacks it (the value
 						// of an option), unpacked here as well (branch 11b).
-						self::check_unit( $acc, $kind, (string) $column, (string) $field, null, 'custom_css' === $kind && 'post_content' === $column, $reader::stored_column( (string) $column ) );
+						self::check_unit( $acc, $kind, (string) $column, AB_MCP_Sync_Forms::seen( $type, (string) $column, (string) $field ), null, 'custom_css' === $kind && 'post_content' === $column, $reader::stored_column( (string) $column ) );
 					}
 				}
 			} elseif ( 'meta' === $part && is_array( $value ) ) {
@@ -1285,7 +1286,7 @@ final class AB_MCP_Sync_Export {
 						}
 						// A meta value as WordPress reads it, unpacked, as the
 						// kinds read it (meta_form(); branch 11b).
-						if ( ! self::check_unit( $acc, $kind, 'meta:' . (string) $pair[0], $input, $name, false, true ) ) {
+						if ( ! self::check_unit( $acc, $kind, 'meta:' . (string) $pair[0], AB_MCP_Sync_Forms::seen( $type, (string) $pair[0], $input ), $name, false, true ) ) {
 							continue;
 						}
 					} else {

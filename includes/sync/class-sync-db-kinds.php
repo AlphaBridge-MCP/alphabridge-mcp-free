@@ -183,7 +183,7 @@ abstract class AB_MCP_Sync_Db_Kind implements AB_MCP_Sync_Kind {
 	 * value through $schema or as a stored value with its whole numbers
 	 * noted as possible references.
 	 *
-	 * @param array    $rows   Meta rows (AB_MCP_Sync_Rows::meta()).
+	 * @param array    $rows   Meta rows (AB_MCP_Sync_Rows::meta()); seen, the value as the checks read it, where it is another (AB_MCP_Sync_Forms::seen()).
 	 * @param array    $ctx    Context.
 	 * @param array    $acc    Accumulator.
 	 * @param string   $kind   Kind.
@@ -207,7 +207,8 @@ abstract class AB_MCP_Sync_Db_Kind implements AB_MCP_Sync_Kind {
 			$at   = 'meta:' . $row['key'];
 			$mark = AB_MCP_Sync_Net::mark( $acc );
 			$tree = null === $unpack ? null : call_user_func( $unpack, $row['key'], $row['value'] );
-			if ( ! AB_MCP_Sync_Credentials::note( $acc, $kind, $at, AB_MCP_Sync_Credentials::unit( $row['key'], $tree ?? $row['value'] ) ) ) {
+			$seen = $row['seen'] ?? $row['value'];
+			if ( ! AB_MCP_Sync_Credentials::note( $acc, $kind, $at, AB_MCP_Sync_Credentials::unit( $row['key'], $tree ?? $seen ) ) ) {
 				continue;
 			}
 			$value = null === $schema ? null : call_user_func_array( $schema, array( $row['key'], $row['value'], &$acc ) );
@@ -217,7 +218,7 @@ abstract class AB_MCP_Sync_Db_Kind implements AB_MCP_Sync_Kind {
 			// The net over the raw value, after the readers of the unit: a
 			// meta value as WordPress reads it, unpacked (branch 11b).
 			if ( null === $tree ) {
-				AB_MCP_Sync_Net::check( $acc, $mark, $kind, $at, $row['value'], $ctx, true, true );
+				AB_MCP_Sync_Net::check( $acc, $mark, $kind, $at, $seen, $ctx, true, true );
 			} else {
 				AB_MCP_Sync_Elementor::net( $acc, $mark, $kind, $at, $row['value'], $tree, $ctx, true );
 			}
@@ -479,7 +480,7 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 
 	/** @return string[] */
 	public function responsibility() {
-		return array( 'post_type:post', 'post_type:page', 'post_type:wp_block', 'post_type:wp_template', 'post_type:wp_template_part', 'post_type:wp_global_styles', 'post_type:wp_navigation', 'post_type:wp_font_family', 'post_type:wp_font_face', 'taxonomy:post_format', 'taxonomy:wp_theme', 'taxonomy:wp_template_part_area' );
+		return array( 'post_type:post', 'post_type:page', 'post_type:wp_block', 'post_type:wp_template', 'post_type:wp_template_part', 'post_type:wp_global_styles', 'post_type:wp_navigation', 'post_type:wpcf7_contact_form', 'post_type:wp_font_family', 'post_type:wp_font_face', 'taxonomy:post_format', 'taxonomy:wp_theme', 'taxonomy:wp_template_part_area' );
 	}
 
 	/**
@@ -573,7 +574,15 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 		}
 		// The address it had before a request ended with it on its way into the trash (AB_MCP_Sync_Engine::take_out()).
 		$row = ( isset( $source['address'] ) ? array( 'post_name' => (string) $source['address'] ) : array() ) + $row;
-		self::type_lock( $acc, AB_MCP_Sync_Kinds::post_type( $row['post_type'] ) );
+		$of_cf7 = AB_MCP_Sync_Forms::is( $row['post_type'] );
+		// To a live site of an older version a form is what it was there: of a type nobody knows.
+		self::type_lock( $acc, AB_MCP_Sync_Kinds::post_type( AB_MCP_Sync_Forms::TYPE === $row['post_type'] && ! $of_cf7 ? '*' : $row['post_type'] ) );
+		foreach ( $of_cf7 ? $meta : array() as $i => $one ) {
+			$meta[ $i ]['seen'] = AB_MCP_Sync_Forms::seen( $row['post_type'], $one['key'], $one['value'] );
+			if ( ! in_array( $one['key'], AB_MCP_Sync_Forms::FIELDS, true ) && ! AB_MCP_Sync_Exclusions::post_meta( $one['key'] ) ) {
+				AB_MCP_Sync_Canon::lock( $acc, 'post', 'meta_without_rule', 'meta:' . $one['key'] );
+			}
+		}
 		AB_MCP_Sync_Builder_Lock::note( $acc, $row, $meta );
 		$row = self::seen( $row, $meta );
 		// The fields of ACF as this site reads them now, or as the step of a run read them (AB_MCP_Sync_Acf::source()).
@@ -600,6 +609,10 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 				$theme = $term['slug'];
 			}
 		}
+		// A form is named by its hash: one of the same title made on the other site is another one.
+		foreach ( $of_cf7 ? $meta : array() as $one ) {
+			$theme = '_hash' === $one['key'] ? $one['value'] : $theme;
+		}
 		$identity = array(
 			'post_type' => $row['post_type'],
 			'post_name' => $row['post_name'],
@@ -614,7 +627,7 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 		// The elements a visitor sees it through, beside its form like the time of its last save.
 		$used = AB_MCP_Sync_Elementor::used( $meta );
 		// The forms of other plugins it shows, each with its entry on this site.
-		$forms = AB_MCP_Sync_Forms::named( array( $row['post_content'] ) );
+		$forms = AB_MCP_Sync_Forms::named( $of_cf7 ? array() : array( $row['post_content'] ), $acc, 'post_content' );
 		return self::with_modified( AB_MCP_Sync_Canon::finish( 'post', (string) $id, $identity, $form, $acc ), $row ) + ( array() === $used ? array() : array( 'builder' => $used ) ) + ( array() === $forms ? array() : array( 'forms' => $forms ) );
 	}
 
@@ -783,7 +796,7 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 	public static function row_form( array $row, array $ctx, array &$acc, $parent = 'strong' ) {
 		$out = array();
 		foreach ( AB_MCP_Sync_Rows::POST_COLUMNS as $column ) {
-			if ( AB_MCP_Sync_Exclusions::column( 'posts', $column ) ) {
+			if ( AB_MCP_Sync_Exclusions::column( 'posts', $column ) || ( AB_MCP_Sync_Forms::is( $row['post_type'] ) && in_array( $column, AB_MCP_Sync_Forms::COLUMNS, true ) ) ) {
 				continue;
 			}
 			$value = $row[ $column ];
@@ -1579,6 +1592,8 @@ class AB_MCP_Sync_Kind_Widget_Area extends AB_MCP_Sync_Db_Kind {
 			AB_MCP_Sync_Net::check( $acc, $mark, 'widget_area', $at, $settings, $ctx );
 			$texts = array_merge( $texts, AB_MCP_Sync_Forms::texts_of_widget( $base, $settings ) );
 		}
+		// The forms of other plugins they show, as canonical_of() names those of a post.
+		$forms  = AB_MCP_Sync_Forms::named( $texts, $acc, 'widgets' );
 		$result = AB_MCP_Sync_Canon::finish( 'widget_area', $ref, array( 'area' => $ref ), array( 'area' => $ref, 'instances' => $instances ), $acc );
 		// The ids of the instances of its form, in order, beside the form
 		// (branch 6, part 2): the report tells an instance removed on staging
@@ -1586,8 +1601,6 @@ class AB_MCP_Sync_Kind_Widget_Area extends AB_MCP_Sync_Db_Kind {
 		$result['instances'] = $ids;
 		// Of each of them the hash of its settings: WordPress gives the number of a widget that was deleted to the next new one.
 		$result['widgets'] = array_map( static fn( array $one ): string => AB_MCP_Sync_Canon::hash( $one ), $instances );
-		// The forms of other plugins they show, as canonical_of() names those of a post.
-		$forms = AB_MCP_Sync_Forms::named( $texts );
 		if ( array() !== $forms ) {
 			$result['forms'] = $forms;
 		}

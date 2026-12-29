@@ -1491,8 +1491,9 @@ final class AB_MCP_Sync_Import {
 			}
 			return 'unreadable' === $check['state'] ? 'unreadable_name' : null;
 		};
+		$type = 'post' === $kind ? (string) self::bytes( $content['row']['post_type'] ?? '' ) : '';
 		foreach ( $content['row'] as $column => $value ) {
-			$bytes = (string) self::bytes( $value );
+			$bytes = AB_MCP_Sync_Forms::seen( $type, (string) $column, (string) self::bytes( $value ) );
 			if ( '' !== $bytes && AB_MCP_Sync_Credentials::names_credential( (string) $column, $extra ) ) {
 				return 'credential_field';
 			}
@@ -1508,7 +1509,8 @@ final class AB_MCP_Sync_Import {
 		foreach ( $rows as $row ) {
 			// The tree of a page of Elementor unpacked, where it is one by the
 			// rows of the package, whatever the staging site made of it.
-			$why = $code( AB_MCP_Sync_Credentials::unit( $row[0], 'post' === $kind ? AB_MCP_Sync_Builder_Lock::unpacked( $post, $rows, $row[0], $row[1] ) ?? $row[1] : $row[1], $extra ) );
+			$seen = AB_MCP_Sync_Forms::seen( $type, $row[0], $row[1] );
+			$why  = $code( AB_MCP_Sync_Credentials::unit( $row[0], 'post' === $kind ? AB_MCP_Sync_Builder_Lock::unpacked( $post, $rows, $row[0], $row[1] ) ?? $seen : $seen, $extra ) );
 			if ( null !== $why ) {
 				return $why;
 			}

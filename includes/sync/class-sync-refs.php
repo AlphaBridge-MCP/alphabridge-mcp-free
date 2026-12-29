@@ -94,7 +94,12 @@ final class AB_MCP_Sync_Refs {
 		// only other user ids of the core blocks are selectedAuthor and the
 		// author of core/query (their block.json in 7.1.3).
 		'core/avatar'             => array( 'userId' => 'user' ),
+		// The form beside its hash (AB_MCP_Sync_Forms; not for a live site of an older version, schema()).
+		self::FORM                => array( 'id' => 'post' ),
 	);
+
+	/** The block of Contact Form 7 that shows a form. */
+	const FORM = 'contact-form-7/contact-form-selector';
 
 	/**
 	 * The ids the block supports of the core write into the attributes of any
@@ -1881,7 +1886,7 @@ final class AB_MCP_Sync_Refs {
 	 * @return array
 	 */
 	private static function canon_attrs( $block, array $attrs, array $ctx, array &$acc, $kind, $at ) {
-		$schema = ( isset( self::BLOCKS[ $block ] ) ? self::BLOCKS[ $block ] : array() ) + self::SUPPORT_IDS;
+		$schema = self::schema( $block );
 		$out    = self::canon_leaves( $block, $attrs, '', $schema, $ctx, $acc, $kind, $at, 0 );
 		foreach ( $schema as $path => $type ) {
 			$keys = explode( '.', $path );
@@ -1893,6 +1898,30 @@ final class AB_MCP_Sync_Refs {
 			$out   = self::set_path( $out, $keys, self::canon_ref( $type, $value, $attrs, $ctx, $acc, $where ) );
 		}
 		return $out;
+	}
+
+	/**
+	 * A canonical form in which every block FORM names its form by a reference,
+	 * as this version reads one: that of an older version has its number there.
+	 *
+	 * @param array $form Canonical form, or a part of it.
+	 * @return array
+	 */
+	public static function with_forms( array $form ) {
+		if ( self::FORM === ( $form['b'] ?? null ) && is_int( $form['a']['id'] ?? null ) && $form['a']['id'] > 0 ) {
+			$form['a']['id'] = AB_MCP_Sync_Canon::ref( 'post', $form['a']['id'] );
+		}
+		return array_map( static fn( $part ) => is_array( $part ) ? self::with_forms( $part ) : $part, $form );
+	}
+
+	/**
+	 * The references of a block: BLOCKS, and the ids of the block supports.
+	 *
+	 * @param string $block Block name.
+	 * @return array<string,string>
+	 */
+	private static function schema( $block ) {
+		return ( self::FORM === $block && ! AB_MCP_Sync_Exclusions::$forms ? array() : self::BLOCKS[ $block ] ?? array() ) + self::SUPPORT_IDS;
 	}
 
 	/**
@@ -2522,7 +2551,7 @@ final class AB_MCP_Sync_Refs {
 	 * @return array
 	 */
 	private static function rewrite_attrs( $block, array $attrs, array &$plan, &$changed ) {
-		$schema = ( isset( self::BLOCKS[ $block ] ) ? self::BLOCKS[ $block ] : array() ) + self::SUPPORT_IDS;
+		$schema = self::schema( $block );
 		$out    = self::rewrite_leaves( $attrs, '', $schema, $plan, $changed );
 		foreach ( $schema as $path => $type ) {
 			$keys = explode( '.', $path );

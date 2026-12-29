@@ -819,6 +819,10 @@ final class AB_MCP_Sync_Engine {
 			/* translators: 1: kind of the object, as the tools name it (post, term, …), 2: its reference on the staging site. */
 			return new WP_Error( 'ab_mcp_sync_objects_changed', sprintf( __( 'The %1$s %2$s in the package of objects is not the one the report compared (its hash differs: it changed on the staging site since). Make a new report (wp_site_diff), export the objects again and plan again.', 'alphabridge-mcp' ), $item['kind'], $item['staging_ref'] ) );
 		}
+		if ( is_array( $line['form'] ?? null ) ) {
+			// A copy of an older version names the form in a block of Contact Form 7 as a plain number.
+			$line['form'] = AB_MCP_Sync_Refs::with_forms( $line['form'] );
+		}
 		if ( isset( $line['form']['meta'] ) && is_array( $line['form']['meta'] ) && ( isset( $line['identity']['post_type'] ) || isset( $line['form']['menus'] ) ) ) {
 			// A post, an attachment or a menu item: a field only this site leaves
 			// out (AB_MCP_Sync_Exclusions::VIEWS) is never written, nor read back.
@@ -1295,6 +1299,8 @@ final class AB_MCP_Sync_Engine {
 		// The objects the run creates: a reference to one of them is pending,
 		// not missing (B1); the boundary maps it by the pair its step made.
 		$ctx['pending'] = self::pending( $items );
+		// The forms of Contact Form 7 among them, by the hash a page names them by.
+		$ctx['forms'] = self::pending_forms( $items, $lines );
 		// The templates and template parts the run creates, by the names a
 		// content or a page names them by (branch 9b): a template part by
 		// theme and slug, a template by its slug (page_template).
@@ -1382,14 +1388,14 @@ final class AB_MCP_Sync_Engine {
 		if ( null !== $bound ) {
 			return self::finding( $item, $bound->get_error_message(), $bound );
 		}
-		$prepared = $w::target_of( $line, $item, $ctx );
+		$prepared = $w::target_of( $line, $item, AB_MCP_Sync_Forms::numbered( $line, (string) $item['kind'], $ctx ) );
 		if ( is_wp_error( $prepared ) ) {
 			return self::finding( $item, $prepared->get_error_message(), $prepared );
 		}
 		// The page here that gives up the address of this one in the step before it (AB_MCP_Sync_Push::address_first()).
 		$prepared += array_intersect_key( $item, array( 'over' => true, 'back' => true ) );
 		$ok        = $w::precheck( $prepared, $live_id, (int) $ctx['now'] );
-		$ok        = is_wp_error( $ok ) ? $ok : AB_MCP_Sync_Forms::refusal( $line, (string) $item['kind'], $live_id, $ctx['source'] );
+		$ok        = is_wp_error( $ok ) ? $ok : AB_MCP_Sync_Forms::refusal( $line, (string) $item['kind'], $live_id, $ctx );
 		if ( is_wp_error( $ok ) ) {
 			return self::finding( $item, $ok->get_error_message(), $ok );
 		}
@@ -1583,6 +1589,26 @@ final class AB_MCP_Sync_Engine {
 			}
 		}
 		return $pending;
+	}
+
+	/**
+	 * The forms of Contact Form 7 a run creates (AB_MCP_Sync_Forms::judged()).
+	 * Only for the check before the first write, as pending(): the boundary
+	 * finds them made.
+	 *
+	 * @param array[] $items The objects of the plan.
+	 * @param array   $lines lines().
+	 * @return array<int,string> Their numbers on the staging site => their hash.
+	 */
+	private static function pending_forms( array $items, array $lines ) {
+		$out = array();
+		foreach ( $items as $one ) {
+			$line = 'create' === ( $one['op'] ?? null ) && AB_MCP_Sync_Forms::TYPE === ( $one['subtype'] ?? null ) ? self::line_of( $one, $lines ) : null;
+			if ( is_array( $line ) ) {
+				$out[ (int) $one['staging_ref'] ] = (string) AB_MCP_Sync_Post_Writer::bytes( $line['identity']['theme'] ?? '' );
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -1847,13 +1873,13 @@ final class AB_MCP_Sync_Engine {
 		if ( null !== $bound ) {
 			return self::fail_step( $run_id, $seq, 'begun', $bound->get_error_message(), $journal );
 		}
-		$prepared = $w::target_of( $line, $item, $ctx );
+		$prepared = $w::target_of( $line, $item, AB_MCP_Sync_Forms::numbered( $line, (string) $item['kind'], $ctx ) );
 		if ( is_wp_error( $prepared ) ) {
 			return self::fail_step( $run_id, $seq, 'begun', $prepared->get_error_message(), $journal );
 		}
 		$prepared += array_intersect_key( $item, array( 'back' => true ) );
 		$ok        = $w::precheck( $prepared, $live_id, (int) $ctx['now'] );
-		$ok        = is_wp_error( $ok ) ? $ok : AB_MCP_Sync_Forms::refusal( $line, (string) $item['kind'], $live_id, $ctx['source'] );
+		$ok        = is_wp_error( $ok ) ? $ok : AB_MCP_Sync_Forms::refusal( $line, (string) $item['kind'], $live_id, $ctx );
 		if ( is_wp_error( $ok ) ) {
 			// A page that became the home page since the check, or whose form this site does not have any more: the click leaves it and goes on (AB_MCP_Transfer_Held::drafts()).
 			$why  = (array) $ok->get_error_data();

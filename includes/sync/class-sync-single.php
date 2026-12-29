@@ -85,7 +85,7 @@ final class AB_MCP_Sync_Single {
 	const GOES_WITH = array(
 		'attachment' => true,
 		'term'       => array( 'category', 'post_tag' ),
-		'post'       => array( 'wp_block' ),
+		'post'       => array( 'wp_block', 'wpcf7_contact_form' ),
 	);
 
 	/** The verdicts of a place, the strictest first. */

@@ -612,6 +612,22 @@ final class AB_MCP_Sync_Rows {
 	}
 
 	/**
+	 * The forms of Contact Form 7 outside the trash whose hash begins so
+	 * (AB_MCP_Sync_Forms), two at most: none, the one, or more than one.
+	 *
+	 * @param string $hash The beginning of its field _hash.
+	 * @return int[]|null Null where it does not read.
+	 */
+	public static function forms_with( $hash ) {
+		global $wpdb;
+		if ( ! self::has( array( 'posts', 'postmeta' ) ) ) {
+			return null;
+		}
+		$rows = self::select( $wpdb->prepare( "SELECT DISTINCT p.ID FROM {$wpdb->posts} AS p INNER JOIN {$wpdb->postmeta} AS m ON m.post_id = p.ID WHERE p.post_type = %s AND p.post_status NOT IN ( 'trash', 'auto-draft' ) AND m.meta_key = '_hash' AND m.meta_value LIKE %s ORDER BY p.ID ASC LIMIT 2", AB_MCP_Sync_Forms::TYPE, $wpdb->esc_like( (string) $hash ) . '%' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables from $wpdb.
+		return null === $rows ? null : array_map( 'intval', array_column( $rows, 'ID' ) );
+	}
+
+	/**
 	 * A form that is a row of a table of its plugin (AB_MCP_Sync_Forms), where
 	 * this site has the table.
 	 *

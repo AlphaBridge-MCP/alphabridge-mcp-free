@@ -322,7 +322,7 @@ final class AB_MCP_Sync_Decision {
 	 *                           made, though no pair says so (AB_MCP_Sync_Start::settings_removed()).
 	 * @param string[]|null $running The widgets of this site whose type is registered here; null: not asked, all.
 	 * @param callable|null $forms function( string[] $there, string[] $here ): bool, whether an
-	 *                           object stays for a form it shows (AB_MCP_Sync_Forms::holds()); null: not asked.
+	 *                           object stays for a form it shows (AB_MCP_Sync_Forms::judged()); null: not asked.
 	 * @return array entries (numbered), counts, blocked, pairs.
 	 */
 	public static function report( array $staging, array $live, array $pairs, callable $complete, array $b9 = array(), $guarded = array(), $apart = null, $here = null, $given = null, array $out = array(), $running = null, $forms = null ) {
@@ -1158,18 +1158,56 @@ final class AB_MCP_Sync_Decision {
 	/**
 	 * The lock of an object changed or new on the staging site for a form of
 	 * another plugin it shows, before a person is asked; never beside one it
-	 * has already.
+	 * has already. A form of Contact Form 7 that is created in the same run
+	 * locks nothing: the graph puts it before what shows it. Those that are here
+	 * already are noted (forms), so that the graph waits for none of them.
 	 *
 	 * @param array[]       $items Items (changed in place).
 	 * @param callable|null $forms See report().
 	 */
 	private static function form_locks( array &$items, $forms ) {
+		$pairs = array();
+		$made  = array();
+		foreach ( null === $forms ? array() : $items as $item ) {
+			if ( AB_MCP_Sync_Forms::TYPE !== $item['subtype'] || ! isset( $item['s']['ref'] ) ) {
+				continue;
+			}
+			if ( 'active' === ( $item['pair']['state'] ?? null ) ) {
+				$pairs[ (int) $item['s']['ref'] ] = (int) $item['pair']['live_ref'];
+			} elseif ( 'create' === $item['action'] && AB_MCP_Sync_Single::written( $item['kind'], $item['subtype'] ) ) {
+				$made[ (int) $item['s']['ref'] ] = (string) $item['s']['identity']['theme'];
+			}
+		}
 		foreach ( null === $forms ? array() : $items as $i => $item ) {
-			if ( in_array( $item['action'], array( 'create', 'take_over', 'choose' ), true ) && ! empty( $item['s']['forms'] ) && array() === self::locks_of( $item ) && true === $forms( $item['s']['forms'], (array) ( $item['l']['forms'] ?? array() ) ) ) {
+			if ( ! in_array( $item['action'], array( 'create', 'take_over', 'choose' ), true ) || empty( $item['s']['forms'] ) ) {
+				continue;
+			}
+			$read                 = $forms( $item['s']['forms'], (array) ( $item['l']['forms'] ?? array() ), $pairs, $made );
+			$items[ $i ]['forms'] = array_fill_keys( $read['free'], true );
+			if ( array() !== $read['held'] && array() === self::locks_of( $item ) ) {
 				$items[ $i ]['locks'][] = self::lock( AB_MCP_Sync_Forms::LOCK );
 				$items[ $i ]['form']    = true;
 			}
 		}
+	}
+
+	/**
+	 * Whether an object waits for no form it names, though that has no pair and
+	 * is not created here: the form is here already (form_locks()), exactly one
+	 * line of this site has the hash of that of the staging site, or the object
+	 * is locked for a form.
+	 *
+	 * @param array      $item  The object.
+	 * @param array|null $there The item of what it names; null where it has none.
+	 * @param string     $id    Its number on the staging site.
+	 * @param array      $here  The hashes of the forms of this site => how many have it.
+	 * @return bool
+	 */
+	private static function form_here( array $item, $there, $id, array $here ) {
+		if ( isset( $item['forms'][ (int) $id ] ) ) {
+			return true;
+		}
+		return AB_MCP_Sync_Forms::TYPE === ( $there['subtype'] ?? null ) && ( ! empty( $item['form'] ) || 1 === ( $here[ (string) ( $there['s']['identity']['theme'] ?? '' ) ] ?? 0 ) );
 	}
 
 	/**
@@ -1427,6 +1465,13 @@ final class AB_MCP_Sync_Decision {
 				}
 			}
 		}
+		$here = array();
+		foreach ( $items as $item ) {
+			if ( AB_MCP_Sync_Forms::TYPE === $item['subtype'] && ! empty( $item['l']['identity']['theme'] ) ) {
+				$here[] = (string) $item['l']['identity']['theme'];
+			}
+		}
+		$here  = array_count_values( $here );
 		$edges = array();
 		$weak  = array();
 		foreach ( $items as $i => $item ) {
@@ -1445,6 +1490,9 @@ final class AB_MCP_Sync_Decision {
 				// What names itself keeps its number where it comes back out of the trash.
 				$itself                 = $j === $i && AB_MCP_Sync_Out::TRASHED === ( $item['back'] ?? null );
 				list( $case, $why )     = $itself ? array( 'pair', true ) : self::target( $items, $j, $p, $space, $id );
+				if ( true !== $why && 'edge' !== $why && 'post' === $space && self::form_here( $item, null === $j ? null : $items[ $j ], $id, $here ) ) {
+					continue;
+				}
 				$items[ $i ]['sites'][] = AB_MCP_Sync_Single::site( $ref, $j, $p, $case, $why, null === $j ? null : $items[ $j ]['kind'], null === $j ? null : $items[ $j ]['subtype'] );
 				if ( true === $why ) {
 					continue;

@@ -1,8 +1,10 @@
 <?php
 /**
- * The forms of other plugins a page shows. The takeover brings no form, so
- * what calls one goes only where the call leads to the same form on both
- * sites.
+ * The forms of other plugins a page shows. What calls one goes only where the
+ * call leads to the same form on both sites. A form of Contact Form 7 is an
+ * object of the takeover itself (TYPE): a new one goes before what calls it,
+ * where this site has a writer for its type; of the other plugins the takeover
+ * brings none.
  *
  * A CALL is a shortcode or a block of PLUGINS. On each site it leads to an
  * entry of that plugin, or to none, found as the plugin itself finds it:
@@ -10,11 +12,16 @@
  * title; every other one by the number. TWO ENTRIES ARE THE SAME FORM where
  * their number and the time they were made are the same: the copy is an image
  * of the live site, so what was there before the copy was made agrees in both,
- * also once it was renamed or edited, and what came later never does.
+ * also once it was renamed or edited, and what came later never does. A call by
+ * the hash of Contact Form 7 leads to the same form as well where exactly one
+ * form here has that hash and is the other side of the pair of that of the
+ * copy; or, where nobody says what the call leads to on the copy (a package of
+ * an assistant, an older copy), where exactly one form here has it.
  *
  * An object of the copy goes where the object it is written over on this site
- * makes the very same call already, or where the call leads to the same form
- * here. Else it stays, also where a call or its entry does not read.
+ * makes the very same call already, where the call leads to the same form
+ * here, or where the form it names by its hash is created before it in the same
+ * run. Else it stays, also where a call or its entry does not read.
  *
  * The copy sends with the line of an object each call and its entry there
  * (named(), field forms), to a live site that announced it takes them
@@ -41,6 +48,27 @@ final class AB_MCP_Sync_Forms {
 	/** Contact Form 7, which finds a form by more than its number. */
 	const CF7 = 'contact-form-7';
 
+	/** The type of post of its forms. */
+	const TYPE = 'wpcf7_contact_form';
+
+	/**
+	 * The fields of a form of it the two sites are compared by, with its title:
+	 * all that Contact Form 7 6.2.7 stores of one (WPCF7_ContactForm::save()),
+	 * but what it notes by itself (AB_MCP_Sync_Exclusions::FORM_META_KEYS). Any
+	 * other field is one of a service beside it, whose account or list each site
+	 * has for itself: it keeps the form where it is.
+	 */
+	const FIELDS = array( '_form', '_mail', '_mail_2', '_messages', '_additional_settings', '_locale', '_hash' );
+
+	/** The columns of its row no comparison reads: the text of all its fields once more, for the search, and the address nobody opens. */
+	const COLUMNS = array( 'post_content', 'post_name' );
+
+	/** Where a mail address stands in angle brackets (seen()): in its two mails, and so in the text of all its fields. */
+	const MAILS = array( 'post_content', '_mail', '_mail_2' );
+
+	/** The number of the entry of a call nobody names (judged()). */
+	const UNNAMED = -1;
+
 	/** The shortcode of its versions before 3.0, whose first attribute is a number of its own. */
 	const CF7_OLD = 'contact-form';
 
@@ -53,8 +81,8 @@ final class AB_MCP_Sync_Forms {
 	const PLUGINS = array(
 		self::CF7      => array(
 			'shortcodes' => array( self::CF7, self::CF7_OLD ),
-			'block'      => array( 'contact-form-7/contact-form-selector', 'id' ),
-			'type'       => 'wpcf7_contact_form',
+			'block'      => array( AB_MCP_Sync_Refs::FORM, 'id' ),
+			'type'       => self::TYPE,
 		),
 		'wpforms'      => array(
 			'shortcodes' => array( 'wpforms' ),
@@ -91,34 +119,96 @@ final class AB_MCP_Sync_Forms {
 
 	/**
 	 * Run something that reads this site for a live site that announced
-	 * whether it takes the calls (AB_MCP_Sync_Order::FORMS).
+	 * whether it takes the calls (AB_MCP_Sync_Order::FORMS). One that did not
+	 * is of an older version, which has no form as an object: it is sent what
+	 * it was sent before (AB_MCP_Sync_Exclusions::$forms).
 	 *
-	 * @param bool     $open Whether it announced it.
-	 * @param callable $run  What reads.
+	 * @param bool|null $open Whether it announced it; null where nobody asked it (a package of an assistant): the lines name no call then, and all else is read as this version does.
+	 * @param callable  $run  What reads.
 	 * @return mixed What it gives.
 	 */
 	public static function for_order( $open, callable $run ) {
-		$was         = self::$named;
-		self::$named = true === $open;
+		$was                           = array( self::$named, AB_MCP_Sync_Exclusions::$forms );
+		self::$named                   = true === $open;
+		AB_MCP_Sync_Exclusions::$forms = false !== $open;
 		try {
 			return $run();
 		} finally {
-			self::$named = $was;
+			list( self::$named, AB_MCP_Sync_Exclusions::$forms ) = $was;
 		}
 	}
 
 	/**
+	 * Whether a post is a form the takeover reads as one: of TYPE, and not for
+	 * a live site of an older version (for_order()).
+	 *
+	 * @param mixed $type Its type.
+	 * @return bool
+	 */
+	public static function is( $type ) {
+		return self::TYPE === $type && AB_MCP_Sync_Exclusions::$forms;
+	}
+
+	/**
+	 * A column or field of a post as the checks read it: in the MAILS of a form
+	 * an address in angle brackets ("Name <name@domain>", "<[your-email]>") is
+	 * the address of a mail, never a tag of HTML, so it stands without them. Only
+	 * for a check; what is compared and written is the value as stored. The one
+	 * place for the three that check: reading, packing and taking over.
+	 *
+	 * @param mixed  $type  The type of the post.
+	 * @param string $field Column, or key of the field.
+	 * @param mixed  $raw   As stored.
+	 * @return mixed
+	 */
+	public static function seen( $type, $field, $raw ) {
+		if ( ! self::is( $type ) || ! in_array( $field, self::MAILS, true ) || ! is_string( $raw ) ) {
+			return $raw;
+		}
+		$plain = static fn( $text ) => is_string( $text ) ? (string) preg_replace( '/<([^\s<>@"\'=\/]+@[^\s<>@"\'=\/]+|\[[^\s<>\[\]"\'=\/]+\])>/', ' $1 ', $text ) : $text;
+		if ( ! is_serialized( $raw ) ) {
+			return $plain( $raw );
+		}
+		$read = AB_MCP_Sync_Canon::unserialized( $raw );
+		if ( ! $read['ok'] || ! is_array( $read['value'] ) ) {
+			return $raw;
+		}
+		array_walk_recursive(
+			$read['value'],
+			static function ( &$one ) use ( $plain ): void {
+				$one = $plain( $one );
+			}
+		);
+		return serialize( $read['value'] ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- for the checks, which unpack it again.
+	}
+
+	/**
 	 * The field forms of a line: each call of the contents of an object with
-	 * its entry on this site.
+	 * its entry on this site. One by the hash of Contact Form 7 is noted as a
+	 * reference to that form as well, as the number of its block is
+	 * (AB_MCP_Sync_Refs::BLOCKS): the form goes before what calls it. The call
+	 * itself stays as it is written.
 	 *
 	 * @param string[] $texts The contents (post_content, texts_of_widget()).
+	 * @param array    $acc   Accumulator (refs).
+	 * @param string   $at    Where they stand.
 	 * @return string[] Each a list as AB_MCP_Sync_Canon::encode() writes it: plugin, id, title, number and time of the entry (0 for none).
 	 */
-	public static function named( array $texts ) {
+	public static function named( array $texts, array &$acc, $at ) {
 		$out = array();
-		foreach ( self::$named ? self::calls( $texts ) : array() as $call ) {
+		foreach ( AB_MCP_Sync_Exclusions::$forms ? self::calls( $texts ) : array() as $call ) {
 			$entry = self::entry( $call );
-			$out[] = AB_MCP_Sync_Canon::encode( array_merge( $call, array( $entry[0], $entry[1] ) ) );
+			if ( $entry[0] > 0 && self::hashed( $call ) && ! in_array( array( 'post', $entry[0] ), array_map( static fn( array $ref ): array => array( $ref['space'], $ref['id'] ?? 0 ), $acc['refs'] ), true ) ) {
+				$acc['refs'][] = array(
+					'space'    => 'post',
+					'id'       => $entry[0],
+					'at'       => $at . ':shortcode:' . self::CF7 . '.id',
+					'strength' => 'strong',
+				);
+			}
+			if ( self::$named ) {
+				$out[] = AB_MCP_Sync_Canon::encode( array_merge( array_slice( $call, 0, 3 ), $entry ) );
+			}
 		}
 		return $out;
 	}
@@ -137,25 +227,20 @@ final class AB_MCP_Sync_Forms {
 	}
 
 	/**
-	 * Whether an object of the copy stays there for a form it shows.
+	 * Whether an object of the copy stays there for a form it shows, and which
+	 * of its forms are here already.
 	 *
-	 * @param string[] $there The field forms of its line.
-	 * @param string[] $here  That of the object it would be written over on this site; none for a new one.
-	 * @return bool
+	 * @param string[]          $there The field forms of its line.
+	 * @param string[]          $here  That of the object it would be written over on this site; none for a new one.
+	 * @param array<int,int>    $pairs The numbers of the forms of TYPE on the copy that have an active pair => their number here.
+	 * @param array<int,string> $made  The numbers of those the same run creates before it => their hash.
+	 * @return array{held:array[],free:int[]} held: the calls that hold it, each as read() gives it, without a plugin where it does not read; free: the numbers there of the forms it waits for no more.
 	 */
-	public static function holds( array $there, array $here ) {
-		return array() !== self::held( $there, $here );
-	}
-
-	/**
-	 * The calls that hold an object (holds()).
-	 *
-	 * @param string[] $there See holds().
-	 * @param string[] $here  See holds().
-	 * @return array[] Each as read() gives it; without a plugin where it does not read.
-	 */
-	private static function held( array $there, array $here ) {
-		$out  = array();
+	public static function judged( array $there, array $here, array $pairs, array $made ) {
+		$out  = array(
+			'held' => array(),
+			'free' => array(),
+		);
 		$same = array();
 		foreach ( $here as $text ) {
 			$call = self::read( $text );
@@ -166,18 +251,57 @@ final class AB_MCP_Sync_Forms {
 		foreach ( $there as $text ) {
 			$call = self::read( $text );
 			if ( null === $call ) {
-				$out[] = array( '?', '', '', 0, 0 );
-				continue;
-			}
-			if ( isset( $same[ self::key( $call ) ] ) ) {
-				continue;
-			}
-			$entry = self::entry( $call );
-			if ( $entry[0] < 1 || $entry[1] < 1 || array( $call[3], $call[4] ) !== $entry ) {
-				$out[] = $call;
+				$out['held'][] = array( '?', '', '', 0, 0 );
+			} elseif ( isset( $same[ self::key( $call ) ] ) || self::same( $call, $pairs ) ) {
+				$out['free'][] = $call[3];
+			} elseif ( ! self::before( $call, $made ) ) {
+				$out['held'][] = $call;
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * Whether a call leads to the same form on both sites (see the top).
+	 *
+	 * @param array          $call  As read() gives it.
+	 * @param array<int,int> $pairs See judged().
+	 * @return bool
+	 */
+	private static function same( array $call, array $pairs ) {
+		$entry = self::entry( $call );
+		if ( $entry[0] > 0 && $entry[1] > 0 && array( $call[3], $call[4] ) === $entry ) {
+			return true;
+		}
+		$here = self::hashed( $call ) ? (array) AB_MCP_Sync_Rows::forms_with( $call[1] ) : array();
+		return 1 === count( $here ) && ( self::UNNAMED === $call[3] || (int) ( $pairs[ $call[3] ] ?? 0 ) === $here[0] );
+	}
+
+	/**
+	 * Whether the form a call names by its hash is created before it in the same
+	 * run, and will be the only one here with that hash.
+	 *
+	 * @param array             $call As read() gives it.
+	 * @param array<int,string> $made See judged().
+	 * @return bool
+	 */
+	private static function before( array $call, array $made ) {
+		if ( ! self::hashed( $call ) ) {
+			return false;
+		}
+		$fits = array_filter( $made, static fn( $hash ): bool => 0 === strpos( (string) $hash, $call[1] ) );
+		return 1 === count( $fits ) && ( self::UNNAMED === $call[3] || isset( $fits[ $call[3] ] ) ) && array() === AB_MCP_Sync_Rows::forms_with( $call[1] );
+	}
+
+	/**
+	 * Whether a call names its form by the beginning of its hash, as
+	 * wpcf7_get_contact_form_by_hash() takes one.
+	 *
+	 * @param array $call Call.
+	 * @return bool
+	 */
+	private static function hashed( array $call ) {
+		return self::CF7 === $call[0] && 1 === preg_match( '/^[0-9a-f]{7,}\z/', $call[1] );
 	}
 
 	/**
@@ -188,20 +312,11 @@ final class AB_MCP_Sync_Forms {
 	 * @param array           $line    The line of the package.
 	 * @param string          $kind    Its kind.
 	 * @param string|int|null $live_id The object here, null for a new one.
-	 * @param array           $source  AB_MCP_Sync_Inventory::source() of this site.
+	 * @param array           $ctx     The context of the run: its source and map, and before the first write forms, the forms it creates (made of judged()).
 	 * @return WP_Error|null
 	 */
-	public static function refusal( array $line, $kind, $live_id, array $source ) {
-		$texts = array();
-		if ( 'post' === $kind ) {
-			$texts[] = AB_MCP_Sync_Post_Writer::bytes( $line['content']['row']['post_content'] ?? '' );
-		} elseif ( 'widget_area' === $kind ) {
-			foreach ( (array) ( $line['content']['meta'] ?? array() ) as $one ) {
-				$read  = AB_MCP_Sync_Canon::unserialized( (string) AB_MCP_Sync_Post_Writer::bytes( $one[1] ) );
-				$texts = array_merge( $texts, self::texts_of_widget( (string) preg_replace( '/-\d+\z/', '', (string) AB_MCP_Sync_Post_Writer::bytes( $one[0] ) ), $read['ok'] ? $read['value'] : null ) );
-			}
-		}
-		$calls = self::calls( $texts );
+	public static function refusal( array $line, $kind, $live_id, array $ctx ) {
+		$calls = self::calls( self::texts( $line, $kind ) );
 		if ( array() === $calls ) {
 			return null;
 		}
@@ -212,10 +327,10 @@ final class AB_MCP_Sync_Forms {
 				$known[ self::key( $call ) ] = $text;
 			}
 		}
-		$there = array_map( static fn( array $call ): string => $known[ self::key( $call ) ] ?? AB_MCP_Sync_Canon::encode( array_merge( $call, array( 0, 0 ) ) ), $calls );
+		$there = array_map( static fn( array $call ): string => $known[ self::key( $call ) ] ?? AB_MCP_Sync_Canon::encode( array_merge( array_slice( $call, 0, 3 ), array( self::UNNAMED, 0 ) ) ), $calls );
 		$of    = null === $live_id ? null : AB_MCP_Sync_Db_Kinds::for_pair( $kind );
-		$here  = null === $of ? array() : $of->canonical( array( 'kind' => $kind, 'ref' => (string) $live_id, 'source' => $source ) );
-		$held  = self::held( $there, is_array( $here ) ? (array) ( $here['forms'] ?? array() ) : array() );
+		$here  = null === $of ? array() : $of->canonical( array( 'kind' => $kind, 'ref' => (string) $live_id, 'source' => $ctx['source'] ) );
+		$held  = self::judged( $there, is_array( $here ) ? (array) ( $here['forms'] ?? array() ) : array(), (array) ( $ctx['map']['post'] ?? array() ), (array) ( $ctx['forms'] ?? array() ) )['held'];
 		if ( array() === $held ) {
 			return null;
 		}
@@ -224,10 +339,52 @@ final class AB_MCP_Sync_Forms {
 	}
 
 	/**
+	 * The context an object is prepared with, where a block of Contact Form 7 in
+	 * it names a form without a pair: the number of the form here with its hash,
+	 * else the number as it is. Whether the object may be written at all
+	 * says refusal() alone, which every write asks.
+	 *
+	 * @param array  $line The line of the package.
+	 * @param string $kind Its kind.
+	 * @param array  $ctx  The context of the run.
+	 * @return array The context.
+	 */
+	public static function numbered( array $line, $kind, array $ctx ) {
+		foreach ( self::calls( self::texts( $line, $kind ) ) as $call ) {
+			foreach ( $call['block'] ?? array() as $id ) {
+				if ( ! isset( $ctx['map']['post'][ $id ] ) && ! isset( $ctx['pending']['post'][ $id ] ) ) {
+					$here                       = self::hashed( $call ) ? (array) AB_MCP_Sync_Rows::forms_with( $call[1] ) : array();
+					$ctx['map']['post'][ $id ] = 1 === count( $here ) ? $here[0] : $id;
+				}
+			}
+		}
+		return $ctx;
+	}
+
+	/**
+	 * The contents of an object of a package that WordPress shows.
+	 *
+	 * @param array  $line The line of the package.
+	 * @param string $kind Its kind.
+	 * @return string[]
+	 */
+	private static function texts( array $line, $kind ) {
+		if ( 'post' === $kind ) {
+			return array( (string) AB_MCP_Sync_Post_Writer::bytes( $line['content']['row']['post_content'] ?? '' ) );
+		}
+		$texts = array();
+		foreach ( 'widget_area' === $kind ? (array) ( $line['content']['meta'] ?? array() ) : array() as $one ) {
+			$read  = AB_MCP_Sync_Canon::unserialized( (string) AB_MCP_Sync_Post_Writer::bytes( $one[1] ) );
+			$texts = array_merge( $texts, self::texts_of_widget( (string) preg_replace( '/-\d+\z/', '', (string) AB_MCP_Sync_Post_Writer::bytes( $one[0] ) ), $read['ok'] ? $read['value'] : null ) );
+		}
+		return $texts;
+	}
+
+	/**
 	 * The calls of contents, each once.
 	 *
 	 * @param string[] $texts The contents.
-	 * @return array<int,array{0:string,1:string,2:string}> Plugin, id as written, title (Contact Form 7).
+	 * @return array<int,array{0:string,1:string,2:string,block?:int[]}> Plugin, id as written, title; of a block of Contact Form 7 the number beside its hash.
 	 */
 	private static function calls( array $texts ) {
 		$out = array();
@@ -262,7 +419,10 @@ final class AB_MCP_Sync_Forms {
 					$id   = $cf7 && ! empty( $atts['hash'] ) ? $atts['hash'] : ( $atts[ $of['block'][1] ] ?? '' );
 					// One nobody chose a form in shows none.
 					if ( ! empty( $id ) || ( $cf7 && ! empty( $atts['title'] ) ) ) {
-						self::add( $out, $plugin, $id, $cf7 ? $atts['title'] ?? '' : '' );
+						$key = self::add( $out, $plugin, $id, $cf7 ? $atts['title'] ?? '' : '' );
+						if ( $cf7 && is_int( $atts['id'] ?? null ) && $atts['id'] > 0 ) {
+							$out[ $key ]['block'][] = $atts['id'];
+						}
 					}
 					// Its shortcode inside says the same.
 					continue 2;
@@ -287,10 +447,13 @@ final class AB_MCP_Sync_Forms {
 	 * @param string $plugin Plugin.
 	 * @param mixed  $id     As written.
 	 * @param mixed  $title  As written.
+	 * @return string Its key().
 	 */
 	private static function add( array &$out, $plugin, $id, $title ) {
-		$call                      = array( (string) $plugin, is_scalar( $id ) ? trim( (string) $id ) : '', is_scalar( $title ) ? trim( (string) $title ) : '' );
-		$out[ self::key( $call ) ] = $call;
+		$call        = array( (string) $plugin, is_scalar( $id ) ? trim( (string) $id ) : '', is_scalar( $title ) ? trim( (string) $title ) : '' );
+		$key         = self::key( $call );
+		$out[ $key ] = $out[ $key ] ?? $call;
+		return $key;
 	}
 
 	/**

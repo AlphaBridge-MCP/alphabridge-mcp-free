@@ -92,7 +92,7 @@ final class AB_MCP_Sync_Start {
 
 	/** The contents a person removes on a site, by pair kind and their subtypes (null: each): what removed() tells of, and nothing else. */
 	const CONTENTS = array(
-		'post'       => array( 'page', 'post' ),
+		'post'       => array( 'page', 'post', 'wpcf7_contact_form' ),
 		'attachment' => null,
 		'menu'       => null,
 		'menu_item'  => null,
