@@ -1372,7 +1372,8 @@ Seite stehen, und die Liste nennt beide.
   Nummer von früher, wie sie ist. Die Angaben aus der Zeit vor den Bestätigungen (`settings.confirmation_page`) werden
   nicht umgeschrieben.
 - **In Feldern** (ACF, Elementor) wird die Nummer umgeschrieben, wenn das Formular ein Paar hat oder im selben Lauf davor
-  kommt. Sonst geht die Seite wie bisher, mit der Nummer der Kopie (`in_field()`).
+  kommt. Sonst geht die Seite wie bisher, mit der Nummer der Kopie (`in_field()`). In einer Einstellung des Themes gilt
+  eine Nummer ohne Paar wie bisher als eine, die niemand kennt.
 - **HTML in einer Nachricht** wird aus dem JSON gelesen. Was ausserhalb der Liste von WordPress liegt, hält das Formular
   zurück.
 

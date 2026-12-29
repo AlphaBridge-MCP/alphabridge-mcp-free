@@ -1058,9 +1058,30 @@ final class AB_MCP_Sync_Refs {
 		if ( self::theme_content( $value ) ) {
 			$acc = AB_MCP_Sync_Canon::acc();
 			self::content( $value, self::plan( array(), array() ), $acc, 'widget_area', '' );
-			$out = array_column( $acc['possible'], 'value' );
+			$out = array_merge( array_column( $acc['possible'], 'value' ), self::form_ids( $acc['refs'] ) );
 		}
 		return array_values( array_unique( $out ) );
+	}
+
+	/**
+	 * Whether a reference is the number by which a shortcode or a block of
+	 * WPForms names its form.
+	 *
+	 * @param mixed $at Where it stands.
+	 * @return bool
+	 */
+	public static function names_form( $at ) {
+		return is_string( $at ) && 1 === preg_match( '#(?:shortcode:wpforms\.id|wpforms/form-selector\.formId)\z#', $at );
+	}
+
+	/**
+	 * The forms references name so (names_form()).
+	 *
+	 * @param array[] $refs References as the readers note them.
+	 * @return int[]
+	 */
+	private static function form_ids( array $refs ) {
+		return array_map( 'intval', array_column( array_filter( $refs, static fn( array $ref ): bool => self::names_form( $ref['at'] ?? null ) ), 'id' ) );
 	}
 
 	/**
@@ -1325,8 +1346,12 @@ final class AB_MCP_Sync_Refs {
 		if ( array() !== $acc['locks'] || array() !== $acc['spelling'] || array() !== $acc['deep'] ) {
 			self::miss( $plan, 'spelling' );
 		}
-		self::theme_stays( array_column( $acc['possible'], 'value' ), $plan );
-		$out             = self::rewrite_content( $text, $plan );
+		// A form of WPForms without a pair is named by a number nobody rewrites, as any other.
+		$forms = array_diff( self::form_ids( $acc['refs'] ), array_keys( $plan['map']['post'] ?? array() ) );
+		self::theme_stays( array_merge( array_column( $acc['possible'], 'value' ), $forms ), $plan );
+		$own                = $plan;
+		$own['map']['post'] = ( $plan['map']['post'] ?? array() ) + array_combine( $forms, $forms );
+		$out                = self::rewrite_content( $text, $own );
 		$plan['missing'] = array_merge( $plan['missing'], $out['missing'] );
 		$changed         = $changed || $out['changed'];
 		self::theme_files( $at, $out['content'], $out['changed'], $plan, true );

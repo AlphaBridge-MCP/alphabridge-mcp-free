@@ -103,8 +103,8 @@ final class SyncCoreReasonsTest extends TestCase {
 		foreach ( $builtin as $prefix => $names ) {
 			$explicit = array();
 			foreach ( array_keys( AB_MCP_Sync_Kinds::OWNERSHIP ) as $key ) {
-				// The one of a plugin: a form of Contact Form 7.
-				if ( 0 === strpos( $key, $prefix . ':' ) && $prefix . ':*' !== $key && 'post_type:wpcf7_contact_form' !== $key ) {
+				// Those of a plugin: the forms of Contact Form 7 and WPForms.
+				if ( 0 === strpos( $key, $prefix . ':' ) && $prefix . ':*' !== $key && ! ( 'post_type' === $prefix && isset( AB_MCP_Sync_Exclusions::FORM_META_KEYS[ substr( $key, 10 ) ] ) ) ) {
 					$explicit[] = substr( $key, strlen( $prefix ) + 1 );
 				}
 			}

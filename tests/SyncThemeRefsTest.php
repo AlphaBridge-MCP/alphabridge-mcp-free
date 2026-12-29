@@ -234,6 +234,9 @@ final class SyncThemeRefsTest extends TestCase {
 		self::assertSame( array( array( 'space' => 'number', 'id' => 7 ) ), self::written( 'footer_text', '[acme box="7"]', array(), $new ) );
 		self::assertSame( array( 7 ), AB_MCP_Sync_Refs::theme_numbers( array( 'a' => '[acme box="7"]', 'b' => '9' ) ), 'What the plan asks the copy for beside the numbers of the fields.' );
 		self::assertSame( array( 7 ), AB_MCP_Sync_Refs::theme_numbers( '{"rows":[{"text":"[acme box=\\"7\\"]"}],"b":9}' ), 'In a text of JSON as well.' );
+		// The number of a form of WPForms: by its pair, else as one nobody knows.
+		self::assertSame( array( '[wpforms id="120"]', '[wpforms id="7"]', array( array( 'space' => 'number', 'id' => 7 ) ) ), array( self::written( 'footer_text', '[wpforms id="12"]' ), self::written( 'footer_text', '[wpforms id="7"]' ), self::written( 'footer_text', '[wpforms id="7"]', array(), $new ) ) );
+		self::assertSame( array( 7 ), AB_MCP_Sync_Refs::theme_numbers( '[wpforms id="7"]' ) );
 		// Two references in a spelling that is not rewritten as the core reads it.
 		self::assertContains( array( 'space' => 'spelling', 'id' => 0 ), self::written( 'footer_text', '[gallery ids="012"]' ) );
 	}

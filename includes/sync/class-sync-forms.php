@@ -640,7 +640,7 @@ final class AB_MCP_Sync_Forms {
 	 * @return bool
 	 */
 	public static function in_field( $at ) {
-		return is_string( $at ) && 1 === preg_match( '#^meta:.*(?:shortcode:wpforms\.id|wpforms/form-selector\.formId)\z#s', $at );
+		return AB_MCP_Sync_Refs::names_form( $at ) && 0 === strpos( $at, 'meta:' );
 	}
 
 	/**
@@ -739,7 +739,7 @@ final class AB_MCP_Sync_Forms {
 	public static function numbered( array $line, $kind, array $ctx ) {
 		$calls = self::calls( self::texts( $line, $kind ) );
 		foreach ( (array) ( $line['refs'] ?? array() ) as $ref ) {
-			if ( self::in_field( $ref['at'] ?? null ) ) {
+			if ( AB_MCP_Sync_Refs::names_form( $ref['at'] ?? null ) ) {
 				$calls[] = array( self::WPFORMS, '', '', 'block' => array( (int) $ref['id'] ) );
 			}
 		}

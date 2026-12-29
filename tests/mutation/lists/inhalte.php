@@ -1175,7 +1175,7 @@ return array(
 		'clause'  => 'AB_MCP_Sync_Forms::form(): the number a form of WPForms has for itself does not count',
 		'file'    => 'includes/sync/class-sync-forms.php',
 		'search'  => '		unset( $form->id );',
-		'replace' => '',
+		'replace' => '/* removed */',
 		'run'     => $it( 'PutLiveFormsTest', 'testAFormOfWPFormsIsComparedByItsContentAndOrder' ),
 		'expect'  => '/testAFormOfWPFormsIsComparedByItsContentAndOrder/',
 	),
