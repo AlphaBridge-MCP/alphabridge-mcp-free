@@ -2272,6 +2272,9 @@ final class AB_MCP_Transfer {
 			);
 		}
 		$out['with'] = array_values( $out['with'] );
+		// Where the messages of a form that goes with it go.
+		$forms        = array_filter( (array) ( $plan['objects'] ?? array() ), static fn( $one ): bool => is_array( $one ) && AB_MCP_Sync_Forms::TYPE === ( $one['subtype'] ?? null ) && isset( $one['staging_ref'] ) );
+		$out['forms'] = AB_MCP_Sync_Forms::mails( (string) ( $plan['report_hash'] ?? '' ), array_map( 'intval', array_column( $forms, 'live_ref', 'staging_ref' ) + array_fill_keys( array_column( $forms, 'staging_ref' ), 0 ) ) );
 		return $out;
 	}
 

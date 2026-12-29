@@ -4072,7 +4072,8 @@ final class AB_MCP_Put_Live {
 	 * report_id, n, m, set, the newest run of the site, each thing of the
 	 * lines (key, kind, line) and goes, with pro its list as well, and trash
 	 * (trash_said()): each page and post removed on the copy with its line and
-	 * why it stays; binds, the
+	 * why it stays; forms, where the messages of each form that goes go
+	 * (AB_MCP_Sync_Forms::mails()); binds, the
 	 * same and everything it says without the report (binds()). Null without a done report.
 	 *
 	 * @param array|null $in The entrance of the person.
@@ -4126,6 +4127,15 @@ final class AB_MCP_Put_Live {
 			// The slug of a navigation, by which settle() finds the one WordPress makes here; its name there is its title.
 			$listed['list'][ $key ] += array_filter( array( 'slug' => self::context( $in, false )['slugs'][ $key ] ?? '' ) );
 		}
+		// Where the messages of each form that goes go, alone or with what shows it.
+		$forms = array();
+		foreach ( $going['goes'] + $going['brought'] + $list as $key => $one ) {
+			$one = (array) ( $put['names'][ $key ] ?? $one );
+			if ( AB_MCP_Sync_Forms::TYPE === ( $one['subtype'] ?? null ) ) {
+				$forms[ (string) ( explode( '|', (string) $key, 2 )[1] ?? '' ) ] = (int) ( is_array( $one['live'] ?? 0 ) ? $one['live']['ref'] ?? 0 : $one['live'] ?? 0 );
+			}
+		}
+		$out['forms'] = AB_MCP_Sync_Forms::mails( (string) ( self::$context[ (string) key( self::$context ) ]['found']['index']['report_hash'] ?? '' ), $forms );
 		// What the click leaves on the copy, as the card and the list say it.
 		$left         = (array) self::remains( $in, array(), $listed );
 		$out['stay']  = (int) ( $left['stay'] ?? 0 );
@@ -4155,6 +4165,7 @@ final class AB_MCP_Put_Live {
 		$out['binds'] = self::binds( $out, array( $keys, $whys, $latest, (string) ( AB_MCP_Sync_Anchor::active()['source_id'] ?? '' ) ) );
 		$printed      = array( $out['report_id'], $count['n'], $out['count']['m'], array_map( static fn( array $one ): array => array( (int) $one['pair'], (string) $one['hash'] ), array_values( $set ) ), $latest, $keys, array_keys( $going['goes'] ) );
 		$printed      = array() === $out['trash'] ? $printed : array_merge( $printed, array( $out['trash'] ) );
+		$printed      = array() === $out['forms'] ? $printed : array_merge( $printed, array( $out['forms'] ) );
 		$printed      = null === $out['pro'] ? $printed : array_merge( $printed, array( hash( 'sha256', (string) wp_json_encode( $out['pro']['list'] ) ) ) );
 		$out['print'] = hash( 'sha256', (string) wp_json_encode( $printed ) );
 		return $out;
@@ -4917,6 +4928,7 @@ final class AB_MCP_Put_Live {
 			'more'      => 0,
 			'lines'     => array(),
 			'trash'     => array(),
+			'forms'     => array(),
 			'asks'      => null,
 			'goes'      => null,
 			'binds'     => '',
@@ -5182,6 +5194,7 @@ final class AB_MCP_Put_Live {
 			'more'   => (int) $e['more'],
 			'lines'  => (array) $e['lines'],
 			'trash'  => (array) $e['trash'],
+			'forms'  => (array) ( $e['forms'] ?? array() ),
 			'pro'    => is_array( $e['pro'] ) ? array_intersect_key( $e['pro'], array_flip( array( 'groups', 'new', 'gone', 'on', 'off', 'theme' ) ) ) : null,
 			'taken'  => $taken,
 			'done'   => $done,
