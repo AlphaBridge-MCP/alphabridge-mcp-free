@@ -375,11 +375,14 @@ final class PutLiveFormsTest extends TestCase {
 	/**
 	 * Prüft, what the sentence asks for: the person makes the form on the live
 	 * site and changes the page there by hand. The next click leaves that page
-	 * as it is and says that both sites changed it, not the advice once more.
+	 * as it is and says that both sites changed it, not the advice once more,
+	 * also where the forms of WPForms are read as objects of their own.
 	 */
-	public function testThePageThePersonMadeByHandStandsAndTheAdviceIsNotSaidAgain(): void {
+	#[TestWith( array( false ) )]
+	#[TestWith( array( true ) )]
+	public function testThePageThePersonMadeByHandStandsAndTheAdviceIsNotSaidAgain( bool $lite ): void {
 		$page = self::copy( 'page_a', 'angebot' );
-		self::copy( 'a_copy' );
+		$lite ? self::a_copy_with_wpforms() : self::copy( 'a_copy' );
 		$id = self::form( 'b', 'wpforms', 'Anfrage', '2026-12-29 10:00:00' );
 		self::edited( array( $page => self::para( 'Neuer Text.' ) . self::code( "[wpforms id=\"$id\"]" ) ) );
 		self::assertSame( 0, self::question() );

@@ -704,9 +704,11 @@ final class AB_MCP_Sync_Identity {
 	 * The READ record of a post: an attachment by its file and language
 	 * (files), a menu item for the step items, any other by its type, theme,
 	 * slug and language; none without a slug, with more than one theme or
-	 * language.
+	 * language. A form of WPForms by its number and the time it was made as
+	 * well, as the two sites tell one from another of the same title
+	 * (AB_MCP_Sync_Forms::name()).
 	 *
-	 * @param array $row ID, post_type, post_name, post_parent.
+	 * @param array $row ID, post_type, post_name, post_parent, post_date_gmt.
 	 * @return string READ bytes.
 	 */
 	private static function read_post( array $row ) {
@@ -724,6 +726,9 @@ final class AB_MCP_Sync_Identity {
 			$theme = '';
 			if ( in_array( $row['post_type'], self::THEMED, true ) ) {
 				$theme = array_key_exists( $id, self::$themes ) ? self::$themes[ $id ] : '';
+			} elseif ( AB_MCP_Sync_Exclusions::$forms && 'wpforms' === $row['post_type'] ) {
+				require_once __DIR__ . '/class-sync-forms.php';
+				$theme = AB_MCP_Sync_Forms::name( $id, $row, array() );
 			}
 			$lang = self::language_of( $code );
 			$kind = '' === $row['post_name'] || null === $theme || null === $lang ? self::UNNAMED : self::NAMED;
