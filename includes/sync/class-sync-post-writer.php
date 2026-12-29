@@ -1053,6 +1053,27 @@ class AB_MCP_Sync_Post_Writer {
 	}
 
 	/**
+	 * Whether this account may do something with a post of a type: asked here
+	 * alone, where one is written, put back or taken out. WordPress says it by the
+	 * rights of the type; of a form of WPForms, which gives nobody those, its plugin
+	 * does (AB_MCP_Sync_Forms::may()): to make one, to delete one, and for anything
+	 * else to edit it, or to make it where it is new.
+	 *
+	 * @param string   $type Its type, registered here unless for the first two.
+	 * @param string   $cap  edit_post, delete_post, create_posts, publish_posts or edit_others_posts.
+	 * @param int|null $id   The post here, null for a new one.
+	 * @return bool
+	 */
+	public static function may( $type, $cap, $id = null ) {
+		$edit = null === $id ? 'create_forms' : 'edit_form_single';
+		$form = AB_MCP_Sync_Forms::may( $type, array( 'delete_post' => 'delete_form_single' )[ $cap ] ?? $edit, (int) $id );
+		if ( null !== $form ) {
+			return $form;
+		}
+		return in_array( $cap, array( 'edit_post', 'delete_post' ), true ) ? current_user_can( $cap, (int) $id ) : current_user_can( (string) get_post_type_object( $type )->cap->$cap );
+	}
+
+	/**
 	 * The checks before the first part (decision 17, step 4): the rights of
 	 * the account, the status WordPress would store, the menu automatic,
 	 * the slug of a new post, the sanitizers ahead.
@@ -1080,20 +1101,20 @@ class AB_MCP_Sync_Post_Writer {
 				// In the trash it was deleted here: written over only where the report brings it back (back of its item).
 				return self::locked( 'post:in_trash', sprintf( /* translators: %s: a post status (trash, auto-draft, …). */ __( 'Post status %s.', 'alphabridge-mcp' ), 'trash' ) );
 			}
-			if ( ! current_user_can( 'edit_post', (int) $live_id ) ) {
+			if ( ! self::may( $type, 'edit_post', $live_id ) ) {
 				/* translators: 1: post type, 2: post ID. */
 				return self::rights( sprintf( __( 'This account may not edit the %1$s %2$d on this site (edit_post).', 'alphabridge-mcp' ), $type, (int) $live_id ) );
 			}
-		} elseif ( ! current_user_can( $pto->cap->create_posts ) ) {
+		} elseif ( ! self::may( $type, 'create_posts' ) ) {
 			/* translators: 1: post type, 2: a capability of WordPress. */
 			return self::rights( sprintf( __( 'This account may not create a %1$s on this site (%2$s).', 'alphabridge-mcp' ), $type, (string) $pto->cap->create_posts ) );
 		}
 		$status = $prepared['status'];
-		if ( in_array( $status, array( 'publish', 'future', 'private' ), true ) && ( null === $live || $live['post_status'] !== $status ) && ! current_user_can( $pto->cap->publish_posts ) ) {
+		if ( in_array( $status, array( 'publish', 'future', 'private' ), true ) && ( null === $live || $live['post_status'] !== $status ) && ! self::may( $type, 'publish_posts', $live_id ) ) {
 			/* translators: 1: post type, 2: a capability of WordPress. */
 			return self::rights( sprintf( __( 'This account may not publish a %1$s on this site (%2$s).', 'alphabridge-mcp' ), $type, (string) $pto->cap->publish_posts ) );
 		}
-		if ( (int) $prepared['postarr']['post_author'] !== (int) get_current_user_id() && ! current_user_can( $pto->cap->edit_others_posts ) ) {
+		if ( (int) $prepared['postarr']['post_author'] !== (int) get_current_user_id() && ! self::may( $type, 'edit_others_posts', $live_id ) ) {
 			/* translators: 1: post type, 2: a capability of WordPress. */
 			return self::rights( sprintf( __( 'This account may not write a %1$s of another author on this site (%2$s).', 'alphabridge-mcp' ), $type, (string) $pto->cap->edit_others_posts ) );
 		}
@@ -1493,7 +1514,7 @@ class AB_MCP_Sync_Post_Writer {
 			// Parts of a new post, which never goes back part by part.
 			return __( 'A part of a name this version does not know: left as it is, check the object by hand.', 'alphabridge-mcp' );
 		}
-		if ( ! current_user_can( 'edit_post', $id ) ) {
+		if ( ! self::may( (string) ( $backup['row']['post_type'] ?? '' ), 'edit_post', $id ) ) {
 			return 'row' === $part
 				/* translators: %d: post ID. */
 				? sprintf( __( 'This account may not edit the post %d on this site (edit_post).', 'alphabridge-mcp' ), $id )
@@ -1508,14 +1529,14 @@ class AB_MCP_Sync_Post_Writer {
 				return sprintf( __( 'This account may not write a %s on this site (the post type is not registered on this site).', 'alphabridge-mcp' ), $type );
 			}
 			$status = isset( $backup['row']['post_status'] ) ? (string) $backup['row']['post_status'] : '';
-			if ( 'trash' === $status && ! current_user_can( 'delete_post', $id ) ) {
+			if ( 'trash' === $status && ! self::may( $type, 'delete_post', $id ) ) {
 				return __( 'This account may not delete it (delete_post), so it is not laid into the trash. Ask an account that may delete it to lay it into the trash in wp-admin.', 'alphabridge-mcp' );
 			}
-			if ( in_array( $status, array( 'publish', 'future', 'private' ), true ) && ( ! isset( $now['row']['post_status'] ) || (string) $now['row']['post_status'] !== $status ) && ! current_user_can( (string) $pto->cap->publish_posts ) ) {
+			if ( in_array( $status, array( 'publish', 'future', 'private' ), true ) && ( ! isset( $now['row']['post_status'] ) || (string) $now['row']['post_status'] !== $status ) && ! self::may( $type, 'publish_posts', $id ) ) {
 				/* translators: 1: post type, 2: a capability of WordPress. */
 				return sprintf( __( 'This account may not publish a %1$s on this site (%2$s).', 'alphabridge-mcp' ), $type, (string) $pto->cap->publish_posts );
 			}
-			if ( isset( $backup['row']['post_author'] ) && (int) $backup['row']['post_author'] !== (int) get_current_user_id() && ! current_user_can( (string) $pto->cap->edit_others_posts ) ) {
+			if ( isset( $backup['row']['post_author'] ) && (int) $backup['row']['post_author'] !== (int) get_current_user_id() && ! self::may( $type, 'edit_others_posts', $id ) ) {
 				/* translators: 1: post type, 2: a capability of WordPress. */
 				return sprintf( __( 'This account may not write a %1$s of another author on this site (%2$s).', 'alphabridge-mcp' ), $type, (string) $pto->cap->edit_others_posts );
 			}

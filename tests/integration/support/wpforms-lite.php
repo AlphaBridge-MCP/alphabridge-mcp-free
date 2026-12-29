@@ -1,8 +1,8 @@
 <?php
 /**
  * What the takeover asks of WPForms 2.0.6, without the plugin: whether it is
- * its paid version, and the right to a form, which a post of its type gives
- * nobody. Until a test says otherwise ($pro) it is the paid one, whose forms
+ * its paid version, the right to a form, which a post of its type gives
+ * nobody, and its settings. Until a test says otherwise ($pro) it is the paid one, whose forms
  * the takeover leaves alone.
  *
  * @package AlphaBridge_MCP
@@ -15,6 +15,9 @@ if ( ! function_exists( 'wpforms' ) ) {
 
 		/** @var bool */
 		public static $pro = true;
+
+		/** @var string[] The rights WPForms gives nobody here, by its names. */
+		public static $refused = array();
 
 		public function is_pro() {
 			return self::$pro;
@@ -32,6 +35,11 @@ if ( ! function_exists( 'wpforms' ) ) {
 	}
 
 	function wpforms_current_user_can( $caps, $id = 0 ) {
-		return current_user_can( 'manage_options' );
+		return current_user_can( 'manage_options' ) && ! in_array( $caps, AB_MCP_IT_WPForms::$refused, true );
+	}
+
+	/** One of its settings (Email: «Carbon Copy» is email-carbon-copy). */
+	function wpforms_setting( $key, $default_value = false ) {
+		return ( (array) get_option( 'wpforms_settings', array() ) )[ $key ] ?? $default_value;
 	}
 }
