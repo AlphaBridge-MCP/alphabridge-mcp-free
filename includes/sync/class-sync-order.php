@@ -102,6 +102,9 @@ final class AB_MCP_Sync_Order {
 	/** The header that announces, with the value 1, that the production site writes rows of a theme that hold a header image, so that the menus and the additional CSS beside it are read (AB_MCP_Sync_Db_Kind::header_rows()). */
 	const HEADER_ROWS = 'X-AlphaBridge-Order-Header-Rows';
 
+	/** The header that announces, with the value 1, that the production site takes the forms of other plugins an object shows (AB_MCP_Sync_Forms). */
+	const FORMS = 'X-AlphaBridge-Order-Forms';
+
 	/** Fetching switched off by a person: bind, at, user_id; no autoload. */
 	const OPTION_OFF = 'ab_mcp_sync_order_off';
 
@@ -209,7 +212,8 @@ final class AB_MCP_Sync_Order {
 			return $result;
 		}
 		require_once __DIR__ . '/class-sync-db-kinds.php';
-		return AB_MCP_Sync_Db_Kind::for_header_rows( '1' === $request->get_header( self::HEADER_ROWS ), static fn() => self::fulfil( $order, self::accepts( $request ), '1' === $request->get_header( self::WIDGETS ) ) );
+		$fulfil = static fn() => self::fulfil( $order, self::accepts( $request ), '1' === $request->get_header( self::WIDGETS ) );
+		return AB_MCP_Sync_Db_Kind::for_header_rows( '1' === $request->get_header( self::HEADER_ROWS ), static fn() => AB_MCP_Sync_Forms::for_order( '1' === $request->get_header( self::FORMS ), $fulfil ) );
 	}
 
 	/**

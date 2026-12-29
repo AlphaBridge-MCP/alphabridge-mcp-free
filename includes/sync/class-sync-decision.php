@@ -91,6 +91,7 @@ defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/class-sync-proposal.php';
 require_once __DIR__ . '/class-sync-file-kind.php';
+require_once __DIR__ . '/class-sync-forms.php';
 require_once __DIR__ . '/class-sync-single.php';
 require_once __DIR__ . '/class-sync-out.php';
 require_once __DIR__ . '/class-sync-widget-times.php';
@@ -320,9 +321,11 @@ final class AB_MCP_Sync_Decision {
 	 * @param array    $out      The settings of a theme this site removed since the copy was
 	 *                           made, though no pair says so (AB_MCP_Sync_Start::settings_removed()).
 	 * @param string[]|null $running The widgets of this site whose type is registered here; null: not asked, all.
+	 * @param callable|null $forms function( string[] $there, string[] $here ): bool, whether an
+	 *                           object stays for a form it shows (AB_MCP_Sync_Forms::holds()); null: not asked.
 	 * @return array entries (numbered), counts, blocked, pairs.
 	 */
-	public static function report( array $staging, array $live, array $pairs, callable $complete, array $b9 = array(), $guarded = array(), $apart = null, $here = null, $given = null, array $out = array(), $running = null ) {
+	public static function report( array $staging, array $live, array $pairs, callable $complete, array $b9 = array(), $guarded = array(), $apart = null, $here = null, $given = null, array $out = array(), $running = null, $forms = null ) {
 		$ctx   = self::context( $complete, $b9, $pairs );
 		$by    = array(
 			's' => self::index( $staging ),
@@ -403,6 +406,7 @@ final class AB_MCP_Sync_Decision {
 		self::operation_locks( $items, $complete, $running );
 		self::guard_locks( $items, $guarded );
 		self::builder_locks( $items, $apart );
+		self::form_locks( $items, $forms );
 		self::graph( $items, $pairs );
 		// The verdict of each item as a piece of its own (the run of one
 		// piece, AB_MCP_Sync_Single), from the places the graph noted.
@@ -1152,6 +1156,23 @@ final class AB_MCP_Sync_Decision {
 	}
 
 	/**
+	 * The lock of an object changed or new on the staging site for a form of
+	 * another plugin it shows, before a person is asked; never beside one it
+	 * has already.
+	 *
+	 * @param array[]       $items Items (changed in place).
+	 * @param callable|null $forms See report().
+	 */
+	private static function form_locks( array &$items, $forms ) {
+		foreach ( null === $forms ? array() : $items as $i => $item ) {
+			if ( in_array( $item['action'], array( 'create', 'take_over', 'choose' ), true ) && ! empty( $item['s']['forms'] ) && array() === self::locks_of( $item ) && true === $forms( $item['s']['forms'], (array) ( $item['l']['forms'] ?? array() ) ) ) {
+				$items[ $i ]['locks'][] = self::lock( AB_MCP_Sync_Forms::LOCK );
+				$items[ $i ]['form']    = true;
+			}
+		}
+	}
+
+	/**
 	 * Whether this site links its CSS to the stylesheet (custom_css_post_id):
 	 * only then is it updated (decision 25).
 	 *
@@ -1795,7 +1816,7 @@ final class AB_MCP_Sync_Decision {
 		if ( isset( $item['single'] ) ) {
 			$out['single'] = $item['single'];
 		}
-		foreach ( array( 'trashed', 'gone', 'struck', 'anew', 'back', 'with', 'mixed', 'given' ) as $field ) {
+		foreach ( array( 'trashed', 'gone', 'struck', 'anew', 'back', 'with', 'mixed', 'given', 'form' ) as $field ) {
 			if ( isset( $item[ $field ] ) ) {
 				$out[ $field ] = $item[ $field ];
 			}

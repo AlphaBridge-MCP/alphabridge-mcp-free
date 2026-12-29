@@ -2565,6 +2565,7 @@ final class AB_MCP_Sync_Pickup {
 						AB_MCP_Sync_Order::HEADER  => $secret,
 						AB_MCP_Sync_Order::ACCEPTS => 'modified',
 						AB_MCP_Sync_Order::WIDGETS => '1',
+						AB_MCP_Sync_Order::FORMS   => '1',
 					) + ( $rows ? array( AB_MCP_Sync_Order::HEADER_ROWS => '1' ) : array() ),
 				)
 			);

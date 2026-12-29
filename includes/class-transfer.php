@@ -1323,7 +1323,8 @@ final class AB_MCP_Transfer {
 				$struck = $entry['struck'] ?? null;
 				if ( $piece || $into || $wait || $stays > 0 || null !== $struck ) {
 					$out['put']['names'][ self::name_key( $entry ) ] = self::named_by( $entry ) + array(
-						'why'  => $piece || $clash ? 'row' : self::why_stays( $entry, $stays ),
+						// Changed on both sites and held for a form: what the person did here stands, and the advice to do it is not said again.
+						'why'  => ! empty( $entry['form'] ) && 'conflict' === $result ? 'both' : ( $piece || $clash ? 'row' : self::why_stays( $entry, $stays ) ),
 						'held' => AB_MCP_Transfer_Held::of_entry( $entry ),
 					) + ( empty( $entry['back'] ) ? array() : array( 'back' => true ) ) + ( null === $struck ? array() : array( 'struck' => $struck ) );
 				}
