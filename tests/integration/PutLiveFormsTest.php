@@ -592,6 +592,36 @@ final class PutLiveFormsTest extends TestCase {
 		self::assertSame( array( 'held' => array(), 'free' => array( 12 ) ), \AB_MCP_Sync_Forms::judged( array( $ninja, $gone ), array( $ninja, $line( array( 'contact-form-7', '1111111', 'Kontakt', 12, 1700000000 ) ) ), array(), array() ) );
 	}
 
+	/** Prüft, the lines of the additional settings that keep a form from sending messages, as Contact Form 7 reads them: the first of a name, with these values. */
+	#[TestWith( array( 'demo_mode: on', true ) )]
+	#[TestWith( array( "acceptance_as_validation: on\r\nskip_mail\t: true\r\n", true ) )]
+	#[TestWith( array( 'skip_mail: 1', true ) )]
+	#[TestWith( array( '', false ) )]
+	#[TestWith( array( 'demo_mode: off', false ) )]
+	#[TestWith( array( "demo_mode: off\ndemo_mode: on", false ) )]
+	#[TestWith( array( '# demo_mode: on', false ) )]
+	#[TestWith( array( 'do_not_store: on', false ) )]
+	public function testTheSettingsThatKeepAFormFromSending( string $settings, bool $silent ): void {
+		self::assertSame( $silent, \AB_MCP_Sync_Forms::silent( $settings ) );
+	}
+
+	/**
+	 * Prüft, a form set to send no messages in a package whose line does not
+	 * say so, as that of an assistant: refused right before each write, with the
+	 * sentence of the list; not where the form here sends none either, nor one
+	 * that sends them.
+	 */
+	public function testAFormThatSendsNoMessagesIsRefusedBeforeTheWrite(): void {
+		$here  = self::cf7( 'a', 'Kontakt', '2026-11-02 08:00:00', self::fields( '1111111', '@example.com' ) );
+		$quiet = self::cf7( 'a', 'Probe', '2026-11-02 08:00:00', array( '_additional_settings' => 'demo_mode: on' ) + self::fields( '2222222', '@example.com' ) );
+		$line  = static fn( string $settings ): array => array( 'identity' => array( 'post_type' => 'wpcf7_contact_form' ), 'content' => array( 'row' => array( 'post_title' => 'Kontakt' ), 'meta' => array( array( '_additional_settings', $settings ) ) ) );
+		$said  = static function ( string $settings, ?int $id ) use ( $line ): ?string {
+			$out = \AB_MCP_Sync_Forms::refusal( $line( $settings ), 'post', $id, array() );
+			return null === $out ? null : $out->get_error_data()['facts']['silent'];
+		};
+		self::assertSame( array( 'Kontakt', 'Kontakt', null, null ), array( $said( 'skip_mail: on', null ), $said( 'skip_mail: on', $here ), $said( 'skip_mail: on', $quiet ), $said( '', $here ) ) );
+	}
+
 	/** Prüft, the hash in the identity of a form: one Contact Form 7 finds a form by, and none of another shape. */
 	#[TestWith( array( '1111111', true ) )]
 	#[TestWith( array( '', false ) )]

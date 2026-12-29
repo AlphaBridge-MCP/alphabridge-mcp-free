@@ -1320,8 +1320,8 @@ von Contact Form 7 ist selbst ein Stück (nächster Abschnitt); von den anderen 
 ## Formulare von Contact Form 7 als eigenes Stück
 
 Der Typ `wpcf7_contact_form` wird gelesen, verglichen und gepaart wie ein Muster. Schreiben kann ihn nur ein Schreiber,
-der für den Typ angemeldet ist; dieses Plugin meldet keinen an. Ohne ihn bleiben Formular und Seite stehen, und die Liste
-nennt beide.
+der für den Typ angemeldet ist; dieses Plugin meldet keinen an (AlphaBridge Pro tut es). Ohne ihn bleiben Formular und
+Seite stehen, und die Liste nennt beide.
 
 - **Verglichen** werden Titel und die sieben Felder von `AB_MCP_Sync_Forms::FIELDS`. Nicht verglichen: `post_content` (der
   Text aller Felder, für die Suche), `post_name`, `_config_validation` und `_flamingo`. Jedes andere Feld gehört einem
@@ -1341,6 +1341,11 @@ nennt beide.
   Websites geändert; Ungeändertes ist auf beiden gleich und fällt nicht auf.
 - **Das einzige Formular der Kopie gelöscht:** Die Liste nennt es erst, wenn es ein Paar hat. Vorher lässt sich das nicht von
   einer Kopie unterscheiden, der alle Formulare fehlen.
+- **Wohin die Nachrichten gehen**, sagt der Schreiber (`mails()`), und die Rückfrage nennt es
+  (`AB_MCP_Sync_Forms::mails()`), auch für ein Formular, das mit seiner Seite kommt. Eine Adresse, die erst beim Absenden
+  feststeht (ein Feld des Besuchers, `[_post_author_email]`), nennt sie nicht.
+- **Ein Formular, das auf der Kopie keine Nachrichten verschickt** (`demo_mode`, `skip_mail`), bleibt dort, solange das auf
+  Live es tut oder fehlt (`silent()`). Ein Plugin, das den Versand mit eigenem Code abschaltet, wird nicht erkannt.
 - Nennt ein Paket der KI eine Seite, deren Aufruf auf Live schon steht und deren Formular dort gelöscht ist, wartet sie.
 
 ## Nicht als Mutation geführt

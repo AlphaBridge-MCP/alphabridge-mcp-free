@@ -628,7 +628,7 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 		$used = AB_MCP_Sync_Elementor::used( $meta );
 		// The forms of other plugins it shows, each with its entry on this site.
 		$forms = AB_MCP_Sync_Forms::named( $of_cf7 ? array() : array( $row['post_content'] ), $acc, 'post_content' );
-		return self::with_modified( AB_MCP_Sync_Canon::finish( 'post', (string) $id, $identity, $form, $acc ), $row ) + ( array() === $used ? array() : array( 'builder' => $used ) ) + ( array() === $forms ? array() : array( 'forms' => $forms ) );
+		return self::with_modified( AB_MCP_Sync_Canon::finish( 'post', (string) $id, $identity, $form, $acc ), $row ) + ( array() === $used ? array() : array( 'builder' => $used ) ) + ( array() === $forms ? array() : array( 'forms' => $forms ) ) + AB_MCP_Sync_Forms::quiet( $row, $meta );
 	}
 
 	/**

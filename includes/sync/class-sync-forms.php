@@ -60,6 +60,9 @@ final class AB_MCP_Sync_Forms {
 	 */
 	const FIELDS = array( '_form', '_mail', '_mail_2', '_messages', '_additional_settings', '_locale', '_hash' );
 
+	/** The lines of its additional settings that keep it from sending messages. */
+	const SILENT = array( 'demo_mode', 'skip_mail' );
+
 	/** The columns of its row no comparison reads: the text of all its fields once more, for the search, and the address nobody opens. */
 	const COLUMNS = array( 'post_content', 'post_name' );
 
@@ -180,6 +183,89 @@ final class AB_MCP_Sync_Forms {
 			}
 		);
 		return serialize( $read['value'] ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- for the checks, which unpack it again.
+	}
+
+	/**
+	 * Whether a form sends no messages, by its additional settings as Contact
+	 * Form 7 reads them (WPCF7_ContactForm::is_true()): the first line of a name.
+	 *
+	 * @param mixed $settings Its field _additional_settings.
+	 * @return bool
+	 */
+	public static function silent( $settings ) {
+		foreach ( self::SILENT as $name ) {
+			if ( 1 === preg_match( '/^' . $name . '[\t ]*:(.*)$/m', str_replace( "\r", '', is_string( $settings ) ? $settings : '' ), $is ) && in_array( trim( $is[1] ), array( 'on', 'true', '1' ), true ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The field silent of the line of a form that sends no messages: its title.
+	 *
+	 * @param array   $row  The row of the post.
+	 * @param array[] $meta Its meta rows.
+	 * @return array{silent?:string[]}
+	 */
+	public static function quiet( array $row, array $meta ) {
+		$own = array_column( $meta, 'value', 'key' );
+		return self::$named && self::is( $row['post_type'] ) && self::silent( $own['_additional_settings'] ?? '' ) ? array( 'silent' => array( (string) $row['post_title'] ) ) : array();
+	}
+
+	/**
+	 * Why a form that sends no messages on the copy stays there, where the one
+	 * here sends them, or is new.
+	 *
+	 * @param string $title Its title.
+	 * @return string
+	 */
+	public static function silent_text( $title ) {
+		/* translators: %s: the title of a form. Additional Settings: a tab of Contact Form 7, as the plugin names it in this language. «Put this state live» is the button of this page. */
+		return sprintf( __( 'The form “%s” stays on the copy, because it is set there to send no messages (demo_mode or skip_mail under Additional Settings). Take that line out on the copy, then click Put this state live again.', 'alphabridge-mcp' ), $title );
+	}
+
+	/**
+	 * Where the messages of forms go once a run wrote them, as the writer of
+	 * their type says it of each line of the packages of a report (mails(); one
+	 * without it, or none, says nothing). Reads only.
+	 *
+	 * @param string            $report_hash The report.
+	 * @param array<string,int> $forms       Their numbers on the copy => the form here, 0 for a new one.
+	 * @return array<int,array{name:string,to:string[],stays:bool}> stays: the addresses are those of this site, not of the copy.
+	 */
+	public static function mails( $report_hash, array $forms ) {
+		$w   = array() === $forms ? null : AB_MCP_Sync_Engine::writer( 'post', self::TYPE );
+		$ids = null === $w || ! method_exists( $w, 'mails' ) ? array() : AB_MCP_Sync_Import::own_for( (string) $report_hash );
+		$out = array();
+		foreach ( is_array( $ids ) ? $ids : array() as $id ) {
+			$taken = 'objects' === AB_MCP_Sync_Import::purpose_of( $id ) ? AB_MCP_Sync_Import::taken( $id, 'objects' ) : null;
+			foreach ( is_array( $taken ) ? (array) $taken['lines'] : array() as $line ) {
+				$ref = is_array( $line ) && self::TYPE === ( $line['identity']['post_type'] ?? null ) ? AB_MCP_Sync_Post_Writer::bytes( $line['ref'] ) : '';
+				if ( isset( $forms[ $ref ] ) ) {
+					$out[ $ref ] = $w::mails( $line, $forms[ $ref ] );
+				}
+			}
+		}
+		ksort( $out );
+		return array_values( array_filter( $out, 'is_array' ) );
+	}
+
+	/**
+	 * Whether contents call a form of Contact Form 7 of this site, by its
+	 * shortcode or its block.
+	 *
+	 * @param string[] $texts The contents.
+	 * @param int      $id    The form.
+	 * @return bool
+	 */
+	public static function called( array $texts, $id ) {
+		foreach ( self::calls( $texts ) as $call ) {
+			if ( self::CF7 === $call[0] && ( self::entry( $call )[0] === (int) $id || in_array( (int) $id, $call['block'] ?? array(), true ) ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -330,6 +416,9 @@ final class AB_MCP_Sync_Forms {
 	 * @return WP_Error|null
 	 */
 	public static function refusal( array $line, $kind, $live_id, array $ctx ) {
+		if ( self::TYPE === ( $line['identity']['post_type'] ?? null ) ) {
+			return self::silenced( $line, $live_id );
+		}
 		$calls = self::calls( self::texts( $line, $kind ) );
 		if ( array() === $calls ) {
 			return null;
@@ -350,6 +439,26 @@ final class AB_MCP_Sync_Forms {
 		}
 		$missing = array_map( static fn( array $call ): array => array( 'space' => $call[0], 'id' => $call[3] > 0 ? $call[3] : (int) $call[1] ), $held );
 		return AB_MCP_Sync_Post_Writer::locked( self::LOCK, AB_MCP_Sync_Post_Writer::missing_text( $missing ), array( 'form' => '1' ) );
+	}
+
+	/**
+	 * The refusal of a form that sends no messages on the copy, where the one
+	 * here sends them, or is new.
+	 *
+	 * @param array    $line    The line of the package.
+	 * @param int|null $live_id The form here, null for a new one.
+	 * @return WP_Error|null
+	 */
+	private static function silenced( array $line, $live_id ) {
+		$there = array();
+		foreach ( (array) ( $line['content']['meta'] ?? array() ) as $one ) {
+			$there[ AB_MCP_Sync_Post_Writer::bytes( $one[0] ) ] = AB_MCP_Sync_Post_Writer::bytes( $one[1] );
+		}
+		if ( ! self::silent( $there['_additional_settings'] ?? '' ) || ( null !== $live_id && self::silent( AB_MCP_Sync_Post_Writer::meta_values_now( $live_id, '_additional_settings' )[0] ?? '' ) ) ) {
+			return null;
+		}
+		$title = AB_MCP_Sync_Post_Writer::bytes( $line['content']['row']['post_title'] ?? '' );
+		return AB_MCP_Sync_Post_Writer::locked( '*:meta_without_rule', self::silent_text( $title ), array( 'silent' => $title ) );
 	}
 
 	/**

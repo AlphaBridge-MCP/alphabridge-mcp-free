@@ -1168,9 +1168,14 @@ final class AB_MCP_Sync_Decision {
 	private static function form_locks( array &$items, $forms ) {
 		$pairs = array();
 		$made  = array();
-		foreach ( null === $forms ? array() : $items as $item ) {
+		foreach ( null === $forms ? array() : $items as $i => $item ) {
 			if ( AB_MCP_Sync_Forms::TYPE !== $item['subtype'] || ! isset( $item['s']['ref'] ) ) {
 				continue;
+			}
+			// One that sends no messages there, and does here or is new, would take them from the live site without a word.
+			if ( ! empty( $item['s']['silent'] ) && empty( $item['l']['silent'] ) && in_array( $item['action'], array( 'create', 'take_over', 'choose' ), true ) && array() === self::locks_of( $item ) && AB_MCP_Sync_Single::written( $item['kind'], $item['subtype'] ) ) {
+				$items[ $i ]['locks'][] = self::lock( '*:meta_without_rule' );
+				$items[ $i ]['silent']  = (string) AB_MCP_Sync_Post_Writer::bytes( $item['s']['silent'][0] );
 			}
 			if ( 'active' === ( $item['pair']['state'] ?? null ) ) {
 				$pairs[ (int) $item['s']['ref'] ] = (int) $item['pair']['live_ref'];
@@ -1866,7 +1871,7 @@ final class AB_MCP_Sync_Decision {
 		if ( isset( $item['single'] ) ) {
 			$out['single'] = $item['single'];
 		}
-		foreach ( array( 'trashed', 'gone', 'struck', 'anew', 'back', 'with', 'mixed', 'given', 'form' ) as $field ) {
+		foreach ( array( 'trashed', 'gone', 'struck', 'anew', 'back', 'with', 'mixed', 'given', 'form', 'silent' ) as $field ) {
 			if ( isset( $item[ $field ] ) ) {
 				$out[ $field ] = $item[ $field ];
 			}

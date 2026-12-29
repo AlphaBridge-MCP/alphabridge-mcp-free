@@ -463,7 +463,8 @@ final class AB_MCP_Transfer_Held {
 
 	/**
 	 * Why an entry the report holds back stays, as why(), where its page is one
-	 * of a page builder, shows a form that does not go along (form, AB_MCP_Sync_Forms), or is an
+	 * of a page builder, shows a form that does not go along (form, AB_MCP_Sync_Forms), is a form
+	 * that sends no messages on the copy (silent), or is an
 	 * image whose files lie where code decides
 	 * (ELSEWHERE); null for every other lock. With another lock beside
 	 * it, what its sentence asks for would not be enough: only the builder
@@ -478,6 +479,12 @@ final class AB_MCP_Transfer_Held {
 			return array(
 				'lock'  => (string) ( $keys[0] ?? '' ),
 				'facts' => array( 'form' => '1' ) + ( 'conflict' === ( $entry['result'] ?? null ) ? array( 'both' => '1' ) : array() ),
+			);
+		}
+		if ( isset( $entry['silent'] ) && 1 === count( $keys ) ) {
+			return array(
+				'lock'  => $keys[0],
+				'facts' => array( 'silent' => (string) $entry['silent'] ),
 			);
 		}
 		if ( in_array( 'post:builder', $keys, true ) ) {
@@ -542,7 +549,8 @@ final class AB_MCP_Transfer_Held {
 	 * is not published here (UNPUBLISHED); an image whose files lie where code
 	 * decides (ELSEWHERE); a file another lock of attachment: holds, whether
 	 * another file lies at its place here (its fact file) or not;
-	 * it shows a form the click does not take along (its fact form); a page of a page
+	 * it shows a form the click does not take along (its fact form), or is one that
+	 * sends no messages on the copy (its fact silent, the title); a page of a page
 	 * builder, by what keeps it back; else, also where nothing says which, the general one.
 	 *
 	 * @param array  $why  why(); none for a piece an image of which stays.
@@ -559,6 +567,9 @@ final class AB_MCP_Transfer_Held {
 			return 'posts_page' === $why['facts']['home']
 				? __( 'This page stays as it is on the live site with this click, because it is the posts page there and would no longer be published. Once another page is the posts page there (Settings → Reading), click Put this state live again.', 'alphabridge-mcp' )
 				: __( 'This page stays as it is on the live site with this click, because it is the home page there and would no longer be published. Once another page is the home page there (Settings → Reading), click Put this state live again.', 'alphabridge-mcp' );
+		}
+		if ( isset( $why['facts']['silent'] ) ) {
+			return AB_MCP_Sync_Forms::silent_text( $why['facts']['silent'] );
 		}
 		if ( self::NAVIGATION === ( $why['lock'] ?? null ) ) {
 			return __( 'This navigation does not go live with the click, because a Navigation block of the site has no menu of its own. It always shows the newest menu, so your visitors would suddenly see a different one there. What needs this navigation waits with it; the other changes go live. On the copy, under Appearance → Editor, click that block (often in the header), choose its menu and save, then click Put this state live again.', 'alphabridge-mcp' );
