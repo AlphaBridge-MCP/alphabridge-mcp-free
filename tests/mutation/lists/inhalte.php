@@ -1143,4 +1143,13 @@ return array(
 		'run'     => $it( 'SyncRemoveTest', 'testASettingThisSiteRefusesStaysAndTheRestOfTheClickGoesLive' ),
 		'expect'  => '/Failed asserting that two arrays are identical/',
 	),
+	array(
+		'id'      => 'inhalte/form-same',
+		'clause'  => 'AB_MCP_Sync_Forms::holds(): a form is the same one only where the time it was made is the same as well',
+		'file'    => 'includes/sync/class-sync-forms.php',
+		'search'  => 'array( $call[3], $call[4] ) !== $entry )',
+		'replace' => '$call[3] !== $entry[0] )',
+		'run'     => $it( 'PutLiveFormsTest', 'testAFormThatIsAnotherOneOnTheLiveSiteHoldsItsPage' ),
+		'expect'  => '/testAFormThatIsAnotherOneOnTheLiveSiteHoldsItsPage/',
+	),
 );

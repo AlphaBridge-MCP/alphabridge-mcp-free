@@ -1283,6 +1283,40 @@ Papierkorb. Dasselbe gilt für `wp_delete_post` mit `force`. Dass etwas fehlt, s
 - Drei Sätze für die KI (`AB_MCP_Sync_Decision`) sagen «in the trash», auch wenn er geleert ist.
 - Ein Paar, dessen Seite auf beiden Seiten endgültig weg ist, bleibt bestehen (`deleted_both_trash`).
 
+## Formulare anderer Plugins (`AB_MCP_Sync_Forms`)
+
+Der Klick nimmt kein Formular mit. Darum bleibt eine Seite (Beitrag, Muster, Vorlage, Widget-Bereich) auf der Kopie, wenn
+sie ein Formular zeigt, das Live nicht sicher als dasselbe hat. Die Tabelle der sieben Plugins steht an einer Stelle:
+`AB_MCP_Sync_Forms::PLUGINS`.
+
+- **Dasselbe Formular** heisst: gleiche Nummer und gleiche Erstellzeit. Gesucht wird der Eintrag wie im Plugin selbst;
+  Contact Form 7 nimmt zuerst den Hash, dann die Nummer, dann den Titel. Der alte Shortcode `[contact-form 1 "…"]`
+  geht wie dort über die frühere Nummer (`_old_cf7_unit_id`).
+- **Steht der Aufruf an derselben Stelle auf Live schon**, geht das Stück wie bisher, auch wenn das Formular dort
+  gelöscht ist.
+- **Ein Formular im Papierkorb** von Live gilt als keines.
+- **Was sich nicht lesen lässt, hält das Stück zurück**: ein Shortcode ohne Nummer, ein Formular ohne Erstellzeit, eine
+  Tabelle, die es auf einer der beiden Websites nicht gibt.
+- **Geprüft wird dreimal** mit derselben Regel: im Bericht (vor der Rückfrage), vor dem ersten Schreiben und unmittelbar
+  vor dem Schreiben des Stücks; so gilt sie auch für «Takeover» und die KI.
+- **Haben beide Websites das Stück geändert**, sagt die Liste das und nicht den Rat zum Formular.
+- Eine NEUE Seite, die die Person auf Live nachgebaut hat, bleibt auf der Kopie weiter mit dem Satz zum Formular stehen.
+- Ein Muster mit Paar, das auf der Kopie ein neues Formular bekam, bleibt; eine Seite, die es zeigt, geht mit seiner
+  Fassung von Live. Ein neues Muster mit neuem Formular bleibt, und die Seite, die es zeigt, wartet darauf.
+- **Eine ältere Kopie** nennt die Formulare nicht, ebenso ein Paket, das die KI mit `wp_site_export` macht. Dann zählt die
+  Rückfrage oder der Plan die Seite noch mit, und erst die Prüfung vor dem ersten Schreiben lässt sie stehen. Weil die
+  Erstellzeit fehlt, bleibt dort auch eine Seite, die ein altes Formular neu zeigt.
+- **Spalten vom Typ TIMESTAMP** (Ninja Forms, Fluent Forms) gibt die Datenbank in ihrer Zeitzone aus. Haben beide
+  Datenbanken verschiedene Zeitzonen, kann dasselbe Formular als ein anderes gelten; die Seite bleibt dann.
+- **Codeblock und `[[…]]`** sind keine Aufrufe. Ein Codeblock, in dem die Klammer unverschlüsselt steht (von Hand
+  geschrieben), ist einer: WordPress führt ihn aus.
+- **Nicht erkannt**: Formulare in Elementor und in Widgets der Formular-Plugins selbst, Popup Maker, die Blöcke der fünf
+  Plugins neben Contact Form 7 und WPForms und die weiteren Namen ihrer Shortcodes (`ninja_forms`,
+  `ninja_forms_display_form`). Solche Seiten gehen wie bisher.
+- Der Satz sagt auch bei einem Widget-Bereich, einem Muster und einer Vorlage «dieser Seite».
+- Gelesen, nicht mit den Plugins selbst gefahren: Typ, Tabellen und Spalten von Forminator, Ninja Forms, Fluent Forms und
+  Formidable im öffentlichen Quelltext, von Gravity Forms in seiner Dokumentation.
+
 ## Nicht als Mutation geführt
 
 - Die Weiche in `AB_MCP_Sync_Kind_Term::export()`, die eine andere Art von
