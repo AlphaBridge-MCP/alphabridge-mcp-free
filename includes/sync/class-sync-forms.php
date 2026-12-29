@@ -232,7 +232,7 @@ final class AB_MCP_Sync_Forms {
 	 *
 	 * @param string            $report_hash The report.
 	 * @param array<string,int> $forms       Their numbers on the copy => the form here, 0 for a new one.
-	 * @return array<int,array{name:string,to:string[],stays:bool}> stays: the addresses are those of this site, not of the copy.
+	 * @return array<int,array{name:string,to:string[],stays:bool}> stays: the addresses are those of this site, not of the copy; of one form both can stand.
 	 */
 	public static function mails( $report_hash, array $forms ) {
 		if ( array() === $forms ) {
@@ -246,12 +246,12 @@ final class AB_MCP_Sync_Forms {
 			foreach ( is_array( $taken ) ? (array) $taken['lines'] : array() as $line ) {
 				$ref = is_array( $line ) && self::TYPE === ( $line['identity']['post_type'] ?? null ) ? AB_MCP_Sync_Post_Writer::bytes( $line['ref'] ) : '';
 				if ( isset( $forms[ $ref ] ) ) {
-					$out[ $ref ] = $w::mails( $line, $forms[ $ref ] );
+					$out[ $ref ] = (array) $w::mails( $line, $forms[ $ref ] );
 				}
 			}
 		}
 		ksort( $out );
-		return array_values( array_filter( $out, 'is_array' ) );
+		return array_merge( array(), ...array_values( $out ) );
 	}
 
 	/**
