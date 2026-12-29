@@ -426,9 +426,10 @@ final class AB_MCP_Put_Live_Theme {
 	 * The entry css_made() made goes again, with its revisions and its pair,
 	 * and the theme links what it linked before; where the theme of before
 	 * runs, no run is open and the entry is empty (the run that filled it is
-	 * taken back first). One with CSS in it stays whole: a person wrote that
-	 * since. What the database does not take counts as with the logo
-	 * (logo_back()). At the end of the click, where it stops and in its Undo.
+	 * taken back first; css_empty()). One with CSS in it, or with its source
+	 * alone, stays whole: a person wrote that since. What the database does not
+	 * take counts as with the logo (logo_back()). At the end of the click, where
+	 * it stops and in its Undo.
 	 *
 	 * @param array $e The entry of the click.
 	 * @return array The entry.
@@ -442,7 +443,7 @@ final class AB_MCP_Put_Live_Theme {
 		$key = self::CSS . '|' . sanitize_title( $to );
 		$id  = $was['css']['id'] > 0 ? (int) $was['css']['id'] : self::css_entry( $to );
 		$row = AB_MCP_Sync_Rows::post( $id );
-		if ( null === $row || ( is_array( $row ) && '' !== $row['post_content'] ) ) {
+		if ( false !== $row && ! self::css_empty( $row ) ) {
 			return $e;
 		}
 		$pair = AB_MCP_Sync_Pairs::transaction( static fn() => self::pair_back( $e, $key, null ) );
@@ -480,6 +481,14 @@ final class AB_MCP_Put_Live_Theme {
 	private static function css_entry( $theme ) {
 		global $wpdb;
 		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'custom_css' AND post_name = %s ORDER BY ID LIMIT 1", sanitize_title( $theme ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- as the table holds it now.
+	}
+
+	/**
+	 * @param array|false|null $row The row of an entry of additional CSS, false where there is none, null where it does not read.
+	 * @return bool Whether it is there and holds nothing: no CSS, and no source of a preprocessor beside it.
+	 */
+	private static function css_empty( $row ) {
+		return is_array( $row ) && '' === $row['post_content'] && '' === $row['post_content_filtered'];
 	}
 
 	/**
@@ -592,7 +601,7 @@ final class AB_MCP_Put_Live_Theme {
 		$name = sanitize_title( $was['to'] ); // As WordPress names the entry, and the report the CSS.
 		$key  = self::CSS . '|' . $name;
 		$form = empty( $was['css']['id'] ) || isset( $pro['took'][ $key ] ) ? null : self::form( self::CSS, $name, $source );
-		if ( null !== $form && (int) $was['css']['id'] === (int) $form['identity']['post'] && '' === ( AB_MCP_Sync_Rows::post( $was['css']['id'] )['post_content'] ?? null ) ) {
+		if ( null !== $form && (int) $was['css']['id'] === (int) $form['identity']['post'] && self::css_empty( AB_MCP_Sync_Rows::post( $was['css']['id'] ) ) ) {
 			$pro['list'][ $key ]['live']          = array( 'ref' => $name );
 			$pro['list'][ $key ]['bound']['ref']  = $name;
 			$pro['list'][ $key ]['bound']['live'] = $form['hash'];
