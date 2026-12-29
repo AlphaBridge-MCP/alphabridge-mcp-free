@@ -2737,14 +2737,16 @@ final class AB_MCP_Put_Live {
 				} elseif ( $here ) {
 					$e['named'][] = self::pro_name( (string) $key, $one );
 				} else {
-					$rest[] = (string) $key;
+					$rest[ $key ] = true;
 				}
 			}
+			// What is set for a theme this site does not run waits for that theme, whose sentence says why.
+			$rest = array_diff_key( $rest, self::unswitched( $e ) ? AB_MCP_Put_Live_Theme::waiting( $rest, self::theme_there( $now ) ) : array() );
 			$e['behind'] = array_values( $stays );
 			// What names a menu that is not here and stays waits for it alone,
 			// whose sentence says why: its items, an area with its navigation.
 			$menus = array_keys( array_filter( $stays, static fn( $key ): bool => 0 === ( $e['pro']['list'][ $key ]['live']['ref'] ?? 0 ), ARRAY_FILTER_USE_KEY ) );
-			foreach ( $rest as $key ) {
+			foreach ( array_keys( $rest ) as $key ) {
 				if ( array() === array_intersect( self::context( $now, false )['menus'][ $key ] ?? array(), $menus ) ) {
 					$open[ $key ] = true;
 				}
@@ -2860,6 +2862,7 @@ final class AB_MCP_Put_Live {
 		$held  = array();
 		$still = array();
 		$ended = false;
+		$waits = false;
 		foreach ( $entries as $e ) {
 			$read = (string) $in['report']['report_id'] === (string) $e['read'][0];
 			if ( 'undone' === $e['phase'] && ( $read || $made < (int) $e['moved'] ) ) {
@@ -2885,6 +2888,7 @@ final class AB_MCP_Put_Live {
 					) : array();
 				}
 				$ended = $ended || ( 'done' === $e['phase'] && empty( $e['stop'] ) );
+				$waits = $waits || ( 'done' === $e['phase'] && self::unswitched( $e ) );
 			}
 		}
 		$listed = false === $listed ? self::listed( $in ) : $listed;
@@ -2914,6 +2918,11 @@ final class AB_MCP_Put_Live {
 		$going  = self::going( $in, $list );
 		$counts = $going['goes'] + $going['brought'] + $list;
 		$quiet  = null === $listed ? array() : $listed[ self::QUIET ];
+		// What is set for the theme the click did not switch to waits for it (end()); nor does what listed() counts of it as staying.
+		$waits  = $waits ? AB_MCP_Put_Live_Theme::waiting( $names + $counts, self::theme_there( $in ) ) : array();
+		$less   = count( array_diff_key( array_intersect_key( $names, $waits ), $counts, $quiet ) );
+		$names  = array_diff_key( $names, $waits );
+		$counts = array_diff_key( $counts, $waits );
 		$goes   = array_diff_key( $counts, array_diff_key( $gone, $open ) );
 		$tried  = array_intersect_key( $goes, $open );
 		$left   = array_diff_key( $names, $counts, $quiet );
@@ -2924,7 +2933,7 @@ final class AB_MCP_Put_Live {
 		}
 		// The files of the translations that stay are one change, whether the click tried them or not.
 		$stay   = count( array_diff_key( $tried, $names ) ) + count( self::folded( array_intersect_key( $names, $tried ) + $left ) ) - count( self::folded( $left ) );
-		$stay  += count( array_diff_key( $open, $names, $counts ) ) + (int) ( null === $listed ? $going['stay'] : $listed['stay'] ) + (int) ( $put['wait'] ?? 0 );
+		$stay  += count( array_diff_key( $open, $names, $counts ) ) + (int) ( null === $listed ? $going['stay'] : $listed['stay'] ) + (int) ( $put['wait'] ?? 0 ) - $less;
 		return array(
 			'n'      => count( $goes ) - count( $tried ) + $stay,
 			'goes'   => count( $goes ) - count( $tried ),
@@ -4244,8 +4253,30 @@ final class AB_MCP_Put_Live {
 	 * @return string
 	 */
 	private static function theme_of( $in ) {
+		return (string) ( self::theme_there( $in )['stylesheet'] ?? '' );
+	}
+
+	/**
+	 * The theme that runs on the copy with its parent (stylesheet, template), by
+	 * the report of an entrance; empty for none that reads.
+	 *
+	 * @param array|null $in The entrance of the person.
+	 * @return array
+	 */
+	private static function theme_there( $in ) {
 		$context = self::context( $in, true );
-		return (string) ( $context['env']['s']['theme_choice']['theme_choice']['stylesheet'] ?? '' );
+		return array_intersect_key( (array) ( $context['env']['s']['theme_choice']['theme_choice'] ?? array() ), array( 'stylesheet' => '', 'template' => '' ) );
+	}
+
+	/**
+	 * Whether a click came to its end and the theme switch of its list did not
+	 * happen. One that stopped goes on with everything.
+	 *
+	 * @param array $e The entry of the click.
+	 * @return bool
+	 */
+	private static function unswitched( array $e ) {
+		return is_array( $e['pro'] ) && empty( $e['stop'] ) && isset( $e['pro']['list'][ AB_MCP_Put_Live_Theme::CHOICE ] ) && ! isset( $e['pro']['took'][ AB_MCP_Put_Live_Theme::CHOICE ] );
 	}
 
 	/**

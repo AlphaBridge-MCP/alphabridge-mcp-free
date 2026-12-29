@@ -226,6 +226,33 @@ final class AB_MCP_Put_Live_Theme {
 	}
 
 	/**
+	 * What of $all is set for the theme of the copy while this site runs another
+	 * one: the settings of that theme, among its own (theme_mods) or in an option
+	 * it keeps them in, and its additional CSS. Where the click did not switch to
+	 * that theme they wait for it, whose sentence says why, and count nowhere.
+	 *
+	 * @param array $all   Things of the list of an entrance or of the report, by key.
+	 * @param array $there The theme of the copy: stylesheet, template.
+	 * @return array Of $all, by key.
+	 */
+	public static function waiting( array $all, array $there ) {
+		list( $stylesheet, $template ) = AB_MCP_Theme_Switch_State::active();
+		$theirs                        = (string) ( $there['stylesheet'] ?? '' );
+		$rows                          = '' === $theirs || $theirs === $stylesheet ? array() : array( 'theme_mods_' . $theirs => true );
+		foreach ( ( $there['template'] ?? $template ) === $template ? array() : AB_MCP_Sync_Kinds::THEME_ROWS as $row => $one ) {
+			$rows += $one['theme'] === $there['template'] ? array( $row => true ) : array();
+		}
+		return array_filter(
+			$all,
+			static function ( $key ) use ( $rows ): bool {
+				list( $kind, $ref ) = explode( '|', (string) $key, 2 ) + array( 1 => '' );
+				return isset( $rows[ 'theme_mod' === $kind ? AB_MCP_Sync_Kinds::theme_row_of( $ref ) : ( self::CSS === $kind ? 'theme_mods_' . $ref : '' ) ] );
+			},
+			ARRAY_FILTER_USE_KEY
+		);
+	}
+
+	/**
 	 * movable() right before a step that may switch to $to, with a hash of the
 	 * settings of each widget and of each menu without its positions (menus),
 	 * and which areas and menus are as their pairs have them (clean); and the
