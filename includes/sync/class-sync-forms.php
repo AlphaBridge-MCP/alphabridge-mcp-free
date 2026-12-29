@@ -294,6 +294,37 @@ final class AB_MCP_Sync_Forms {
 	}
 
 	/**
+	 * The JSON of a form of WPForms with the number it has here in it, as WPForms
+	 * writes one: what a visitor sends goes to the form that number names.
+	 *
+	 * @param string $type The type of the post.
+	 * @param string $raw  Its content.
+	 * @param int    $id   Its number here; 0 for one that is to get its number yet, which names no form.
+	 * @return string|null Null for a post of another type, or one that does not read.
+	 */
+	public static function numbered_as( $type, $raw, $id ) {
+		$form = self::WPFORMS === $type ? json_decode( (string) $raw ) : null;
+		if ( ! is_object( $form ) ) {
+			return null;
+		}
+		$form->id = is_int( $form->id ?? null ) ? (int) $id : (string) (int) $id;
+		return AB_MCP_Sync_Json::encode( $form, 'wp_json_encode' );
+	}
+
+	/**
+	 * Whether the JSON of a form of WPForms names the number it has here.
+	 *
+	 * @param string $type The type of the post.
+	 * @param string $raw  Its content as stored.
+	 * @param int    $id   Its number here.
+	 * @return bool False for a post of another type.
+	 */
+	public static function names_itself( $type, $raw, $id ) {
+		$form = self::WPFORMS === $type ? json_decode( (string) $raw ) : null;
+		return is_object( $form ) && is_scalar( $form->id ?? null ) && (string) $form->id === (string) (int) $id;
+	}
+
+	/**
 	 * Where a form of WPForms leads to a page once it is sent (its confirmation
 	 * of the type page): the paths of their numbers. The number of one of
 	 * another type is left over from before, and leads nowhere.
