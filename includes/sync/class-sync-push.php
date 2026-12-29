@@ -1633,7 +1633,8 @@ final class AB_MCP_Sync_Push {
 		if ( null !== $back && ( ! $named || $all || ! isset( $entry['pair']['id'], $entry['live']['ref'] ) ) ) {
 			return $lock( AB_MCP_Sync_Said::text( AB_MCP_Sync_Kinds::LOCKS['*:restore_deleted']['reason'] ), AB_MCP_Sync_Kinds::LOCKS['*:restore_deleted']['stage'] );
 		}
-		if ( null === $w ) {
+		// The logo only where the writer of the options says that it writes it.
+		if ( null === $w || ( 'option' === $entry['kind'] && AB_MCP_Sync_Option_Schema::LOGO === ( $entry['staging']['ref'] ?? null ) && ! AB_MCP_Sync_Engine::writes_logo() ) ) {
 			/* translators: %s: kind of the object, as the tools name it. */
 			return $lock( sprintf( __( 'The kind %s is not written by a run of this version.', 'alphabridge-mcp' ), (string) $entry['kind'] ), 'Z8d' );
 		}

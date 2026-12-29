@@ -223,6 +223,18 @@ final class AB_MCP_Sync_Engine {
 	}
 
 	/**
+	 * Whether a writer of this site writes the logo
+	 * (AB_MCP_Sync_Option_Schema::LOGO): the one of the options says so with a
+	 * rule of its own, as an older AlphaBridge Pro neither makes the row of the
+	 * logo nor puts it back.
+	 *
+	 * @return bool
+	 */
+	public static function writes_logo() {
+		return self::seam( self::writer( 'option', AB_MCP_Sync_Option_Schema::LOGO ), 'logo' );
+	}
+
+	/**
 	 * The write side of the object of a journal (its kind), the post's for a
 	 * journal of branch 8 that names no other, by its subtype (subtype_in()):
 	 * the class registered for the subtype, else for the whole kind. Also

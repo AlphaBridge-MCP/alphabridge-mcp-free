@@ -1,7 +1,8 @@
 <?php
 /**
  * What the theme switch of «Put this state live» moves on the live site by
- * itself: the widget areas and the menu positions.
+ * itself: the widget areas and the menu positions; and the logo a switch
+ * leaves behind.
  *
  * switch_theme() only notes the switch. The next request that reaches init
  * moves the widgets into the areas of the new theme and the menus to its
@@ -47,6 +48,14 @@
  * them too. What the database does not take counts as not undone; it is not
  * tried again.
  *
+ * The logo: where it stands only among the settings of the theme that runs
+ * (custom_logo, as before WordPress 5.8), the theme switched to shows none. So
+ * the click notes its number (before()) and then puts it into the row site_logo,
+ * which counts in every theme (keep_logo()); no visitor sees a difference. Once
+ * the old theme runs again, or the switch did not come about, the row goes
+ * again (logo_back()), only where it still holds that number: one a person
+ * chose since stays. A theme switch outside the click keeps nothing.
+ *
  * Not seen: a change made while the request runs in which WordPress moves
  * widgets and menus, which WordPress itself overwrites, as with a switch in
  * wp-admin. A theme or plugin that moves widgets or positions of its own
@@ -75,6 +84,9 @@ final class AB_MCP_Put_Live_Theme {
 
 	/** The area of the widgets that are in none; it never goes along. */
 	const INACTIVE = 'wp_inactive_widgets';
+
+	/** The option that holds the logo of the site in every theme. */
+	const LOGO = 'site_logo';
 
 	/** For the hash of the settings of a widget that has none (settings()). */
 	const NONE = 'none';
@@ -205,14 +217,16 @@ final class AB_MCP_Put_Live_Theme {
 	/**
 	 * movable() right before a step that may switch to $to, with a hash of the
 	 * settings of each widget and of each menu without its positions (menus),
-	 * and which areas and menus are as their pairs have them (clean). Names
-	 * and hashes, no contents.
+	 * and which areas and menus are as their pairs have them (clean); and the
+	 * logo the switch leaves behind (logo). Names, numbers and hashes, no
+	 * contents.
 	 *
-	 * @param array  $list The list of the click.
-	 * @param string $to   The theme the click switches to.
+	 * @param array      $list The list of the click.
+	 * @param string     $to   The theme the click switches to.
+	 * @param array|null $last What the step before this one found.
 	 * @return array|null Null where the theme runs already, or something does not read.
 	 */
-	public static function before( array $list, $to ) {
+	public static function before( array $list, $to, $last = null ) {
 		$source = self::source();
 		$places = '' === (string) $to || self::running() === (string) $to || null === $source ? null : self::movable( $to );
 		if ( null === $places ) {
@@ -228,6 +242,7 @@ final class AB_MCP_Put_Live_Theme {
 			'stays'   => array(),
 			'pairs'   => array(),
 			'settled' => false,
+			'logo'    => self::logo( (string) ( $last['logo'] ?? '' ) ),
 		);
 		$names = array_keys( $areas );
 		foreach ( $list as $one ) {
@@ -246,6 +261,71 @@ final class AB_MCP_Put_Live_Theme {
 			$was['clean'][ 'widget_area|' . $area ] = self::clean( 'widget_area', $area, self::form( 'widget_area', $area, $source ), isset( $areas[ $area ] ) );
 		}
 		return $was;
+	}
+
+	/**
+	 * The number of the logo a visitor sees that a switch leaves behind, for
+	 * the row site_logo is not there; '' for none. Where the row is there, what
+	 * the click noted before: keep_logo() made it, and a run of the click may
+	 * have written a new logo into it since, whose way back puts it there again.
+	 *
+	 * @param string $kept The number the click noted before.
+	 * @return string
+	 */
+	private static function logo( $kept ) {
+		if ( false !== AB_MCP_Theme_Switch_State::stored_option( self::LOGO ) ) {
+			return $kept;
+		}
+		$logo = (string) AB_MCP_Sync_Kind_Option::shown_logo();
+		return ctype_digit( $logo ) && (int) $logo > 0 ? $logo : '';
+	}
+
+	/**
+	 * The logo before() found goes into the row that counts in every theme.
+	 * Only once the click has kept what before() found: logo_back() needs it.
+	 *
+	 * @param array|null $was before().
+	 */
+	public static function keep_logo( $was ) {
+		if ( '' !== (string) ( $was['logo'] ?? '' ) && false === AB_MCP_Theme_Switch_State::stored_option( self::LOGO ) ) {
+			add_option( self::LOGO, $was['logo'] );
+		}
+	}
+
+	/**
+	 * The row keep_logo() made goes again where the theme of before runs, no
+	 * run is open and the row holds that number (a new logo the click wrote is
+	 * taken back first, which puts it there again). Straight out of the table:
+	 * delete_option() would take the logo out of the settings of the theme too.
+	 * What the database does not take counts as not undone (failed), as in
+	 * returned(). At the end of the click, where it stops and in its Undo.
+	 *
+	 * @param array $e The entry of the click.
+	 * @return array The entry.
+	 */
+	public static function logo_back( array $e ) {
+		global $wpdb;
+		$was  = $e['pro']['moved'] ?? null;
+		$logo = (string) ( $was['logo'] ?? '' );
+		if ( '' === $logo || self::running() !== $was['from'] || null !== AB_MCP_Sync_Run::open_run() ) {
+			return $e;
+		}
+		$row = AB_MCP_Theme_Switch_State::stored_option( self::LOGO );
+		if ( $row === $logo ) {
+			require_once __DIR__ . '/class-restore-points.php';
+			AB_MCP_Restore_Points::before_change( 'option', self::LOGO );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- past the hooks of WordPress on that row, and only while it holds these bytes.
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s AND CAST( option_value AS BINARY ) = CAST( %s AS BINARY )", self::LOGO, $logo ) );
+			$row = AB_MCP_Theme_Switch_State::stored_option( self::LOGO );
+			if ( $row === $logo && 'undone' === $e['phase'] ) {
+				$e['pro']['moved']['failed'] = 1 + (int) ( $was['failed'] ?? 0 );
+				$row                         = false;
+			}
+		}
+		if ( false === $row ) {
+			$e['pro']['moved']['logo'] = '';
+		}
+		return $e;
 	}
 
 	/**
@@ -335,12 +415,14 @@ final class AB_MCP_Put_Live_Theme {
 	 * before its run of the contents. A click that goes on settles anew. One
 	 * a run left as a rest or unclear stays (it holds what the run made). Not
 	 * while a run of the click is open, whose plan holds them; where the
-	 * database refuses, the next call tries again.
+	 * database refuses, the next call tries again. And the row of the logo
+	 * goes (logo_back()).
 	 *
 	 * @param array $e The entry of the click.
 	 * @return array The entry.
 	 */
 	public static function back( array $e ) {
+		$e     = self::logo_back( $e );
 		$pairs = $e['pro']['moved']['pairs'] ?? array();
 		$open  = array() === $pairs ? null : AB_MCP_Sync_Run::open_run();
 		if ( array() === $pairs || is_wp_error( $open ) || ( is_array( $open ) && isset( $e['pro']['runs'][ (int) $open['run_id'] ] ) ) ) {
@@ -509,7 +591,7 @@ final class AB_MCP_Put_Live_Theme {
 		$e['pro']['moved'] = array(
 			'back'   => null,
 			'left'   => $left,
-			'failed' => $failed,
+			'failed' => $failed + (int) ( $was['failed'] ?? 0 ),
 		) + $was;
 		return $e;
 	}

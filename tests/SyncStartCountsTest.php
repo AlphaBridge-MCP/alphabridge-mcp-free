@@ -557,7 +557,7 @@ final class SyncStartCountsTest extends TestCase {
 	 */
 	public function testOnlySettingsOfEverydayWorkGetAPair(): void {
 		$takes = static fn( string $name, string $kind = 'option' ): bool => AB_MCP_Sync_Pickup::takes( $kind, '', $name );
-		self::assertSame( array( true, true ), array( $takes( 'blogdescription' ), $takes( 'page_on_front' ) ) );
+		self::assertSame( array( true, true, true ), array( $takes( 'blogdescription' ), $takes( 'page_on_front' ), $takes( 'site_logo' ) ) );
 		foreach ( array( 'permalink_structure', 'category_base', 'tag_base', 'blog_public', 'siteurl', 'home', 'wpstg_settings', 'auto_update_core_major' ) as $name ) {
 			self::assertFalse( $takes( $name ), $name );
 		}

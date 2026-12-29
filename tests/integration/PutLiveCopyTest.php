@@ -2165,7 +2165,7 @@ final class PutLiveCopyTest extends TestCase {
 	 * Prüft, a setting of the theme that names an image by its number: the
 	 * same image set on both sites, where it has two numbers, is no change of
 	 * the copy; another image on each site with the same number is one. The
-	 * logo stays locked, the other setting is open.
+	 * logo, one setting of the site whatever the theme, is none of the theme.
 	 * Sonst: red at ed28bc08, the logo a person set on the live site by hand
 	 * stays under «Stayed on the copy», and one with another image is named
 	 * nowhere.
@@ -2191,12 +2191,13 @@ final class PutLiveCopyTest extends TestCase {
 		self::assertSame( array( 'header_video' ), self::theme_named()[0] );
 		$locks = array();
 		foreach ( self::of( SyncPickupPairsTest::class, 'entries' ) as $entry ) {
-			if ( 'theme_mod' === $entry['kind'] ) {
+			if ( 'theme_mod' === $entry['kind'] || 'site_logo' === ( $entry['live']['ref'] ?? null ) ) {
 				$locks[ str_replace( get_stylesheet() . '/', '', $entry['live']['ref'] ) ] = array_values( array_unique( array_column( $entry['locks'] ?? array(), 'key' ) ) );
 			}
 		}
 		ksort( $locks );
-		self::assertSame( array( 'custom_logo' => array( 'theme_mod:*' ), 'header_video' => array() ), $locks );
+		self::assertSame( array( 'header_video' => array(), 'site_logo' => array() ), $locks );
+		self::assertNotContains( 'setting “Logo”', array_merge( ...array_values( self::stayed() ) ) );
 	}
 
 	/**
@@ -2214,7 +2215,7 @@ final class PutLiveCopyTest extends TestCase {
 	 */
 	public function testAnUnchangedSettingOfTheThemeIsNotNamedForWhatBecameOfItsImage(): void {
 		$image = static fn( string $name, int $red ): int => self::upload_a( $name . '.jpg', 'image/jpeg', self::jpeg( 60, 40, array( $red, 90, 20 ) ) );
-		$ids   = array( 'custom_logo' => $image( 'logo', 20 ), 'header_video' => $image( 'kopie', 60 ), 'header_sticky_logo' => $image( 'beide', 100 ), 'mobile_logo' => 999999 );
+		$ids   = array( 'transparent_header_logo' => $image( 'logo', 20 ), 'header_video' => $image( 'kopie', 60 ), 'header_sticky_logo' => $image( 'beide', 100 ), 'mobile_logo' => 999999 );
 		foreach ( $ids as $name => $id ) {
 			set_theme_mod( $name, $id );
 		}
@@ -2224,10 +2225,10 @@ final class PutLiveCopyTest extends TestCase {
 		self::theme_unpaired();
 		self::assertSame( array(), self::theme_named()[0], 'As the copy began, by the state alone.' );
 
-		$edited = (string) preg_replace( '/\.jpg\z/', '-e1766000000.jpg', (string) get_attached_file( $ids['custom_logo'] ) );
+		$edited = (string) preg_replace( '/\.jpg\z/', '-e1766000000.jpg', (string) get_attached_file( $ids['transparent_header_logo'] ) );
 		self::assertNotFalse( file_put_contents( $edited, self::jpeg( 40, 40, array( 20, 90, 20 ) ) ) );
-		update_attached_file( $ids['custom_logo'], $edited );
-		wp_update_attachment_metadata( $ids['custom_logo'], wp_generate_attachment_metadata( $ids['custom_logo'], $edited ) );
+		update_attached_file( $ids['transparent_header_logo'], $edited );
+		wp_update_attachment_metadata( $ids['transparent_header_logo'], wp_generate_attachment_metadata( $ids['transparent_header_logo'], $edited ) );
 		self::b( array( array( 'op' => 'delete_post', 'post' => $ids['header_video'] ), array( 'op' => 'delete_post', 'post' => $ids['header_sticky_logo'] ) ) );
 		wp_delete_attachment( $ids['header_sticky_logo'], true );
 		self::assertSame( array(), self::theme_named()[0] );
@@ -2235,11 +2236,11 @@ final class PutLiveCopyTest extends TestCase {
 		$bound = get_option( AB_MCP_Sync_Start::OPTION );
 		update_option( AB_MCP_Sync_Start::OPTION, array_diff_key( $bound, array( 'late' => 1 ) ) );
 		self::assertSame( array(), self::theme_named()[0], 'With their pairs again.' );
-		self::assertNotNull( self::pair_of( 'theme_mod', get_stylesheet() . '/custom_logo' ), 'The case.' );
+		self::assertNotNull( self::pair_of( 'theme_mod', get_stylesheet() . '/transparent_header_logo' ), 'The case.' );
 
 		self::theme_unpaired();
 		delete_option( AB_MCP_Sync_Start::OPTION );
-		self::assertSame( array( 'custom_logo' ), self::theme_named()[0], 'Without the state.' );
+		self::assertSame( array( 'transparent_header_logo' ), self::theme_named()[0], 'Without the state.' );
 	}
 
 	/**
@@ -2266,6 +2267,63 @@ final class PutLiveCopyTest extends TestCase {
 		self::assertSame( array( array( 'header_textcolor' ), $stay + 1 ), self::theme_named() );
 		self::assertSame( array( 'theme setting “Header Text Color”' ), self::stayed()[ $said ] ?? null, 'By the name WordPress shows for it.' );
 		self::assertSame( '333333', get_theme_mod( 'header_textcolor' ) );
+	}
+
+	/**
+	 * Prüft: the logo is one setting of the site, whichever theme runs and
+	 * wherever WordPress keeps it: in site_logo, or on a site that set it
+	 * before WordPress 5.8 only among the settings of its theme. Set on the copy
+	 * in the Customizer or the site editor, or removed there, it is one change
+	 * named «Logo» among those AlphaBridge Pro takes; as it was, or changed on the
+	 * live site alone, it is none. Beside an entrance whose writer does not
+	 * write it, the list says of it what it said before.
+	 * Sonst: red at 4b342190, a classic theme has it as one more item without a
+	 * name, and a block theme says nothing of it.
+	 */
+	#[TestWith( array( 'twentytwenty' ) )]
+	#[TestWith( array( 'twentytwentyfive' ) )]
+	public function testTheLogoIsOneSettingOfTheSiteInEveryTheme( string $theme ): void {
+		$classic = 'twentytwenty' === $theme;
+		self::runs_theme( $theme );
+		$image = static fn( int $red ): string => self::jpeg( 60, 40, array( $red, 90, 20 ) );
+		$old   = self::upload_a( 'logo-alt.jpg', 'image/jpeg', $image( 20 ) );
+		update_option( $classic ? 'theme_mods_' . $theme : 'site_logo', $classic ? array( 'custom_logo' => $old ) : $old );
+		self::assertSame( ! $classic, false !== get_option( 'site_logo' ), 'The case.' );
+		self::a_copy();
+		list( $refs, $stay ) = self::theme_named();
+		$logo                = static fn(): array => array_values( array_filter( self::stayed()[ self::PRO ] ?? array(), static fn( string $word ): bool => str_contains( $word, 'Logo' ) ) );
+		$set                 = static function ( $id ) use ( $classic ): void {
+			self::b( array( $classic ? array( 'op' => 'theme_mod', 'name' => 'custom_logo', 'value' => $id ) : array( 'op' => 'rest', 'method' => 'POST', 'route' => '/wp/v2/settings', 'body' => array( 'site_logo' => '' === $id ? null : $id ) ) ) );
+		};
+		self::assertSame( array( array(), array() ), array( $refs, $logo() ), 'As the copy began.' );
+
+		$new = self::upload_b( 'logo-neu.jpg', 'image/jpeg', $image( 200 ) );
+		foreach ( array( 'changed' => $new, 'removed' => '' ) as $case => $id ) {
+			$set( $id );
+			self::assertSame( array( array(), $stay + 1 ), self::theme_named(), $case );
+			self::assertSame( array( 'setting “Logo”' ), $logo(), $case );
+		}
+		$set( $old );
+		self::assertSame( array( array( array(), $stay ), array() ), array( self::theme_named(), $logo() ), 'Set back on the copy.' );
+
+		$other = self::upload_a( 'logo-live.jpg', 'image/jpeg', $image( 120 ) );
+		$classic ? set_theme_mod( 'custom_logo', $other ) : update_option( 'site_logo', $other );
+		self::assertSame( array( array( array(), $stay ), array() ), array( self::theme_named(), $logo() ), 'Changed on the live site alone.' );
+
+		$set( $new );
+		self::fetched();
+		self::assertSame( array( 'setting “Logo”' ), $logo(), 'Changed on both.' );
+		$writers = new \ReflectionProperty( \AB_MCP_Sync_Writers::class, 'writers' );
+		$was     = $writers->getValue();
+		try {
+			self::assertTrue( \AB_MCP_Sync_Writers::register( 'option', \AB_MCP_Sync_Writers::WHOLE, PutLiveTestAreaWriter::class ) );
+			self::assertTrue( AB_MCP_Put_Live::admit( PutLiveTestEntrance::class ) );
+			self::assertSame( array(), $logo(), 'The entrance does not take it.' );
+			self::assertContains( 'setting “Logo”', self::stayed()[ $classic ? 'The click does not take over the settings of your theme. If you changed one on the copy, set it on the live site yourself, under Appearance → Customize.' : 'Please make this change directly on the live site.' ] ?? array() );
+		} finally {
+			AB_MCP_Put_Live::admit( null );
+			$writers->setValue( null, $was );
+		}
 	}
 
 	/**

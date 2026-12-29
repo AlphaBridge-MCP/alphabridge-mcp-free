@@ -580,6 +580,49 @@ final class SyncCanonTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: the logo of a site is one object with the image WordPress shows,
+	 * in whichever of its two places it stands, also where the two differ; none
+	 * is 0. Neither its own row nor the settings of the theme list it a second
+	 * time. An address in the place of its number is locked, and where the
+	 * settings of the theme do not unpack, a logo that stands nowhere else is
+	 * not read whole.
+	 * Sonst: the click compares another logo than the visitors see, or takes a
+	 * row that does not read for a logo that was removed.
+	 */
+	public function testTheLogoIsTheOneWordPressShowsWhereverItStands(): void {
+		global $wpdb;
+		$image = static fn( string $name ): int => self::post( array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'post_title' => $name, 'post_mime_type' => 'image/jpeg' ) );
+		$old   = $image( 'Alt' );
+		$new   = $image( 'Neu' );
+		$mods  = 'theme_mods_' . get_stylesheet();
+		$raw   = static function ( ?string $option, ?string $theme ) use ( $wpdb, $mods ): void {
+			foreach ( array( 'site_logo' => $option, $mods => $theme ) as $name => $value ) {
+				$wpdb->delete( $wpdb->options, array( 'option_name' => $name ) );
+				null === $value || $wpdb->insert( $wpdb->options, array( 'option_name' => $name, 'option_value' => $value, 'autoload' => 'yes' ) );
+			}
+			wp_cache_flush();
+		};
+		$theme = static fn( $logo ): string => serialize( array( 'zz' => 1 ) + ( null === $logo ? array() : array( 'custom_logo' => $logo ) ) );
+		foreach ( array( array( null, null, 0 ), array( null, $old, $old ), array( null, (string) $old, $old ), array( null, '', 0 ), array( $new, null, $new ), array( $new, $old, $new ), array( 0, $old, 0 ), array( '', $old, 0 ) ) as $i => list( $option, $in_theme, $shown ) ) {
+			$raw( null === $option ? null : (string) $option, $theme( $in_theme ) );
+			self::assertSame( $shown, (int) get_theme_mod( 'custom_logo' ), "What WordPress shows, $i." );
+			$is = self::canon( 'option', 'site_logo' );
+			self::assertSame( array( 0 === $shown ? '0' : array( '~ref' => 'post', 'id' => $shown ), array(), 0 === $shown ? array() : array( $shown ) ), array( $is['form']['value'], $is['locks'], array_column( $is['refs'], 'id' ) ), "Case $i." );
+			$all = AB_MCP_Sync_Inventory::run( AB_MCP_Sync_Inventory::source( AB_MCP_IT_Sync_Steps::addresses() ) );
+			self::assertNull( $all['cursor'] );
+			$lines = array_filter( $all['objects'], static fn( array $one ): bool => str_ends_with( (string) $one['ref'], '_logo' ) );
+			self::assertSame( array( 'option|site_logo|' . $is['hash'] ), array_values( array_map( static fn( array $one ): string => $one['kind'] . '|' . $one['ref'] . '|' . $one['hash'], $lines ) ), "Case $i." );
+		}
+		$raw( null, $theme( 'https://example.org/logo.png' ) );
+		self::assertSame( array( 'option:off_schema' ), array_column( self::canon( 'option', 'site_logo' )['locks'], 'key' ) );
+		$read = static fn(): array => self::kind( 'option' )->canonical( array( 'ref' => 'site_logo', 'source' => AB_MCP_Sync_Inventory::source( AB_MCP_IT_Sync_Steps::addresses() ) ) );
+		$raw( null, 'a:1:{s:11:"custom_logo";i:}' );
+		self::assertSame( array( false, array( 'options' ) ), array( $read()['complete'], $read()['unread'] ) );
+		$raw( (string) $new, 'a:1:{s:11:"custom_logo";i:}' );
+		self::assertTrue( $read()['complete'], 'site_logo alone says it.' );
+	}
+
+	/**
 	 * Prüft, a background image of the theme, which WordPress stores as an
 	 * address: the one image with exactly that file is its reference, and its
 	 * hash stays that of the address. None where two images have the file, or

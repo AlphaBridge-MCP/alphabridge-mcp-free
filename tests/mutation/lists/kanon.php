@@ -1157,7 +1157,7 @@ return array(
 		'id'      => 'kanon/schema-unclassified',
 		'clause'  => 'classify(): any other option is locked «Option eines Plugins, nicht eingeordnet (Z8d)»',
 		'file'    => $os,
-		'search'  => "		if ( isset( self::CORE[ \$name ] ) ) {\n			return self::answer( 'core'",
+		'search'  => "		if ( null !== \$schema ) {\n			return self::answer( 'core'",
 		'replace' => "		if ( true ) {\n			return self::answer( 'core'",
 		'run'     => $it_schema,
 		'expect'  => '/testEveryOtherOptionIsLockedAsUnclassified/',

@@ -163,6 +163,8 @@ final class AB_MCP_Sync_Kinds {
 		// The keys of theme_mods_<stylesheet> (decisions 24 and 25).
 		'theme_mod:nav_menu_locations'  => array( 'kind' => 'menu', 'art' => 'A5' ),
 		'theme_mod:custom_css_post_id'  => array( 'kind' => 'custom_css', 'art' => 'A9' ),
+		// The logo is one setting of the site, the option site_logo (AB_MCP_Sync_Option_Schema::LOGO).
+		'theme_mod:custom_logo'         => array( 'kind' => 'option', 'art' => 'A8' ),
 		'theme_mod:*'                   => array(
 			'kind'   => 'theme_mods',
 			'art'    => 'A9',
@@ -245,10 +247,10 @@ final class AB_MCP_Sync_Kinds {
 	const THEME_NEVER_IN = array( 'license', 'licence', 'purchase_code' );
 
 	/**
-	 * The settings of theme_mods_<stylesheet> this version does not take over
-	 * yet, by the name of the key: they keep the lock theme_mod:*. The logo,
-	 * as WordPress writes a second option beside it (site_logo, of the block of
-	 * the same name).
+	 * The settings of theme_mods_<stylesheet> no run writes as one of the theme,
+	 * by the name of the key. The logo: the option site_logo decides over it, so
+	 * it goes as that one (OWNERSHIP); a copy of an older version still sends it
+	 * as a setting of the theme, with the lock theme_mod:*.
 	 */
 	const THEME_LATER = array( 'custom_logo' );
 

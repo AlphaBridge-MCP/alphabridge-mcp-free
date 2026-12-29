@@ -1565,6 +1565,9 @@ final class AB_MCP_Transfer {
 		if ( $unit && ( 'differs' === $result || 'open' === $files ) ) {
 			return 'differs';
 		}
+		if ( self::logo_waits( $entry ) && ! wp_is_block_theme() ) {
+			return 'theme'; // As a theme without the site editor shows it, in the Customizer.
+		}
 		if ( 'theme_mod' !== $kind ) {
 			return '';
 		}
@@ -1578,7 +1581,7 @@ final class AB_MCP_Transfer {
 	 * than the one here, or without a version that reads as one, not another unit of the code both sites changed, and
 	 * nothing new of a kind no run makes (AB_MCP_Sync_Kinds::lock(): an area
 	 * of widgets, a setting or the additional CSS this site does not have), and
-	 * no setting of a theme where the entrance is here without a writer of them.
+	 * no setting of a theme and no logo where the entrance is here without a writer of them.
 	 * Pro asks more, and with it its own list counts, not this. So the number
 	 * beside «Get Pro» can still be too high in three rare cases: widgets added
 	 * or removed on this site, a new menu item this site may have already, and
@@ -1593,6 +1596,9 @@ final class AB_MCP_Transfer {
 		if ( 'theme_mod' === $kind && null !== AB_MCP_Put_Live::admitted() && null === AB_MCP_Sync_Engine::writer( $kind, '' ) ) {
 			return false; // The entrance is there, of a version that writes no setting of a theme: none goes with it.
 		}
+		if ( self::logo_waits( $entry ) ) {
+			return false;
+		}
 		if ( 'environment' !== $kind ) {
 			return 'create' !== $action || null === AB_MCP_Sync_Kinds::lock( $kind, 'create' );
 		}
@@ -1605,6 +1611,17 @@ final class AB_MCP_Transfer {
 			return null !== $there && null !== $here && version_compare( $there, $here, '>=' );
 		}
 		return 'create' !== $action || null !== $there;
+	}
+
+	/**
+	 * Whether an entry is the logo and the entrance here is of a version that
+	 * does not write it (AB_MCP_Sync_Engine::writes_logo()).
+	 *
+	 * @param array $entry The entry.
+	 * @return bool
+	 */
+	private static function logo_waits( array $entry ) {
+		return 'option' === ( $entry['kind'] ?? null ) && AB_MCP_Sync_Option_Schema::LOGO === ( $entry['staging']['ref'] ?? null ) && null !== AB_MCP_Put_Live::admitted() && ! AB_MCP_Sync_Engine::writes_logo();
 	}
 
 	/**
@@ -1964,7 +1981,7 @@ final class AB_MCP_Transfer {
 		$unit = (string) ( $entry['subtype'] ?? '' );
 		if ( in_array( $unit, array( 'host', 'table', 'files' ), true )
 			|| ( 'core' === $unit && 'wordpress' === ( $entry['ref'] ?? null ) )
-			|| ( 'option' === ( $entry['kind'] ?? null ) && ! in_array( (string) ( $entry['staging']['ref'] ?? '' ), array_merge( AB_MCP_Sync_Option_Schema::EVERYDAY, AB_MCP_Sync_Option_Schema::FIELDS ), true ) ) ) {
+			|| ( 'option' === ( $entry['kind'] ?? null ) && ! AB_MCP_Sync_Option_Schema::everyday( $entry['staging']['ref'] ?? '' ) && ! in_array( (string) ( $entry['staging']['ref'] ?? '' ), AB_MCP_Sync_Option_Schema::FIELDS, true ) ) ) {
 			return 0;
 		}
 		$action = (string) ( $entry['action'] ?? '' );

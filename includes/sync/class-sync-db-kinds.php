@@ -1914,7 +1914,7 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 
 	/** @return string[] */
 	public function responsibility() {
-		return array( 'option:*' );
+		return array( 'option:*', 'theme_mod:custom_logo' );
 	}
 
 	/**
@@ -1974,6 +1974,9 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 		if ( 'theme_mod' === $pair ) {
 			return $this->theme_mod( (string) $ref, $source );
 		}
+		if ( AB_MCP_Sync_Option_Schema::LOGO === (string) $ref ) {
+			return $this->logo( $source );
+		}
 		$row = AB_MCP_Sync_Rows::option( (string) $ref );
 		if ( false === $row ) {
 			return null;
@@ -2020,6 +2023,10 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 				}
 				continue;
 			}
+			if ( AB_MCP_Sync_Option_Schema::LOGO === $name ) {
+				$out[] = $this->logo( $one['source'], true );
+				continue;
+			}
 			$row = AB_MCP_Sync_Rows::option( $name );
 			if ( false === $row ) {
 				continue;
@@ -2062,13 +2069,18 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 
 	/**
 	 * The inventory entries of one row: none for group B and the widget
-	 * kind's rows, one per locked key of theme mods, one for every other.
+	 * kind's rows, one per locked key of theme mods, one for every other. The
+	 * logo comes with the row that names the theme, which every site has, and
+	 * never with its own, which it may not have (logo()).
 	 *
 	 * @param array $row    Row (AB_MCP_Sync_Rows::options()).
 	 * @param array $source Source.
 	 * @return array[]
 	 */
 	protected function entries( array $row, array $source ) {
+		if ( AB_MCP_Sync_Option_Schema::LOGO === $row['name'] ) {
+			return array();
+		}
 		$class = AB_MCP_Sync_Option_Schema::classify( $row['name'], $row['value'] );
 		if ( 'excluded' === $class['status'] ) {
 			return array();
@@ -2086,8 +2098,61 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 				return array();
 			}
 		}
-		$result = $this->option( $row['name'], $row['value'], $class, $source );
-		return array( null === $result['hash'] ? $result : AB_MCP_Sync_Inventory::entry( $result ) );
+		$results = array( $this->option( $row['name'], $row['value'], $class, $source ) );
+		if ( 'stylesheet' === $row['name'] ) {
+			$results[] = $this->logo( $source );
+		}
+		return array_map( static fn( array $result ): array => null === $result['hash'] ? $result : AB_MCP_Sync_Inventory::entry( $result ), $results );
+	}
+
+	/**
+	 * The logo a visitor of this site sees, as its number, '0' for none: of the
+	 * option site_logo where its row is there, also an empty one, as WordPress
+	 * reads it in every theme; else of custom_logo among the settings of the
+	 * theme that runs (_override_custom_logo_theme_mod(),
+	 * wp-includes/blocks/site-logo.php). What no number stands for (an address,
+	 * as themes kept one before WordPress 4.5) as stored.
+	 *
+	 * @return string|null Null where a row of these did not read.
+	 */
+	public static function shown_logo() {
+		$row = AB_MCP_Sync_Rows::option( AB_MCP_Sync_Option_Schema::LOGO );
+		if ( false === $row ) {
+			$theme = AB_MCP_Sync_Rows::option( 'stylesheet' );
+			$mods  = is_array( $theme ) ? AB_MCP_Sync_Rows::option( 'theme_mods_' . $theme['value'] ) : null;
+			$read  = is_array( $mods ) ? self::theme_row( (string) $mods['value'] ) : array( 'ok' => false === $mods, 'value' => null );
+			$value = is_array( $read['value'] ) ? $read['value']['custom_logo'] ?? '' : '';
+			$row   = $read['ok'] ? array( 'value' => is_scalar( $value ) ? (string) $value : serialize( $value ) ) : null; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- as WordPress stores it; no schema lets it through.
+		}
+		return is_array( $row ) ? ( '' === (string) $row['value'] ? '0' : (string) $row['value'] ) : null;
+	}
+
+	/**
+	 * The logo of this site as one object of the option site_logo, whichever
+	 * row holds it (shown_logo()), so that setting, changing and removing it is
+	 * a change of the same object on both sites.
+	 *
+	 * @param array $source  Source.
+	 * @param bool  $content Whether it comes with its content (export()).
+	 * @return array
+	 */
+	private function logo( array $source, $content = false ) {
+		$name = AB_MCP_Sync_Option_Schema::LOGO;
+		$raw  = self::shown_logo();
+		if ( null === $raw ) {
+			$acc             = AB_MCP_Sync_Canon::acc();
+			$acc['unread'][] = 'options';
+			return AB_MCP_Sync_Canon::finish( 'option', $name, array( 'name' => $name ), array(), $acc ) + ( $content ? array( 'content' => array() ) : array() );
+		}
+		$result = $this->option( $name, $raw, AB_MCP_Sync_Option_Schema::classify( $name ), $source );
+		if ( $content ) {
+			$result['content'] = null === $result['hash'] ? array() : array(
+				'meta'  => array(),
+				'row'   => array( 'value' => $raw ),
+				'terms' => array(),
+			);
+		}
+		return $result;
 	}
 
 	/**
@@ -2137,7 +2202,7 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 	 * One result per setting of a theme in a row (theme_mods_<stylesheet>, or
 	 * one of AB_MCP_Sync_Kinds::THEME_ROWS) that is not of another kind (the
 	 * positions and the CSS post of theme_mods_<stylesheet> belong to
-	 * menu and custom_css), of the pair kind theme_mod, with its form; also
+	 * menu and custom_css, the logo to option), of the pair kind theme_mod, with its form; also
 	 * beside the header image WordPress stores as an object
 	 * (AB_MCP_Sync_Canon::theme_row()), and the images they name as references
 	 * (leaf()). Each key is a setting with all below it, or the row is one as
@@ -2203,7 +2268,7 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 			$form    = AB_MCP_Sync_Canon::structure( $value, $source['ctx'], $acc, 'option', 'theme_mod:' . $key, self::leaf( $name, (string) $key, $acc, $uploads ) );
 			// The net over the raw value, after the readers of the key.
 			AB_MCP_Sync_Net::check( $acc, $mark, 'option', 'theme_mod:' . $key, $value, $source['ctx'] );
-			$stays = self::theme_stays( $name, (string) $key, $value );
+			$stays = self::theme_stays( (string) $key, $value );
 			$open  = '' === $stays && array() === $acc['locks'];
 			if ( ! $open ) {
 				array_unshift(
@@ -2232,27 +2297,25 @@ class AB_MCP_Sync_Kind_Option extends AB_MCP_Sync_Db_Kind {
 
 	/**
 	 * Why a setting of a theme stays on its site, though every reader of it
-	 * let it through: the place its lock names, '' for none. theme_mod: it
-	 * waits for a version that writes it (AB_MCP_Sync_Kinds::THEME_LATER);
+	 * let it through: the place its lock names, '' for none.
 	 * theme_mod:key: it looks like a key or a password
 	 * (AB_MCP_Sync_Credentials::looks_like_key()); theme_mod:path: it names a
 	 * folder of this server (AB_MCP_Sync_Refs::names_folder()), which no other
-	 * site has. The last two hold what is of this site alone, so such a setting
+	 * site has. Both hold what is of this site alone, so such a setting
 	 * is paired with none (AB_MCP_Sync_Pickup::open_locks()).
 	 *
-	 * @param string $row   The option that holds it.
 	 * @param string $key   The setting; the option for one that is a setting as a whole.
 	 * @param mixed  $value Its value, without the fields that are none.
 	 * @return string
 	 */
-	private static function theme_stays( $row, $key, $value ) {
+	private static function theme_stays( $key, $value ) {
 		if ( AB_MCP_Sync_Credentials::looks_like_key( $key, $value ) ) {
 			return 'theme_mod:key';
 		}
 		if ( AB_MCP_Sync_Refs::names_folder( $value ) ) {
 			return 'theme_mod:path';
 		}
-		return 0 === strpos( $row, 'theme_mods_' ) && in_array( $key, AB_MCP_Sync_Kinds::THEME_LATER, true ) ? 'theme_mod' : '';
+		return '';
 	}
 
 	/**

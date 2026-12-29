@@ -76,7 +76,8 @@
  * (each run of the entrance by its part, kept before it writes: N2),
  * took and seen (what those runs wrote, by key, and the runs read), places
  * and moved (with a theme switch in the list: what it can move on this
- * site, at the question and right before the step that switches; in the
+ * site, at the question and right before the step that switches, and the
+ * logo the switch would leave behind; in the
  * Undo also before the step that switches back; AB_MCP_Put_Live_Theme).
  *
  * With an entrance that lists something (F2 of «Pro-Klick»), a round has
@@ -2308,17 +2309,22 @@ final class AB_MCP_Put_Live {
 			$in                              = self::entrance();
 			$entries[ $at ]['pro']['begins'] = time();
 			$entries[ $at ]['pro']['report'] = is_array( $in ) ? (string) ( $in['report']['report_id'] ?? '' ) : '';
+			$was                             = null;
 			if ( isset( $entries[ $at ]['pro']['list'][ AB_MCP_Put_Live_Theme::CHOICE ] ) && ! isset( $entries[ $at ]['pro']['took'][ AB_MCP_Put_Live_Theme::CHOICE ] ) ) {
 				// This step may switch the theme: what it can move, as it is now.
 				// Null once the theme runs: a request that ended in the switch
 				// keeps what the step before it found.
-				$entries[ $at ]['pro']['moved'] = AB_MCP_Put_Live_Theme::before( $entries[ $at ]['pro']['list'], self::theme_of( $in ) ) ?? $entries[ $at ]['pro']['moved'] ?? null;
+				$last = $entries[ $at ]['pro']['moved'] ?? null;
+				$was  = AB_MCP_Put_Live_Theme::before( $entries[ $at ]['pro']['list'], self::theme_of( $in ), $last );
+
+				$entries[ $at ]['pro']['moved'] = $was ?? $last;
 			}
 			if ( ! self::save( $entries ) ) {
 				// Not kept: no step of the entrance (A2 after Codex).
 				$entries[ $at ]['pro']['begins'] = 0;
 				return 'unkept';
 			}
+			AB_MCP_Put_Live_Theme::keep_logo( $was );
 			$keep  = static function ( $run_id ) use ( &$entries, $at, $part ) {
 				if ( (int) $run_id < 1 ) {
 					return self::unkept();
@@ -2685,6 +2691,7 @@ final class AB_MCP_Put_Live {
 			$in = $in ?? self::entrance( $e );
 			$e  = self::open( $e, $in ) ? self::stopped( $e, '' ) : $e;
 		}
+		$e          = AB_MCP_Put_Live_Theme::logo_back( $e );
 		$e['phase'] = 'done';
 		$e['fetch'] = false;
 		$e['ended'] = time();
