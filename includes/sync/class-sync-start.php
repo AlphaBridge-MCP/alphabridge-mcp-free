@@ -92,7 +92,7 @@ final class AB_MCP_Sync_Start {
 
 	/** The contents a person removes on a site, by pair kind and their subtypes (null: each): what removed() tells of, and nothing else. */
 	const CONTENTS = array(
-		'post'       => array( 'page', 'post', 'wpcf7_contact_form' ),
+		'post'       => array( 'page', 'post', 'wpcf7_contact_form', 'wpforms' ),
 		'attachment' => null,
 		'menu'       => null,
 		'menu_item'  => null,
@@ -927,7 +927,7 @@ final class AB_MCP_Sync_Start {
 	 * @return bool
 	 */
 	public static function content( $kind, $subtype ) {
-		return array_key_exists( $kind, self::CONTENTS ) && in_array( $subtype, self::CONTENTS[ $kind ] ?? array( $subtype ), true );
+		return array_key_exists( $kind, self::CONTENTS ) && in_array( $subtype, self::CONTENTS[ $kind ] ?? array( $subtype ), true ) && ( 'post' !== $kind || 'post' === AB_MCP_Sync_Kinds::post_type( $subtype )['kind'] );
 	}
 
 	/**

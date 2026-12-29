@@ -97,10 +97,18 @@ final class AB_MCP_Sync_Exclusions {
 	/** @var bool|null Whether this site has one of VIEWS_OPTIONS, once asked (views()). */
 	private static $views = null;
 
-	/** What Contact Form 7 notes beside a form by itself: what its check of the mails found, and where Flamingo files its messages. */
-	const FORM_META_KEYS = array( '_config_validation', '_flamingo' );
+	/**
+	 * What a plugin of forms notes beside a form by itself, by the type of its
+	 * forms: Contact Form 7 what its check of the mails found, and where
+	 * Flamingo files its messages; WPForms Lite 2.0.6 where its forms stand, how
+	 * many messages came in, what its updates did and what its own hints show.
+	 */
+	const FORM_META_KEYS = array(
+		'wpcf7_contact_form' => array( '_config_validation', '_flamingo' ),
+		'wpforms'            => array( 'wpforms_form_locations', 'wpforms_entries_count', 'wpforms_entries_count_previous_week', 'wpforms_entries_count_previous_week_skip_trends', 'wpforms_lite_connect_form_entries_count', 'wpforms_iif_checkboxes', 'wpforms_product_events_integrations', 'wpforms_product_events_entries', 'wpforms_product_events_entry_day', 'wpforms_product_events_published', '_wpforms_antispam_upgraded', '_wpforms_ai_revisions' ),
+	);
 
-	/** @var bool Whether a form of Contact Form 7 is read as an object of its own; false only while this site answers a live site of an older version (AB_MCP_Sync_Forms::for_order()). */
+	/** @var bool Whether the forms of other plugins, and the numbers by which contents name them, are read as such; false only while this site answers a live site of an older version (AB_MCP_Sync_Forms::for_order()). */
 	public static $forms = true;
 
 	/**
@@ -143,7 +151,46 @@ final class AB_MCP_Sync_Exclusions {
 	 */
 	public static function post_meta( $key ) {
 		$key = (string) $key;
-		return in_array( $key, self::POST_META_KEYS, true ) || ( self::$forms && in_array( $key, self::FORM_META_KEYS, true ) ) || self::starts( $key, self::POST_META_PREFIXES ) || AB_MCP_Sync_Elementor::generated( $key ) || ( in_array( $key, self::VIEWS, true ) && self::views() );
+		return in_array( $key, self::POST_META_KEYS, true ) || self::form_meta( $key ) || self::starts( $key, self::POST_META_PREFIXES ) || AB_MCP_Sync_Elementor::generated( $key ) || ( in_array( $key, self::VIEWS, true ) && self::views() );
+	}
+
+	/**
+	 * Whether a plugin of forms notes a key beside its forms (FORM_META_KEYS),
+	 * where they are read as such.
+	 *
+	 * @param string $key Meta key.
+	 * @return bool
+	 */
+	private static function form_meta( $key ) {
+		foreach ( self::FORM_META_KEYS as $type => $keys ) {
+			if ( in_array( $key, $keys, true ) && self::owns_forms( $type ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether a post of this type of forms (FORM_META_KEYS) is read as an object
+	 * of its own: one of WPForms only where its version Lite runs. The numbers
+	 * that name one are read alike on both sites, whatever runs there.
+	 *
+	 * @param string $type Type of post.
+	 * @return bool
+	 */
+	public static function owns_forms( $type ) {
+		return self::$forms && ( 'wpforms' !== $type || self::wpforms_lite() );
+	}
+
+	/**
+	 * Whether WPForms runs on this site as Lite. Its paid version keeps what
+	 * visitors sent and has rights of its own: its forms are not taken over.
+	 *
+	 * @return bool
+	 */
+	private static function wpforms_lite() {
+		$plugin = function_exists( 'wpforms' ) ? wpforms() : null;
+		return is_object( $plugin ) && method_exists( $plugin, 'is_pro' ) && ! $plugin->is_pro();
 	}
 
 	/**

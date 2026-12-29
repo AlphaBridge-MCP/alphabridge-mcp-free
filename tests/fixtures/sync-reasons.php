@@ -88,6 +88,11 @@ return array(
 			'plugin' => array( array( 'includes/sync/class-sync-kinds.php', 75, "'post_type:wpcf7_contact_form'" ) ),
 			'plan' => 'Formulare von Contact Form 7 (Steuerung, 29.12.2026)',
 		),
+		'post_type:wpforms'              => array(
+			'why'  => 'A form of WPForms Lite 2.0.6 is a post of its type with its contents as JSON in post_content (includes/class-form.php, WPForms_Form_Handler::update()); only a writer registered for the type writes it.',
+			'plugin' => array( array( 'includes/sync/class-sync-kinds.php', 76, "'post_type:wpforms'" ) ),
+			'plan' => 'Formulare von WPForms Lite (Steuerung, 29.12.2026)',
+		),
 		'post_type:wp_font_family'       => array(
 			'why'  => 'A font family (A20) comes with files under uploads/fonts that are no attachments: with the files of Z8b.',
 			'core' => array( array( 'wp-includes/post.php', 597, "'wp_font_family'," ), array( 'wp-includes/fonts.php', 179, "'/fonts'", '_wp_filter_font_directory 1/4' ) ),
@@ -954,13 +959,73 @@ return array(
 		),
 		'post_meta:_config_validation' => array(
 			'why'  => 'What the check of Contact Form 7 6.2.7 found in the mails of a form on this site (includes/config-validator/validator.php, save()): it runs with each save.',
-			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 101, "'_config_validation'" ) ),
+			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 107, "'_config_validation'" ) ),
 			'plan' => 'Formulare von Contact Form 7 (Steuerung, 29.12.2026)',
 		),
 		'post_meta:_flamingo' => array(
 			'why'  => 'Under which channel Flamingo files the messages of a form on this site (Contact Form 7 6.2.7, modules/flamingo.php): the number of a term of this site.',
-			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 101, "'_flamingo'" ) ),
+			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 107, "'_flamingo'" ) ),
 			'plan' => 'Formulare von Contact Form 7 (Steuerung, 29.12.2026)',
+		),
+		'post_meta:wpforms_form_locations' => array(
+			'why'  => 'On which pages of this site a form of WPForms Lite 2.0.6 stands (src/Forms/Locator.php): it notes that itself with each save of a page.',
+			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 108, "'wpforms_form_locations'" ) ),
+			'plan' => 'Formulare von WPForms Lite (Steuerung, 29.12.2026)',
+		),
+		'post_meta:wpforms_entries_count' => array(
+			'why'  => 'How many messages a form of WPForms Lite 2.0.6 got on this site (lite/wpforms-lite.php).',
+			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 108, "'wpforms_entries_count'" ) ),
+			'plan' => 'Formulare von WPForms Lite (Steuerung, 29.12.2026)',
+		),
+		'post_meta:wpforms_entries_count_previous_week' => array(
+			'why'  => 'How many of them came in the week before, for its weekly mail (src/Lite/Emails/Summaries.php).',
+			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 108, "'wpforms_entries_count_previous_week'" ) ),
+			'plan' => 'Formulare von WPForms Lite (Steuerung, 29.12.2026)',
+		),
+		'post_meta:wpforms_entries_count_previous_week_skip_trends' => array(
+			'why'  => 'Whether that mail has a week to compare with (src/Lite/Emails/Summaries.php).',
+			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 108, "'wpforms_entries_count_previous_week_skip_trends'" ) ),
+			'plan' => 'Formulare von WPForms Lite (Steuerung, 29.12.2026)',
+		),
+		'post_meta:wpforms_lite_connect_form_entries_count' => array(
+			'why'  => 'How many messages of a form this site sent to the backup of WPForms (src/Lite/Integrations/LiteConnect/Integration.php).',
+			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 108, "'wpforms_lite_connect_form_entries_count'" ) ),
+			'plan' => 'Formulare von WPForms Lite (Steuerung, 29.12.2026)',
+		),
+		'post_meta:wpforms_iif_checkboxes' => array(
+			'why'  => 'Which boxes of a note in the builder of WPForms were ticked on this site (includes/fields/class-internal-information.php): no visitor sees it.',
+			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 108, "'wpforms_iif_checkboxes'" ) ),
+			'plan' => 'Formulare von WPForms Lite (Steuerung, 29.12.2026)',
+		),
+		'post_meta:wpforms_product_events_integrations' => array(
+			'why'  => 'Which services of a form WPForms told its maker of (src/Integrations/ProductApi/Events/AdminEvents.php).',
+			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 108, "'wpforms_product_events_integrations'" ) ),
+			'plan' => 'Formulare von WPForms Lite (Steuerung, 29.12.2026)',
+		),
+		'post_meta:wpforms_product_events_entries' => array(
+			'why'  => 'How many messages of a form it told its maker of (src/Integrations/ProductApi/Events/SubmissionEvents.php).',
+			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 108, "'wpforms_product_events_entries'" ) ),
+			'plan' => 'Formulare von WPForms Lite (Steuerung, 29.12.2026)',
+		),
+		'post_meta:wpforms_product_events_entry_day' => array(
+			'why'  => 'On which day it told its maker of a message last (src/Integrations/ProductApi/Events/SubmissionEvents.php).',
+			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 108, "'wpforms_product_events_entry_day'" ) ),
+			'plan' => 'Formulare von WPForms Lite (Steuerung, 29.12.2026)',
+		),
+		'post_meta:wpforms_product_events_published' => array(
+			'why'  => 'Whether it told its maker that a form is on a page (src/Integrations/ProductApi/Events/FormEvents.php).',
+			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 108, "'wpforms_product_events_published'" ) ),
+			'plan' => 'Formulare von WPForms Lite (Steuerung, 29.12.2026)',
+		),
+		'post_meta:_wpforms_antispam_upgraded' => array(
+			'why'  => 'When an update of WPForms changed the protection of a form against spam on this site (src/Migrations/Tasks/AntiSpamUpgradeTask.php).',
+			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 108, "'_wpforms_antispam_upgraded'" ) ),
+			'plan' => 'Formulare von WPForms Lite (Steuerung, 29.12.2026)',
+		),
+		'post_meta:_wpforms_ai_revisions' => array(
+			'why'  => 'Which revisions of a form on this site its assistant made (includes/admin/ajax-actions.php): numbers of posts of this site.',
+			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 108, "'_wpforms_ai_revisions'" ) ),
+			'plan' => 'Formulare von WPForms Lite (Steuerung, 29.12.2026)',
 		),
 		'post_meta_views:views' => array(
 			'why'  => 'How often the post was opened on this site, as WP-PostViews 2.0.1 counts it (includes/class-wp-postviews-counter.php, increment()). A field with contents may have the name as well: left out only on a site with an option of the plugin (includes/class-wp-postviews-options.php), which goes with every field views as the plugin is uninstalled (uninstall.php).',

@@ -4131,7 +4131,7 @@ final class AB_MCP_Put_Live {
 		$forms = array();
 		foreach ( $going['goes'] + $going['brought'] + $list as $key => $one ) {
 			$one = (array) ( $put['names'][ $key ] ?? $one );
-			if ( AB_MCP_Sync_Forms::TYPE === ( $one['subtype'] ?? null ) ) {
+			if ( isset( AB_MCP_Sync_Forms::TYPES[ $one['subtype'] ?? '' ] ) ) {
 				$forms[ (string) ( explode( '|', (string) $key, 2 )[1] ?? '' ) ] = (int) ( is_array( $one['live'] ?? 0 ) ? $one['live']['ref'] ?? 0 : $one['live'] ?? 0 );
 			}
 		}

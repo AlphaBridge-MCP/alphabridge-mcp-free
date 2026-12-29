@@ -1597,7 +1597,7 @@ final class AB_MCP_Transfer {
 		if ( 'theme_mod' === $kind && null !== AB_MCP_Put_Live::admitted() && null === AB_MCP_Sync_Engine::writer( $kind, '' ) ) {
 			return false; // The entrance is there, of a version that writes no setting of a theme: none goes with it.
 		}
-		if ( 'wpcf7_contact_form' === ( $entry['subtype'] ?? null ) && null !== AB_MCP_Put_Live::admitted() && null === AB_MCP_Sync_Engine::writer( $kind, 'wpcf7_contact_form' ) ) {
+		if ( isset( AB_MCP_Sync_Forms::TYPES[ $entry['subtype'] ?? '' ] ) && null !== AB_MCP_Put_Live::admitted() && null === AB_MCP_Sync_Engine::writer( $kind, $entry['subtype'] ) ) {
 			return false;
 		}
 		if ( self::logo_waits( $entry ) ) {
@@ -2286,7 +2286,7 @@ final class AB_MCP_Transfer {
 	 * @return array[]
 	 */
 	private static function forms_of( array $plan ) {
-		$forms = array_filter( (array) ( $plan['objects'] ?? array() ), static fn( $one ): bool => is_array( $one ) && AB_MCP_Sync_Forms::TYPE === ( $one['subtype'] ?? null ) && isset( $one['staging_ref'] ) );
+		$forms = array_filter( (array) ( $plan['objects'] ?? array() ), static fn( $one ): bool => is_array( $one ) && isset( AB_MCP_Sync_Forms::TYPES[ $one['subtype'] ?? '' ], $one['staging_ref'] ) );
 		return AB_MCP_Sync_Forms::mails( (string) ( $plan['report_hash'] ?? '' ), array_map( 'intval', array_column( $forms, 'live_ref', 'staging_ref' ) + array_fill_keys( array_column( $forms, 'staging_ref' ), 0 ) ) );
 	}
 

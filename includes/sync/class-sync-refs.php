@@ -94,12 +94,16 @@ final class AB_MCP_Sync_Refs {
 		// only other user ids of the core blocks are selectedAuthor and the
 		// author of core/query (their block.json in 7.1.3).
 		'core/avatar'             => array( 'userId' => 'user' ),
-		// The form beside its hash (AB_MCP_Sync_Forms; not for a live site of an older version, schema()).
+		// The form beside its hash, and that of WPForms (AB_MCP_Sync_Forms; not for a live site of an older version, of()).
 		self::FORM                => array( 'id' => 'post' ),
+		'wpforms/form-selector'   => array( 'formId' => 'post' ),
 	);
 
 	/** The block of Contact Form 7 that shows a form. */
 	const FORM = 'contact-form-7/contact-form-selector';
+
+	/** What of BLOCKS, SHORTCODES and WIDGETS shows a form of another plugin (of()). */
+	const FORMS = array( self::FORM, 'wpforms/form-selector', 'wpforms', 'wpforms-widget' );
 
 	/**
 	 * The ids the block supports of the core write into the attributes of any
@@ -153,6 +157,7 @@ final class AB_MCP_Sync_Refs {
 			'id'      => 'post',
 		),
 		'caption'  => array( 'id' => 'attachment_id' ),
+		'wpforms'  => array( 'id' => 'post' ),
 	);
 
 	/**
@@ -186,6 +191,7 @@ final class AB_MCP_Sync_Refs {
 		'block'         => array( 'content' => 'content' ),
 		'text'          => array( 'text' => 'content' ),
 		'custom_html'   => array( 'content' => 'content' ),
+		'wpforms-widget' => array( 'form_id' => 'post' ),
 	);
 
 	/**
@@ -956,7 +962,7 @@ final class AB_MCP_Sync_Refs {
 	 * @return array
 	 */
 	public static function rewrite_widget( $base, array $settings, array &$plan, &$changed ) {
-		$schema = isset( self::WIDGETS[ $base ] ) ? self::WIDGETS[ $base ] : array();
+		$schema = self::of( self::WIDGETS, $base );
 		return self::rewrite_structure(
 			$settings,
 			'',
@@ -1901,17 +1907,60 @@ final class AB_MCP_Sync_Refs {
 	}
 
 	/**
-	 * A canonical form in which every block FORM names its form by a reference,
-	 * as this version reads one: that of an older version has its number there.
+	 * A canonical form in which every block, shortcode and widget of FORMS names
+	 * its form by a reference, as this version reads one: that of an older
+	 * version has its number there.
 	 *
 	 * @param array $form Canonical form, or a part of it.
 	 * @return array
 	 */
 	public static function with_forms( array $form ) {
-		if ( self::FORM === ( $form['b'] ?? null ) && is_int( $form['a']['id'] ?? null ) && $form['a']['id'] > 0 ) {
-			$form['a']['id'] = AB_MCP_Sync_Canon::ref( 'post', $form['a']['id'] );
+		$acc = AB_MCP_Sync_Canon::acc();
+		if ( isset( $form['b'], $form['a'] ) && in_array( $form['b'], self::FORMS, true ) ) {
+			foreach ( self::of( self::BLOCKS, $form['b'] ) as $key => $space ) {
+				if ( is_scalar( $form['a'][ $key ] ?? null ) ) {
+					$form['a'][ $key ] = self::canon_id( $space, $form['a'][ $key ], $acc, '' );
+				}
+			}
+		}
+		if ( isset( $form['base'], $form['settings'] ) && in_array( $form['base'], self::FORMS, true ) ) {
+			foreach ( self::of( self::WIDGETS, $form['base'] ) as $key => $space ) {
+				$id = is_scalar( $form['settings'][ $key ] ?? null ) ? AB_MCP_Sync_Canon::id_spelling( $form['settings'][ $key ] ) : 0;
+				if ( $id ) {
+					$form['settings'][ $key ] = AB_MCP_Sync_Canon::ref( $space, $id );
+				}
+			}
+		}
+		if ( isset( $form['c'] ) && is_array( $form['c'] ) ) {
+			$form['c'] = array_map( array( self::class, 'with_shortcodes' ), $form['c'] );
 		}
 		return array_map( static fn( $part ) => is_array( $part ) ? self::with_forms( $part ) : $part, $form );
+	}
+
+	/**
+	 * A text of a block for with_forms(): the number in a shortcode of FORMS cut
+	 * out as a reference.
+	 *
+	 * @param mixed $chunk Of the list c of a block: a text, its parts (~s), or a block.
+	 * @return mixed
+	 */
+	private static function with_shortcodes( $chunk ) {
+		$parts = is_string( $chunk ) ? array( $chunk ) : $chunk['~s'] ?? null;
+		if ( ! is_array( $parts ) ) {
+			return $chunk;
+		}
+		$out = array();
+		foreach ( $parts as $part ) {
+			$at = 0;
+			foreach ( is_string( $part ) && false !== strpos( $part, '[wpforms' ) ? self::text_refs( $part, '' )['cuts'] : array() as $cut ) {
+				$out[] = substr( $part, $at, $cut['at'] - $at );
+				$out[] = AB_MCP_Sync_Canon::ref( $cut['space'], $cut['id'] );
+				$at    = $cut['at'] + $cut['len'];
+			}
+			$out[] = 0 === $at ? $part : substr( $part, $at );
+		}
+		$out = array_values( array_filter( $out, static fn( $part ): bool => '' !== $part ) );
+		return count( $out ) > count( $parts ) ? array( '~s' => $out ) : $chunk;
 	}
 
 	/**
@@ -1921,7 +1970,20 @@ final class AB_MCP_Sync_Refs {
 	 * @return array<string,string>
 	 */
 	private static function schema( $block ) {
-		return ( self::FORM === $block && ! AB_MCP_Sync_Exclusions::$forms ? array() : self::BLOCKS[ $block ] ?? array() ) + self::SUPPORT_IDS;
+		return self::of( self::BLOCKS, $block ) + self::SUPPORT_IDS;
+	}
+
+	/**
+	 * The references of an entry of BLOCKS, SHORTCODES or WIDGETS: for a live
+	 * site of an older version none of what shows a form (FORMS), as it reads
+	 * none there.
+	 *
+	 * @param array  $table One of them.
+	 * @param string $name  Block, shortcode or widget.
+	 * @return array<string,string>
+	 */
+	public static function of( array $table, $name ) {
+		return ! AB_MCP_Sync_Exclusions::$forms && in_array( $name, self::FORMS, true ) ? array() : $table[ $name ] ?? array();
 	}
 
 	/**
@@ -2272,7 +2334,7 @@ final class AB_MCP_Sync_Refs {
 			$parsed = shortcode_parse_atts( (string) $m[3][0] );
 			$parsed = is_array( $parsed ) ? $parsed : array();
 			foreach ( $parsed as $name => $value ) {
-				$type = is_string( $name ) && isset( self::SHORTCODES[ $tag ][ $name ] ) ? self::SHORTCODES[ $tag ][ $name ] : '';
+				$type = is_string( $name ) ? self::of( self::SHORTCODES, $tag )[ $name ] ?? '' : '';
 				$read = '' === $type ? 'other' : self::shortcode_ref( $tag, $name, $type, (string) $value, isset( $stored[ $name ] ) && ! $escaped ? $stored[ $name ] : array(), $found );
 				if ( 'other' !== $read || ( isset( self::SHORTCODE_PLAIN[ $tag ] ) && in_array( $name, self::SHORTCODE_PLAIN[ $tag ], true ) ) ) {
 					continue;

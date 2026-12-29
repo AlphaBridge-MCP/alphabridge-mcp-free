@@ -1158,7 +1158,7 @@ final class AB_MCP_Sync_Decision {
 	/**
 	 * The lock of an object changed or new on the staging site for a form of
 	 * another plugin it shows, before a person is asked; never beside one it
-	 * has already. A form of Contact Form 7 that is created in the same run
+	 * has already. A form (AB_MCP_Sync_Forms::TYPES) that is created in the same run
 	 * locks nothing: the graph puts it before what shows it. Those that are here
 	 * already are noted (forms), so that the graph waits for none of them.
 	 *
@@ -1169,7 +1169,7 @@ final class AB_MCP_Sync_Decision {
 		$pairs = array();
 		$made  = array();
 		foreach ( null === $forms ? array() : $items as $i => $item ) {
-			if ( AB_MCP_Sync_Forms::TYPE !== $item['subtype'] || ! isset( $item['s']['ref'] ) ) {
+			if ( ! isset( AB_MCP_Sync_Forms::TYPES[ (string) $item['subtype'] ], $item['s']['ref'] ) ) {
 				continue;
 			}
 			// One that sends no messages there, and does here or is new, would take them from the live site without a word.
@@ -1180,7 +1180,7 @@ final class AB_MCP_Sync_Decision {
 			if ( 'active' === ( $item['pair']['state'] ?? null ) ) {
 				$pairs[ (int) $item['s']['ref'] ] = (int) $item['pair']['live_ref'];
 			} elseif ( 'create' === $item['action'] && AB_MCP_Sync_Single::written( $item['kind'], $item['subtype'] ) ) {
-				$made[ (int) $item['s']['ref'] ] = (string) AB_MCP_Sync_Post_Writer::bytes( $item['s']['identity']['theme'] ?? '' );
+				$made[ (int) $item['s']['ref'] ] = AB_MCP_Sync_Forms::hash_of( $item['s'] );
 			}
 		}
 		foreach ( null === $forms ? array() : $items as $i => $item ) {
@@ -1199,13 +1199,14 @@ final class AB_MCP_Sync_Decision {
 	/**
 	 * Whether an object waits for no form it names, though that has no pair and
 	 * is not created here: the form is here already (form_locks()), exactly one
-	 * line of this site has the hash of that of the staging site, or the object
+	 * line of this site has the name of that of the staging site (its hash, or of
+	 * WPForms its number and time), or the object
 	 * is locked for a form.
 	 *
 	 * @param array      $item  The object.
 	 * @param array|null $there The item of what it names; null where it has none.
 	 * @param string     $id    Its number on the staging site.
-	 * @param array      $here  The hashes of the forms of this site => how many have it.
+	 * @param array      $here  The names of the forms of this site => how many have it.
 	 * @return bool
 	 */
 	private static function form_here( array $item, $there, $id, array $here ) {
@@ -1213,7 +1214,7 @@ final class AB_MCP_Sync_Decision {
 			return true;
 		}
 		$hash = $there['s']['identity']['theme'] ?? '';
-		return AB_MCP_Sync_Forms::TYPE === ( $there['subtype'] ?? null ) && ( ! empty( $item['form'] ) || ( is_string( $hash ) && 1 === ( $here[ $hash ] ?? 0 ) ) );
+		return isset( AB_MCP_Sync_Forms::TYPES[ $there['subtype'] ?? '' ] ) && ( ! empty( $item['form'] ) || ( is_string( $hash ) && 1 === ( $here[ $hash ] ?? 0 ) ) );
 	}
 
 	/**
@@ -1473,7 +1474,7 @@ final class AB_MCP_Sync_Decision {
 		}
 		$here = array();
 		foreach ( $items as $item ) {
-			$hash = AB_MCP_Sync_Forms::TYPE === $item['subtype'] ? $item['l']['identity']['theme'] ?? '' : '';
+			$hash = isset( AB_MCP_Sync_Forms::TYPES[ (string) $item['subtype'] ] ) ? $item['l']['identity']['theme'] ?? '' : '';
 			if ( is_string( $hash ) && '' !== $hash ) {
 				$here[] = $hash;
 			}
@@ -1497,7 +1498,7 @@ final class AB_MCP_Sync_Decision {
 				// What names itself keeps its number where it comes back out of the trash.
 				$itself                 = $j === $i && AB_MCP_Sync_Out::TRASHED === ( $item['back'] ?? null );
 				list( $case, $why )     = $itself ? array( 'pair', true ) : self::target( $items, $j, $p, $space, $id );
-				if ( true !== $why && 'edge' !== $why && 'post' === $space && self::form_here( $item, null === $j ? null : $items[ $j ], $id, $here ) ) {
+				if ( true !== $why && 'edge' !== $why && 'post' === $space && ( AB_MCP_Sync_Forms::in_field( $ref['at'] ?? '' ) || self::form_here( $item, null === $j ? null : $items[ $j ], $id, $here ) ) ) {
 					continue;
 				}
 				$items[ $i ]['sites'][] = AB_MCP_Sync_Single::site( $ref, $j, $p, $case, $why, null === $j ? null : $items[ $j ]['kind'], null === $j ? null : $items[ $j ]['subtype'] );

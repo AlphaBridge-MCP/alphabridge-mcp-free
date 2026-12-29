@@ -6,6 +6,12 @@
  * where this site has a writer for its type; of the other plugins the takeover
  * brings none.
  *
+ * A form of WPForms (WPFORMS) is one as well where its version Lite runs
+ * (AB_MCP_Sync_Exclusions::owns_forms()). It is a post whose content is all of
+ * it as JSON, with its own number in it, and what shows it names it by its
+ * number alone: that number is a reference as any other, rewritten to the one
+ * the form has here.
+ *
  * A CALL is a shortcode or a block of PLUGINS. On each site it leads to an
  * entry of that plugin, or to none, found as the plugin itself finds it:
  * Contact Form 7 by the beginning of the hash, else the number, else the
@@ -16,12 +22,15 @@
  * the hash of Contact Form 7 leads to the same form as well where exactly one
  * form here has that hash and is the other side of the pair of that of the
  * copy; or, where nobody says what the call leads to on the copy (a package of
- * an assistant, an older copy), where exactly one form here has it.
+ * an assistant, an older copy), where exactly one form here has it. One by a
+ * number that is a reference leads to the same form where the pair of that
+ * number says so.
  *
  * An object of the copy goes where the object it is written over on this site
  * makes the very same call already, where the call leads to the same form
- * here, or where the form it names by its hash is created before it in the same
- * run. Else it stays, also where a call or its entry does not read.
+ * here, or where the form it names by its hash, or by a number that is a
+ * reference, is created before it in the same run. Else it stays, also where a
+ * call or its entry does not read.
  *
  * The copy sends with the line of an object each call and its entry there
  * (named(), field forms), to a live site that announced it takes them
@@ -51,6 +60,9 @@ final class AB_MCP_Sync_Forms {
 	/** The type of post of its forms. */
 	const TYPE = 'wpcf7_contact_form';
 
+	/** The type of post of the forms of WPForms, and its name in PLUGINS. */
+	const WPFORMS = 'wpforms';
+
 	/**
 	 * The fields of a form of it the two sites are compared by, with its title:
 	 * all that Contact Form 7 6.2.7 stores of one (WPCF7_ContactForm::save()),
@@ -68,6 +80,26 @@ final class AB_MCP_Sync_Forms {
 
 	/** Where a mail address stands in angle brackets (seen()): in its two mails, and so in the text of all its fields. */
 	const MAILS = array( 'post_content', '_mail', '_mail_2' );
+
+	/**
+	 * The types of post that are forms the takeover reads as objects, the one
+	 * list: the fields the two sites are compared by with the row (any other
+	 * that the plugin does not note by itself keeps the form where it is), the
+	 * columns of the row no comparison reads, and where a mail address stands in
+	 * angle brackets.
+	 */
+	const TYPES = array(
+		self::TYPE    => array(
+			'fields'  => self::FIELDS,
+			'columns' => self::COLUMNS,
+			'mails'   => self::MAILS,
+		),
+		self::WPFORMS => array(
+			'fields'  => array(),
+			'columns' => array( 'post_name' ),
+			'mails'   => array(),
+		),
+	);
 
 	/** The number of the entry of a call nobody names (judged()). */
 	const UNNAMED = -1;
@@ -87,10 +119,10 @@ final class AB_MCP_Sync_Forms {
 			'block'      => array( AB_MCP_Sync_Refs::FORM, 'id' ),
 			'type'       => self::TYPE,
 		),
-		'wpforms'      => array(
+		self::WPFORMS  => array(
 			'shortcodes' => array( 'wpforms' ),
 			'block'      => array( 'wpforms/form-selector', 'formId' ),
-			'type'       => 'wpforms',
+			'type'       => self::WPFORMS,
 		),
 		'forminator'   => array(
 			'shortcodes' => array( 'forminator_form' ),
@@ -142,20 +174,196 @@ final class AB_MCP_Sync_Forms {
 	}
 
 	/**
-	 * Whether a post is a form the takeover reads as one: of TYPE, and not for
+	 * Whether a post is a form the takeover reads as one: of TYPES, and not for
 	 * a live site of an older version (for_order()).
 	 *
 	 * @param mixed $type Its type.
 	 * @return bool
 	 */
 	public static function is( $type ) {
-		return self::TYPE === $type && AB_MCP_Sync_Exclusions::$forms;
+		return is_string( $type ) && isset( self::TYPES[ $type ] ) && AB_MCP_Sync_Exclusions::owns_forms( $type );
+	}
+
+	/**
+	 * Whether this account may do something with a form, as its plugin says it:
+	 * WPForms gives nobody a right to its posts (map_meta_cap) and asks one of
+	 * its own.
+	 *
+	 * @param string $type Its type.
+	 * @param string $cap  The right by its name in WPForms.
+	 * @param int    $id   The form.
+	 * @return bool|null Null for a type whose posts have the rights of WordPress.
+	 */
+	public static function may( $type, $cap, $id = 0 ) {
+		return self::WPFORMS === $type && self::is( $type ) && function_exists( 'wpforms_current_user_can' ) ? (bool) wpforms_current_user_can( $cap, (int) $id ) : null;
+	}
+
+	/**
+	 * What names a form beside its type (the field theme of its identity), so
+	 * that one of the same title made on the other site is another one: its
+	 * hash; or, of WPForms, which has none, its number and the time it was made
+	 * (same()).
+	 *
+	 * @param int     $id   Its number.
+	 * @param array   $row  Its row.
+	 * @param array[] $meta Its meta rows.
+	 * @return string
+	 */
+	public static function name( $id, array $row, array $meta ) {
+		if ( self::WPFORMS === $row['post_type'] ) {
+			return (int) $id . ':' . AB_MCP_Sync_Rows::modified_at( $row['post_date_gmt'] );
+		}
+		$hash = '';
+		foreach ( $meta as $one ) {
+			$hash = '_hash' === $one['key'] && self::is_hash( $one['value'] ) ? $one['value'] : $hash;
+		}
+		return $hash;
+	}
+
+	/**
+	 * The hash by which a line names a form of Contact Form 7; '' for any other.
+	 *
+	 * @param array $line A line of an inventory or a package.
+	 * @return string
+	 */
+	public static function hash_of( array $line ) {
+		$name = AB_MCP_Sync_Post_Writer::bytes( $line['identity']['theme'] ?? '' );
+		return self::is_hash( $name ) ? $name : '';
+	}
+
+	/**
+	 * The canonical form of a form of WPForms, from the JSON its row holds: its
+	 * values, without its own number (each site has its own); the page a
+	 * confirmation leads to as a reference; and the order of everything WPForms
+	 * numbers (order()). One tied to an account of the site, or that takes
+	 * payments, is locked: the account is that of the site.
+	 *
+	 * @param string $type The type of the post.
+	 * @param string $raw  Its content as stored.
+	 * @param array  $ctx  Context.
+	 * @param array  $acc  Accumulator.
+	 * @return array|string|null Null for a post of another type.
+	 */
+	public static function form( $type, $raw, array $ctx, array &$acc ) {
+		if ( self::WPFORMS !== $type || ! self::is( $type ) ) {
+			return null;
+		}
+		$form = json_decode( (string) $raw );
+		if ( ! is_object( $form ) ) {
+			AB_MCP_Sync_Canon::lock( $acc, 'post', 'unreadable_value', 'post_content' );
+			return (string) $raw;
+		}
+		foreach ( self::accounts( $form ) as $at ) {
+			AB_MCP_Sync_Canon::lock( $acc, 'post', 'meta_without_rule', 'post_content.' . $at );
+		}
+		unset( $form->id );
+		return array(
+			'~s' => array(
+				array(
+					'~json' => 'wp_json_encode',
+					'v'     => AB_MCP_Sync_Refs::tree( $form, self::pages( $form ), $ctx, $acc, 'post_content' ),
+					'order' => self::order( $form ),
+				),
+			),
+		);
+	}
+
+	/**
+	 * The same JSON as it is stored on the site it goes to: its addresses and
+	 * the page of a confirmation those of that site; byte for byte where nothing
+	 * changes, else as WPForms writes it (wp_json_encode()).
+	 *
+	 * @param string $type The type of the post.
+	 * @param string $raw  Its content as stored.
+	 * @param array  $plan AB_MCP_Sync_Refs::plan().
+	 * @return array|null As AB_MCP_Sync_Refs::rewrite_content(); null for a post of another type.
+	 */
+	public static function rewritten( $type, $raw, array $plan ) {
+		if ( self::WPFORMS !== $type ) {
+			return null;
+		}
+		$form            = json_decode( (string) $raw );
+		$changed         = false;
+		$plan['missing'] = is_object( $form ) ? array() : array( array( 'space' => 'value', 'id' => 0 ) );
+		$new             = is_object( $form ) ? AB_MCP_Sync_Refs::rewrite_tree( $form, self::pages( $form ), $plan, $changed ) : null;
+		return array(
+			'content' => $changed ? AB_MCP_Sync_Json::encode( $new, 'wp_json_encode' ) : (string) $raw,
+			'changed' => $changed,
+			'missing' => $plan['missing'],
+		);
+	}
+
+	/**
+	 * Where a form of WPForms leads to a page once it is sent (its confirmation
+	 * of the type page): the paths of their numbers. The number of one of
+	 * another type is left over from before, and leads nowhere.
+	 *
+	 * @param object $form Its JSON.
+	 * @return array<string,true>
+	 */
+	private static function pages( $form ) {
+		$out = array();
+		foreach ( (array) ( $form->settings->confirmations ?? array() ) as $key => $one ) {
+			if ( 'page' === ( $one->type ?? null ) && ctype_digit( (string) ( $one->page ?? '' ) ) ) {
+				$out[ 'settings.confirmations.' . $key . '.page' ] = true;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * What of a form of WPForms belongs to an account of its site: a service it
+	 * is connected with (the builder leaves an empty entry, or __lock__, for one
+	 * that is not), and a way to pay that is switched on.
+	 *
+	 * @param object $form Its JSON.
+	 * @return string[] Their paths.
+	 */
+	private static function accounts( $form ) {
+		$out = array();
+		foreach ( (array) ( $form->providers ?? array() ) as $name => $one ) {
+			if ( array() !== array_diff_key( (array) $one, array( '__lock__' => true ) ) ) {
+				$out[] = 'providers.' . $name;
+			}
+		}
+		foreach ( (array) ( $form->payments ?? array() ) as $name => $one ) {
+			$one = json_decode( (string) wp_json_encode( array( $one ) ), true );
+			array_walk_recursive(
+				$one,
+				static function ( $value, $key ) use ( &$out, $name ): void {
+					if ( 0 === strpos( (string) $key, 'enable' ) && ! empty( $value ) ) {
+						$out[] = 'payments.' . $name;
+					}
+				}
+			);
+		}
+		return array_values( array_unique( $out ) );
+	}
+
+	/**
+	 * The order of what WPForms numbers in a form (its fields, the choices of
+	 * one, its notifications and confirmations): JSON has it as an object by
+	 * those numbers, whose order a person changes and a visitor sees, while a
+	 * canonical form sorts the keys of an object.
+	 *
+	 * @param mixed  $value Its JSON, or a part of it.
+	 * @param string $path  Where that stands.
+	 * @return array<string,string[]> By path the numbers in their order.
+	 */
+	private static function order( $value, $path = '' ) {
+		$keys = is_object( $value ) ? array_map( 'strval', array_keys( get_object_vars( $value ) ) ) : array();
+		$out  = array() === array_filter( $keys, 'ctype_digit' ) ? array() : array( $path => $keys );
+		foreach ( is_object( $value ) || is_array( $value ) ? (array) $value : array() as $key => $one ) {
+			$out += self::order( $one, $path . '.' . $key );
+		}
+		return $out;
 	}
 
 	/**
 	 * A column or field of a post as the checks read it: in the MAILS of a form
 	 * an address in angle brackets ("Name <name@domain>", "<[your-email]>") is
-	 * the address of a mail, never a tag of HTML, so it stands without them. Only
+	 * the address of a mail, never a tag of HTML, so it stands without them; the
+	 * JSON of a form of WPForms unpacked, for its HTML has its quotes escaped. Only
 	 * for a check; what is compared and written is the value as stored. The one
 	 * place for the three that check: reading, packing and taking over.
 	 *
@@ -165,7 +373,11 @@ final class AB_MCP_Sync_Forms {
 	 * @return mixed
 	 */
 	public static function seen( $type, $field, $raw ) {
-		if ( ! self::is( $type ) || ! in_array( $field, self::MAILS, true ) || ! is_string( $raw ) ) {
+		if ( is_string( $raw ) && self::WPFORMS === $type && 'post_content' === $field && self::is( $type ) ) {
+			$read = json_decode( $raw, true );
+			return is_array( $read ) ? $read : $raw;
+		}
+		if ( ! self::is( $type ) || ! in_array( $field, self::TYPES[ $type ]['mails'], true ) || ! is_string( $raw ) ) {
 			return $raw;
 		}
 		$plain = static fn( $text ) => is_string( $text ) ? (string) preg_replace( '/<([^\s<>@"\'=\/]+@[^\s<>@"\'=\/]+|\[[^\s<>\[\]"\'=\/]+\])>/', ' $1 ', $text ) : $text;
@@ -238,13 +450,20 @@ final class AB_MCP_Sync_Forms {
 		if ( array() === $forms ) {
 			return array();
 		}
-		$w   = AB_MCP_Sync_Engine::writer( 'post', self::TYPE );
-		$ids = null === $w || ! method_exists( $w, 'mails' ) ? array() : AB_MCP_Sync_Import::own_for( (string) $report_hash );
+		$of = array();
+		foreach ( array_keys( self::TYPES ) as $type ) {
+			$w = AB_MCP_Sync_Engine::writer( 'post', $type );
+			if ( null !== $w && method_exists( $w, 'mails' ) ) {
+				$of[ $type ] = $w;
+			}
+		}
+		$ids = array() === $of ? array() : AB_MCP_Sync_Import::own_for( (string) $report_hash );
 		$out = array();
 		foreach ( is_array( $ids ) ? $ids : array() as $id ) {
 			$taken = 'objects' === AB_MCP_Sync_Import::purpose_of( $id ) ? AB_MCP_Sync_Import::taken( $id, 'objects' ) : null;
 			foreach ( is_array( $taken ) ? (array) $taken['lines'] : array() as $line ) {
-				$ref = is_array( $line ) && self::TYPE === ( $line['identity']['post_type'] ?? null ) ? AB_MCP_Sync_Post_Writer::bytes( $line['ref'] ) : '';
+				$w   = is_array( $line ) ? $of[ (string) ( $line['identity']['post_type'] ?? '' ) ] ?? null : null;
+				$ref = null === $w ? '' : AB_MCP_Sync_Post_Writer::bytes( $line['ref'] );
 				if ( isset( $forms[ $ref ] ) ) {
 					$out[ $ref ] = (array) $w::mails( $line, $forms[ $ref ] );
 				}
@@ -313,6 +532,10 @@ final class AB_MCP_Sync_Forms {
 	 * @return string[]
 	 */
 	public static function texts_of_widget( $base, $settings ) {
+		if ( 'wpforms-widget' === $base && AB_MCP_Sync_Exclusions::$forms ) {
+			// The widget of WPForms itself shows one form, as its shortcode does.
+			return empty( $settings['form_id'] ) || ! is_scalar( $settings['form_id'] ) ? array() : array( '[wpforms id="' . (int) $settings['form_id'] . '"]' );
+		}
 		$fields = array_keys( AB_MCP_Sync_Refs::WIDGETS[ $base ] ?? array(), 'content', true );
 		return array_values( array_filter( array_intersect_key( is_array( $settings ) ? $settings : array(), array_flip( $fields ) ), 'is_string' ) );
 	}
@@ -323,9 +546,9 @@ final class AB_MCP_Sync_Forms {
 	 *
 	 * @param string[]          $there The field forms of its line.
 	 * @param string[]          $here  That of the object it would be written over on this site; none for a new one.
-	 * @param array<int,int>    $pairs The numbers of the forms of TYPE on the copy that have an active pair => their number here.
-	 * @param array<int,string> $made  The numbers of those the same run creates before it => their hash.
-	 * @return array{held:array[],free:int[]} held: the calls that hold it, each as read() gives it, without a plugin where it does not read; free: the numbers there of the forms of Contact Form 7 it waits for no more.
+	 * @param array<int,int>    $pairs The numbers of the forms of TYPES on the copy that have an active pair => their number here.
+	 * @param array<int,string> $made  The numbers of those the same run creates before it => their hash, '' for none.
+	 * @return array{held:array[],free:int[]} held: the calls that hold it, each as read() gives it, without a plugin where it does not read; free: the numbers there of the forms of TYPES it waits for no more.
 	 */
 	public static function judged( array $there, array $here, array $pairs, array $made ) {
 		$out  = array(
@@ -345,7 +568,7 @@ final class AB_MCP_Sync_Forms {
 				$out['held'][] = array( '?', '', '', 0, 0 );
 			} elseif ( isset( $same[ self::key( $call ) ] ) || self::same( $call, $pairs ) ) {
 				// The number of a post: that of a form of another plugin can be one of a table of its own.
-				$out['free'] = array_merge( $out['free'], self::CF7 === $call[0] && $call[3] > 0 ? array( $call[3] ) : array() );
+				$out['free'] = array_merge( $out['free'], isset( self::TYPES[ self::PLUGINS[ $call[0] ]['type'] ?? '' ] ) && $call[3] > 0 ? array( $call[3] ) : array() );
 			} elseif ( ! self::before( $call, $made ) ) {
 				$out['held'][] = $call;
 			}
@@ -365,24 +588,59 @@ final class AB_MCP_Sync_Forms {
 		if ( $entry[0] > 0 && $entry[1] > 0 && array( $call[3], $call[4] ) === $entry ) {
 			return true;
 		}
+		$id = self::referred( $call );
+		if ( $id > 0 ) {
+			$to = (int) ( $pairs[ $id ] ?? 0 );
+			return $to > 0 && AB_MCP_Sync_Rows::form_post( self::WPFORMS, 'number', $to )[0] === $to;
+		}
 		$here = self::hashed( $call ) ? (array) AB_MCP_Sync_Rows::forms_with( $call[1] ) : array();
 		return 1 === count( $here ) && ( self::UNNAMED === $call[3] || (int) ( $pairs[ $call[3] ] ?? 0 ) === $here[0] );
 	}
 
 	/**
 	 * Whether the form a call names by its hash is created before it in the same
-	 * run, and will be the only one here with that hash.
+	 * run, and will be the only one here with that hash; or the one it names by a
+	 * number that is a reference.
 	 *
 	 * @param array             $call As read() gives it.
 	 * @param array<int,string> $made See judged().
 	 * @return bool
 	 */
 	private static function before( array $call, array $made ) {
+		$id = self::referred( $call );
+		if ( $id > 0 ) {
+			return isset( $made[ $id ] );
+		}
 		if ( ! self::hashed( $call ) ) {
 			return false;
 		}
 		$fits = array_filter( $made, static fn( $hash ): bool => 0 === strpos( (string) $hash, $call[1] ) );
 		return 1 === count( $fits ) && ( self::UNNAMED === $call[3] || isset( $fits[ $call[3] ] ) ) && array() === AB_MCP_Sync_Rows::forms_with( $call[1] );
+	}
+
+	/**
+	 * The number by which a call refers to its form: that of WPForms, unless
+	 * for a live site of an older version (AB_MCP_Sync_Refs::of()). It is the one on
+	 * the copy, also where nobody names the entry it leads to.
+	 *
+	 * @param array $call Call.
+	 * @return int 0 for a call that refers to none by its number.
+	 */
+	private static function referred( array $call ) {
+		return self::WPFORMS === $call[0] && AB_MCP_Sync_Exclusions::$forms && 1 === preg_match( '/^[1-9][0-9]{0,17}\z/', $call[1] ) ? (int) $call[1] : 0;
+	}
+
+	/**
+	 * Whether a reference is that of a call of WPForms in a field of a post (a
+	 * text of ACF, a page of Elementor), where nobody asks whether its form is
+	 * the same on both sites: it holds nothing, and its number is rewritten only
+	 * where its form has a pair or goes before it.
+	 *
+	 * @param mixed $at Where it stands.
+	 * @return bool
+	 */
+	public static function in_field( $at ) {
+		return is_string( $at ) && 1 === preg_match( '#^meta:.*(?:shortcode:wpforms\.id|wpforms/form-selector\.formId)\z#s', $at );
 	}
 
 	/**
@@ -421,6 +679,9 @@ final class AB_MCP_Sync_Forms {
 	public static function refusal( array $line, $kind, $live_id, array $ctx ) {
 		if ( self::TYPE === ( $line['identity']['post_type'] ?? null ) ) {
 			return self::silenced( $line, $live_id );
+		}
+		if ( self::WPFORMS === ( $line['identity']['post_type'] ?? null ) ) {
+			return null;
 		}
 		$calls = self::calls( self::texts( $line, $kind ) );
 		if ( array() === $calls ) {
@@ -465,9 +726,9 @@ final class AB_MCP_Sync_Forms {
 	}
 
 	/**
-	 * The context an object is prepared with, where a block of Contact Form 7 in
-	 * it names a form without a pair: the number of the form here with its hash,
-	 * else the number as it is. Whether the object may be written at all
+	 * The context an object is prepared with, where a block of Contact Form 7 or
+	 * a call of WPForms in it names a form without a pair: the number of the form
+	 * here with its hash, else the number as it is. Whether the object may be written at all
 	 * says refusal() alone, which every write asks.
 	 *
 	 * @param array  $line The line of the package.
@@ -476,7 +737,13 @@ final class AB_MCP_Sync_Forms {
 	 * @return array The context.
 	 */
 	public static function numbered( array $line, $kind, array $ctx ) {
-		foreach ( self::calls( self::texts( $line, $kind ) ) as $call ) {
+		$calls = self::calls( self::texts( $line, $kind ) );
+		foreach ( (array) ( $line['refs'] ?? array() ) as $ref ) {
+			if ( self::in_field( $ref['at'] ?? null ) ) {
+				$calls[] = array( self::WPFORMS, '', '', 'block' => array( (int) $ref['id'] ) );
+			}
+		}
+		foreach ( $calls as $call ) {
 			foreach ( $call['block'] ?? array() as $id ) {
 				if ( ! isset( $ctx['map']['post'][ $id ] ) && ! isset( $ctx['pending']['post'][ $id ] ) ) {
 					$here                       = self::hashed( $call ) ? (array) AB_MCP_Sync_Rows::forms_with( $call[1] ) : array();
@@ -510,7 +777,7 @@ final class AB_MCP_Sync_Forms {
 	 * The calls of contents, each once.
 	 *
 	 * @param string[] $texts The contents.
-	 * @return array<int,array{0:string,1:string,2:string,block?:int[]}> Plugin, id as written, title; of a block of Contact Form 7 the number beside its hash.
+	 * @return array<int,array{0:string,1:string,2:string,block?:int[]}> Plugin, id as written, title; block, the number that is a reference: of a block of Contact Form 7 the one beside its hash, of WPForms that of the call itself (referred()).
 	 */
 	private static function calls( array $texts ) {
 		$out = array();
@@ -579,6 +846,10 @@ final class AB_MCP_Sync_Forms {
 		$call        = array( (string) $plugin, is_scalar( $id ) ? trim( (string) $id ) : '', is_scalar( $title ) ? trim( (string) $title ) : '' );
 		$key         = self::key( $call );
 		$out[ $key ] = $out[ $key ] ?? $call;
+		$number      = self::referred( $call );
+		if ( $number > 0 ) {
+			$out[ $key ]['block'] = array( $number );
+		}
 		return $key;
 	}
 

@@ -480,7 +480,7 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 
 	/** @return string[] */
 	public function responsibility() {
-		return array( 'post_type:post', 'post_type:page', 'post_type:wp_block', 'post_type:wp_template', 'post_type:wp_template_part', 'post_type:wp_global_styles', 'post_type:wp_navigation', 'post_type:wpcf7_contact_form', 'post_type:wp_font_family', 'post_type:wp_font_face', 'taxonomy:post_format', 'taxonomy:wp_theme', 'taxonomy:wp_template_part_area' );
+		return array( 'post_type:post', 'post_type:page', 'post_type:wp_block', 'post_type:wp_template', 'post_type:wp_template_part', 'post_type:wp_global_styles', 'post_type:wp_navigation', 'post_type:wpcf7_contact_form', 'post_type:wpforms', 'post_type:wp_font_family', 'post_type:wp_font_face', 'taxonomy:post_format', 'taxonomy:wp_theme', 'taxonomy:wp_template_part_area' );
 	}
 
 	/**
@@ -574,12 +574,11 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 		}
 		// The address it had before a request ended with it on its way into the trash (AB_MCP_Sync_Engine::take_out()).
 		$row = ( isset( $source['address'] ) ? array( 'post_name' => (string) $source['address'] ) : array() ) + $row;
-		$of_cf7 = AB_MCP_Sync_Forms::is( $row['post_type'] );
-		// To a live site of an older version a form is what it was there: of a type nobody knows.
-		self::type_lock( $acc, AB_MCP_Sync_Kinds::post_type( AB_MCP_Sync_Forms::TYPE === $row['post_type'] && ! $of_cf7 ? '*' : $row['post_type'] ) );
-		foreach ( $of_cf7 ? $meta : array() as $i => $one ) {
+		$of_form = AB_MCP_Sync_Forms::is( $row['post_type'] );
+		self::type_lock( $acc, AB_MCP_Sync_Kinds::post_type( $row['post_type'] ) );
+		foreach ( $of_form ? $meta : array() as $i => $one ) {
 			$meta[ $i ]['seen'] = AB_MCP_Sync_Forms::seen( $row['post_type'], $one['key'], $one['value'] );
-			if ( ! in_array( $one['key'], AB_MCP_Sync_Forms::FIELDS, true ) && ! AB_MCP_Sync_Exclusions::post_meta( $one['key'] ) ) {
+			if ( ! in_array( $one['key'], AB_MCP_Sync_Forms::TYPES[ $row['post_type'] ]['fields'], true ) && ! AB_MCP_Sync_Exclusions::post_meta( $one['key'] ) ) {
 				AB_MCP_Sync_Canon::lock( $acc, 'post', 'meta_without_rule', 'meta:' . $one['key'] );
 			}
 		}
@@ -609,10 +608,8 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 				$theme = $term['slug'];
 			}
 		}
-		// A form is named by its hash: one of the same title made on the other site is another one.
-		foreach ( $of_cf7 ? $meta : array() as $one ) {
-			$theme = '_hash' === $one['key'] && AB_MCP_Sync_Forms::is_hash( $one['value'] ) ? $one['value'] : $theme;
-		}
+		// One of the same title made on the other site is another form.
+		$theme = $of_form ? AB_MCP_Sync_Forms::name( $id, $row, $meta ) : $theme;
 		$identity = array(
 			'post_type' => $row['post_type'],
 			'post_name' => $row['post_name'],
@@ -627,7 +624,7 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 		// The elements a visitor sees it through, beside its form like the time of its last save.
 		$used = AB_MCP_Sync_Elementor::used( $meta );
 		// The forms of other plugins it shows, each with its entry on this site.
-		$forms = AB_MCP_Sync_Forms::named( $of_cf7 ? array() : array( $row['post_content'] ), $acc, 'post_content' );
+		$forms = AB_MCP_Sync_Forms::named( $of_form ? array() : array( $row['post_content'] ), $acc, 'post_content' );
 		return self::with_modified( AB_MCP_Sync_Canon::finish( 'post', (string) $id, $identity, $form, $acc ), $row ) + ( array() === $used ? array() : array( 'builder' => $used ) ) + ( array() === $forms ? array() : array( 'forms' => $forms ) ) + AB_MCP_Sync_Forms::quiet( $row, $meta );
 	}
 
@@ -796,15 +793,15 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 	public static function row_form( array $row, array $ctx, array &$acc, $parent = 'strong' ) {
 		$out = array();
 		foreach ( AB_MCP_Sync_Rows::POST_COLUMNS as $column ) {
-			if ( AB_MCP_Sync_Exclusions::column( 'posts', $column ) || ( AB_MCP_Sync_Forms::is( $row['post_type'] ) && in_array( $column, AB_MCP_Sync_Forms::COLUMNS, true ) ) ) {
+			if ( AB_MCP_Sync_Exclusions::column( 'posts', $column ) || ( AB_MCP_Sync_Forms::is( $row['post_type'] ) && in_array( $column, AB_MCP_Sync_Forms::TYPES[ $row['post_type'] ]['columns'], true ) ) ) {
 				continue;
 			}
-			$value = $row[ $column ];
+			$value = AB_MCP_Sync_Forms::seen( $row['post_type'], $column, $row[ $column ] );
 			$mark  = AB_MCP_Sync_Net::mark( $acc );
 			AB_MCP_Sync_Credentials::column( $acc, 'post', $column, $value );
 			switch ( $column ) {
 				case 'post_content':
-					$out[ $column ] = AB_MCP_Sync_Refs::content( $value, $ctx, $acc, 'post', 'post_content' );
+					$out[ $column ] = AB_MCP_Sync_Forms::form( $row['post_type'], $row[ $column ], $ctx, $acc ) ?? AB_MCP_Sync_Refs::content( $value, $ctx, $acc, 'post', 'post_content' );
 					break;
 				case 'post_title':
 				case 'post_excerpt':
@@ -1690,7 +1687,7 @@ class AB_MCP_Sync_Kind_Widget_Area extends AB_MCP_Sync_Db_Kind {
 	 * @return callable
 	 */
 	public static function leaf( $base, array $ctx, array &$acc, $at ) {
-		$schema = isset( AB_MCP_Sync_Refs::WIDGETS[ $base ] ) ? AB_MCP_Sync_Refs::WIDGETS[ $base ] : array();
+		$schema = AB_MCP_Sync_Refs::of( AB_MCP_Sync_Refs::WIDGETS, $base );
 		$core   = in_array( $base, AB_MCP_Sync_Refs::CORE_WIDGETS, true );
 		return static function ( $value, $path ) use ( $schema, $core, $ctx, &$acc, $at ) {
 			$field = explode( '.', (string) $path )[0];

@@ -413,6 +413,8 @@ final class AB_MCP_Transfer_View {
 			'post:wp_block'         => _x( 'pattern “%s”', 'a change on the copy', 'alphabridge-mcp' ),
 			/* translators: %s: the title of a form, such as a contact form. */
 			'post:wpcf7_contact_form' => _x( 'form “%s”', 'a change on the copy', 'alphabridge-mcp' ),
+			/* translators: %s: the title of a form, such as a contact form. */
+			'post:wpforms'          => _x( 'form “%s”', 'a change on the copy', 'alphabridge-mcp' ),
 			/* translators: %s: the name of a navigation menu of a block theme. */
 			'post:wp_navigation'    => _x( 'navigation “%s”', 'a change on the copy', 'alphabridge-mcp' ),
 			/* translators: %s: the name of a plugin. */

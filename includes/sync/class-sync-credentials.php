@@ -1010,7 +1010,8 @@ final class AB_MCP_Sync_Credentials {
 	 * @return void
 	 */
 	public static function column( array &$acc, $kind, $column, $value, $css = false ) {
-		if ( '' !== (string) $value && self::names_credential( (string) $column, AB_MCP_Redactor::extra_keys() ) ) {
+		$value = is_array( $value ) ? $value : (string) $value;
+		if ( '' !== $value && self::names_credential( (string) $column, AB_MCP_Redactor::extra_keys() ) ) {
 			$acc['credentials']['mixed'][] = array(
 				'unit'   => (string) $column,
 				'fields' => array( (string) $column ),
@@ -1018,7 +1019,7 @@ final class AB_MCP_Sync_Credentials {
 			AB_MCP_Sync_Canon::lock( $acc, $kind, 'post_password' === $column ? 'password_protected' : 'credential_field', $column );
 			return;
 		}
-		self::note( $acc, $kind, $column, self::unit( '', (string) $value, null, $css ) );
+		self::note( $acc, $kind, $column, self::unit( '', $value, null, $css ) );
 	}
 
 	/**

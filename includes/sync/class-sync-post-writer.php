@@ -600,7 +600,7 @@ class AB_MCP_Sync_Post_Writer {
 		}
 		// The content and the texts, with the references and addresses of
 		// this site.
-		$content = AB_MCP_Sync_Refs::rewrite_content( $row['post_content'], $plan );
+		$content = AB_MCP_Sync_Forms::rewritten( $type, $row['post_content'], $plan ) ?? AB_MCP_Sync_Refs::rewrite_content( $row['post_content'], $plan );
 		$missing = self::unresolved( $content['missing'], $pending );
 		if ( array() !== $missing ) {
 			return self::locked( 'post:reference_unmapped', self::missing_text( $missing ) );

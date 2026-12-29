@@ -21,6 +21,7 @@ declare( strict_types = 1 );
 
 namespace AlphaBridge\Tests;
 
+use AB_MCP_IT_WPForms;
 use AB_MCP_Sync_Exclusions;
 use AB_MCP_Sync_Kind;
 use AB_MCP_Sync_Kinds;
@@ -29,6 +30,7 @@ use PHPUnit\Framework\TestCase;
 use WP_Error;
 
 require_once __DIR__ . '/../includes/sync/class-sync-kinds.php';
+require_once __DIR__ . '/integration/support/wpforms-lite.php';
 
 /**
  * A kind for the registry: a name, a phase and what it claims.
@@ -113,7 +115,7 @@ final class SyncKindsTest extends TestCase {
 
 	/** What each kind of Z8 owns, as the table must give it. */
 	private const OWNS = array(
-		'post'        => array( 'post_type:page', 'post_type:post', 'post_type:wp_block', 'post_type:wp_font_face', 'post_type:wp_font_family', 'post_type:wp_global_styles', 'post_type:wp_navigation', 'post_type:wp_template', 'post_type:wp_template_part', 'post_type:wpcf7_contact_form', 'taxonomy:post_format', 'taxonomy:wp_template_part_area', 'taxonomy:wp_theme' ),
+		'post'        => array( 'post_type:page', 'post_type:post', 'post_type:wp_block', 'post_type:wp_font_face', 'post_type:wp_font_family', 'post_type:wp_global_styles', 'post_type:wp_navigation', 'post_type:wp_template', 'post_type:wp_template_part', 'post_type:wpcf7_contact_form', 'post_type:wpforms', 'taxonomy:post_format', 'taxonomy:wp_template_part_area', 'taxonomy:wp_theme' ),
 		'attachment'  => array( 'files:attachment', 'post_type:attachment' ),
 		'term'        => array( 'taxonomy:category', 'taxonomy:post_tag', 'taxonomy:wp_pattern_category' ),
 		'menu'        => array( 'post_type:nav_menu_item', 'taxonomy:nav_menu', 'theme_mod:nav_menu_locations' ),
@@ -133,10 +135,13 @@ final class SyncKindsTest extends TestCase {
 	protected function setUp(): void {
 		ab_test_reset();
 		AB_MCP_Sync_Kinds::reset();
+		// WPForms runs here as Lite, whose forms are objects of their own.
+		AB_MCP_IT_WPForms::$pro = false;
 	}
 
 	protected function tearDown(): void {
 		AB_MCP_Sync_Kinds::reset();
+		AB_MCP_IT_WPForms::$pro = true;
 	}
 
 	private static function reasons(): array {
@@ -171,6 +176,7 @@ final class SyncKindsTest extends TestCase {
 			'post_type:wp_global_styles'     => array( 'post_type', 'wp_global_styles', 'z8', 'post', null ),
 			'post_type:wp_navigation'        => array( 'post_type', 'wp_navigation', 'z8', 'post', null ),
 			'post_type:wpcf7_contact_form'   => array( 'post_type', 'wpcf7_contact_form', 'z8', 'post', null ),
+			'post_type:wpforms'              => array( 'post_type', 'wpforms', 'z8', 'post', null ),
 			'post_type:wp_font_family'       => array( 'post_type', 'wp_font_family', 'z8', 'post', null ),
 			'post_type:wp_font_face'         => array( 'post_type', 'wp_font_face', 'z8', 'post', null ),
 			'post_type:*'                    => array( 'post_type', 'product', 'locked', null, 'Z8d' ),
@@ -443,6 +449,18 @@ final class SyncKindsTest extends TestCase {
 			'post_meta:tpg-post-view-count' => array( 'post_meta', 'tpg-post-view-count' ),
 			'post_meta:_config_validation' => array( 'post_meta', '_config_validation' ),
 			'post_meta:_flamingo' => array( 'post_meta', '_flamingo' ),
+			'post_meta:wpforms_form_locations' => array( 'post_meta', 'wpforms_form_locations' ),
+			'post_meta:wpforms_entries_count' => array( 'post_meta', 'wpforms_entries_count' ),
+			'post_meta:wpforms_entries_count_previous_week' => array( 'post_meta', 'wpforms_entries_count_previous_week' ),
+			'post_meta:wpforms_entries_count_previous_week_skip_trends' => array( 'post_meta', 'wpforms_entries_count_previous_week_skip_trends' ),
+			'post_meta:wpforms_lite_connect_form_entries_count' => array( 'post_meta', 'wpforms_lite_connect_form_entries_count' ),
+			'post_meta:wpforms_iif_checkboxes' => array( 'post_meta', 'wpforms_iif_checkboxes' ),
+			'post_meta:wpforms_product_events_integrations' => array( 'post_meta', 'wpforms_product_events_integrations' ),
+			'post_meta:wpforms_product_events_entries' => array( 'post_meta', 'wpforms_product_events_entries' ),
+			'post_meta:wpforms_product_events_entry_day' => array( 'post_meta', 'wpforms_product_events_entry_day' ),
+			'post_meta:wpforms_product_events_published' => array( 'post_meta', 'wpforms_product_events_published' ),
+			'post_meta:_wpforms_antispam_upgraded' => array( 'post_meta', '_wpforms_antispam_upgraded' ),
+			'post_meta:_wpforms_ai_revisions' => array( 'post_meta', '_wpforms_ai_revisions' ),
 			'post_meta_views:views'  => array( 'post_meta_views', 'views' ),
 			'post_meta_views:_views' => array( 'post_meta_views', '_views' ),
 			'post_meta_prefix:_wp_trash_meta_' => array( 'post_meta', '_wp_trash_meta_comments_status' ),
@@ -556,7 +574,7 @@ final class SyncKindsTest extends TestCase {
 			'option'           => AB_MCP_Sync_Exclusions::OPTIONS,
 			'option_prefix'    => AB_MCP_Sync_Exclusions::OPTION_PREFIXES,
 			'option_suffix'    => AB_MCP_Sync_Exclusions::OPTION_SUFFIXES,
-			'post_meta'        => array_merge( AB_MCP_Sync_Exclusions::POST_META_KEYS, AB_MCP_Sync_Exclusions::FORM_META_KEYS ),
+			'post_meta'        => array_merge( AB_MCP_Sync_Exclusions::POST_META_KEYS, ...array_values( AB_MCP_Sync_Exclusions::FORM_META_KEYS ) ),
 			'post_meta_views'  => AB_MCP_Sync_Exclusions::VIEWS,
 			'post_meta_prefix' => AB_MCP_Sync_Exclusions::POST_META_PREFIXES,
 		) as $list => $names ) {
@@ -740,6 +758,20 @@ final class SyncKindsTest extends TestCase {
 		AB_MCP_Sync_Kinds::reset();
 		self::assertSame( array(), AB_MCP_Sync_Kinds::all() );
 		self::assertNull( AB_MCP_Sync_Kinds::get( 'post' ) );
+	}
+
+	public function testAFormIsAnObjectOfItsOwnOnlyWhereThisSiteReadsItAsOne(): void {
+		$of = static fn(): array => array( AB_MCP_Sync_Kinds::post_type( 'wpcf7_contact_form' )['key'], AB_MCP_Sync_Kinds::post_type( 'wpforms' )['key'], AB_MCP_Sync_Exclusions::post_meta( '_config_validation' ), AB_MCP_Sync_Exclusions::post_meta( 'wpforms_entries_count' ) );
+		self::assertSame( array( 'post_type:wpcf7_contact_form', 'post_type:wpforms', true, true ), $of() );
+		AB_MCP_IT_WPForms::$pro = true;
+		self::assertSame( array( 'post_type:wpcf7_contact_form', 'post_type:*', true, false ), $of(), 'The paid version of WPForms.' );
+		AB_MCP_IT_WPForms::$pro        = false;
+		AB_MCP_Sync_Exclusions::$forms = false;
+		try {
+			self::assertSame( array( 'post_type:*', 'post_type:*', false, false ), $of(), 'For a live site of an older version.' );
+		} finally {
+			AB_MCP_Sync_Exclusions::$forms = true;
+		}
 	}
 
 	public function testASettingOfAThemeIsNamedByTheOptionThatHoldsIt(): void {
