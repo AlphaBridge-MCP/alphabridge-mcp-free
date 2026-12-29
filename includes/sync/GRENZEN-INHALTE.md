@@ -1285,9 +1285,9 @@ Papierkorb. Dasselbe gilt für `wp_delete_post` mit `force`. Dass etwas fehlt, s
 
 ## Formulare anderer Plugins (`AB_MCP_Sync_Forms`)
 
-Der Klick nimmt kein Formular mit. Darum bleibt eine Seite (Beitrag, Muster, Vorlage, Widget-Bereich) auf der Kopie, wenn
-sie ein Formular zeigt, das Live nicht sicher als dasselbe hat. Die Tabelle der sieben Plugins steht an einer Stelle:
-`AB_MCP_Sync_Forms::PLUGINS`.
+Eine Seite (Beitrag, Muster, Vorlage, Widget-Bereich) bleibt auf der Kopie, wenn sie ein Formular zeigt, das Live nicht
+sicher als dasselbe hat. Die Tabelle der sieben Plugins steht an einer Stelle: `AB_MCP_Sync_Forms::PLUGINS`. Ein Formular
+von Contact Form 7 ist selbst ein Stück (nächster Abschnitt); von den anderen Plugins nimmt der Klick keines mit.
 
 - **Dasselbe Formular** heisst: gleiche Nummer und gleiche Erstellzeit. Gesucht wird der Eintrag wie im Plugin selbst;
   Contact Form 7 nimmt zuerst den Hash, dann die Nummer, dann den Titel. Der alte Shortcode `[contact-form 1 "…"]`
@@ -1305,7 +1305,8 @@ sie ein Formular zeigt, das Live nicht sicher als dasselbe hat. Die Tabelle der 
   Fassung von Live. Ein neues Muster mit neuem Formular bleibt, und die Seite, die es zeigt, wartet darauf.
 - **Eine ältere Kopie** nennt die Formulare nicht, ebenso ein Paket, das die KI mit `wp_site_export` macht. Dann zählt die
   Rückfrage oder der Plan die Seite noch mit, und erst die Prüfung vor dem ersten Schreiben lässt sie stehen. Weil die
-  Erstellzeit fehlt, bleibt dort auch eine Seite, die ein altes Formular neu zeigt.
+  Erstellzeit fehlt, bleibt dort auch eine Seite, die ein altes Formular neu zeigt; nur ein Aufruf von Contact Form 7
+  über den Hash geht, wenn genau ein Formular auf Live diesen Hash hat.
 - **Spalten vom Typ TIMESTAMP** (Ninja Forms, Fluent Forms) gibt die Datenbank in ihrer Zeitzone aus. Haben beide
   Datenbanken verschiedene Zeitzonen, kann dasselbe Formular als ein anderes gelten; die Seite bleibt dann.
 - **Codeblock und `[[…]]`** sind keine Aufrufe. Ein Codeblock, in dem die Klammer unverschlüsselt steht (von Hand
@@ -1315,6 +1316,32 @@ sie ein Formular zeigt, das Live nicht sicher als dasselbe hat. Die Tabelle der 
   `ninja_forms_display_form`). Solche Seiten gehen wie bisher.
 - Gelesen, nicht mit den Plugins selbst gefahren: Typ, Tabellen und Spalten von Forminator, Ninja Forms, Fluent Forms und
   Formidable im öffentlichen Quelltext, von Gravity Forms in seiner Dokumentation.
+
+## Formulare von Contact Form 7 als eigenes Stück
+
+Der Typ `wpcf7_contact_form` wird gelesen, verglichen und gepaart wie ein Muster. Schreiben kann ihn nur ein Schreiber,
+der für den Typ angemeldet ist; dieses Plugin meldet keinen an. Ohne ihn bleiben Formular und Seite stehen, und die Liste
+nennt beide.
+
+- **Verglichen** werden Titel und die sieben Felder von `AB_MCP_Sync_Forms::FIELDS`. Nicht verglichen: `post_content` (der
+  Text aller Felder, für die Suche), `post_name`, `_config_validation` und `_flamingo`. Jedes andere Feld gehört einem
+  Dienst (Brevo, Constant Contact, Stripe) und hält das Formular zurück, auch `_old_cf7_unit_id` aus Versionen vor 3.0.
+- **Der Hash gehört zur Identität** (im Feld `theme`): Zwei nach dem Kopieren gemachte Formulare mit gleichem Titel und
+  gleicher Adresse sind zwei.
+- **Verweise:** Ein Aufruf über den Hash und die Nummer im Block nennen das Formular, damit es vor der Seite geschrieben
+  wird. Der Shortcode bleibt, wie er ist; im Block wird die Nummer umgeschrieben. Ein Aufruf über Nummer, Titel oder die
+  frühere Nummer führt nie zu einem neuen Formular.
+- **Spitze Klammern** um eine Mailadresse oder `[your-email]` sind in `_mail`, `_mail_2` und `post_content` dieses Typs kein
+  HTML (`AB_MCP_Sync_Forms::seen()`). Eine Mail mit anderem HTML ausserhalb der Liste von WordPress hält das Formular
+  zurück; die Liste sagt dann, dass der Klick es nicht prüfen kann.
+- **Eine ältere Live-Website** bekommt, was sie bisher bekam (`AB_MCP_Sync_Exclusions::$forms`): Dort ist der Typ
+  weiterhin unbekannt.
+- **Kopien von vor dem Update:** Seiten mit dem Block und die Formulare selbst werden anders gelesen als im Stand, den Live
+  sich beim Kopieren merkte. Was die Person auf der Kopie daran geändert hat, gilt beim ersten Klick danach als auf beiden
+  Websites geändert; Ungeändertes ist auf beiden gleich und fällt nicht auf.
+- **Das einzige Formular der Kopie gelöscht:** Die Liste nennt es erst, wenn es ein Paar hat. Vorher lässt sich das nicht von
+  einer Kopie unterscheiden, der alle Formulare fehlen.
+- Nennt ein Paket der KI eine Seite, deren Aufruf auf Live schon steht und deren Formular dort gelöscht ist, wartet sie.
 
 ## Nicht als Mutation geführt
 

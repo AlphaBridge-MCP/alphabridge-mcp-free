@@ -14,8 +14,10 @@ namespace AlphaBridge\Tests\Integration;
 
 use AB_MCP_IT_Sites;
 use AB_MCP_Put_Live;
+use AB_MCP_Sync_Engine;
 use AB_MCP_Sync_Pickup;
 use AB_MCP_Sync_Start;
+use AB_MCP_Sync_Writers;
 use AB_MCP_Transfer;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -23,6 +25,14 @@ use PHPUnit\Framework\TestCase;
 require_once __DIR__ . '/support/trait-sync-media-helpers.php';
 require_once __DIR__ . '/PutLiveTest.php';
 require_once __DIR__ . '/PutLiveCopyTest.php';
+
+/** A writer of the forms of Contact Form 7, as another plugin registers one (AB_MCP_Sync_Writers): that of the posts, with the fields of a form. */
+final class PutLiveFormsWriter extends \AB_MCP_Sync_Post_Writer {
+
+	const TYPES = array( 'wpcf7_contact_form' );
+
+	const POST_RIGHT_META = array( '_form', '_mail', '_mail_2', '_messages', '_additional_settings', '_locale', '_hash' );
+}
 
 final class PutLiveFormsTest extends TestCase {
 
@@ -61,6 +71,10 @@ final class PutLiveFormsTest extends TestCase {
 		AB_MCP_Sync_Pickup::$clock    = null;
 		AB_MCP_Sync_Pickup::cancel();
 		self::copy( 'leave_copy' );
+		if ( null !== AB_MCP_Sync_Engine::writer( 'post', self::TYPES['cf7'] ) ) {
+			AB_MCP_Sync_Writers::reset();
+			AB_MCP_Sync_Engine::register_writers();
+		}
 		array_map( 'unregister_post_type', self::TYPES );
 		foreach ( array_keys( self::TABLES ) as $table ) {
 			foreach ( array( 'a', 'b' ) as $site ) {
@@ -128,6 +142,23 @@ final class PutLiveFormsTest extends TestCase {
 	private static function question(): int {
 		self::copy( 'fetched' );
 		return (int) ( self::copy( 'asked' )['asks'] ?? 0 );
+	}
+
+	/** The click to its end, with a copy of another version. */
+	private static function clicked_with( PutLiveCopyFetcher $older ): void {
+		self::copy( 'fetched', $older );
+		$step = static function ( string $do, string $state ) use ( $older ): void {
+			$said = AB_MCP_Put_Live::step( $do, $state, true, $older );
+			self::assertIsString( $said, is_wp_error( $said ) ? $said->get_error_message() : '' );
+		};
+		$step( '', '' );
+		for ( $i = 0; $i < 120 && 'check' === ( self::copy( 'click' )['phase'] ?? null ); $i++ ) {
+			$step( '', '' );
+		}
+		$step( 'go', (string) self::copy( 'click' )['print'] );
+		for ( $i = 0; $i < 600 && 'take' === ( self::copy( 'click' )['phase'] ?? null ) && empty( self::copy( 'click' )['stop'] ); $i++ ) {
+			$step( '', '' );
+		}
 	}
 
 	/** The sentences of the list «Stayed on the copy» that stand for a page. */
@@ -381,22 +412,272 @@ final class PutLiveFormsTest extends TestCase {
 		self::on_b( self::args( 'page', 'anfrage', self::code( "[wpforms id=\"$id\"]" ) ) );
 		self::edited( array( $plain => 'Neu.', $page => self::para( 'Neu.' ) . self::code( "[wpforms id=\"$was\"]" ) ) );
 
-		$older = new PutLiveCopyFetcher( false );
-		self::copy( 'fetched', $older );
-		$step = static function ( string $do, string $state ) use ( $older ): void {
-			$said = AB_MCP_Put_Live::step( $do, $state, true, $older );
-			self::assertIsString( $said, is_wp_error( $said ) ? $said->get_error_message() : '' );
-		};
-		$step( '', '' );
-		for ( $i = 0; $i < 120 && 'check' === ( self::copy( 'click' )['phase'] ?? null ); $i++ ) {
-			$step( '', '' );
-		}
-		$step( 'go', (string) self::copy( 'click' )['print'] );
-		for ( $i = 0; $i < 600 && 'take' === ( self::copy( 'click' )['phase'] ?? null ) && empty( self::copy( 'click' )['stop'] ); $i++ ) {
-			$step( '', '' );
-		}
+		self::clicked_with( new PutLiveCopyFetcher( false ) );
 		self::assertSame( array( 'Neu.', self::para( 'Neu.' ) . self::code( "[wpforms id=\"$was\"]" ) ), array( self::copy( 'text_a', $plain ), self::copy( 'text_a', $page ) ) );
 		self::assertArrayNotHasKey( 'anfrage', self::copy( 'public_a' ) );
 		self::assertSame( array( sprintf( self::STAYS, 'Anfrage' ) ), self::stays() );
+	}
+
+	/* ------------------------------------ a form of Contact Form 7 itself */
+
+	/** What the list says of a change AlphaBridge Pro takes along. */
+	private const PRO = 'AlphaBridge Pro takes these live with the same click. Without Pro, make these changes directly on the live site.';
+
+	/** What Contact Form 7 6.2.7 stores of the form its button «Add New» makes, with these mails. */
+	private static function fields( string $hash, string $mail, string $subject = '[_site_title] "[your-subject]"', string $form = "<label> Ihr Name\n    [text* your-name autocomplete:name] </label>\n\n<label> Ihre E-Mail\n    [email* your-email autocomplete:email] </label>\n\n[submit \"Senden\"]" ): array {
+		$one = array( 'subject' => $subject, 'sender' => "[_site_title] <wordpress$mail>", 'body' => "From: [your-name] <[your-email]>\n\n[your-message]", 'recipient' => "praxis$mail", 'additional_headers' => 'Reply-To: [your-email]', 'attachments' => '', 'use_html' => 0, 'exclude_blank' => 0 );
+		return array(
+			'_form'                => $form,
+			'_mail'                => $one,
+			'_mail_2'              => array( 'active' => false, 'recipient' => '[your-email]', 'additional_headers' => 'Reply-To: [_site_admin_email]' ) + $one,
+			'_messages'            => array( 'mail_sent_ok' => 'Danke.', 'spam' => 'There was an error trying to send your message.' ),
+			'_additional_settings' => '',
+			'_locale'              => 'de_DE',
+			'_hash'                => str_pad( $hash, 64, '0' ),
+		);
+	}
+
+	/** A form as it stores one: its number. */
+	private static function cf7( string $site, string $title, string $made, array $fields ): int {
+		global $wpdb;
+		$id = self::form( $site, 'cf7', $title, $made );
+		self::filled( $site, $id, $fields );
+		return $id;
+	}
+
+	/** The fields of a form as it saves them: beside them the text of all of them, and what its check notes. */
+	private static function filled( string $site, int $id, array $fields ): void {
+		global $wpdb;
+		$to = AB_MCP_IT_Sites::prefix( $site );
+		$wpdb->delete( $to . 'postmeta', array( 'post_id' => $id ) ); // phpcs:ignore WordPress.DB
+		$text = array();
+		foreach ( $fields + array( '_config_validation' => array( $site => 1 ) ) as $key => $value ) {
+			$wpdb->insert( $to . 'postmeta', array( 'post_id' => $id, 'meta_key' => $key, 'meta_value' => maybe_serialize( $value ) ) ); // phpcs:ignore WordPress.DB
+			$text[] = implode( "\n", array_filter( (array) $value, 'is_scalar' ) );
+		}
+		$wpdb->update( $to . 'posts', array( 'post_content' => implode( "\n", $text ), 'post_modified' => 'b' === $site ? '2026-12-29 10:00:00' : '2026-11-02 08:00:00', 'post_modified_gmt' => 'b' === $site ? '2026-12-29 10:00:00' : '2026-11-02 08:00:00' ), array( 'ID' => $id ) ); // phpcs:ignore WordPress.DB
+		wp_cache_flush();
+	}
+
+	/** The fields of a form of the live site now. */
+	private static function of_a( int $id ): array {
+		wp_cache_flush();
+		$out = array_map( static fn( array $values ) => maybe_unserialize( $values[0] ), get_post_meta( $id ) );
+		ksort( $out );
+		return $out;
+	}
+
+	/** What the newest fetching says of an object of the copy: its entry; null for none. */
+	private static function entry_of( int $id ): ?array {
+		foreach ( ( new \ReflectionMethod( SyncPickupPairsTest::class, 'entries' ) )->invoke( null ) as $entry ) {
+			if ( 'post' === $entry['kind'] && (string) $id === ( $entry['staging']['ref'] ?? $entry['live']['ref'] ?? null ) ) {
+				return $entry;
+			}
+		}
+		return null;
+	}
+
+	/** The forms of the live site whose hash begins so. */
+	private static function with_hash( string $hash ): array {
+		global $wpdb;
+		return array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_hash' AND meta_value LIKE %s", $wpdb->esc_like( $hash ) . '%' ) ) ); // phpcs:ignore WordPress.DB
+	}
+
+	/** The list «Stayed on the copy» by its sentences, without the plugin that makes the copy of these cases one. */
+	private static function said(): array {
+		return array_filter( array_map( static fn( array $names ): array => array_values( array_diff( $names, array( 'must-use plugin “ab-it-copy.php”' ) ) ), self::copy( 'stayed' ) ) );
+	}
+
+	/** Another plugin writes the forms of Contact Form 7 from here on. */
+	private static function written(): void {
+		self::assertTrue( AB_MCP_Sync_Writers::register( 'post', PutLiveFormsWriter::TYPES, PutLiveFormsWriter::class ) );
+	}
+
+	/**
+	 * Prüft, a form nobody changed, on a copy as it is and on one whose plugin
+	 * rewrote the mail addresses of the live site to its own domain, also in
+	 * the sender and the recipient of the form: the two are the same form,
+	 * nothing names it, and the page that shows it goes live with its new text.
+	 * Sonst: red at c88782db, no pair says so.
+	 */
+	#[TestWith( array( false ) )]
+	#[TestWith( array( true ) )]
+	public function testAContactFormNobodyChangedIsNoChange( bool $mails ): void {
+		$id   = self::cf7( 'a', 'Kontakt', '2026-11-02 08:00:00', self::fields( '1111111', '@127.0.0.1' ) );
+		$call = self::shown( 'cf7', $id, 'Kontakt', '1111111', true );
+		$page = self::copy( 'page_a', 'kontakt', self::para( 'Alt.' ) . $call );
+		$was  = self::of_a( $id );
+		self::copy( $mails ? 'a_copy_with_its_own_mails' : 'a_copy' );
+		if ( $mails ) {
+			self::assertStringContainsString( '@kopie.example', (string) $GLOBALS['wpdb']->get_var( $GLOBALS['wpdb']->prepare( 'SELECT meta_value FROM `' . AB_MCP_IT_Sites::prefix( 'b' ) . "postmeta` WHERE post_id = %d AND meta_key = '_mail'", $id ) ), 'The case.' ); // phpcs:ignore WordPress.DB
+		}
+		self::edited( array( $page => self::para( 'Neu.' ) . $call ) );
+		self::assertSame( 1, self::question() );
+		self::assertSame( array( 'equal', 'active' ), array( self::entry_of( $id )['result'] ?? null, self::entry_of( $id )['pair']['state'] ?? null ) );
+		self::assertSame( array(), self::said() );
+		self::assertSame( self::LIVE, self::copy( 'yes' ) );
+		self::assertSame( array( self::para( 'Neu.' ) . $call, $was, array() ), array( self::copy( 'text_a', $page ), self::of_a( $id ), self::said() ) );
+	}
+
+	/**
+	 * Prüft, a form changed on the copy (a field and the subject), without a
+	 * writer of its type: the question promises nothing of it, the list names
+	 * it as a form, by its title, and it stays as it is on the live site; a
+	 * page changed as well that shows it goes live.
+	 * Sonst: red at c88782db, nothing names it.
+	 */
+	public function testAContactFormChangedOnTheCopyIsNamed(): void {
+		$id   = self::cf7( 'a', 'Kontakt', '2026-11-02 08:00:00', self::fields( '1111111', '@example.com' ) );
+		$call = self::shown( 'cf7', $id, 'Kontakt', '1111111', false );
+		$page = self::copy( 'page_a', 'kontakt', self::para( 'Alt.' ) . $call );
+		$was  = self::of_a( $id );
+		self::copy( 'a_copy' );
+		self::filled( 'b', $id, self::fields( '1111111', '@example.com', 'Neuer Betreff', '[tel your-phone] [submit "Senden"]' ) );
+		self::assertSame( 0, self::question() );
+		self::assertSame( array( self::PRO => array( 'form “Kontakt”' ) ), self::said() );
+		self::edited( array( $page => self::para( 'Neu.' ) . $call ) );
+		self::assertSame( 1, self::question() );
+		self::copy( 'yes' );
+		self::assertSame( array( self::para( 'Neu.' ) . $call, $was ), array( self::copy( 'text_a', $page ), self::of_a( $id ) ) );
+		self::assertSame( array( self::PRO => array( 'form “Kontakt”' ) ), self::said() );
+	}
+
+	/** Prüft, a form deleted on the copy, which still has another one: it stays on the live site and the list names it, with what it says of whatever is removed there. Sonst: red at c88782db, nothing names it. */
+	public function testAContactFormDeletedOnTheCopyStaysAndIsNamed(): void {
+		$id = self::cf7( 'a', 'Kontakt', '2026-11-02 08:00:00', self::fields( '1111111', '@example.com' ) );
+		self::cf7( 'a', 'Newsletter', '2026-11-02 08:00:00', self::fields( '2222222', '@example.com' ) );
+		self::copy( 'a_copy' );
+		foreach ( array( 'posts' => 'ID', 'postmeta' => 'post_id' ) as $table => $column ) {
+			$GLOBALS['wpdb']->delete( AB_MCP_IT_Sites::prefix( 'b' ) . $table, array( $column => $id ) ); // phpcs:ignore WordPress.DB
+		}
+		self::assertSame( 0, self::question() );
+		$said = self::said();
+		self::assertSame( array( array( 'form “Kontakt”' ) ), array_values( $said ) );
+		self::assertStringContainsString( 'emoved', (string) key( $said ) );
+		self::assertSame( 'publish', get_post_status( $id ) );
+	}
+
+	/**
+	 * Prüft, a new form on a new page, once this site has a writer for the type:
+	 * the form is made first, with all it is made of; the page then names it, by
+	 * its shortcode as it is, in its block by its number here as well. What this
+	 * site made since stays, also under the number the form has on the copy.
+	 * Sonst: red at c88782db, the page stays.
+	 */
+	#[TestWith( array( false ) )]
+	#[TestWith( array( true ) )]
+	public function testANewContactFormGoesBeforeThePageThatShowsIt( bool $block ): void {
+		$plain = self::copy( 'page_a', 'schlicht' );
+		self::copy( 'a_copy' );
+		self::written();
+		$mine = array( self::cf7( 'a', 'Newsletter', '2026-12-29 11:00:00', self::fields( '2222222', '@example.com' ) ), self::cf7( 'a', 'Umfrage', '2026-12-29 11:00:00', self::fields( '3333333', '@example.com' ) ) );
+		$was  = array_map( array( self::class, 'of_a' ), $mine );
+		$id   = self::cf7( 'b', 'Anfrage', '2026-12-29 10:00:00', self::fields( 'abc1234', '@example.org' ) );
+		$text = self::para( 'Schreiben Sie uns.' ) . self::shown( 'cf7', $id, 'Anfrage', 'abc1234', $block );
+		self::on_b( self::args( 'page', 'ihre-anfrage', $text ) );
+		self::edited( array( $plain => 'Neu.' ) );
+		self::question();
+		self::copy( 'yes' );
+		$here = self::with_hash( 'abc1234' );
+		self::assertCount( 1, $here, wp_json_encode( self::said(), JSON_UNESCAPED_UNICODE ) );
+		$now = self::of_a( $here[0] );
+		unset( $now['_config_validation'] );
+		$as  = self::fields( 'abc1234', '@example.org' );
+		ksort( $as );
+		self::assertSame( array( 'Anfrage', $as ), array( get_post( $here[0] )->post_title, $now ) );
+		self::assertNotContains( $here[0], array( $id, ...$mine ) );
+		self::assertSame( $was, array_map( array( self::class, 'of_a' ), $mine ), 'What the live site made stays as it is.' );
+		self::assertSame( str_replace( '"id":' . $id . ',', '"id":' . $here[0] . ',', $text ), self::copy( 'public_a' )['ihre-anfrage'] ?? null );
+		self::assertSame( array(), self::said() );
+		self::question();
+		self::assertNotSame( 'confirm', self::copy( 'click' )['phase'], 'Nothing is left for another click.' );
+	}
+
+	/**
+	 * Prüft, a form both sites made since, of the same title and address: they
+	 * are two, for each has its own hash, so that of the copy is a new one and
+	 * never a pair with the other.
+	 * Sonst: red without the hash in its identity, the two are one to pair.
+	 */
+	public function testAContactFormOfTheSameNameIsAnotherOne(): void {
+		self::copy( 'a_copy' );
+		self::cf7( 'a', 'Newsletter', '2026-12-29 11:00:00', self::fields( '2222222', '@example.com' ) );
+		self::cf7( 'a', 'Anfrage', '2026-12-29 11:00:00', self::fields( '3333333', '@example.com' ) );
+		$id = self::cf7( 'b', 'Anfrage', '2026-12-29 10:00:00', self::fields( 'abc1234', '@example.org' ) );
+		self::assertSame( 0, self::question() );
+		self::assertSame( array( 'only_staging', 'create', null ), array( self::entry_of( $id )['result'] ?? null, self::entry_of( $id )['action'] ?? null, self::entry_of( $id )['live'] ?? null ) );
+	}
+
+	/**
+	 * Prüft, a new form with a field of a service beside Contact Form 7, whose
+	 * list each site has for itself, on a new page: both stay, also where this
+	 * site has a writer for the type, and the page names what it waits for. One
+	 * both sites have with such a field, and nobody changed, is not named, and a
+	 * page that shows it goes live.
+	 */
+	public function testAContactFormWithAFieldOfAServiceStaysWithItsPage(): void {
+		$old = self::cf7( 'a', 'Kontakt', '2026-11-02 08:00:00', self::fields( '1111111', '@example.com' ) + array( '_sendinblue' => array( 'enable_contact_list' => true, 'contact_lists' => array( 7 ) ) ) );
+		self::copy( 'a_copy' );
+		self::written();
+		$id = self::cf7( 'b', 'Anfrage', '2026-12-29 10:00:00', self::fields( 'abc1234', '@example.com' ) + array( '_sendinblue' => array( 'enable_contact_list' => true, 'contact_lists' => array( 7 ) ) ) );
+		self::on_b( self::args( 'page', 'ihre-anfrage', self::shown( 'cf7', $id, 'Anfrage', 'abc1234', true ) ) );
+		self::on_b( self::args( 'page', 'kontakt', self::shown( 'cf7', $old, 'Kontakt', '1111111', true ) ) );
+		self::assertSame( 1, self::question() );
+		self::copy( 'yes' );
+		self::assertSame( array( array(), true, false ), array( self::with_hash( 'abc1234' ), isset( self::copy( 'public_a' )['kontakt'] ), isset( self::copy( 'public_a' )['ihre-anfrage'] ) ) );
+		$said = self::said();
+		self::assertEqualsCanonicalizing( array( 'form “anfrage”', 'page “ihre-anfrage”' ), array_merge( ...array_values( $said ) ), wp_json_encode( $said, JSON_UNESCAPED_UNICODE ) );
+	}
+
+	/**
+	 * Prüft, a copy whose version names no form of its pages, as a package of
+	 * an assistant: a new page with a form both sites had before goes live, by
+	 * its shortcode and by its block, for exactly one form here has that hash;
+	 * one whose hash two forms here have stays.
+	 * Sonst: red at c88782db, both stay.
+	 */
+	#[TestWith( array( false ) )]
+	#[TestWith( array( true ) )]
+	public function testAPackageThatNamesNoFormBringsAPageWithOneTheLiveSiteHas( bool $block ): void {
+		$id = self::cf7( 'a', 'Kontakt', '2026-11-02 08:00:00', self::fields( '1111111', '@example.com' ) );
+		$of = self::cf7( 'a', 'Doppelt', '2026-11-02 08:00:00', self::fields( '4444444', '@example.com' ) );
+		self::cf7( 'a', 'Doppelt', '2026-11-02 08:00:00', self::fields( '4444444', '@example.com' ) );
+		self::copy( 'a_copy' );
+		$text = self::shown( 'cf7', $id, 'Kontakt', '1111111', $block );
+		self::on_b( self::args( 'page', 'schreiben', $text ) );
+		self::on_b( self::args( 'page', 'zweimal', self::shown( 'cf7', $of, 'Doppelt', '4444444', $block ) ) );
+		self::clicked_with( new PutLiveCopyFetcher( false ) );
+		self::assertSame( array( $text, null ), array( self::copy( 'public_a' )['schreiben'] ?? null, self::copy( 'public_a' )['zweimal'] ?? null ) );
+		self::assertSame( array( sprintf( self::STAYS, 'Zweimal' ) ), self::stays() );
+	}
+
+	/**
+	 * Prüft, the package an assistant made with wp_site_export: its lines name
+	 * no call, but refer to the form a hash or a block leads to. In the report
+	 * a new page waits for no form that exactly one form here is, though the
+	 * two have no pair; for one that is new too it waits, as nothing here writes
+	 * its type. A live site of an older version is sent what it was sent before:
+	 * a form is of no type it knows, and the page refers to none.
+	 */
+	#[TestWith( array( false ) )]
+	#[TestWith( array( true ) )]
+	public function testAPackageOfAnAssistantRefersToTheFormOfAPage( bool $block ): void {
+		$form  = self::cf7( 'a', 'Kontakt', '2026-11-02 08:00:00', self::fields( '1111111', '@example.com' ) );
+		$page  = self::copy( 'page_a', 'schreiben', self::shown( 'cf7', $form, 'Kontakt', '1111111', $block ) );
+		$read  = static function () use ( $form, $page ): array {
+			$source = \AB_MCP_Sync_Inventory::source( array( home_url() ), 60 );
+			return array_map( static fn( int $id ): array => \AB_MCP_Sync_Export::line( \AB_MCP_Sync_Inventory::entry( \AB_MCP_Sync_Db_Kinds::for_pair( 'post' )->canonical( array( 'kind' => 'post', 'ref' => (string) $id, 'source' => $source ) ) ) ), array( $form, $page ) );
+		};
+		$names = static fn( array $line ): array => array( isset( $line['forms'] ), array_column( array_filter( $line['refs'], static fn( array $ref ): bool => str_contains( $ref['at'], 'contact-form-7' ) ), 'id' ) );
+		$lines = \AB_MCP_Sync_Forms::for_order( null, $read );
+		self::assertSame( array( array(), array( false, array( $form ) ) ), array( $lines[0]['locks'], $names( $lines[1] ) ) );
+		$older = \AB_MCP_Sync_Forms::for_order( false, $read );
+		self::assertSame( array( true, '', array( false, array() ) ), array( in_array( 'post_type:*', array_column( $older[0]['locks'], 'key' ), true ), $older[0]['identity']['theme'], $names( $older[1] ) ) );
+		$of = static function ( array $here ) use ( $lines ): array {
+			$report = \AB_MCP_Sync_Decision::report( $lines, $here, array(), '__return_true', array(), array(), null, null, null, array(), null, array( 'AB_MCP_Sync_Forms', 'judged' ) );
+			return array_column( $report['entries'], 'action', 'subtype' );
+		};
+		self::assertEqualsCanonicalizing( array( 'wpcf7_contact_form' => 'pair', 'page' => 'create' ), $of( array( $lines[0] ) ) );
+		self::assertEqualsCanonicalizing( array( 'wpcf7_contact_form' => 'create', 'page' => 'waits' ), $of( array() ) );
 	}
 }

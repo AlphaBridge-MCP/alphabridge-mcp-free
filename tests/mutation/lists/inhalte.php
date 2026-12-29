@@ -1145,11 +1145,20 @@ return array(
 	),
 	array(
 		'id'      => 'inhalte/form-same',
-		'clause'  => 'AB_MCP_Sync_Forms::holds(): a form is the same one only where the time it was made is the same as well',
+		'clause'  => 'AB_MCP_Sync_Forms::same(): a form is the same one only where the time it was made is the same as well',
 		'file'    => 'includes/sync/class-sync-forms.php',
-		'search'  => 'array( $call[3], $call[4] ) !== $entry )',
-		'replace' => '$call[3] !== $entry[0] )',
+		'search'  => 'array( $call[3], $call[4] ) === $entry )',
+		'replace' => '$call[3] === $entry[0] )',
 		'run'     => $it( 'PutLiveFormsTest', 'testAFormThatIsAnotherOneOnTheLiveSiteHoldsItsPage' ),
 		'expect'  => '/testAFormThatIsAnotherOneOnTheLiveSiteHoldsItsPage/',
+	),
+	array(
+		'id'      => 'inhalte/form-hash',
+		'clause'  => 'AB_MCP_Sync_Forms::same(): a hash names a form only where exactly one form of this site has it',
+		'file'    => 'includes/sync/class-sync-forms.php',
+		'search'  => 'return 1 === count( $here ) && ( self::UNNAMED',
+		'replace' => 'return array() !== $here && ( self::UNNAMED',
+		'run'     => $it( 'PutLiveFormsTest', 'testAPackageThatNamesNoFormBringsAPageWithOneTheLiveSiteHas' ),
+		'expect'  => '/testAPackageThatNamesNoFormBringsAPageWithOneTheLiveSiteHas/',
 	),
 );
