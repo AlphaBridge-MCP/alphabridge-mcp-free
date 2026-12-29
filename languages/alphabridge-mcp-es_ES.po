@@ -13389,6 +13389,11 @@ msgstr "patrón «%s»"
 
 #, php-format
 msgctxt "a change on the copy"
+msgid "form “%s”"
+msgstr "formulario «%s»"
+
+#, php-format
+msgctxt "a change on the copy"
 msgid "navigation “%s”"
 msgstr "navegación «%s»"
 

@@ -1582,7 +1582,7 @@ final class AB_MCP_Transfer {
 	 * than the one here, or without a version that reads as one, not another unit of the code both sites changed, and
 	 * nothing new of a kind no run makes (AB_MCP_Sync_Kinds::lock(): an area
 	 * of widgets, a setting or the additional CSS this site does not have), and
-	 * no setting of a theme and no logo where the entrance is here without a writer of them.
+	 * no setting of a theme, no logo and no form where the entrance is here without a writer of them.
 	 * Pro asks more, and with it its own list counts, not this. So the number
 	 * beside «Get Pro» can still be too high in three rare cases: widgets added
 	 * or removed on this site, a new menu item this site may have already, and
@@ -1596,6 +1596,9 @@ final class AB_MCP_Transfer {
 		$action = $entry['action'] ?? null;
 		if ( 'theme_mod' === $kind && null !== AB_MCP_Put_Live::admitted() && null === AB_MCP_Sync_Engine::writer( $kind, '' ) ) {
 			return false; // The entrance is there, of a version that writes no setting of a theme: none goes with it.
+		}
+		if ( 'wpcf7_contact_form' === ( $entry['subtype'] ?? null ) && null !== AB_MCP_Put_Live::admitted() && null === AB_MCP_Sync_Engine::writer( $kind, 'wpcf7_contact_form' ) ) {
+			return false;
 		}
 		if ( self::logo_waits( $entry ) ) {
 			return false;
