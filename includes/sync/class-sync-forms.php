@@ -144,6 +144,18 @@ final class AB_MCP_Sync_Forms {
 	 * @return bool
 	 */
 	public static function holds( array $there, array $here ) {
+		return array() !== self::held( $there, $here );
+	}
+
+	/**
+	 * The calls that hold an object (holds()).
+	 *
+	 * @param string[] $there See holds().
+	 * @param string[] $here  See holds().
+	 * @return array[] Each as read() gives it; without a plugin where it does not read.
+	 */
+	private static function held( array $there, array $here ) {
+		$out  = array();
 		$same = array();
 		foreach ( $here as $text ) {
 			$call = self::read( $text );
@@ -154,17 +166,18 @@ final class AB_MCP_Sync_Forms {
 		foreach ( $there as $text ) {
 			$call = self::read( $text );
 			if ( null === $call ) {
-				return true;
+				$out[] = array( '?', '', '', 0, 0 );
+				continue;
 			}
 			if ( isset( $same[ self::key( $call ) ] ) ) {
 				continue;
 			}
 			$entry = self::entry( $call );
 			if ( $entry[0] < 1 || $entry[1] < 1 || array( $call[3], $call[4] ) !== $entry ) {
-				return true;
+				$out[] = $call;
 			}
 		}
-		return false;
+		return $out;
 	}
 
 	/**
@@ -202,10 +215,11 @@ final class AB_MCP_Sync_Forms {
 		$there = array_map( static fn( array $call ): string => $known[ self::key( $call ) ] ?? AB_MCP_Sync_Canon::encode( array_merge( $call, array( 0, 0 ) ) ), $calls );
 		$of    = null === $live_id ? null : AB_MCP_Sync_Db_Kinds::for_pair( $kind );
 		$here  = null === $of ? array() : $of->canonical( array( 'kind' => $kind, 'ref' => (string) $live_id, 'source' => $source ) );
-		if ( ! self::holds( $there, is_array( $here ) ? (array) ( $here['forms'] ?? array() ) : array() ) ) {
+		$held  = self::held( $there, is_array( $here ) ? (array) ( $here['forms'] ?? array() ) : array() );
+		if ( array() === $held ) {
 			return null;
 		}
-		$missing = array_map( static fn( array $call ): array => array( 'space' => $call[0], 'id' => (int) $call[1] ), $calls );
+		$missing = array_map( static fn( array $call ): array => array( 'space' => $call[0], 'id' => $call[3] > 0 ? $call[3] : (int) $call[1] ), $held );
 		return AB_MCP_Sync_Post_Writer::locked( self::LOCK, AB_MCP_Sync_Post_Writer::missing_text( $missing ), array( 'form' => '1' ) );
 	}
 

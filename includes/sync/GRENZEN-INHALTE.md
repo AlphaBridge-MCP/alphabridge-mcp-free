@@ -1313,7 +1313,6 @@ sie ein Formular zeigt, das Live nicht sicher als dasselbe hat. Die Tabelle der 
 - **Nicht erkannt**: Formulare in Elementor und in Widgets der Formular-Plugins selbst, Popup Maker, die Blöcke der fünf
   Plugins neben Contact Form 7 und WPForms und die weiteren Namen ihrer Shortcodes (`ninja_forms`,
   `ninja_forms_display_form`). Solche Seiten gehen wie bisher.
-- Der Satz sagt auch bei einem Widget-Bereich, einem Muster und einer Vorlage «dieser Seite».
 - Gelesen, nicht mit den Plugins selbst gefahren: Typ, Tabellen und Spalten von Forminator, Ninja Forms, Fluent Forms und
   Formidable im öffentlichen Quelltext, von Gravity Forms in seiner Dokumentation.
 

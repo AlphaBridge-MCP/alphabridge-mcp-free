@@ -11648,8 +11648,8 @@ msgid "“%1$s” stays on the copy: it is built with Elementor, and Elementor i
 msgstr "«%1$s» bleibt auf der Kopie: Die Seite ist mit Elementor gebaut, und Elementor ist auf der Live-Website nicht aktiv. Installiere und aktiviere Elementor dort und klicke dann nochmals auf «Diesen Stand live stellen»."
 
 #, php-format
-msgid "“%s” stays on the copy, because it shows a form the click does not take along. Create this form on the live site, in the same plugin, and make the changes to this page there by hand. The other changes are not affected."
-msgstr "«%s» bleibt auf der Kopie, weil dort ein Formular steht, das der Klick nicht mitnimmt. Leg dieses Formular auf der Live-Website im selben Plugin an und übernimm die Änderungen dieser Seite dort von Hand. Die anderen Änderungen sind davon nicht betroffen."
+msgid "“%1$s” stays on the copy, because it shows a form the click does not take along. Create this form on the live site, in the same plugin, and make the changes to “%1$s” there by hand. The other changes are not affected."
+msgstr "«%1$s» bleibt auf der Kopie, weil dort ein Formular steht, das der Klick nicht mitnimmt. Leg dieses Formular auf der Live-Website im selben Plugin an und übernimm die Änderungen an «%1$s» dort von Hand. Die anderen Änderungen sind davon nicht betroffen."
 
 #, php-format
 msgid "“%1$s” stays on the copy: Elementor on the live site does not have one of its elements. Update Elementor there to the version of the copy, then click Put this state live again."

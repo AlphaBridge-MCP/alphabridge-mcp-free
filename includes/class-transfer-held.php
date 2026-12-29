@@ -477,7 +477,7 @@ final class AB_MCP_Transfer_Held {
 		if ( ! empty( $entry['form'] ) ) {
 			return array(
 				'lock'  => (string) ( $keys[0] ?? '' ),
-				'facts' => array( 'form' => '1' ),
+				'facts' => array( 'form' => '1' ) + ( 'conflict' === ( $entry['result'] ?? null ) ? array( 'both' => '1' ) : array() ),
 			);
 		}
 		if ( in_array( 'post:builder', $keys, true ) ) {
@@ -610,9 +610,13 @@ final class AB_MCP_Transfer_Held {
 				$facts['slug']
 			);
 		}
+		if ( '' !== $lock && isset( $facts['form'], $facts['both'] ) ) {
+			// What the person did on this site stands, and the advice to do it is not said again.
+			return __( 'Both sites changed this since you made the copy, so the click keeps the version of the live site. If you still want your change from the copy, make it on the live site as well.', 'alphabridge-mcp' );
+		}
 		if ( '' !== $lock && isset( $facts['form'] ) ) {
-			/* translators: %s: the name of the page. */
-			return sprintf( __( '“%s” stays on the copy, because it shows a form the click does not take along. Create this form on the live site, in the same plugin, and make the changes to this page there by hand. The other changes are not affected.', 'alphabridge-mcp' ), $name );
+			/* translators: %1$s: the name of the page, pattern, template or widget area, twice. */
+			return sprintf( __( '“%1$s” stays on the copy, because it shows a form the click does not take along. Create this form on the live site, in the same plugin, and make the changes to “%1$s” there by hand. The other changes are not affected.', 'alphabridge-mcp' ), $name );
 		}
 		switch ( $lock ) {
 			case 'post:builder_inactive':

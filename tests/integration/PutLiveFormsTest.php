@@ -34,7 +34,7 @@ final class PutLiveFormsTest extends TestCase {
 	private const LIVE = 'Live. Your visitors see it now.';
 
 	/** Why a page stays for a form it shows. */
-	private const STAYS = '“%s” stays on the copy, because it shows a form the click does not take along. Create this form on the live site, in the same plugin, and make the changes to this page there by hand. The other changes are not affected.';
+	private const STAYS = '“%1$s” stays on the copy, because it shows a form the click does not take along. Create this form on the live site, in the same plugin, and make the changes to “%1$s” there by hand. The other changes are not affected.';
 
 	/** Why the version of the live site stays where both sites changed a page. */
 	private const BOTH = 'Both sites changed this since you made the copy, so the click keeps the version of the live site. If you still want your change from the copy, make it on the live site as well.';
@@ -361,6 +361,9 @@ final class PutLiveFormsTest extends TestCase {
 		self::copy( 'yes' );
 		self::assertSame( $text, self::copy( 'text_a', $page ) );
 		self::assertSame( array( self::BOTH ), self::stays() );
+		$html = html_entity_decode( \AB_MCP_Transfer_View::html( \AB_MCP_Transfer::view() ), ENT_QUOTES );
+		self::assertStringContainsString( self::BOTH, $html );
+		self::assertStringNotContainsString( sprintf( self::STAYS, 'Angebot' ), $html, 'Not in its row either.' );
 	}
 
 	/**
