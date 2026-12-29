@@ -11652,6 +11652,10 @@ msgid "The form “%s” stays on the copy, because it is set there to send no m
 msgstr "Le formulaire « %s » reste sur la copie, car il y est réglé pour n’envoyer aucun message (demo_mode ou skip_mail sous « Réglages additionnels »). Retirez cette ligne sur la copie, puis cliquez de nouveau sur Mettre cet état en ligne."
 
 #, php-format
+msgid "The form “%s” stays on the copy, because it is set there to send no notifications. Switch them on in the form there and make sure they have an address (Settings → Notifications). Then click Put this state live again."
+msgstr "Le formulaire « %s » reste sur la copie, car il y est réglé pour n’envoyer aucune notification. Activez-les sur la copie dans le formulaire et vérifiez qu’elles ont une adresse (Réglages → Notifications). Cliquez ensuite de nouveau sur Mettre cet état en ligne."
+
+#, php-format
 msgid "“%1$s” stays on the copy, because it shows a form the click does not take along. Create this form on the live site, in the same plugin, and make the changes to “%1$s” there by hand. The other changes are not affected."
 msgstr "« %1$s » reste sur la copie, car il s’y trouve un formulaire que le clic n’emporte pas. Créez ce formulaire sur le site de production, dans la même extension, et faites-y à la main les modifications de « %1$s ». Les autres modifications ne sont pas concernées."
 

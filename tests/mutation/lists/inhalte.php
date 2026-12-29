@@ -1197,4 +1197,22 @@ return array(
 		'run'     => $it( 'PutLiveFormsTest', 'testAFormOfWPFormsWithAnAccountOfItsSiteStays' ),
 		'expect'  => '/testAFormOfWPFormsWithAnAccountOfItsSiteStays/',
 	),
+	array(
+		'id'      => 'inhalte/wpforms-number-here',
+		'clause'  => 'AB_MCP_Sync_Forms::numbered_as(): a form of WPForms names the number it has on this site',
+		'file'    => 'includes/sync/class-sync-forms.php',
+		'search'  => '$form->id = is_int( $form->id ?? null ) ? (int) $id : (string) (int) $id;',
+		'replace' => '/* removed */',
+		'run'     => $unit( 'SyncFormsTest', 'testAFormOfWPFormsNamesTheNumberItHasHere' ),
+		'expect'  => '/testAFormOfWPFormsNamesTheNumberItHasHere/',
+	),
+	array(
+		'id'      => 'inhalte/wpforms-first-mail',
+		'clause'  => 'AB_MCP_Sync_Forms::mail_of(): a form of WPForms whose first notification is off sends none',
+		'file'    => 'includes/sync/class-sync-forms.php',
+		'search'  => '( ! isset( $one[\'enable\'] ) || 0 !== (int) $one[\'enable\'] )',
+		'replace' => 'true',
+		'run'     => $unit( 'SyncFormsTest', 'testWPFormsLiteSendsTheFirstNotificationOfAForm' ),
+		'expect'  => '/testWPFormsLiteSendsTheFirstNotificationOfAForm/',
+	),
 );

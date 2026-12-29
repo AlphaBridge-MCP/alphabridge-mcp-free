@@ -446,6 +446,35 @@ final class AB_MCP_Sync_Forms {
 	}
 
 	/**
+	 * What WPForms Lite sends once a visitor sent a form: its first notification,
+	 * where the form has them switched on, this one is not off, and it has an
+	 * address (WPForms_Process::entry_email(), 2.0.6).
+	 *
+	 * @param mixed $form Its JSON, as stored or unpacked (arrays).
+	 * @return array|null The notification; null for a form that sends none.
+	 */
+	public static function mail_of( $form ) {
+		$form = is_string( $form ) ? json_decode( $form, true ) : $form;
+		$all  = empty( $form['settings']['notification_enable'] ) ? null : $form['settings']['notifications'] ?? null;
+		$one  = is_array( $all ) ? reset( $all ) : null;
+		return is_array( $one ) && ( ! isset( $one['enable'] ) || 0 !== (int) $one['enable'] ) && ! empty( $one['email'] ) ? $one : null;
+	}
+
+	/**
+	 * Whether a form sends no messages, by its type: one of Contact Form 7 by its
+	 * additional settings (silent()), one of WPForms by its notifications
+	 * (mail_of()).
+	 *
+	 * @param string $type     Its type.
+	 * @param mixed  $content  The content of its post.
+	 * @param mixed  $settings Its field _additional_settings.
+	 * @return bool
+	 */
+	private static function sends_none( $type, $content, $settings ) {
+		return self::WPFORMS === $type ? null === self::mail_of( $content ) : self::silent( $settings );
+	}
+
+	/**
 	 * The field silent of the line of a form that sends no messages: its title.
 	 *
 	 * @param array   $row  The row of the post.
@@ -454,7 +483,7 @@ final class AB_MCP_Sync_Forms {
 	 */
 	public static function quiet( array $row, array $meta ) {
 		$own = array_column( $meta, 'value', 'key' );
-		return self::$named && self::is( $row['post_type'] ) && self::silent( $own['_additional_settings'] ?? '' ) ? array( 'silent' => array( (string) $row['post_title'] ) ) : array();
+		return self::$named && self::is( $row['post_type'] ) && self::sends_none( $row['post_type'], $row['post_content'] ?? '', $own['_additional_settings'] ?? '' ) ? array( 'silent' => array( (string) $row['post_title'] ) ) : array();
 	}
 
 	/**
@@ -462,11 +491,27 @@ final class AB_MCP_Sync_Forms {
 	 * here sends them, or is new.
 	 *
 	 * @param string $title Its title.
+	 * @param string $type  Its type.
 	 * @return string
 	 */
-	public static function silent_text( $title ) {
+	public static function silent_text( $title, $type = self::TYPE ) {
+		if ( self::WPFORMS === $type ) {
+			/* translators: %s: the title of a form. Settings → Notifications: a tab of the builder of WPForms and its section, as the plugin names them in this language. «Put this state live» is the button of this page. */
+			return sprintf( __( 'The form “%s” stays on the copy, because it is set there to send no notifications. Switch them on in the form there and make sure they have an address (Settings → Notifications). Then click Put this state live again.', 'alphabridge-mcp' ), $title );
+		}
 		/* translators: %s: the title of a form. Additional Settings: a tab of Contact Form 7, as the plugin names it in this language. «Put this state live» is the button of this page. */
 		return sprintf( __( 'The form “%s” stays on the copy, because it is set there to send no messages (demo_mode or skip_mail under Additional Settings). Take that line out on the copy, then click Put this state live again.', 'alphabridge-mcp' ), $title );
+	}
+
+	/**
+	 * What a refusal keeps of such a form, for silent_text().
+	 *
+	 * @param string $title Its title.
+	 * @param string $type  Its type.
+	 * @return array{silent:string,type?:string}
+	 */
+	public static function silent_facts( $title, $type ) {
+		return array( 'silent' => (string) $title ) + ( self::TYPE === $type ? array() : array( 'type' => (string) $type ) );
 	}
 
 	/**
@@ -507,16 +552,16 @@ final class AB_MCP_Sync_Forms {
 	}
 
 	/**
-	 * Whether contents call a form of Contact Form 7 of this site, by its
-	 * shortcode or its block.
+	 * Whether contents call a form of this site, by its shortcode or its block.
 	 *
 	 * @param string[] $texts The contents.
 	 * @param int      $id    The form.
+	 * @param string   $type  Its type.
 	 * @return bool
 	 */
-	public static function called( array $texts, $id ) {
+	public static function called( array $texts, $id, $type = self::TYPE ) {
 		foreach ( self::calls( $texts ) as $call ) {
-			if ( self::CF7 === $call[0] && ( self::entry( $call )[0] === (int) $id || in_array( (int) $id, $call['block'] ?? array(), true ) ) ) {
+			if ( $type === ( self::PLUGINS[ $call[0] ]['type'] ?? null ) && ( self::entry( $call )[0] === (int) $id || in_array( (int) $id, $call['block'] ?? array(), true ) ) ) {
 				return true;
 			}
 		}
@@ -710,11 +755,8 @@ final class AB_MCP_Sync_Forms {
 	 * @return WP_Error|null
 	 */
 	public static function refusal( array $line, $kind, $live_id, array $ctx ) {
-		if ( self::TYPE === ( $line['identity']['post_type'] ?? null ) ) {
+		if ( isset( self::TYPES[ (string) ( $line['identity']['post_type'] ?? '' ) ] ) ) {
 			return self::silenced( $line, $live_id );
-		}
-		if ( self::WPFORMS === ( $line['identity']['post_type'] ?? null ) ) {
-			return null;
 		}
 		$calls = self::calls( self::texts( $line, $kind ) );
 		if ( array() === $calls ) {
@@ -747,15 +789,20 @@ final class AB_MCP_Sync_Forms {
 	 * @return WP_Error|null
 	 */
 	private static function silenced( array $line, $live_id ) {
+		$type  = (string) $line['identity']['post_type'];
 		$there = array();
 		foreach ( (array) ( $line['content']['meta'] ?? array() ) as $one ) {
 			$there[ AB_MCP_Sync_Post_Writer::bytes( $one[0] ) ] = AB_MCP_Sync_Post_Writer::bytes( $one[1] );
 		}
-		if ( ! self::silent( $there['_additional_settings'] ?? '' ) || ( null !== $live_id && self::silent( AB_MCP_Sync_Post_Writer::meta_values_now( $live_id, '_additional_settings' )[0] ?? '' ) ) ) {
+		if ( ! self::sends_none( $type, AB_MCP_Sync_Post_Writer::bytes( $line['content']['row']['post_content'] ?? '' ), $there['_additional_settings'] ?? '' ) ) {
+			return null;
+		}
+		$here = null === $live_id ? null : AB_MCP_Sync_Rows::post( (int) $live_id );
+		if ( is_array( $here ) && self::sends_none( $type, $here['post_content'], AB_MCP_Sync_Post_Writer::meta_values_now( $live_id, '_additional_settings' )[0] ?? '' ) ) {
 			return null;
 		}
 		$title = AB_MCP_Sync_Post_Writer::bytes( $line['content']['row']['post_title'] ?? '' );
-		return AB_MCP_Sync_Post_Writer::locked( '*:meta_without_rule', self::silent_text( $title ), array( 'silent' => $title ) );
+		return AB_MCP_Sync_Post_Writer::locked( '*:meta_without_rule', self::silent_text( $title, $type ), self::silent_facts( $title, $type ) );
 	}
 
 	/**
