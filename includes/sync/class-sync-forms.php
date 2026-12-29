@@ -304,7 +304,8 @@ final class AB_MCP_Sync_Forms {
 	private static function pages( $form ) {
 		$out = array();
 		foreach ( (array) ( $form->settings->confirmations ?? array() ) as $key => $one ) {
-			if ( 'page' === ( $one->type ?? null ) && ctype_digit( (string) ( $one->page ?? '' ) ) ) {
+			$page = $one->page ?? null;
+			if ( 'page' === ( $one->type ?? null ) && is_scalar( $page ) && ctype_digit( (string) $page ) ) {
 				$out[ 'settings.confirmations.' . $key . '.page' ] = true;
 			}
 		}
@@ -450,21 +451,22 @@ final class AB_MCP_Sync_Forms {
 		if ( array() === $forms ) {
 			return array();
 		}
-		$of = array();
-		foreach ( array_keys( self::TYPES ) as $type ) {
-			$w = AB_MCP_Sync_Engine::writer( 'post', $type );
-			if ( null !== $w && method_exists( $w, 'mails' ) ) {
-				$of[ $type ] = $w;
+		$types = array_filter(
+			array_keys( self::TYPES ),
+			static function ( string $type ): bool {
+				$w = AB_MCP_Sync_Engine::writer( 'post', $type );
+				return null !== $w && method_exists( $w, 'mails' );
 			}
-		}
-		$ids = array() === $of ? array() : AB_MCP_Sync_Import::own_for( (string) $report_hash );
-		$out = array();
+		);
+		$ids   = array() === $types ? array() : AB_MCP_Sync_Import::own_for( (string) $report_hash );
+		$out   = array();
 		foreach ( is_array( $ids ) ? $ids : array() as $id ) {
 			$taken = 'objects' === AB_MCP_Sync_Import::purpose_of( $id ) ? AB_MCP_Sync_Import::taken( $id, 'objects' ) : null;
 			foreach ( is_array( $taken ) ? (array) $taken['lines'] : array() as $line ) {
-				$w   = is_array( $line ) ? $of[ (string) ( $line['identity']['post_type'] ?? '' ) ] ?? null : null;
-				$ref = null === $w ? '' : AB_MCP_Sync_Post_Writer::bytes( $line['ref'] );
+				$type = is_array( $line ) ? (string) ( $line['identity']['post_type'] ?? '' ) : '';
+				$ref  = in_array( $type, $types, true ) ? AB_MCP_Sync_Post_Writer::bytes( $line['ref'] ) : '';
 				if ( isset( $forms[ $ref ] ) ) {
+					$w           = AB_MCP_Sync_Engine::writer( 'post', $type );
 					$out[ $ref ] = (array) $w::mails( $line, $forms[ $ref ] );
 				}
 			}

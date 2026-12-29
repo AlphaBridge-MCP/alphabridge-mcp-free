@@ -240,6 +240,11 @@ final class SyncSafeCallsTest extends TestCase {
 			'delete_option'        => array( 3, 'forget(): removes them.' ),
 			'home_url'             => array( 2, 'answer(): the own address the key names; rest_key(): the same beside the word that this site is no staging site (K1).' ),
 		),
+		// Whether WPForms runs here as Lite, whose forms are objects of their own (L4).
+		'class-sync-exclusions.php' => array(
+			'wpforms'  => array( 1, 'wpforms_lite(): the plugin itself, the object it made as it loaded; no stored value.' ),
+			'->is_pro' => array( 1, 'wpforms_lite(): whether it is its paid version, which its files say; no stored value the takeover compares or hashes.' ),
+		),
 		// What the account that makes a package may read (decision 9): its
 		// capabilities and the object as WordPress has it, never a value the
 		// package compares.
@@ -495,6 +500,7 @@ final class SyncSafeCallsTest extends TestCase {
 		),
 		'class-sync-forms.php' => array(
 			'__' => array( 1, 'why a form that sends no messages on the copy stays there, for the person and the refusal of its write, in the language of the site as it is made; no value the takeover compares or hashes.' ),
+			'wpforms_current_user_can' => array( 1, 'may(): the right of this account to a form of WPForms, whose posts give nobody one (map_meta_cap); a refusal keeps the form, never a value the takeover compares or hashes.' ),
 		),
 		'class-sync-grant.php' => array(
 			'__' => array( 1, 'the refusals and errors the tools wp_site_* pass on, in the language of the site as they are made; the locale of the site and its bundled translation are read, no value the takeover compares or hashes; checked_before() alone reads a placeholder of a value not shown, and a credential it finds there hides that value in the answer, never a write (branch 13 text/z8, Codex rounds 1 and 2).' ),
