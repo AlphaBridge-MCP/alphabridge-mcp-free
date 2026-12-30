@@ -486,6 +486,9 @@ final class AB_MCP_Transfer_Held {
 				'facts' => AB_MCP_Sync_Forms::facts( $entry['form'] ) + ( 'conflict' === ( $entry['result'] ?? null ) ? array( 'both' => '1' ) : array() ),
 			);
 		}
+		if ( 'plugin_settings' === ( $entry['kind'] ?? null ) ) {
+			return array() === $keys ? null : array( 'lock' => $keys[0], 'facts' => array() );
+		}
 		if ( isset( $entry['silent'] ) && 1 === count( $keys ) ) {
 			return array(
 				'lock'  => $keys[0],

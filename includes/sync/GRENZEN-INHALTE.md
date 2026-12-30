@@ -1419,6 +1419,26 @@ Seite stehen, und die Liste nennt beide.
 - **HTML in einer Nachricht** wird aus dem JSON gelesen. Was ausserhalb der Liste von WordPress liegt, hält das Formular
   zurück.
 
+## Einstellungen von Yoast SEO und Rank Math (`AB_MCP_Sync_Plugin_Settings`)
+
+- Mit gehen nur die Felder der Liste «goes», alle zusammen als ein Stück je
+  Plugin. Was in keiner Liste steht, liest die Art nicht und nennt es nicht
+  (Person statt Firma, Bilder für soziale Netze, Module von Rank Math,
+  Weiterleitungen, eigene Tabellen, Premium-Fassungen).
+- Haben beide Websites seit der Kopie ein Feld der Liste geändert, bleibt das
+  ganze Stück, auch wenn es zwei verschiedene Felder sind.
+- Ein einziger Wert mit einem HTML-Tag, ein Schlüssel oder ein Ordner des
+  Servers hält das ganze Stück, auch wenn niemand diesen Wert geändert hat.
+- Ein fehlendes Feld ist eine Änderung gegenüber einem leeren. Ergänzt ein
+  Plugin beim Speichern Felder, die vorher fehlten, gilt das als Änderung.
+- Gemessen an Yoast SEO 29.1 und Rank Math 1.0.285. Yoast hält die Titel von
+  Startseite, Archiven, Suche und 404 in einer eigenen Tabelle und den der
+  Startseite dazu fünf Minuten im Objektcache. Das Auffrischen leert beides;
+  mit einem dauerhaften Objektcache ist es nicht gemessen, ebenso wenig mit
+  Archiven eigener Inhaltstypen.
+- Ein Bild, das nur als Logo in diesen Zeilen steht, gilt beim Aufräumen der
+  Medien weiter als vielleicht verwendet, nicht als sicher verwendet.
+
 ## Nicht als Mutation geführt
 
 - Die Weiche in `AB_MCP_Sync_Kind_Term::export()`, die eine andere Art von

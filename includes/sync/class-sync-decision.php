@@ -970,6 +970,9 @@ final class AB_MCP_Sync_Decision {
 			if ( 'custom_css' === $item['kind'] && $writes && ( 'create' === $item['action'] || ! self::linked( $item['l'] ) ) ) {
 				$items[ $i ]['locks'][] = self::lock( 'custom_css:create' );
 			}
+			if ( 'plugin_settings' === $item['kind'] && 'create' === $item['action'] && ! AB_MCP_Sync_Plugin_Settings::stays( $item['s']['ref'] ?? '' ) ) {
+				$items[ $i ]['locks'][] = self::lock( 'plugin_settings:create' );
+			}
 			if ( in_array( $item['kind'], array( 'term', 'menu' ), true ) && 'create' === $item['action'] && self::has_meta( $item['s'] ) ) {
 				$items[ $i ]['locks'][] = self::lock( 'term:create_with_meta' );
 			}

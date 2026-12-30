@@ -2943,7 +2943,7 @@ final class AB_MCP_Put_Live {
 			'stay'   => $stay,
 			'stays'  => self::folded(
 				array_map(
-					static fn( array $one ): array => null !== self::$entrance && 'pro' === ( $one['why'] ?? null ) ? array( 'why' => 'theme_mod' === ( $one['kind'] ?? null ) ? 'theme' : '' ) + $one : $one,
+					static fn( array $one ): array => null !== self::$entrance && 'pro' === ( $one['why'] ?? null ) ? array( 'why' => array( 'theme_mod' => 'theme', 'plugin_settings' => 'plugin_settings' )[ $one['kind'] ?? '' ] ?? '' ) + $one : $one,
 					$draft + $laid + array_replace_recursive( array_intersect_key( $names, $tried ), array_intersect_key( $next, $names, $tried ) ) + $left
 				)
 			),
@@ -3449,6 +3449,7 @@ final class AB_MCP_Put_Live {
 				AB_MCP_Transfer_Held::UNOFFERED   => array( (string) ( $one['staging_ref'] ?? '' ) ),
 			);
 			$refs[ $lock ] = isset( AB_MCP_Sync_Forms::PLUGINS[ $one['facts']['form'] ?? '' ] ) ? array( (string) ( $one['staging_ref'] ?? '' ) ) : $refs[ $lock ] ?? array();
+			$refs[ $lock ] = 0 === strpos( $lock, 'plugin_settings:' ) ? array( (string) ( $one['staging_ref'] ?? '' ) ) : $refs[ $lock ];
 			foreach ( $refs[ $lock ] as $ref ) {
 				$out[ self::key( (string) $one['kind'], $ref ) ] = array(
 					'lock'  => $lock,
@@ -3750,6 +3751,8 @@ final class AB_MCP_Put_Live {
 			'on'     => $names( $said['on'] ?? null ),
 			'off'    => $names( $said['off'] ?? null ),
 			'theme'  => $names( $said['theme'] ?? null ),
+			// The plugins whose settings go, by their folders.
+			'of'     => array_values( array_map( static fn( $key ): string => explode( '|', (string) $key, 2 )[1], array_filter( array_keys( $list ), static fn( $key ): bool => 0 === strpos( (string) $key, 'plugin_settings|' ) ) ) ),
 			self::BOTH => max( 0, (int) ( $said[ self::BOTH ] ?? 0 ) - count( array_filter( array_column( $front, self::BOTH ) ) ) ),
 			self::QUIET => (array) $quiet,
 			self::KEEPS => $keeps,
@@ -3760,7 +3763,7 @@ final class AB_MCP_Put_Live {
 	}
 
 	/**
-	 * The settings of a theme the entrance names with a reason of their own
+	 * The settings of a theme, and those of a plugin, the entrance names with a reason of their own
 	 * (SETTINGS), by key, each with it as held, as the list reads it
 	 * (AB_MCP_Transfer_View::stays_text()). Only a setting of a theme the report
 	 * names, and only a reason the list has a sentence for.
@@ -3774,7 +3777,8 @@ final class AB_MCP_Put_Live {
 		foreach ( array_intersect_key( $said, $names ) as $key => $why ) {
 			$lock  = is_array( $why ) ? $why['lock'] ?? null : null;
 			$theme = is_array( $why ) && is_string( $why['theme'] ?? null ) ? $why['theme'] : '';
-			if ( 'theme_mod' === $names[ $key ]['kind'] && in_array( $lock, array( AB_MCP_Transfer_Held::VERSION, AB_MCP_Transfer_Held::UNOFFERED ), true ) ) {
+			if ( ( 'theme_mod' === $names[ $key ]['kind'] && in_array( $lock, array( AB_MCP_Transfer_Held::VERSION, AB_MCP_Transfer_Held::UNOFFERED ), true ) )
+				|| ( 'plugin_settings' === $names[ $key ]['kind'] && in_array( $lock, array( AB_MCP_Sync_Plugin_Settings::LOCK_VERSION, AB_MCP_Sync_Plugin_Settings::LOCK_OFF ), true ) ) ) {
 				$out[ $key ] = array(
 					'held' => array(
 						'lock'  => $lock,
@@ -5206,7 +5210,7 @@ final class AB_MCP_Put_Live {
 			'trash'  => (array) $e['trash'],
 			'forms'  => (array) ( $e['forms'] ?? array() ),
 			'off'    => (array) ( $e['off'] ?? array() ),
-			'pro'    => is_array( $e['pro'] ) ? array_intersect_key( $e['pro'], array_flip( array( 'groups', 'new', 'gone', 'on', 'off', 'theme' ) ) ) : null,
+			'pro'    => is_array( $e['pro'] ) ? array_intersect_key( $e['pro'], array_flip( array( 'groups', 'new', 'gone', 'on', 'off', 'theme', 'of' ) ) ) : null,
 			'taken'  => $taken,
 			'done'   => $done,
 			'named'  => array_values( (array) $e['named'] ),

@@ -227,6 +227,12 @@ final class AB_MCP_Sync_Import {
 			'name'      => 'name',
 			'theme_mod' => 'name',
 		),
+		'plugin_settings' => array(
+			'plugin'  => 'name',
+			'stays'   => 'bool',
+			'version' => 'name',
+			'runs'    => 'bool',
+		),
 		// An attachment by its file and language (branch 10; AB_MCP_Sync_Kind_Attachment).
 		'attachment'  => array(
 			'file'      => 'name',
@@ -1656,6 +1662,9 @@ final class AB_MCP_Sync_Import {
 			case 'theme_mod':
 				// Whether this site has an entry for the option (AB_MCP_Sync_Kinds::THEME_ROWS) is not asked: a newer copy with one more is taken all the same.
 				return AB_MCP_Sync_Kinds::theme_ref( $text['name'], $text['theme_mod'] ?? null ) === $ref;
+			case 'plugin_settings':
+				// Whether the table here has the plugin is not asked: a newer copy with one more is taken all the same.
+				return $text['plugin'] . ( $identity['stays'] ? AB_MCP_Sync_Plugin_Settings::STAYS : '' ) === $ref;
 			case 'custom_css':
 				return $text['stylesheet'] . ( $identity['linked'] ? '' : '@' . $identity['post'] ) === $ref;
 			case 'attachment':

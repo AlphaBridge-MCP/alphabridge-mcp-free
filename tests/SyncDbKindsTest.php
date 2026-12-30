@@ -47,7 +47,7 @@ final class SyncDbKindsTest extends TestCase {
 			$names[] = $kind->kind();
 			self::assertSame( 5, $kind->phase() );
 		}
-		self::assertSame( array( 'post', 'term', 'menu', 'widget_area', 'custom_css', 'option', 'attachment' ), $names );
+		self::assertSame( array( 'post', 'term', 'menu', 'widget_area', 'custom_css', 'option', 'attachment', 'plugin_settings' ), $names );
 		$claims = array();
 		foreach ( AB_MCP_Sync_Kinds::all() as $kind ) {
 			foreach ( $kind->responsibility() as $key ) {

@@ -1356,7 +1356,7 @@ final class AB_MCP_Sync_Export {
 	 * The line of an object in a package of objects: the line of the
 	 * inventory (line()) and, where no credential holds the object, its
 	 * canonical form and its content as the engine of its kind read them. Of
-	 * an option or a setting of the theme that is locked, also a whole row of
+	 * an option, a setting of the theme or the settings of a plugin that are locked, also a whole row of
 	 * a theme and a setting of WordPress with a value the takeover does not
 	 * read, both are empty: no takeover writes it, so its value stays on this
 	 * site, and the hash alone says whether it differs. The other kinds keep
@@ -1373,7 +1373,7 @@ final class AB_MCP_Sync_Export {
 			// Held: identity, status and locks only (line()).
 			return $line;
 		}
-		if ( 'locked' === $line['status'] && in_array( $line['kind'], array( 'option', 'theme_mod' ), true ) ) {
+		if ( 'locked' === $line['status'] && in_array( $line['kind'], array( 'option', 'theme_mod', 'plugin_settings' ), true ) ) {
 			return $line + array(
 				'form'    => array(),
 				'content' => array(),

@@ -285,7 +285,7 @@ final class AB_MCP_Transfer_View {
 	const USED = 5;
 
 	/** The reasons of the list «Stayed on the copy» (AB_MCP_Transfer::why_stays(), AB_MCP_Sync_Start::locked()) in the order they stand in. */
-	const REASONS = array( 'draft', 'gone', 'removed', 'out', 'part', 'struck', 'locked', 'password', 'setting', 'switch', 'both', 'differs', 'must_use', 'pro', 'unclear', 'row', '', 'language', 'file', 'protected', 'theme' );
+	const REASONS = array( 'draft', 'gone', 'removed', 'out', 'part', 'struck', 'locked', 'password', 'setting', 'switch', 'both', 'differs', 'must_use', 'pro', 'unclear', 'row', '', 'language', 'file', 'protected', 'theme', 'plugin_settings' );
 
 	/** The reasons a page or post deleted on the copy stays on the live site (AB_MCP_Sync_Out::each()), in the order the question names them; then those of a menu item, category or tag, which has no trash. */
 	const OUT = array( 'comments', 'front', 'posts_page', 'under', 'trash', 'changed', 'saved', 'rest', 'used', 'linked', 'default', 'above', 'edited', 'menu_place', 'menu_next', 'menu_items', 'menu_used', 'back', 'held_menu', 'held_link', 'empty', 'removed', 'other' );
@@ -325,6 +325,9 @@ final class AB_MCP_Transfer_View {
 			// The files of the translations are one change (AB_MCP_Put_Live::folded()).
 			/* translators: %d: how many; one change in a list of changes, e.g. plugin “Akismet”, 248 translation files. */
 			return sprintf( _n( '%d translation file', '%d translation files', (int) $one['files'], 'alphabridge-mcp' ), (int) $one['files'] );
+		}
+		if ( 'plugin_settings' === (string) $one['kind'] ) {
+			return self::settings_of( $one['ref'] );
 		}
 		$kind    = (string) $one['kind'];
 		$subtype = (string) $one['subtype'];
@@ -446,6 +449,17 @@ final class AB_MCP_Transfer_View {
 		}
 		/* translators: 1: what it is, as WordPress or a plugin names it (Tag, Product, …), 2: its name. */
 		return sprintf( _x( '%1$s “%2$s”', 'a change on the copy', 'alphabridge-mcp' ), $label, $name );
+	}
+
+	/**
+	 * What the settings of a plugin are called, in the question and in the list.
+	 *
+	 * @param mixed $ref Their ref, or the folder of the plugin.
+	 * @return string
+	 */
+	private static function settings_of( $ref ) {
+		/* translators: %s: the name of a plugin, e.g. Yoast SEO; one change in a list of changes. */
+		return sprintf( _x( 'settings of %s', 'a change on the copy', 'alphabridge-mcp' ), AB_MCP_Sync_Plugin_Settings::name( $ref ) );
 	}
 
 	/**
@@ -1512,6 +1526,7 @@ final class AB_MCP_Transfer_View {
 					( $counts['settings'] ?? 0 ) > 0 ? sprintf( _n( '%d setting', '%d settings', $counts['settings'], 'alphabridge-mcp' ), $counts['settings'] ) : '',
 				)
 			);
+			$groups = array_merge( $groups, array_map( array( __CLASS__, 'settings_of' ), (array) ( $pro['of'] ?? array() ) ) );
 			if ( array() !== $groups ) {
 				/* translators: %s: what else goes live, e.g. «3 design changes, 2 plugins». */
 				$said[] = sprintf( __( 'Also going live: %s.', 'alphabridge-mcp' ), implode( ', ', $groups ) );
@@ -2274,7 +2289,7 @@ final class AB_MCP_Transfer_View {
 	 * @return string Plain text.
 	 */
 	public static function own_text() {
-		return __( 'Users, comments and the settings of plugins stay as they are on the live site. If you changed one of them on the copy, change it there as well.', 'alphabridge-mcp' );
+		return __( 'Users, comments and most settings of plugins stay as they are on the live site. If you changed one of them on the copy, change it there as well.', 'alphabridge-mcp' );
 	}
 
 	/**
@@ -2355,13 +2370,14 @@ final class AB_MCP_Transfer_View {
 					/* translators: %d: how many. */
 					$text .= '<ul>' . ( array() === $words ? '<li>' . esc_html( sprintf( _n( '%d other item', '%d other items', $n, 'alphabridge-mcp' ), $n ) ) . '</li>' : self::stays_rows( $words, array(), $n ) ) . '</ul>';
 				}
+				$text  .= 'plugin_settings' === $why ? self::cause_html( (string) ( $all[0]['held']['lock'] ?? '' ) ) : '';
 				$room  -= max( 0, count( $words ) - 1 );
 				$rows[] = $text;
 				$ns[]   = $n;
 			}
 			$html .= array() === $rows ? '' : self::stays_rows( $rows, $ns, array_sum( array_map( 'count', $texts ) ), 'ab-staging-transfer__piece' );
 		}
-		return $html . '</ul>' . ( $card ? '' : '<p class="ab-note">' . esc_html__( 'The click does not take over settings of plugins or the data plugins keep for themselves, entries of a form for example. That keeps the data of your live site untouched. What you set in a plugin on the copy, set it in the same plugin on the live site.', 'alphabridge-mcp' ) . '</p>' ) . '</div>';
+		return $html . '</ul>' . ( $card ? '' : '<p class="ab-note">' . esc_html__( 'The click takes over only a few settings of plugins, and never the data plugins keep for themselves, entries of a form for example. That keeps the data of your live site untouched. If the question did not name what you set in a plugin on the copy, set it in the same plugin on the live site.', 'alphabridge-mcp' ) . '</p>' ) . '</div>';
 	}
 
 	/**
@@ -2511,6 +2527,42 @@ final class AB_MCP_Transfer_View {
 	}
 
 	/**
+	 * Why settings of a plugin stay on the copy, by the lock that holds them.
+	 *
+	 * @param mixed  $ref  Their ref.
+	 * @param string $lock The lock; '' where nothing says why.
+	 * @return string Plain text.
+	 */
+	private static function plugin_text( $ref, $lock ) {
+		$name = AB_MCP_Sync_Plugin_Settings::name( $ref );
+		if ( AB_MCP_Sync_Plugin_Settings::stays( $ref ) ) {
+			/* translators: %s: the name of a plugin, e.g. Yoast SEO. */
+			return sprintf( __( 'Some settings of %s stay on the copy: those about search engines and web addresses. A copy is often hidden from search engines, and the live site must stay visible. If you want them on the live site too, set them there yourself, in the same plugin.', 'alphabridge-mcp' ), $name );
+		}
+		if ( AB_MCP_Sync_Plugin_Settings::LOCK_VERSION === $lock ) {
+			/* translators: %s: the name of a plugin. «Put this state live» is the button of this page. */
+			return sprintf( __( 'The settings of %s stay on the copy, because the plugin has another version there than on the live site. Bring it to the same version on both sites, then click Put this state live again.', 'alphabridge-mcp' ), $name );
+		}
+		if ( AB_MCP_Sync_Plugin_Settings::LOCK_OFF === $lock ) {
+			/* translators: %s: the name of a plugin. «Put this state live» is the button of this page. */
+			return sprintf( __( 'The settings of %s stay on the copy, because the plugin does not run on the live site. Once it runs there, click Put this state live again.', 'alphabridge-mcp' ), $name );
+		}
+		/* translators: %s: the name of a plugin, e.g. Yoast SEO. */
+		return sprintf( __( 'The settings of %s stay on the copy, because they do not fit the live site as it is. Set them on the live site yourself, in the same plugin.', 'alphabridge-mcp' ), $name );
+	}
+
+	/**
+	 * The technical cause behind the general sentence of plugin_text(), folded.
+	 *
+	 * @param string $lock The lock.
+	 * @return string HTML, escaped; '' where the sentence says it already.
+	 */
+	private static function cause_html( $lock ) {
+		$is = in_array( $lock, array( '', AB_MCP_Sync_Plugin_Settings::LOCK_STAYS, AB_MCP_Sync_Plugin_Settings::LOCK_VERSION, AB_MCP_Sync_Plugin_Settings::LOCK_OFF ), true ) ? null : AB_MCP_Sync_Kinds::lock( ...explode( ':', $lock, 2 ) );
+		return null === $is ? '' : '<details><summary>' . esc_html__( 'Technical details', 'alphabridge-mcp' ) . '</summary><p class="ab-note">' . esc_html( AB_MCP_Sync_Said::text( (string) $is['reason'] ) ) . '</p></details>';
+	}
+
+	/**
 	 * Why a change stays on the copy and what the person can do, by its
 	 * reason (AB_MCP_Transfer::why_stays(), AB_MCP_Sync_Start::locked()).
 	 *
@@ -2576,6 +2628,8 @@ final class AB_MCP_Transfer_View {
 				return sprintf( __( 'Files in this folder stay on the copy, because the folder is protected: %s. If they belong to the look of your site, bring them to the live site yourself, in the plugin that uses them.', 'alphabridge-mcp' ), 'uploads/' . (string) $one['ref'] );
 			case 'theme':
 				return self::theme_text( (array) ( $one['held'] ?? array() ) );
+			case 'plugin_settings':
+				return self::plugin_text( $one['ref'], (string) ( $one['held']['lock'] ?? '' ) );
 			case 'row':
 				foreach ( (array) ( $in['pieces'] ?? array() ) as $piece ) {
 					if ( $key === $piece['kind'] . '|' . $piece['ref'] ) {

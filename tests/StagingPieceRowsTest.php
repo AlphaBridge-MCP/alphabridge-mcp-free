@@ -337,7 +337,7 @@ final class StagingPieceRowsTest extends TestCase {
 		self::assertNull( $x->query( './following-sibling::*[1]', $list )->item( 0 ), 'The card with its button says it (own_text()).' );
 		$alone = self::xpath( $page( $stays, true ) );
 		$note  = $alone->query( '//h3[.="Stayed on the copy"]/following-sibling::ul[1]/following-sibling::*[1]' )->item( 0 );
-		self::assertStringStartsWith( 'The click does not take over settings of plugins', (string) $note?->textContent, 'Without the button the list does.' );
+		self::assertStringStartsWith( 'The click takes over only a few settings of plugins', (string) $note?->textContent, 'Without the button the list does.' );
 		self::assertSame( array( 'Stayed on the copy', 'Different on the copy and on the live site (1)', 'Changed on the copy', 'What went live so far' ), array_map( static fn( $node ): string => $node->textContent, iterator_to_array( $x->query( '//h3' ) ) ), 'The answer first, then what waits for the person, then the list; each a heading of the section.' );
 
 		// With Pro the next click brings the rest of the menu, so its way is another one.
