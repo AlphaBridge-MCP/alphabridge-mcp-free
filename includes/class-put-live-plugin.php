@@ -197,14 +197,13 @@ final class AB_MCP_Put_Live_Plugin {
 		if ( ! empty( $waits['runs'] ) ) {
 			return $said; // By now, as this site has it: a button of a page from before.
 		}
-		$ran   = $on ? self::running( $ref ) : array();
 		$fresh = array();
 		foreach ( $files as $file ) {
 			$done = $on ? self::turn_on( $file, $name, $said, $fresh ) : self::turn_off( $file );
 			if ( is_wp_error( $done ) ) {
 				return $on ? $done : null;
 			}
-			if ( ! in_array( $file, $ran, true ) ) {
+			if ( $on && empty( $done['already_active'] ) ) {
 				$fresh[] = $file;
 			}
 		}
@@ -233,7 +232,8 @@ final class AB_MCP_Put_Live_Plugin {
 	 * @param string   $runs  What the page says once it runs.
 	 * @param string[] $fresh Its other main files this click turned on before.
 	 *                        They are off again where this one cannot be on, as
-	 *                        what the page says then is about the whole plugin.
+	 *                        what the page says then is about the whole plugin:
+	 *                        silently, as the check does it, without their code.
 	 * @return array|WP_Error
 	 */
 	private static function turn_on( $file, $name, $runs, array $fresh ) {
@@ -251,17 +251,20 @@ final class AB_MCP_Put_Live_Plugin {
 				}
 				$on = in_array( $file, self::running( $file ), true );
 				AB_MCP_Transfer::keep_outcome( $on ? $runs : self::failed( $name, $was ) );
-				$on || array_map( array( __CLASS__, 'turn_off' ), array_reverse( $fresh ) );
+				$on || deactivate_plugins( $fresh, true );
 			}
 		);
 		$said  = AB_MCP_Activation_Guard::plugin( $file );
 		$ended = false;
 		remove_action( 'update_option_active_plugins', $sees, 10 );
-		if ( ! is_wp_error( $said ) || 'ab_mcp_activation_rollback_failed' === $said->get_error_code() ) {
-			// It runs; or it could not be turned off again, and the check says what to do.
+		if ( ! is_wp_error( $said ) ) {
 			return $said;
 		}
-		array_map( array( __CLASS__, 'turn_off' ), array_reverse( $fresh ) );
+		deactivate_plugins( $fresh, true );
+		if ( 'ab_mcp_activation_rollback_failed' === $said->get_error_code() ) {
+			// It could not be turned off again, and the check says what to do.
+			return $said;
+		}
 		if ( 'ab_mcp_activation_rolled_back' === $said->get_error_code() ) {
 			return self::failed( $name, true, self::fatal_of( $said ) );
 		}
