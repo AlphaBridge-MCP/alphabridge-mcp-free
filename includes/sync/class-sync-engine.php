@@ -820,7 +820,7 @@ final class AB_MCP_Sync_Engine {
 			return new WP_Error( 'ab_mcp_sync_objects_changed', sprintf( __( 'The %1$s %2$s in the package of objects is not the one the report compared (its hash differs: it changed on the staging site since). Make a new report (wp_site_diff), export the objects again and plan again.', 'alphabridge-mcp' ), $item['kind'], $item['staging_ref'] ) );
 		}
 		if ( is_array( $line['form'] ?? null ) ) {
-			// A copy of an older version names the form in a block of Contact Form 7 as a plain number.
+			// A copy of an older version names a form in a block as a plain number, and one of WPForms in a shortcode.
 			$line['form'] = AB_MCP_Sync_Refs::with_forms( $line['form'] );
 		}
 		if ( isset( $line['form']['meta'] ) && is_array( $line['form']['meta'] ) && ( isset( $line['identity']['post_type'] ) || isset( $line['form']['menus'] ) ) ) {
@@ -1592,20 +1592,20 @@ final class AB_MCP_Sync_Engine {
 	}
 
 	/**
-	 * The forms of Contact Form 7 a run creates (AB_MCP_Sync_Forms::judged()).
+	 * The forms of AB_MCP_Sync_Forms::TYPES a run creates (AB_MCP_Sync_Forms::judged()).
 	 * Only for the check before the first write, as pending(): the boundary
 	 * finds them made.
 	 *
 	 * @param array[] $items The objects of the plan.
 	 * @param array   $lines lines().
-	 * @return array<int,string> Their numbers on the staging site => their hash.
+	 * @return array<int,string> Their numbers on the staging site => their hash, '' for none.
 	 */
 	private static function pending_forms( array $items, array $lines ) {
 		$out = array();
 		foreach ( $items as $one ) {
-			$line = 'create' === ( $one['op'] ?? null ) && AB_MCP_Sync_Forms::TYPE === ( $one['subtype'] ?? null ) ? self::line_of( $one, $lines ) : null;
+			$line = 'create' === ( $one['op'] ?? null ) && isset( AB_MCP_Sync_Forms::TYPES[ $one['subtype'] ?? '' ] ) ? self::line_of( $one, $lines ) : null;
 			if ( is_array( $line ) ) {
-				$out[ (int) $one['staging_ref'] ] = (string) AB_MCP_Sync_Post_Writer::bytes( $line['identity']['theme'] ?? '' );
+				$out[ (int) $one['staging_ref'] ] = AB_MCP_Sync_Forms::hash_of( $line );
 			}
 		}
 		return $out;

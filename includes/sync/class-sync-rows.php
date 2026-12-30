@@ -547,28 +547,30 @@ final class AB_MCP_Sync_Rows {
 	/**
 	 * The posts after an id, oldest first, with what names them apart from
 	 * their id (AB_MCP_Sync_Identity reads the whole site in pages): id,
-	 * type, slug, parent; revisions are left out (no reference names one).
+	 * type, slug, parent, the time it was made; revisions are left out (no
+	 * reference names one).
 	 *
 	 * @param int $after Id the page before ended with; 0 at the start.
 	 * @param int $limit Rows at most (INDEX_PAGE).
-	 * @return array<int,array{ID:int,post_type:string,post_name:string,post_parent:int}>|null
+	 * @return array<int,array{ID:int,post_type:string,post_name:string,post_parent:int,post_date_gmt:string}>|null
 	 */
 	public static function post_index( $after, $limit ) {
 		global $wpdb;
 		if ( ! self::has( array( 'posts' ) ) ) {
 			return null;
 		}
-		$rows = self::select( $wpdb->prepare( "SELECT ID, post_type, post_name, post_parent FROM {$wpdb->posts} WHERE ID > %d AND post_type <> 'revision' ORDER BY ID ASC LIMIT %d", (int) $after, max( 1, min( self::INDEX_PAGE, (int) $limit ) ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table from $wpdb.
+		$rows = self::select( $wpdb->prepare( "SELECT ID, post_type, post_name, post_parent, post_date_gmt FROM {$wpdb->posts} WHERE ID > %d AND post_type <> 'revision' ORDER BY ID ASC LIMIT %d", (int) $after, max( 1, min( self::INDEX_PAGE, (int) $limit ) ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table from $wpdb.
 		if ( null === $rows ) {
 			return null;
 		}
 		$out = array();
 		foreach ( $rows as $row ) {
 			$out[] = array(
-				'ID'          => (int) $row['ID'],
-				'post_type'   => (string) $row['post_type'],
-				'post_name'   => (string) $row['post_name'],
-				'post_parent' => (int) $row['post_parent'],
+				'ID'            => (int) $row['ID'],
+				'post_type'     => (string) $row['post_type'],
+				'post_name'     => (string) $row['post_name'],
+				'post_parent'   => (int) $row['post_parent'],
+				'post_date_gmt' => (string) ( $row['post_date_gmt'] ?? '' ),
 			);
 		}
 		return $out;

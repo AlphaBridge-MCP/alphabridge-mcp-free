@@ -661,6 +661,7 @@ final class AB_MCP_Sync_Proposal {
 		}
 		$lines = array();
 		$seen  = array();
+		$apart = array();
 		$held  = 0;
 		foreach ( $taken as $i => $one ) {
 			$codes = array();
@@ -676,6 +677,12 @@ final class AB_MCP_Sync_Proposal {
 				$seen[ $kind . "\0" . $sha ] = true;
 				if ( isset( $db[ $kind ], $whole[ $db[ $kind ] ] ) && $whole[ $db[ $kind ] ] !== $i ) {
 					return self::mixed();
+				}
+				$type = 'post' === $kind ? $line['identity']['post_type'] ?? '' : '';
+				if ( isset( AB_MCP_Sync_Exclusions::FORM_META_KEYS[ $type ] ) && ! AB_MCP_Sync_Exclusions::owns_forms( $type ) ) {
+					// A form that is no object of its own here counts as one the staging site withheld.
+					$apart[ $kind . "\0" . $type ] = false;
+					continue;
 				}
 				if ( isset( $codes[ $kind . "\0" . $sha ] ) ) {
 					// Reduced before it goes anywhere (Codex A3).
@@ -695,7 +702,7 @@ final class AB_MCP_Sync_Proposal {
 		}
 		return array(
 			'lines'    => $lines,
-			'complete' => $complete,
+			'complete' => $apart + $complete,
 			'whole'    => array_fill_keys( array_keys( $whole ), true ),
 			'objects'  => count( $lines ),
 			'held'     => $held,

@@ -34,6 +34,7 @@
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/class-sync-rows.php';
+require_once __DIR__ . '/class-sync-forms.php';
 
 /**
  * Class AB_MCP_Sync_Export_Rights
@@ -84,7 +85,8 @@ final class AB_MCP_Sync_Export_Rights {
 		if ( null === get_post_type_object( $post->post_type ) ) {
 			return current_user_can( 'edit_others_posts' ) ? null : 'edit_others_posts';
 		}
-		if ( current_user_can( 'edit_post', $post->ID ) ) {
+		$form = AB_MCP_Sync_Forms::may( $post->post_type, 'view_form_single', $post->ID );
+		if ( $form ?? current_user_can( 'edit_post', $post->ID ) ) {
 			return null;
 		}
 		if ( ! current_user_can( 'read_post', $post->ID ) ) {

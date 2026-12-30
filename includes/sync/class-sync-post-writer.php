@@ -600,11 +600,13 @@ class AB_MCP_Sync_Post_Writer {
 		}
 		// The content and the texts, with the references and addresses of
 		// this site.
-		$content = AB_MCP_Sync_Refs::rewrite_content( $row['post_content'], $plan );
+		$content = AB_MCP_Sync_Forms::rewritten( $type, $row['post_content'], $plan ) ?? AB_MCP_Sync_Refs::rewrite_content( $row['post_content'], $plan );
 		$missing = self::unresolved( $content['missing'], $pending );
 		if ( array() !== $missing ) {
 			return self::locked( 'post:reference_unmapped', self::missing_text( $missing ) );
 		}
+		// The number a form of WPForms has here: a new one gets it as it is published (STATUS).
+		$content['content'] = AB_MCP_Sync_Forms::numbered_as( $type, $content['content'], (int) ( $item['live_ref'] ?? 0 ) ) ?? $content['content'];
 		// The template parts the content names by theme and slug
 		// (core/template-part; branch 9b): no id to map, so each has to be one
 		// this site shows, or one the same run creates first.
@@ -1053,6 +1055,27 @@ class AB_MCP_Sync_Post_Writer {
 	}
 
 	/**
+	 * Whether this account may do something with a post of a type: asked here
+	 * alone, where one is written, put back or taken out. WordPress says it by the
+	 * rights of the type; of a form of WPForms, which gives nobody those, its plugin
+	 * does (AB_MCP_Sync_Forms::may()): to make one, to delete one, and for anything
+	 * else to edit it, or to make it where it is new.
+	 *
+	 * @param string   $type Its type, registered here unless for the first two.
+	 * @param string   $cap  edit_post, delete_post, create_posts, publish_posts or edit_others_posts.
+	 * @param int|null $id   The post here, null for a new one.
+	 * @return bool
+	 */
+	public static function may( $type, $cap, $id = null ) {
+		$edit = null === $id ? 'create_forms' : 'edit_form_single';
+		$form = AB_MCP_Sync_Forms::may( $type, array( 'delete_post' => 'delete_form_single' )[ $cap ] ?? $edit, (int) $id );
+		if ( null !== $form ) {
+			return $form;
+		}
+		return in_array( $cap, array( 'edit_post', 'delete_post' ), true ) ? current_user_can( $cap, (int) $id ) : current_user_can( (string) get_post_type_object( $type )->cap->$cap );
+	}
+
+	/**
 	 * The checks before the first part (decision 17, step 4): the rights of
 	 * the account, the status WordPress would store, the menu automatic,
 	 * the slug of a new post, the sanitizers ahead.
@@ -1080,20 +1103,20 @@ class AB_MCP_Sync_Post_Writer {
 				// In the trash it was deleted here: written over only where the report brings it back (back of its item).
 				return self::locked( 'post:in_trash', sprintf( /* translators: %s: a post status (trash, auto-draft, …). */ __( 'Post status %s.', 'alphabridge-mcp' ), 'trash' ) );
 			}
-			if ( ! current_user_can( 'edit_post', (int) $live_id ) ) {
+			if ( ! self::may( $type, 'edit_post', $live_id ) ) {
 				/* translators: 1: post type, 2: post ID. */
 				return self::rights( sprintf( __( 'This account may not edit the %1$s %2$d on this site (edit_post).', 'alphabridge-mcp' ), $type, (int) $live_id ) );
 			}
-		} elseif ( ! current_user_can( $pto->cap->create_posts ) ) {
+		} elseif ( ! self::may( $type, 'create_posts' ) ) {
 			/* translators: 1: post type, 2: a capability of WordPress. */
 			return self::rights( sprintf( __( 'This account may not create a %1$s on this site (%2$s).', 'alphabridge-mcp' ), $type, (string) $pto->cap->create_posts ) );
 		}
 		$status = $prepared['status'];
-		if ( in_array( $status, array( 'publish', 'future', 'private' ), true ) && ( null === $live || $live['post_status'] !== $status ) && ! current_user_can( $pto->cap->publish_posts ) ) {
+		if ( in_array( $status, array( 'publish', 'future', 'private' ), true ) && ( null === $live || $live['post_status'] !== $status ) && ! self::may( $type, 'publish_posts', $live_id ) ) {
 			/* translators: 1: post type, 2: a capability of WordPress. */
 			return self::rights( sprintf( __( 'This account may not publish a %1$s on this site (%2$s).', 'alphabridge-mcp' ), $type, (string) $pto->cap->publish_posts ) );
 		}
-		if ( (int) $prepared['postarr']['post_author'] !== (int) get_current_user_id() && ! current_user_can( $pto->cap->edit_others_posts ) ) {
+		if ( (int) $prepared['postarr']['post_author'] !== (int) get_current_user_id() && ! self::may( $type, 'edit_others_posts', $live_id ) ) {
 			/* translators: 1: post type, 2: a capability of WordPress. */
 			return self::rights( sprintf( __( 'This account may not write a %1$s of another author on this site (%2$s).', 'alphabridge-mcp' ), $type, (string) $pto->cap->edit_others_posts ) );
 		}
@@ -1493,7 +1516,7 @@ class AB_MCP_Sync_Post_Writer {
 			// Parts of a new post, which never goes back part by part.
 			return __( 'A part of a name this version does not know: left as it is, check the object by hand.', 'alphabridge-mcp' );
 		}
-		if ( ! current_user_can( 'edit_post', $id ) ) {
+		if ( ! self::may( (string) ( $backup['row']['post_type'] ?? '' ), 'edit_post', $id ) ) {
 			return 'row' === $part
 				/* translators: %d: post ID. */
 				? sprintf( __( 'This account may not edit the post %d on this site (edit_post).', 'alphabridge-mcp' ), $id )
@@ -1508,14 +1531,14 @@ class AB_MCP_Sync_Post_Writer {
 				return sprintf( __( 'This account may not write a %s on this site (the post type is not registered on this site).', 'alphabridge-mcp' ), $type );
 			}
 			$status = isset( $backup['row']['post_status'] ) ? (string) $backup['row']['post_status'] : '';
-			if ( 'trash' === $status && ! current_user_can( 'delete_post', $id ) ) {
+			if ( 'trash' === $status && ! self::may( $type, 'delete_post', $id ) ) {
 				return __( 'This account may not delete it (delete_post), so it is not laid into the trash. Ask an account that may delete it to lay it into the trash in wp-admin.', 'alphabridge-mcp' );
 			}
-			if ( in_array( $status, array( 'publish', 'future', 'private' ), true ) && ( ! isset( $now['row']['post_status'] ) || (string) $now['row']['post_status'] !== $status ) && ! current_user_can( (string) $pto->cap->publish_posts ) ) {
+			if ( in_array( $status, array( 'publish', 'future', 'private' ), true ) && ( ! isset( $now['row']['post_status'] ) || (string) $now['row']['post_status'] !== $status ) && ! self::may( $type, 'publish_posts', $id ) ) {
 				/* translators: 1: post type, 2: a capability of WordPress. */
 				return sprintf( __( 'This account may not publish a %1$s on this site (%2$s).', 'alphabridge-mcp' ), $type, (string) $pto->cap->publish_posts );
 			}
-			if ( isset( $backup['row']['post_author'] ) && (int) $backup['row']['post_author'] !== (int) get_current_user_id() && ! current_user_can( (string) $pto->cap->edit_others_posts ) ) {
+			if ( isset( $backup['row']['post_author'] ) && (int) $backup['row']['post_author'] !== (int) get_current_user_id() && ! self::may( $type, 'edit_others_posts', $id ) ) {
 				/* translators: 1: post type, 2: a capability of WordPress. */
 				return sprintf( __( 'This account may not write a %1$s of another author on this site (%2$s).', 'alphabridge-mcp' ), $type, (string) $pto->cap->edit_others_posts );
 			}
@@ -1664,7 +1687,7 @@ class AB_MCP_Sync_Post_Writer {
 				'part'   => self::STATUS,
 				'way'    => self::WAY_ROW,
 				'before' => null,
-				'target' => self::status_hash( $prepared['columns'] ),
+				'target' => self::status_hash( $prepared['columns'], AB_MCP_Sync_Forms::WPFORMS === $prepared['type'] ),
 			);
 		}
 		return is_array( $current ) ? AB_MCP_Sync_Elementor::in_order( $out, $current['meta'], AB_MCP_Sync_Elementor::rows_of( $prepared['meta'] ) ) : $out;
@@ -1674,14 +1697,18 @@ class AB_MCP_Sync_Post_Writer {
 	 * Whether the step makes a draft and publishes (or schedules) it only as
 	 * its last part, once every other part reads as its target: a new post or
 	 * page (TYPES of this class, never those of a subclass) whose target is
-	 * publish or future. Until then no visitor sees it.
+	 * publish or future. Until then no visitor sees it. So is a new form of
+	 * WPForms, whatever its target, since its content names its own number, which
+	 * it only has once its row is there: the one call that publishes it writes
+	 * that number with it (STATUS), so no visitor ever sees it with another.
 	 *
 	 * @param array      $prepared target_of().
 	 * @param array|null $current  current() of the post here; null for a new one.
 	 * @return bool
 	 */
 	public static function draft_first( array $prepared, $current ) {
-		return ! is_array( $current ) && in_array( $prepared['type'] ?? '', self::TYPES, true ) && in_array( $prepared['status'] ?? '', array( 'publish', 'future' ), true );
+		$type = $prepared['type'] ?? '';
+		return ! is_array( $current ) && ( AB_MCP_Sync_Forms::WPFORMS === $type || ( in_array( $type, self::TYPES, true ) && in_array( $prepared['status'] ?? '', array( 'publish', 'future' ), true ) ) );
 	}
 
 	/**
@@ -2858,7 +2885,7 @@ class AB_MCP_Sync_Post_Writer {
 	 * there; a WP_Error where a row could not be read.
 	 *
 	 * @param int $live_id Post.
-	 * @return array{row:array,meta:array,terms:array}|null|WP_Error
+	 * @return array{row:array,meta:array,terms:array,own?:true}|null|WP_Error own: a form of WPForms whose content names its own number.
 	 */
 	public static function current( $live_id ) {
 		$row = AB_MCP_Sync_Rows::post( (int) $live_id );
@@ -2899,7 +2926,7 @@ class AB_MCP_Sync_Post_Writer {
 			'row'   => $columns,
 			'meta'  => $rows,
 			'terms' => $set,
-		);
+		) + ( AB_MCP_Sync_Forms::names_itself( $columns['post_type'], $columns['post_content'], (int) $live_id ) ? array( 'own' => true ) : array() );
 	}
 
 	/**
@@ -2965,7 +2992,7 @@ class AB_MCP_Sync_Post_Writer {
 			return array() === $current['row'] ? null : self::draft_hash( $current['row'] );
 		}
 		if ( self::STATUS === $part ) {
-			return array() === $current['row'] ? null : self::status_hash( $current['row'] );
+			return array() === $current['row'] ? null : self::status_hash( $current['row'], ! empty( $current['own'] ) );
 		}
 		if ( 0 === strpos( $part, 'meta:' ) ) {
 			return self::meta_hash( self::meta_values( $current, substr( $part, 5 ) ) );
@@ -2986,23 +3013,27 @@ class AB_MCP_Sync_Post_Writer {
 	}
 
 	/**
-	 * The hash of a row without its status (ROW_DRAFT).
+	 * The hash of a row without what its last part gives it (ROW_DRAFT): its
+	 * status, and to a form of WPForms its own number.
 	 *
 	 * @param array $columns The written columns of a row.
 	 * @return string
 	 */
 	private static function draft_hash( array $columns ) {
-		return self::row_hash( array( 'post_status' => '' ) + $columns );
+		$content = AB_MCP_Sync_Forms::numbered_as( $columns['post_type'] ?? '', $columns['post_content'] ?? '', 0 );
+		return self::row_hash( array( 'post_status' => '' ) + ( null === $content ? array() : array( 'post_content' => $content ) ) + $columns );
 	}
 
 	/**
-	 * The hash of the status of a row (STATUS).
+	 * The hash of the status of a row (STATUS), and of whether the content of a
+	 * form of WPForms names its own number.
 	 *
 	 * @param array $columns The written columns of a row.
+	 * @param bool  $own     Whether it does; false for a post of another type.
 	 * @return string
 	 */
-	private static function status_hash( array $columns ) {
-		return AB_MCP_Sync_Canon::hash( array( 'post_status' => (string) ( $columns['post_status'] ?? '' ) ) );
+	private static function status_hash( array $columns, $own = false ) {
+		return AB_MCP_Sync_Canon::hash( array( 'post_status' => (string) ( $columns['post_status'] ?? '' ) ) + ( $own ? array( 'own' => '1' ) : array() ) );
 	}
 
 	/**
@@ -3292,6 +3323,11 @@ class AB_MCP_Sync_Post_Writer {
 		$postarr = $prepared['postarr'];
 		if ( null !== $live_id ) {
 			$postarr['ID'] = (int) $live_id;
+			// The number a form of WPForms has here, in its content with this very call.
+			$own = AB_MCP_Sync_Forms::numbered_as( $prepared['type'] ?? '', $postarr['post_content'] ?? '', $live_id );
+			if ( null !== $own ) {
+				$postarr['post_content'] = $own;
+			}
 			// No revision of the post deleted by the save (nothing is deleted
 			// in Z8): keeping_revisions().
 			// Of a step that only gives another address the template is no
