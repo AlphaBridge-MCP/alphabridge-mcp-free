@@ -408,13 +408,15 @@ final class PutLiveTrashButtonTest extends TestCase {
 
 	/**
 	 * Prüft: the question «Put this state live?» says why the page stays, as
-	 * the list does; the button is in the list alone. Whoever clicks it while
-	 * the question stands goes on from there: «Yes» puts the rest live.
-	 * Sonst: it stands beside «Yes, put live», or takes the question away.
+	 * the list does; the button is in the list alone. After it «Yes» puts
+	 * nothing live, as the question named the page as one that stays; the next
+	 * click puts the rest live, and the page stays in the trash.
+	 * Sonst: it stands beside «Yes, put live».
 	 */
-	public function testTheQuestionHasNoSuchButtonAndGoesOnAfterIt(): void {
+	public function testTheQuestionHasNoSuchButtonAndIsAskedAnewAfterIt(): void {
 		self::out( 'on_a', 'page', 'eins' );
 		$page = self::one_with_a_comment();
+		self::with_pro_there();
 		self::assertTrue( AB_MCP_Sync_Out::admit( SyncRemoveTestEntrance::class ) );
 		self::out( 'with_the_click' );
 		self::out( 'trashed_on_copy', self::out( 'live_page', 'eins' ) );
@@ -424,11 +426,14 @@ final class PutLiveTrashButtonTest extends TestCase {
 		self::assertStringContainsString( self::COMMENTS, $card );
 		self::assertStringNotContainsString( self::TRASH, $card );
 		self::assertStringContainsString( self::TRASH, \AB_MCP_Transfer_View::html( $view ) );
-		self::with_pro_there();
 		self::web( 'press', self::web( 'page' ), self::button( 'under', self::COMMENTS ), self::TRASH );
 		self::assertSame( 'trash', self::button( 'row', $page )[0] );
 		self::assertSame( 'confirm', self::of( 'click' )['phase'] );
+		self::assertSame( 'Putting live did not work: the copy or the live site changed in the meantime. Nothing was put live. Click Put this state live again.', self::of( 'yes' ) );
+		self::assertSame( 'publish', self::out( 'status_of', self::out( 'live_page', 'eins' ) ) );
+		self::of( 'asked' );
 		self::assertSame( 'Live. Your visitors see it now.', self::of( 'yes' ) );
+		self::assertSame( 'trash', self::button( 'row', $page )[0] );
 		self::assertSame( 'trash', self::out( 'status_of', self::out( 'live_page', 'eins__trashed' ) ) );
 	}
 }

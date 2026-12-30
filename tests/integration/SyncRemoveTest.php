@@ -3414,9 +3414,9 @@ final class SyncRemoveTest extends TestCase {
 		'page_for_posts' => '“Neu” is not on the live site yet: its address “blog” belongs to the posts page there. Please give it another address on the copy, then click Put this state live again.',
 	);
 
-	/** What the list says of the old page the copy deleted, by what holds it here beside its place; '' for its place, which it names before a page under it or a change here. */
+	/** What the list says of the old page the copy deleted, by what holds it here beside its place; '' for its place, which it names before a comment, a page under it or a change here. */
 	private const OUT_WHY = array(
-		'comment'  => self::STAYS['comments'],
+		'comment'  => '',
 		'under'    => '',
 		'saved'    => '',
 		'changed'  => '',
