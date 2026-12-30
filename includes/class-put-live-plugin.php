@@ -110,6 +110,8 @@ final class AB_MCP_Put_Live_Plugin {
 	private static function installed( $files, $ref = '' ) {
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		$all = array_map( 'strval', array_keys( get_plugins() ) );
+		// Not kept for this request: a click that makes a plugin here after this turns it on by what WordPress finds then.
+		wp_cache_delete( 'plugins', 'plugins' );
 		return array_values( null === $files ? array_filter( $all, static fn( string $file ): bool => $file === (string) $ref || 0 === strpos( $file, $ref . '/' ) ) : array_intersect( $files, $all ) );
 	}
 

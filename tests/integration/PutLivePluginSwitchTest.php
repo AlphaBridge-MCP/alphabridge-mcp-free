@@ -496,6 +496,26 @@ final class PutLivePluginSwitchTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: what the comparison asks of the plugins installed here does not
+	 * stay in the memory of the request: a plugin whose files come here after it
+	 * in the same request can be turned on in it.
+	 * Sonst: a click makes a new plugin of the copy here and leaves it off, as
+	 * WordPress does not know it yet.
+	 */
+	public function testAPluginMadeAfterTheComparisonCanBeTurnedOnInTheSameRequest(): void {
+		self::of( 'a_copy' );
+		self::on( 'a', 'deactivate_plugins', array( 'ab-it-routinen/ab-it-routinen.php' ) );
+		self::of( 'fetched' );
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		wp_cache_delete( 'plugins', 'plugins' );
+		self::assertArrayHasKey( 'ab-it-routinen', AB_MCP_Transfer::view()['entrance']['unpaired']['put']['on'] );
+		$file = AB_MCP_IT_Sites::docroot( 'a' ) . '/wp-content/plugins/' . self::STAND_INS[1];
+		wp_mkdir_p( dirname( $file ) );
+		file_put_contents( $file, "<?php\n/**\n * Plugin Name: Elementor\n */\n" );
+		self::assertSame( 0, validate_plugin( self::STAND_INS[1] ) );
+	}
+
+	/**
 	 * Prüft: a page built with Elementor, which is off on the live site, has the
 	 * button that turns it on, and then the sentence that it runs.
 	 */
