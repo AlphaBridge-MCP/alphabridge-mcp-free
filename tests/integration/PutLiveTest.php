@@ -3043,7 +3043,8 @@ final class PutLiveTest extends TestCase {
 		$row   = static function (): string {
 			$view = AB_MCP_Transfer::view();
 			self::assertSame( 1, preg_match( '/data-entry="' . self::n_of( $view['entrance'], 'neu1' ) . '">(.*?)<\/li>/s', AB_MCP_Transfer_View::html( $view ), $row ) );
-			return self::text( $row[1] );
+			// Without the link under its sentence (AB_MCP_Put_Live_Way).
+			return self::text( (string) preg_replace( '~<a class="ab-btn .*?</a>~s', '', $row[1] ) );
 		};
 		$click = self::asked();
 		self::put_live( (string) $click['print'] );
@@ -6653,7 +6654,7 @@ final class PutLiveTest extends TestCase {
 		$click                = self::asked();
 		self::chains_refused( static fn(): bool => true, static fn() => self::put( 'go', (string) $click['print'] ) );
 		$text = self::card();
-		self::assertMatchesRegularExpression( '/Stopped after 0 of 1 changes\. .*To go on, click Put this state live\. Put live \d{4}-\d{2}-\d{2} \d{2}:\d{2} \(2 changes\) · Undo/', $text );
+		self::assertMatchesRegularExpression( '/Stopped after 0 of 1 changes\. .*To go on, click Put this state live\. Load this page again Put live \d{4}-\d{2}-\d{2} \d{2}:\d{2} \(2 changes\) · Undo/', $text );
 		self::assertStringNotContainsString( 'click Undo', $text );
 		self::undo_by_itself();
 		self::assertSame( array(), self::published(), 'What the first click put live went back.' );
@@ -7689,9 +7690,10 @@ final class PutLiveTest extends TestCase {
 		self::assert_stays( array( array( 'widget_area', 'Bereich sidebar-1' ) ), $click );
 	}
 
-	/** What of the list stays for a check of the theme switch, by kind and name, and nothing else of the click waits nor is named. */
+	/** What of the list stays for a check of the theme switch, by kind and name, and nothing else of the click waits nor is named. The number beside them is for its link (PutLiveWayTest). */
 	private static function assert_stays( array $stays, array $click ): void {
-		self::assertSame( array( $stays, array(), array() ), array( $click['behind'] ?? null, $click['named'], $click['open'] ) );
+		$behind = array_map( static fn( array $one ): array => array_slice( $one, 0, 2 ), (array) ( $click['behind'] ?? array( array( 'none' ) ) ) );
+		self::assertSame( array( $stays, array(), array() ), array( $behind, $click['named'], $click['open'] ) );
 	}
 
 	/** The widget areas of the live site as a person leaves them, $areas of them changed. */
@@ -8751,7 +8753,7 @@ final class PutLiveTest extends TestCase {
 			}
 			self::assertSame( '', self::put() );
 			$html = AB_MCP_Transfer_View::put_html( AB_MCP_Transfer::view() );
-			self::assertStringContainsString( 'Stopped after 2 of 2 changes. Open your live site and look at it. If it works, click Put this state live to go on. If it does not, click Undo. Undo', self::text( $html ) );
+			self::assertStringContainsString( 'Stopped after 2 of 2 changes. Open your live site and look at it. If it works, click Put this state live to go on. If it does not, click Undo. Open your live site (opens in a new tab) Undo', self::text( $html ) );
 			self::assertStringNotContainsString( ' data-ab-auto="', $html );
 		}
 		self::undo_by_itself();

@@ -11714,8 +11714,11 @@ msgstr "Aqui está uma imagem ou um ficheiro que o clique não publica. Na cópi
 msgid "This needs %s, which the click does not put live. If it is not on the live site yet, create it there yourself. Then click Put this state live again."
 msgstr "Para isto é preciso: %s. O clique não o publica. Se ainda não existir no site de produção, crie-o aí. Depois clique de novo em «Publicar este estado»."
 
-msgid "AlphaBridge has to look at the copy again before this can go live. Click Put this state live above."
-msgstr "O AlphaBridge tem de voltar a ver a cópia antes de isto poder ser publicado. Clique em cima em «Publicar este estado»."
+msgid "AlphaBridge has to look at the copy again before this can go live. Click Put this state live."
+msgstr "O AlphaBridge tem de voltar a ver a cópia antes de isto poder ser publicado. Clique em «Publicar este estado»."
+
+msgid "Load this page again"
+msgstr "Recarregar esta página"
 
 msgid "This was interrupted. What to do is written at the top of this section."
 msgstr "Isto foi interrompido. O que fazer está escrito no início desta secção."
@@ -11737,8 +11740,8 @@ msgstr "Com isto, novo no site de produção: %s."
 msgid "New on the live site and still there: %s. Before you delete it, check whether you still need it."
 msgstr "Novo no site de produção e ainda lá: %s. Antes de eliminar, verifique se ainda precisa disso."
 
-msgid "To put it live again, click Put this state live above."
-msgstr "Para o publicar de novo, clique em cima em «Publicar este estado»."
+msgid "To put it live again, click Put this state live."
+msgstr "Para o publicar de novo, clique em «Publicar este estado»."
 
 #, php-format
 msgid "With Undo you take back each of these on its own: %s. New images are removed from the live site, unless something there still uses them or the copy no longer has them."
@@ -11860,11 +11863,11 @@ msgstr "Outra assunção ainda está aberta, por isso esta página não foi assu
 msgid "Another takeover runs right now, so this page was not taken over. Wait until it is done, then use Put live again."
 msgstr "Neste momento decorre outra assunção, por isso esta página não foi assumida. Aguarde até terminar e depois use «Publicar» de novo."
 
-msgid "This page was not taken over and nothing was written: it or its contents changed since the state was fetched. Use Fetch the state from staging above, then take it over."
-msgstr "Esta página não foi assumida e nada foi escrito: ela ou o seu conteúdo mudou desde que o estado foi obtido. Use Obter o estado do staging acima e depois assuma-a."
+msgid "This page was not taken over and nothing was written: it or its contents changed since the state was fetched. Use Fetch the state from staging, then take it over."
+msgstr "Esta página não foi assumida e nada foi escrito: ela ou o seu conteúdo mudou desde que o estado foi obtido. Use Obter o estado do staging e depois assuma-a."
 
-msgid "This page was not taken over. Use Fetch the state from staging above, then take it over; if it is refused again, ask your AI assistant why."
-msgstr "Esta página não foi assumida. Use Obter o estado do staging acima e depois assuma-a; se for recusada de novo, pergunte o motivo ao assistente de IA."
+msgid "This page was not taken over. Use Fetch the state from staging, then take it over; if it is refused again, ask your AI assistant why."
+msgstr "Esta página não foi assumida. Use Obter o estado do staging e depois assuma-a; se for recusada de novo, pergunte o motivo ao assistente de IA."
 
 msgid "The packages fetched so far or their report are no longer on this site: they are removed a day after they arrived, or the pair of the sites changed since. Begin again with Fetch the state from staging on the page AlphaBridge → Staging."
 msgstr "Os pacotes obtidos até agora ou o seu relatório já não estão neste site: são removidos um dia depois de chegarem, ou o par dos sites mudou entretanto. Recomece com Obter o estado do staging na página AlphaBridge → Staging."
@@ -11872,8 +11875,8 @@ msgstr "Os pacotes obtidos até agora ou o seu relatório já não estão neste 
 msgid "Another takeover or way back is still open, so this pair was not taken back and nothing was written. Go on with it or abort it in its row or in the list below, then use Undo this change again."
 msgstr "Outra assunção ou caminho de volta ainda está aberto, por isso este par não foi revertido e nada foi escrito. Prossiga com ele ou cancele-o na sua linha ou na lista em baixo e depois use «Anular esta alteração» de novo."
 
-msgid "This page was not taken over and nothing was written: the fetched state is older than a day. Use Fetch the state from staging above, then take it over."
-msgstr "Esta página não foi assumida e nada foi escrito: o estado obtido tem mais de um dia. Use Obter o estado do staging acima e depois assuma-a."
+msgid "This page was not taken over and nothing was written: the fetched state is older than a day. Use Fetch the state from staging, then take it over."
+msgstr "Esta página não foi assumida e nada foi escrito: o estado obtido tem mais de um dia. Use Obter o estado do staging e depois assuma-a."
 
 msgid "A takeover is open on this site: fetching goes on by itself once it is done."
 msgstr "Há uma assunção aberta neste site: a obtenção continua sozinha assim que ela terminar."
@@ -13102,8 +13105,8 @@ msgstr "Alterado na cópia"
 msgid "The list appears here once AlphaBridge has looked at the whole copy. That goes on above."
 msgstr "A lista aparece aqui assim que o AlphaBridge tiver visto toda a cópia. Isso continua em cima."
 
-msgid "AlphaBridge has to look at the copy again to see what changed there. Click Fetch the state from staging above."
-msgstr "O AlphaBridge tem de voltar a ver a cópia para saber o que mudou lá. Clique em cima em «Obter o estado do staging»."
+msgid "AlphaBridge has to look at the copy again to see what changed there. Click Fetch the state from staging."
+msgstr "O AlphaBridge tem de voltar a ver a cópia para saber o que mudou lá. Clique em «Obter o estado do staging»."
 
 #, php-format
 msgid "State of the copy on %s."
@@ -13165,6 +13168,103 @@ msgstr "Ainda no site de produção: %1$s. Continua em uso aqui: %2$s."
 #, php-format
 msgid "Undo did not bring this back: %s. It is in the trash of the live site now. If you want it there again, restore it from the trash."
 msgstr "Anular não trouxe isto de volta: %s. Está agora no lixo do site de produção. Se o quiser aí de novo, restaure-o a partir do lixo."
+
+msgid "Restore it from the trash"
+msgstr "Restaurar a partir do lixo"
+
+msgid "Put it in the trash on the live site"
+msgstr "Pôr no lixo do site de produção"
+
+msgid "“%s” is in the trash of the live site now."
+msgstr "«%s» está agora no lixo do site de produção."
+
+msgid "Your visitors do not see it any more."
+msgstr "Os seus visitantes já não o veem."
+
+msgid "“%s” could not be put in the trash. It is still on the live site. Try again, or put it in the trash there yourself."
+msgstr "Não foi possível pôr «%s» no lixo. Continua no site de produção. Tente de novo ou ponha-o aí no lixo."
+
+#, php-format
+msgid "“%s” is back on the live site."
+msgstr "«%s» está de novo no site de produção."
+
+#, php-format
+msgid "“%s” is back on the live site. Click Put this state live again."
+msgstr "«%s» está de novo no site de produção. Clique de novo em Publicar este estado."
+
+#, php-format
+msgid "Its address is now %s, because the old one is in use."
+msgstr "O endereço é agora %s, porque o antigo já está em uso."
+
+#, php-format
+msgid "“%s” could not be restored. It is still in the trash of the live site. Try again, or restore it there in the trash yourself."
+msgstr "Não foi possível restaurar «%s». Continua no lixo do site de produção. Tente de novo ou restaure-o aí, no lixo."
+
+msgid "Open it on the live site"
+msgstr "Abrir no site de produção"
+
+msgid "Open Media on the live site"
+msgstr "Abrir a Multimédia do site de produção"
+
+msgid "Open Settings → Reading"
+msgstr "Abrir Definições → Leitura"
+
+msgid "Open Settings → Writing"
+msgstr "Abrir Definições → Escrita"
+
+msgid "Open it in the editor"
+msgstr "Abrir no editor"
+
+msgid "Open the menus"
+msgstr "Abrir os menus"
+
+msgid "Open the widgets"
+msgstr "Abrir os widgets"
+
+msgid "Open this popup"
+msgstr "Abrir este popup"
+
+msgid "Open the settings of Elementor"
+msgstr "Abrir as definições do Elementor"
+
+msgid "Open it on the copy"
+msgstr "Abrir na cópia"
+
+msgid "Open the editor on the copy"
+msgstr "Abrir o editor da cópia"
+
+msgid "Open the widgets on the copy"
+msgstr "Abrir os widgets da cópia"
+
+msgid "Open AlphaBridge on the live site"
+msgstr "Abrir o AlphaBridge no site de produção"
+
+msgid "Open your live site"
+msgstr "Abrir o seu site de produção"
+
+msgid "Open the Customizer"
+msgstr "Abrir o Personalizador"
+
+#, php-format
+msgid "Open the settings of %s"
+msgstr "Abrir as definições de %s"
+
+msgid "Open this form"
+msgstr "Abrir este formulário"
+
+msgid "Look at the draft"
+msgstr "Ver o rascunho"
+
+msgid "Publish the draft"
+msgstr "Publicar o rascunho"
+
+#, php-format
+msgid "“%s” is published on the live site now."
+msgstr "«%s» está agora publicado no site de produção."
+
+#, php-format
+msgid "“%s” could not be published. It is still a draft on the live site. Try again, or open the draft and publish it there."
+msgstr "Não foi possível publicar «%s». Continua a ser um rascunho no site de produção. Tente de novo ou abra o rascunho e publique-o aí."
 
 #, php-format
 msgid "Undo left this on the live site, because AlphaBridge could not be sure that it came from the click: %s. Visitors do not see it, so you can leave it as it is."
@@ -13610,14 +13710,14 @@ msgstr "«Anular tudo» anula-o."
 msgid "Stopped at %1$d of %2$d. Click Go on to continue."
 msgstr "Parado em %1$d de %2$d. Clique em «Continuar» para prosseguir."
 
-msgid "Nothing happened for ten minutes, so it ended there. For the rest, click Put this state live above."
-msgstr "Durante dez minutos nada aconteceu, por isso terminou aí. Para o resto, clique em cima em «Publicar este estado»."
+msgid "Nothing happened for ten minutes, so it ended there. For the rest, click Put this state live."
+msgstr "Durante dez minutos nada aconteceu, por isso terminou aí. Para o resto, clique em «Publicar este estado»."
 
 msgid "Nothing happened for ten minutes, so it ended there."
 msgstr "Durante dez minutos nada aconteceu, por isso terminou aí."
 
-msgid "Nothing happened for ten minutes, so it ended there. For the rest, click Fetch the state from staging above."
-msgstr "Durante dez minutos nada aconteceu, por isso terminou aí. Para o resto, clique em cima em «Obter o estado do staging»."
+msgid "Nothing happened for ten minutes, so it ended there. For the rest, click Fetch the state from staging."
+msgstr "Durante dez minutos nada aconteceu, por isso terminou aí. Para o resto, clique em «Obter o estado do staging»."
 
 #, php-format
 msgid "Put live on %s:"
@@ -13915,6 +14015,40 @@ msgstr "Isto foi eliminado no site de produção, por isso o clique não o traz 
 
 msgid "This plugin is off on the copy but keeps running on the live site, so the live site can behave differently from the copy. The click does not turn it off, because a tool that copies a site turns some plugins off by itself. If you turned it off yourself and want it off on the live site too, turn it off there under Plugins."
 msgstr "Este plugin está desativado na cópia, mas continua ativo no site de produção, que por isso se pode comportar de forma diferente da cópia. O clique não o desativa, porque uma ferramenta que copia um site desativa por si só alguns plugins. Se foi desativado por si e o quer desativado também no site de produção, desative-o lá, em Plugins."
+
+msgid "Turn it off on the live site"
+msgstr "Desativar no site de produção"
+
+#, php-format
+msgid "Turn off %s"
+msgstr "Desativar %s"
+
+#, php-format
+msgid "%s is off on the live site now."
+msgstr "%s está agora desativado no site de produção."
+
+msgid "Turn it back on"
+msgstr "Voltar a ativar"
+
+#, php-format
+msgid "%s runs on the live site now."
+msgstr "%s está agora ativo no site de produção."
+
+#, php-format
+msgid "Turn on %s"
+msgstr "Ativar %s"
+
+#, php-format
+msgid "%s runs on the live site now. Click Put this state live again."
+msgstr "%s está agora ativo no site de produção. Clique de novo em Publicar este estado."
+
+#, php-format
+msgid "%s could not be turned on, because the live site stopped answering with it. It is off again. Check under Plugins whether it needs an update or another plugin first, then try again."
+msgstr "Não foi possível ativar %s, porque o site de produção deixou de responder com ele. Está de novo desativado. Veja em Plugins se precisa primeiro de uma atualização ou de outro plugin e depois tente de novo."
+
+#, php-format
+msgid "%s could not be turned on, and nothing changed on the live site. Check under Plugins whether it needs an update or another plugin first, then try again."
+msgstr "Não foi possível ativar %s e nada mudou no site de produção. Veja em Plugins se precisa primeiro de uma atualização ou de outro plugin e depois tente de novo."
 
 msgid "This plugin is active on one site and not on the other. The click leaves that as it is, because a tool that copies a site turns some plugins off by itself. If you changed it yourself, do the same on the live site."
 msgstr "Este plugin está ativo num site e no outro não. O clique deixa-o como está, porque uma ferramenta que copia um site desativa por si só alguns plugins. Se foi alterado por si, faça o mesmo no site de produção."

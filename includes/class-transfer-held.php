@@ -15,6 +15,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/class-put-live-way.php';
+
 /**
  * Class AB_MCP_Transfer_Held
  */
@@ -311,6 +313,19 @@ final class AB_MCP_Transfer_Held {
 	}
 
 	/**
+	 * The finding of a draft a click left, by its number here.
+	 *
+	 * @param int $id Its number here.
+	 * @return array lock and facts, as why() has them.
+	 */
+	public static function finding( $id ) {
+		return array(
+			'lock'  => self::DRAFT,
+			'facts' => array( 'live_ref' => (int) $id ),
+		);
+	}
+
+	/**
 	 * The draft a click left of a new post or page (why(), lock DRAFT), only
 	 * where it is one now and the person may edit it: a private post, one
 	 * published or put in the trash since is none. Reads only.
@@ -321,6 +336,19 @@ final class AB_MCP_Transfer_Held {
 	public static function draft_here( $why ) {
 		$id = self::DRAFT === ( $why['lock'] ?? null ) ? (int) ( $why['facts']['live_ref'] ?? 0 ) : 0;
 		return $id > 0 && 'draft' === get_post_status( $id ) && current_user_can( 'edit_post', $id ) ? $id : 0;
+	}
+
+	/**
+	 * Such a draft a person published since, by hand or with the button of the
+	 * page (AB_MCP_Put_Live_Post): what the click brought of it is live then, as
+	 * she wanted it. Reads only.
+	 *
+	 * @param array|null $why why().
+	 * @return int Its number here, 0 for none.
+	 */
+	public static function draft_public( $why ) {
+		$id = self::DRAFT === ( $why['lock'] ?? null ) ? (int) ( $why['facts']['live_ref'] ?? 0 ) : 0;
+		return $id > 0 && 'publish' === get_post_status( $id ) ? $id : 0;
 	}
 
 	/**
@@ -483,7 +511,7 @@ final class AB_MCP_Transfer_Held {
 		if ( ! empty( $entry['form'] ) ) {
 			return array(
 				'lock'  => (string) ( $keys[0] ?? '' ),
-				'facts' => AB_MCP_Sync_Forms::facts( $entry['form'] ) + ( 'conflict' === ( $entry['result'] ?? null ) ? array( 'both' => '1' ) : array() ),
+				'facts' => AB_MCP_Sync_Forms::facts( $entry['form'], $entry['popup'] ?? 0 ) + ( 'conflict' === ( $entry['result'] ?? null ) ? array( 'both' => '1' ) : array() ),
 			);
 		}
 		if ( 'plugin_settings' === ( $entry['kind'] ?? null ) ) {
@@ -567,13 +595,16 @@ final class AB_MCP_Transfer_Held {
 	 * @param string $name Its name; '' where it is not known.
 	 * @param bool   $new  Whether nothing of it is on this site.
 	 * @param string $kind Its kind (attachment); a page that waits for a file has the lock of that file.
+	 * @param string $way  Set to the way the sentence sends the person (AB_MCP_Put_Live_Way); '' for none.
 	 * @return string
 	 */
-	public static function text( array $why = array(), $name = '', $new = false, $kind = '' ) {
+	public static function text( array $why = array(), $name = '', $new = false, $kind = '', &$way = '' ) {
+		$way = '';
 		if ( self::draft_here( $why ) > 0 ) {
 			return __( 'This did not go live completely: on the live site it is a draft your visitors do not see. Open the draft, compare it with the copy and publish it.', 'alphabridge-mcp' );
 		}
 		if ( self::HOME === ( $why['lock'] ?? null ) && isset( $why['facts']['home'] ) ) {
+			$way = AB_MCP_Put_Live_Way::READING;
 			return 'posts_page' === $why['facts']['home']
 				? __( 'This page stays as it is on the live site with this click, because it is the posts page there and would no longer be published. Once another page is the posts page there (Settings → Reading), click Put this state live again.', 'alphabridge-mcp' )
 				: __( 'This page stays as it is on the live site with this click, because it is the home page there and would no longer be published. Once another page is the home page there (Settings → Reading), click Put this state live again.', 'alphabridge-mcp' );
@@ -582,23 +613,28 @@ final class AB_MCP_Transfer_Held {
 			return AB_MCP_Sync_Forms::silent_text( $why['facts']['silent'], $why['facts']['type'] ?? AB_MCP_Sync_Forms::TYPE );
 		}
 		if ( self::NAVIGATION === ( $why['lock'] ?? null ) ) {
+			$way = AB_MCP_Put_Live_Way::COPY_EDITOR;
 			return __( 'This navigation does not go live with the click, because a Navigation block of the site has no menu of its own. It always shows the newest menu, so your visitors would suddenly see a different one there. What needs this navigation waits with it; the other changes go live. On the copy, under Appearance → Editor, click that block (often in the header), choose its menu and save, then click Put this state live again.', 'alphabridge-mcp' );
 		}
 		if ( self::UNPUBLISHED === ( $why['lock'] ?? null ) ) {
 			return __( 'This setting stays as it is on the live site with this click, because the page it names is not published there. Once that page is live there, click Put this state live again.', 'alphabridge-mcp' );
 		}
 		if ( self::ELSEWHERE === ( $why['lock'] ?? null ) && isset( $why['facts']['cause'] ) ) {
+			$way = AB_MCP_Put_Live_Way::MEDIA;
 			return __( 'This file does not go live with the click, because a plugin on one of the two sites decides where uploads are kept. Upload it on the live site yourself, the same way as on the copy, and change the page it belongs to there as well.', 'alphabridge-mcp' );
 		}
 		if ( 'attachment' === $kind && 0 === strpos( (string) ( $why['lock'] ?? '' ), 'attachment:' ) ) {
-			return 'attachment:replace_file' === $why['lock'] && isset( $why['facts']['file'] )
+			$named = 'attachment:replace_file' === $why['lock'] && isset( $why['facts']['file'] );
+			$way   = $named ? '' : AB_MCP_Put_Live_Way::MEDIA;
+			return $named
 				? __( 'This file does not go live with the click, because the live site already has another file with the same name. Upload it on the copy again under another file name, use that one instead of this one and delete this one there, then click Put this state live again.', 'alphabridge-mcp' )
 				: __( 'This file does not go live with the click. Please upload it on the live site yourself and use it there where you need it.', 'alphabridge-mcp' );
 		}
 		$lock  = '' === (string) $name ? '' : (string) ( $why['lock'] ?? '' );
 		$facts = (array) ( $why['facts'] ?? array() );
 		if ( 'post:slug_collision' === $lock && isset( $facts['slug'] ) ) {
-			$at = self::place_with( $facts );
+			$way = AB_MCP_Put_Live_Way::COPY;
+			$at  = self::place_with( $facts );
 			if ( 'front' === $at ) {
 				return sprintf(
 					$new
@@ -642,6 +678,7 @@ final class AB_MCP_Transfer_Held {
 			return AB_MCP_Sync_Forms::plugin_text( $name, $facts['form'] );
 		}
 		if ( '' !== $lock && AB_MCP_Sync_Forms::POPUP_OFF === ( $facts['form'] ?? null ) ) {
+			$way = AB_MCP_Put_Live_Way::popup( $facts['popup'] ?? 0 );
 			/* translators: %1$s: the name of the page, pattern, template or widget area. A popup of the plugin Popup Maker. «Put this state live» is the button of this page. */
 			return sprintf( __( '“%1$s” stays on the copy, because it opens a popup that is switched off on the live site. Check that popup there and switch it on. Then click Put this state live again.', 'alphabridge-mcp' ), $name );
 		}
@@ -661,6 +698,7 @@ final class AB_MCP_Transfer_Held {
 				/* translators: %1$s: the name of the page or post. */
 				return sprintf( __( '“%1$s” stays on the copy: Elementor on the live site does not have one of its elements. Update Elementor there to the version of the copy, then click Put this state live again.', 'alphabridge-mcp' ), $name );
 			case 'post:builder_off':
+				$way = AB_MCP_Put_Live_Way::ELEMENTOR;
 				/* translators: %1$s: the name of the page or post. */
 				return sprintf( __( '“%1$s” stays on the copy: one of its elements is switched off in Elementor on the live site. Switch it on there, then click Put this state live again.', 'alphabridge-mcp' ), $name );
 			case 'post:builder_site':
@@ -670,6 +708,7 @@ final class AB_MCP_Transfer_Held {
 			case 'post:builder_text':
 				$builder = AB_MCP_Builders::signature( 'post:builder' === $lock ? (string) ( $facts['builder'] ?? '' ) : 'elementor' );
 				if ( isset( $builder['name'] ) ) {
+					$way = AB_MCP_Put_Live_Way::PIECE;
 					/* translators: %s: the name of a page builder, e.g. Elementor or Divi. */
 					return sprintf( __( 'This page is built with %s and does not go live with the click, because it could look different there than on the copy. The other changes are not affected. Please add or change this page directly on the live site.', 'alphabridge-mcp' ), $builder['name'] );
 				}
@@ -682,13 +721,16 @@ final class AB_MCP_Transfer_Held {
 			return sprintf( __( 'The copy and the live site read the field “%s” of Advanced Custom Fields differently, so this stays on the copy. Bring AlphaBridge to the same version on both sites. If it is the same already: Advanced Custom Fields must be active on both sites, with the same field group: export it under ACF → Tools on the site where it is up to date (usually the copy) and import it on the other one. The import replaces the group there, so if it has changes of its own, export it first. Then click Put this state live again.', 'alphabridge-mcp' ), $field );
 		}
 		if ( in_array( $lock, array( 'post:field_unmapped', '*:possible_reference' ), true ) && 'post' === ( $facts['space'] ?? null ) && isset( $facts['field'] ) && ! $new ) {
+			$way = AB_MCP_Put_Live_Way::PIECE;
 			/* translators: 1: the name of the page, post or image, 2: the name of the field. */
 			return sprintf( __( '"%1$s" was not changed on the live site. Its field "%2$s" could point to the wrong image or page there, so everything stayed as it is. Please make this change directly on the live site.', 'alphabridge-mcp' ), $name, $field );
 		}
 		if ( '*:meta_refused' === $lock && isset( $facts['field'] ) && ! $new ) {
+			$way = AB_MCP_Put_Live_Way::PIECE;
 			/* translators: 1: the name of the page, post or image, 2: the name of the field. */
 			return sprintf( __( '"%1$s" was not changed on the live site. A plugin there protects the field "%2$s", so everything stayed as it is. Please make this change directly on the live site.', 'alphabridge-mcp' ), $name, $field );
 		}
+		$way = AB_MCP_Put_Live_Way::PIECE;
 		return __( 'This page does not go live with the click, because it contains something a click does not take over. The other changes are not affected. Please add or change this page directly on the live site.', 'alphabridge-mcp' );
 	}
 }

@@ -1300,11 +1300,14 @@ final class PutLiveCopyTest extends TestCase {
 	/** The sentence of what goes with AlphaBridge Pro, also a page in the trash of the copy its click takes. */
 	private const PRO = 'AlphaBridge Pro takes these live with the same click. Without Pro, make these changes directly on the live site.';
 
-	/** The list «Stayed on the copy» of the page: by its sentence what it holds for, a line each. */
+	/** The list «Stayed on the copy» of the page: by its sentence what it holds for, a line each; without its buttons. */
 	private static function stayed(): array {
 		$doc = new \DOMDocument();
 		$doc->loadHTML( '<!doctype html><meta charset="utf-8"><body>' . \AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() ), LIBXML_NOERROR | LIBXML_NOWARNING );
 		$x   = new \DOMXPath( $doc );
+		foreach ( iterator_to_array( $x->query( '//form | //a[contains(@class, "ab-btn")]' ) ) as $button ) {
+			$button->parentNode->removeChild( $button );
+		}
 		$out = array();
 		foreach ( $x->query( '//h3[.="Stayed on the copy"]/following-sibling::ul[1]/li' ) as $li ) {
 			$text         = trim( (string) $x->query( './p[@class]', $li )->item( 0 )?->textContent );
@@ -1313,13 +1316,13 @@ final class PutLiveCopyTest extends TestCase {
 		return $out;
 	}
 
-	/** The rows under «Different on the copy and on the live site» that say why the click leaves them: by their sentence the names. */
+	/** The rows under «Different on the copy and on the live site» that say why the click leaves them: by their sentence the names. The button their sentence names may stand there, but none that chooses. */
 	private static function in_rows(): array {
 		$doc = new \DOMDocument();
 		$doc->loadHTML( '<!doctype html><meta charset="utf-8"><body>' . \AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() ), LIBXML_NOERROR | LIBXML_NOWARNING );
 		$x   = new \DOMXPath( $doc );
 		$out = array();
-		foreach ( $x->query( '//ul[contains(@class, "list-of-pairs")]/li[not(.//button)]' ) as $li ) {
+		foreach ( $x->query( '//ul[contains(@class, "list-of-pairs")]/li[not(.//form[not(.//input[@name="action"][@value="ab_mcp_put_live" or @value="ab_mcp_transfer_pickup"])])]' ) as $li ) {
 			$out[ trim( (string) $x->query( './p[@class="ab-direct__status"]', $li )->item( 0 )?->textContent ) ][] = trim( (string) $x->query( './p/strong', $li )->item( 0 )?->textContent );
 		}
 		return $out;

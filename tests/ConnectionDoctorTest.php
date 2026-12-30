@@ -97,7 +97,9 @@ final class ConnectionDoctorTest extends TestCase {
 	}
 
 	private static function assertShape( array $check, string $id ): void {
-		self::assertSame( array( 'id', 'status', 'title', 'finding', 'steps' ), array_keys( $check ) );
+		self::assertSame( array( 'id', 'status', 'title', 'finding', 'steps' ), array_keys( array_diff_key( $check, array( 'again' => 1 ) ) ) );
+		// The page has «Check again» under exactly the findings that say to run the check again.
+		self::assertSame( false !== stripos( implode( ' ', $check['steps'] ), 'run this check again' ), $check['again'] ?? false, (string) wp_json_encode( $check['steps'] ) );
 		self::assertSame( $id, $check['id'] );
 		self::assertContains( $check['status'], AB_MCP_Connection_Doctor::STATUSES );
 		self::assertNotSame( '', $check['title'] );

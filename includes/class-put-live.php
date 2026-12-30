@@ -102,6 +102,9 @@ defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/class-put-live-theme.php';
 require_once __DIR__ . '/class-put-live-address.php';
+require_once __DIR__ . '/class-put-live-plugin.php';
+require_once __DIR__ . '/class-put-live-way.php';
+require_once __DIR__ . '/class-put-live-post.php';
 require_once __DIR__ . '/class-transfer-view.php';
 
 /**
@@ -435,12 +438,14 @@ final class AB_MCP_Put_Live {
 	 * nonce of the form checked), for a person, on the live site with the
 	 * confirmed key, under the lock of the chains. $do '' is the click or
 	 * the next step, go «Yes, put live» with the print of the question,
-	 * cancel «Cancel»; checked the click of the person beside the sentence
+	 * cancel «Cancel»; anew the question once more, in place of the one of the
+	 * person that stands with that print, once a plugin something waited for
+	 * runs here; checked the click of the person beside the sentence
 	 * that a request ended in the middle of a change, with the print of that
 	 * interruption (past()): the form that carries it has no mark, so the page
 	 * never sends it by itself.
 	 *
-	 * @param string      $do        '', go, cancel or checked.
+	 * @param string      $do        '', go, cancel, anew or checked.
 	 * @param string      $print     The print of the question the card showed, or of the interruption ('' for the click).
 	 * @param bool        $confirmed True only after the nonce of the form was checked.
 	 * @param object|null $fetcher   The fetcher of the fetching (AB_MCP_Sync_Pickup::begin()); null for that of production.
@@ -479,6 +484,80 @@ final class AB_MCP_Put_Live {
 	 */
 	public static function undo( $print, $confirmed, $ended = '', $alone = '' ) {
 		return self::gated( $confirmed, static fn() => hash_equals( self::alone(), (string) $alone ) ? self::undo_locked( (string) $print, (string) $ended ) : self::stale(), true );
+	}
+
+	/**
+	 * Turn one plugin the page names off or on here (AB_MCP_Put_Live_Plugin),
+	 * behind the gates of step(): not while a click or its Undo goes on, of
+	 * whoever it is; a question that stands is none of them, and «Yes» goes on
+	 * from it as before, for its print binds what the report says.
+	 *
+	 * @param string $ref       The plugin, as the form names it.
+	 * @param bool   $on        On, else off.
+	 * @param bool   $confirmed True only after the nonce of the form was checked.
+	 * @return string|WP_Error What the page says once ('' where it says it by itself).
+	 */
+	public static function turn_plugin( $ref, $on, $confirmed ) {
+		return self::gated(
+			$confirmed,
+			static function () use ( $ref, $on ) {
+				if ( self::is_busy() ) {
+					return self::busy();
+				}
+				$in = self::entrance();
+				if ( ! is_array( $in ) || empty( $in['report']['done'] ) ) {
+					return self::stale();
+				}
+				// What waits for a plugin, as the list of this page says it now.
+				$waits = $on ? AB_MCP_Transfer_View::awaited( (array) ( self::remains( $in, self::entries() )['stays'] ?? array() ), $in ) : array();
+				return AB_MCP_Put_Live_Plugin::turn( (array) ( $in['unpaired']['put'] ?? array() ), $waits, $ref, $on ) ?? self::stale();
+			}
+		);
+	}
+
+	/**
+	 * Take a post the page names out of the trash here, put it there, or publish
+	 * a draft a click left here (AB_MCP_Put_Live_Post), behind the same gates,
+	 * and also while this live site is connected to no staging copy, for the
+	 * page says then what «Undo» did not bring back.
+	 *
+	 * @param string $what      What the form asks for (AB_MCP_Put_Live_Post::RESTORE, PUBLISH, TRASH).
+	 * @param int    $id        The post, as the form names it.
+	 * @param bool   $confirmed True only after the nonce of the form was checked.
+	 * @return string|WP_Error What the page says once ('' for nothing).
+	 */
+	public static function post( $what, $id, $confirmed ) {
+		return self::gated(
+			$confirmed,
+			static function () use ( $what, $id ) {
+				if ( self::is_busy() ) {
+					return self::busy();
+				}
+				$in  = self::entrance();
+				$in  = is_array( $in ) && ! empty( $in['report']['done'] ) ? $in : array();
+				$put = self::shown( array() === $in ? null : $in );
+				// The posts the page names for it now, and no other.
+				$named = AB_MCP_Transfer_View::named_posts( $what, $put['stays'], $in, self::not_back(), AB_MCP_Transfer_All::shown(), array_filter( array( $put['line'], $put['past'], $put['back'] ) ) );
+				return isset( $named[ (int) $id ] ) ? AB_MCP_Put_Live_Post::act( $what, (int) $id, $named[ (int) $id ] ) ?? self::stale() : self::stale();
+			},
+			true
+		);
+	}
+
+	/**
+	 * Whether a click or its Undo goes on, of whoever it is (a question that
+	 * stands is none of them), or a run of an assistant is open, or does not
+	 * read: then no button beside something the page names does anything.
+	 *
+	 * @return bool
+	 */
+	private static function is_busy() {
+		foreach ( self::entries() as $one ) {
+			if ( 'confirm' !== $one['phase'] && self::runs( $one ) ) {
+				return true;
+			}
+		}
+		return null !== AB_MCP_Sync_Run::open_run();
 	}
 
 	/**
@@ -620,7 +699,7 @@ final class AB_MCP_Put_Live {
 	 * goes on (goes_back()); one that goes on holds the going back up itself
 	 * (goes_on()).
 	 *
-	 * @param string      $do      '', go, cancel or checked.
+	 * @param string      $do      '', go, cancel, anew or checked.
 	 * @param string      $print   The print the form carried.
 	 * @param object|null $fetcher See step().
 	 * @return string|WP_Error
@@ -640,12 +719,12 @@ final class AB_MCP_Put_Live {
 			$undos = $undos || ( $me === (int) $one['user'] && 'undone' === $one['phase'] && self::runs( $one ) );
 		}
 		$e = null === $at ? null : $entries[ $at ];
+		if ( in_array( $do, array( 'cancel', 'anew' ), true ) && ( null === $e || 'confirm' !== $e['phase'] || ! hash_equals( (string) $e['print'], $print ) ) ) {
+			// The page showed a question that no longer stands (B6 after Codex).
+			return self::stale();
+		}
 		if ( 'cancel' === $do ) {
-			// «Cancel» ends the question without a run; where the page showed
-			// a question that no longer stands, it says so (B6 after Codex).
-			if ( null === $e || 'confirm' !== $e['phase'] || ! hash_equals( (string) $e['print'], $print ) ) {
-				return self::stale();
-			}
+			// «Cancel» ends the question without a run.
 			unset( $entries[ $at ] );
 			self::save( $entries );
 			return '';
@@ -687,12 +766,12 @@ final class AB_MCP_Put_Live {
 		if ( null !== $e && 'check' === $e['phase'] && ! self::rests( $e ) ) {
 			return self::check( $entries, $at, $fetcher, false );
 		}
-		if ( null !== $e && 'confirm' === $e['phase'] && ! self::rests( $e ) ) {
+		if ( null !== $e && 'confirm' === $e['phase'] && 'anew' !== $do && ! self::rests( $e ) ) {
 			// The question stands: only «Yes» or «Cancel» go on.
 			return '';
 		}
 		// A new click: a new entry with a new question; a check or a
-		// question that rests ends without a run.
+		// question that rests, or that the person asks anew, ends without a run.
 		if ( null !== $e && in_array( $e['phase'], array( 'check', 'confirm' ), true ) ) {
 			unset( $entries[ $at ] );
 		}
@@ -2766,7 +2845,11 @@ final class AB_MCP_Put_Live {
 		};
 		$e['named']  = array_map( static fn( $live ): string => $title( (int) $live ), array_values( $kept ) );
 		$e['stayed'] = array();
-		$e['still']  = array();
+		// The number here of each of these, for its button (AB_MCP_Put_Live_Post::TRASH).
+		$e['posts'] = array();
+		$e['still'] = array();
+		// Where each of them is here, for the way to it (AB_MCP_Put_Live_Way).
+		$e['where'] = array();
 		if ( is_array( $e['pro'] ) ) {
 			// What the entrance listed beside the pieces and its runs did not
 			// write: changed on the live site since the question, it was not
@@ -2786,15 +2869,17 @@ final class AB_MCP_Put_Live {
 					}
 					if ( $here && 'post' !== $one['kind'] ) {
 						$e['still'][ $key ] = AB_MCP_Transfer_View::out_word( $one['kind'], (string) $one['subtype'], $one['live']['ref'] );
+						$e['where'][]       = array( 'kind' => (string) $one['kind'], 'subtype' => (string) $one['subtype'], 'live' => (string) $one['live']['ref'] );
 						continue;
 					}
 					if ( $here ) {
 						$e['stayed'][] = $title( (int) $one['live']['ref'] );
+						$e['posts'][]  = (int) $one['live']['ref'];
 						continue;
 					}
 				}
 				if ( AB_MCP_Put_Live_Theme::stays( $e['pro'], $key, $here ) ) {
-					$stays[ $key ] = array( (string) $one['kind'], self::admin_name( (string) $key, $one, $now ) );
+					$stays[ $key ] = array( (string) $one['kind'], self::admin_name( (string) $key, $one, $now ), (int) ( $one['live']['ref'] ?? 0 ) );
 				} elseif ( $here ) {
 					$e['named'][] = self::pro_name( (string) $key, $one );
 				} else {
@@ -2924,6 +3009,7 @@ final class AB_MCP_Put_Live {
 		$still = array();
 		$ended = false;
 		$waits = false;
+		$live  = array();
 		foreach ( $entries as $e ) {
 			$read = (string) $in['report']['report_id'] === (string) $e['read'][0];
 			if ( 'undone' === $e['phase'] && ( $read || $made < (int) $e['moved'] ) ) {
@@ -2937,6 +3023,7 @@ final class AB_MCP_Put_Live {
 				$still += (array) ( $e['still'] ?? array() );
 				foreach ( array_intersect_key( self::drafts( $e + array( 'refused' => array(), 'drafts' => array() ) ), (array) $e['open'] ) as $key => $why ) {
 					$id     = AB_MCP_Transfer_Held::draft_here( $why );
+					$live  += AB_MCP_Transfer_Held::draft_public( $why ) > 0 ? array( $key => true ) : array();
 					$draft += $id > 0 ? array(
 						$key => array(
 							'kind'    => 'post',
@@ -2952,6 +3039,9 @@ final class AB_MCP_Put_Live {
 				$waits = $waits || ( 'done' === $e['phase'] && self::unswitched( $e ) );
 			}
 		}
+		// A draft a click left that a person published since is live: it counts as what the click took.
+		$gone  += $live;
+		$open   = array_diff_key( $open, $live );
 		$listed = false === $listed ? self::listed( $in ) : $listed;
 		$list   = null === $listed ? array() : $listed['list'];
 		$names  = (array) ( $put['names'] ?? array() );
@@ -2998,6 +3088,7 @@ final class AB_MCP_Put_Live {
 		return array(
 			'n'      => count( $goes ) - count( $tried ) + $stay,
 			'goes'   => count( $goes ) - count( $tried ),
+			'live'   => count( $live ),
 			'ended'  => $ended,
 			'listed' => array() !== $list,
 			'names'  => array_values( self::folded( array_intersect_key( $names, $goes ) + self::without_struck( $left ), array_diff_key( $goes, $tried ) ) + $draft ),
@@ -4207,8 +4298,10 @@ final class AB_MCP_Put_Live {
 			}
 		}
 		$out['forms'] = AB_MCP_Sync_Forms::mails( (string) ( self::$context[ (string) key( self::$context ) ]['found']['index']['report_hash'] ?? '' ), $forms );
-		// The plugins that run on here though they are off on the copy; not one an entrance of an older version turns off, as its own line says.
-		$out['off']   = array_values( array_diff( AB_MCP_Transfer_View::plugin_names( (array) ( $put['off'] ?? array() ) ), (array) ( $listed['off'] ?? array() ) ) );
+		// The plugins that ran on here though they are off on the copy, as the report says it, so that none turned off here since makes it another question (switched());
+		// not one an entrance of an older version turns off, as its own line says.
+		$off          = array_map( 'strval', array_keys( (array) ( $put['off'] ?? array() ) + (array) ( $put['turned'] ?? array() ) ) );
+		$out['off']   = array_values( array_diff( AB_MCP_Transfer_View::plugin_names( $off ), (array) ( $listed['off'] ?? array() ) ) );
 		// What the click leaves on the copy, as the card and the list say it.
 		$left         = (array) self::remains( $in, array(), $listed );
 		$out['stay']  = (int) ( $left['stay'] ?? 0 );
@@ -5178,6 +5271,10 @@ final class AB_MCP_Put_Live {
 			if ( null === $out['click'] && $me === (int) $one['user'] ) {
 				$begun        = (int) $one['begun'];
 				$out['click'] = self::status( $one, $in );
+				if ( null !== $is && null !== $out['click']['switch'] ) {
+					// As the list right below counts them: one turned off here since is none.
+					$out['click']['stay'] = $is['stay'];
+				}
 				$out['marks'] = self::runs( $one ) && in_array( $one['phase'], array( 'check', 'take', 'undone' ), true );
 				$undo         = $undo === $i ? null : $undo;
 				if ( null !== $undo && is_array( $out['click']['undo'] ) ) {
@@ -5273,12 +5370,15 @@ final class AB_MCP_Put_Live {
 			'trash'  => (array) $e['trash'],
 			'forms'  => (array) ( $e['forms'] ?? array() ),
 			'off'    => (array) ( $e['off'] ?? array() ),
+			'switch' => self::switched( $e, $in ),
 			'pro'    => is_array( $e['pro'] ) ? array_intersect_key( $e['pro'], array_flip( array( 'groups', 'new', 'gone', 'on', 'off', 'theme', 'of' ) ) ) : null,
 			'taken'  => $taken,
 			'done'   => $done,
 			'named'  => array_values( (array) $e['named'] ),
 			'stayed' => array_values( (array) $e['stayed'] ),
+			'posts'  => array_values( (array) ( $e['posts'] ?? array() ) ),
 			'still'  => array_values( (array) $e['still'] ),
+			'where'  => array_values( (array) ( $e['where'] ?? array() ) ),
 			'behind' => array_values( (array) ( $e['behind'] ?? array() ) ),
 			// The time of its line: one undone before its end has none, so when it began.
 			'ended'  => (int) $e['ended'] > 0 ? (int) $e['ended'] : (int) $e['begun'],
@@ -5290,6 +5390,24 @@ final class AB_MCP_Put_Live {
 			'stand'  => 'put' . substr( (string) $e['id'], 0, 8 ) . ':' . $e['phase'] . ':' . count( (array) $e['rounds'] ) . ':' . $taken . ':' . $done . ':' . (int) $e['moved'] . ( $fetch ? ':' . AB_MCP_Sync_Pickup::footprint() : '' ),
 			'undo'   => self::undo_status( $e ),
 		);
+	}
+
+	/**
+	 * The plugins a question that stands names as off on the copy, as they are
+	 * here now: off, those that run, and turned, those turned off here since,
+	 * each with its main files. Null for no question, and where the page no
+	 * longer has its report.
+	 *
+	 * @param array      $e  The entry.
+	 * @param array|null $in The entrance of the person.
+	 * @return array{off:array<string,string[]>,turned:array<string,string[]>}|null
+	 */
+	private static function switched( array $e, $in ) {
+		if ( 'confirm' !== $e['phase'] || (string) ( $e['report_id'] ?? '' ) !== (string) ( $in['report']['report_id'] ?? '' ) || ! is_array( $in['unpaired']['put'] ?? null ) ) {
+			return null;
+		}
+		$named = static fn( $ref ): bool => in_array( AB_MCP_Transfer_View::plugin_names( array( (string) $ref ) )[0], (array) ( $e['off'] ?? array() ), true );
+		return array_map( static fn( $of ): array => array_filter( (array) $of, $named, ARRAY_FILTER_USE_KEY ), array( 'off' => $in['unpaired']['put']['off'] ?? array(), 'turned' => $in['unpaired']['put']['turned'] ?? array() ) );
 	}
 
 	/**

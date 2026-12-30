@@ -69,6 +69,11 @@
             <file>PutLiveFormsTest.php</file>
             <file>PutLivePopupsTest.php</file>
             <file>PutLivePluginSettingsTest.php</file>
+            <file>PutLivePluginSwitchTest.php</file>
+            <file>PutLiveNamedButtonTest.php</file>
+            <file>PutLivePostButtonTest.php</file>
+            <file>PutLiveTrashButtonTest.php</file>
+            <file>PutLiveWayTest.php</file>
             <file>ClickCoreReleaseTest.php</file>
         </testsuite>
         <testsuite name="content">

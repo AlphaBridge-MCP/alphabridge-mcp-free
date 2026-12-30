@@ -2298,7 +2298,7 @@ final class SyncRemoveTest extends TestCase {
 		$doc  = new \DOMDocument();
 		$doc->loadHTML( '<!doctype html><meta charset="utf-8"><body>' . $html, LIBXML_NOERROR | LIBXML_NOWARNING );
 		$out = array();
-		foreach ( ( new \DOMXPath( $doc ) )->query( '//div[contains(@class, "ab-ready__ask")]//ul//a' ) as $a ) {
+		foreach ( ( new \DOMXPath( $doc ) )->query( '//div[contains(@class, "ab-ready__ask")]//ul//a[not(contains(@class, "ab-btn"))]' ) as $a ) {
 			$out[ trim( $a->textContent ) ] = $a->getAttribute( 'href' );
 		}
 		return array( self::text_of( $html ), $out );
@@ -3414,9 +3414,9 @@ final class SyncRemoveTest extends TestCase {
 		'page_for_posts' => '“Neu” is not on the live site yet: its address “blog” belongs to the posts page there. Please give it another address on the copy, then click Put this state live again.',
 	);
 
-	/** What the list says of the old page the copy deleted, by what holds it here beside its place; '' for its place, which it names before a page under it or a change here. */
+	/** What the list says of the old page the copy deleted, by what holds it here beside its place; '' for its place, which it names before a comment, a page under it or a change here. */
 	private const OUT_WHY = array(
-		'comment'  => self::STAYS['comments'],
+		'comment'  => '',
 		'under'    => '',
 		'saved'    => '',
 		'changed'  => '',

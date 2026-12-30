@@ -492,6 +492,17 @@ final class AB_MCP_Sync_Elementor {
 	}
 
 	/**
+	 * Whether somebody switched elements off in the Element Manager of
+	 * Elementor here; where nobody did, what switched_off() finds is a feature
+	 * in its settings.
+	 *
+	 * @return bool|null Null where Elementor does not run here.
+	 */
+	public static function manager_used() {
+		return null === self::plugin() ? null : array() !== array_filter( (array) self::stored( 'elementor_disabled_elements' ) );
+	}
+
+	/**
 	 * Whether an element Elementor does not have here is switched off by a
 	 * person: in its Element Manager, or, for the container and the elements
 	 * of Elementor 4, as a feature in its settings.

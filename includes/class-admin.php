@@ -321,6 +321,8 @@ class AB_MCP_Admin {
 		// «Put this state live» in the card «Your staging copy is ready» (P).
 		add_action( 'admin_post_ab_mcp_put_live', array( $this, 'handle_put_live' ) );
 		add_action( 'admin_post_ab_mcp_put_live_undo', array( $this, 'handle_put_live_undo' ) );
+		add_action( 'admin_post_ab_mcp_put_live_plugin', array( $this, 'handle_put_live_plugin' ) );
+		add_action( 'admin_post_ab_mcp_put_live_post', array( $this, 'handle_put_live_post' ) );
 		// The card «Staging» folded or unfolded: the details element folds
 		// at once, and admin.js keeps the choice for this user over ajax.
 		add_action( 'wp_ajax_ab_mcp_staging_card', array( $this, 'ajax_staging_card' ) );
@@ -2406,7 +2408,7 @@ class AB_MCP_Admin {
 		check_admin_referer( 'ab_mcp_put_live' . ( '' === $state ? '' : '_' . $state ) );
 		$do = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : '';
 		AB_MCP_Transfer::load();
-		$said = AB_MCP_Put_Live::step( in_array( $do, array( 'go', 'cancel', 'checked' ), true ) && '' !== $state ? $do : '', $state, true );
+		$said = AB_MCP_Put_Live::step( in_array( $do, array( 'go', 'cancel', 'anew', 'checked' ), true ) && '' !== $state ? $do : '', $state, true );
 		AB_MCP_Transfer::keep_outcome( $said );
 		$lost = '' !== AB_MCP_Sync_Pickup::lost();
 		if ( $lost && ! is_wp_error( $said ) ) {
@@ -2415,6 +2417,69 @@ class AB_MCP_Admin {
 			$lost  = null !== $click && 'take' === $click['phase'] && $click['stop'];
 		}
 		wp_safe_redirect( add_query_arg( array( 'ab_notice' => 'put_live' ), AB_MCP_Guidance::settings_url( '', 'staging' ) ) . ( $lost ? '' : '#ab-ready-title' ) );
+		exit;
+	}
+
+	/**
+	 * The button beside a plugin the page names (AB_MCP_Put_Live_Plugin): it
+	 * is turned off or on here, through AB_MCP_Put_Live::turn_plugin(): only
+	 * with manage_options and the right to turn exactly this plugin, as a
+	 * POST, with the nonce of its form, bound to the plugin and the direction.
+	 * Back to where the button stood. Where the plugin ends the request as it
+	 * is turned on, the way back is sent before, as the page Plugins of
+	 * WordPress does.
+	 */
+	public function handle_put_live_plugin() {
+		$this->guard();
+		$this->transfer_post_only();
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- the nonce is bound to them and checked right below.
+		$ref = isset( $_POST['plugin'] ) ? sanitize_text_field( wp_unslash( $_POST['plugin'] ) ) : '';
+		$on  = isset( $_POST['turn'] ) && 'on' === sanitize_key( wp_unslash( $_POST['turn'] ) );
+		// phpcs:enable
+		AB_MCP_Transfer::load();
+		if ( ! AB_MCP_Put_Live_Plugin::may_all( $ref, $on ) ) {
+			wp_die( esc_html__( 'Insufficient permissions.', 'alphabridge-mcp' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( AB_MCP_Put_Live_Plugin::nonce( $ref, $on ) );
+		$card = isset( $_POST['at'] ) && AB_MCP_Put_Live_Plugin::AT_CARD === sanitize_key( wp_unslash( $_POST['at'] ) );
+		$url  = AB_MCP_Guidance::settings_url( '', 'staging' );
+		$to   = $card ? '#ab-ready-title' : '#' . AB_MCP_Transfer::ANCHOR;
+		$told = add_query_arg( array( 'ab_notice' => $card ? 'put_live' : 'transfer' ), $url ) . $to;
+		wp_safe_redirect( $told );
+		$said = AB_MCP_Put_Live::turn_plugin( $ref, $on, true );
+		if ( '' !== $said ) {
+			AB_MCP_Transfer::keep_outcome( $said );
+		}
+		// Off, the page says so by itself.
+		wp_safe_redirect( '' === $said ? $url . $to : $told );
+		exit;
+	}
+
+	/**
+	 * The button beside a page or post «Takeover» names (AB_MCP_Put_Live_Post):
+	 * it is taken out of the trash here, put there, or the draft a click left
+	 * here is published, through AB_MCP_Put_Live::post(): only with manage_options and
+	 * the right to do this with exactly this post, as a POST, with the nonce of
+	 * its form, bound to the post and to what it does. Back to «Takeover».
+	 */
+	public function handle_put_live_post() {
+		$this->guard();
+		$this->transfer_post_only();
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- the nonce is bound to them and checked right below.
+		$id   = isset( $_POST['post'] ) ? absint( wp_unslash( $_POST['post'] ) ) : 0;
+		$what = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : '';
+		// phpcs:enable
+		AB_MCP_Transfer::load();
+		if ( ! AB_MCP_Put_Live_Post::may( $what, $id ) ) {
+			wp_die( esc_html__( 'Insufficient permissions.', 'alphabridge-mcp' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( AB_MCP_Put_Live_Post::nonce( $what, $id ) );
+		$said = AB_MCP_Put_Live::post( $what, $id, true );
+		if ( '' !== $said ) {
+			// In the trash now, or there still as it could not be brought back: the button that does it stands beside what the page says.
+			AB_MCP_Transfer::keep_outcome( $said, false, ( is_wp_error( $said ) ? AB_MCP_Put_Live_Post::RESTORE : AB_MCP_Put_Live_Post::TRASH ) === $what ? $id : 0 );
+		}
+		wp_safe_redirect( add_query_arg( array( 'ab_notice' => 'transfer' ), AB_MCP_Guidance::settings_url( '', 'staging' ) ) . '#' . AB_MCP_Transfer::ANCHOR );
 		exit;
 	}
 
@@ -3590,7 +3655,7 @@ class AB_MCP_Admin {
 			$fields = self::copy_board_fields() . '<input type="hidden" name="shown" value="' . esc_attr( $board['shown'] ) . '">';
 			$html  .= self::share_state_html( array( 'share_password' => $found['unclear'] ? null : (string) AB_MCP_Sync_Pickup::share_password() ) + $board, $copy . '/', $fields );
 			// A step is missing on the copy itself: its loader, or its addresses do not fit.
-			$html  .= $board['step'] ? self::copy_frame( __( 'The copy needs one more step from you. Open it: the card «Show the copy to someone» there says which one.', 'alphabridge-mcp' ) ) : '';
+			$html  .= $board['step'] ? self::copy_frame( __( 'The copy needs one more step from you. Open it: the card «Show the copy to someone» there says which one.', 'alphabridge-mcp' ), $this->copy_button( AB_MCP_Preview_Protection::ANCHOR ) ) : '';
 			$html  .= 0 !== $board['days'] ? self::pro_hint_html( __( 'Pro shares without a time limit', 'alphabridge-mcp' ) ) : '';
 		}
 		return $html . self::copy_share_foot( null !== $board ? $found['at'] : 0, AB_MCP_Preview_Protection::ANCHOR ) . '</section>';
@@ -3633,7 +3698,7 @@ class AB_MCP_Admin {
 		if ( null !== $list && '' !== $open ) {
 			$list['back'] = '';
 		}
-		$html  = self::restore_points_head() . $this->copy_said_html( $open, $text, $said, ' data-ab-rp-going=""' );
+		$html  = self::restore_points_head() . $this->copy_said_html( $open, $text, $said, ' data-ab-rp-going=""', self::POINTS );
 		$html .= null === $list && '' === $open . $text ? '<p class="ab-rp__state">' . esc_html__( 'Not checked yet.', 'alphabridge-mcp' ) . '</p>' : '';
 		$html .= null === $list ? '' : self::restore_points_body( $list, self::copy_board_fields() . '<input type="hidden" name="shown" value="' . esc_attr( $list['shown'] ) . '">' );
 		return $html . self::copy_share_foot( null !== $board ? $found['at'] : 0, self::POINTS, 'points' ) . '</section>';
@@ -3648,12 +3713,26 @@ class AB_MCP_Admin {
 	 * @param string $text Unescaped text, '' for none.
 	 * @param string $why  Its key in share_said().
 	 * @param string $mark An attribute of the line $open, HTML, escaped; '' for none.
+	 * @param string $card Id of the card on the copy the sentence of address names.
 	 * @return string HTML, escaped.
 	 */
-	private function copy_said_html( $open, $text, $why, $mark = '' ) {
+	private function copy_said_html( $open, $text, $why, $mark = '', $card = AB_MCP_Preview_Protection::ANCHOR ) {
 		$html  = '<p class="ab-share__where">' . esc_html__( 'This works on your staging copy. Your live site stays as it is.', 'alphabridge-mcp' ) . '</p>';
 		$html .= '' !== $open ? self::copy_frame( $open, '', $mark ) : '';
-		return $html . ( '' !== $text && $open !== $text ? self::copy_frame( $text, 'no_connection' === $why ? $this->ext_button( self::copy_address() . '/', __( 'Open the copy', 'alphabridge-mcp' ) ) : '' ) : '' );
+		$link  = 'no_connection' === $why ? $this->ext_button( self::copy_address() . '/', __( 'Open the copy', 'alphabridge-mcp' ) ) : '';
+		$link  = 'address' === $why ? $this->copy_button( $card ) : $link;
+		return $html . ( '' !== $text && $open !== $text ? self::copy_frame( $text, $link ) : '' );
+	}
+
+	/**
+	 * «Open the copy», under a sentence that sends the person to a card of its
+	 * page «Staging»: leads to that very card.
+	 *
+	 * @param string $anchor Id of the card there.
+	 * @return string HTML, escaped.
+	 */
+	private function copy_button( $anchor ) {
+		return $this->ext_button( self::copy_staging_page( $anchor ), __( 'Open the copy', 'alphabridge-mcp' ) );
 	}
 
 	/**
@@ -4327,6 +4406,9 @@ class AB_MCP_Admin {
 		$put = isset( $_GET['ab_notice'] ) && 'put_live' === sanitize_key( wp_unslash( $_GET['ab_notice'] ) ) && is_array( $transfer['outcome'] ?? null ) ? $transfer['outcome'] : null;
 		if ( null !== $put ) {
 			$transfer['outcome'] = null;
+			if ( is_array( $transfer['put'] ?? null ) ) {
+				$transfer['put']['cause'] = (string) ( $put['cause'] ?? '' );
+			}
 		}
 		return $put;
 	}
@@ -4934,9 +5016,10 @@ class AB_MCP_Admin {
 	 * The card «Connection check», right under the connect card: the last
 	 * result of AB_MCP_Connection_Doctor with its age, each check with its
 	 * status as a word (not only a colour), its finding and the numbered
-	 * steps, then what a request from the site to itself cannot see, and
+	 * steps, with «Check again» under them where one says to run the check
+	 * again, then what a request from the site to itself cannot see, and
 	 * the button «Run check». The page never runs the check on load; only
-	 * the button does (handle_connection_check()).
+	 * a button does (handle_connection_check()).
 	 *
 	 * @return string HTML, escaped.
 	 */
@@ -4983,19 +5066,27 @@ class AB_MCP_Admin {
 					}
 					$html .= '</ol>';
 				}
-				$html .= '</li>';
+				$html .= ( empty( $check['again'] ) ? '' : self::doctor_form( __( 'Check again', 'alphabridge-mcp' ), ' ab-btn--ghost ab-btn--sm' ) ) . '</li>';
 			}
 			$html .= '</ul>';
 			$html .= '<p class="ab-note">' . esc_html( isset( $result['limits'] ) ? (string) $result['limits'] : AB_MCP_Connection_Doctor::limits() ) . '</p>';
 		}
 
-		$html .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-		$html .= wp_nonce_field( 'ab_mcp_connection_check', '_wpnonce', true, false );
-		$html .= '<input type="hidden" name="action" value="ab_mcp_connection_check">';
-		$html .= '<p class="ab-settings__save"><button type="submit" class="ab-btn">' . esc_html__( 'Run check', 'alphabridge-mcp' ) . '</button></p>';
-		$html .= '</form></div>';
+		return $html . self::doctor_form( __( 'Run check', 'alphabridge-mcp' ) ) . '</div>';
+	}
 
-		return $html;
+	/**
+	 * The form that runs the connection check (handle_connection_check()): at
+	 * the end of its card, and under a finding that says to run it again.
+	 *
+	 * @param string $label What its button says.
+	 * @param string $class Classes of the button beside its own.
+	 * @return string HTML, escaped.
+	 */
+	private static function doctor_form( $label, $class = '' ) {
+		$html  = '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'ab_mcp_connection_check', '_wpnonce', true, false );
+		$html .= '<input type="hidden" name="action" value="ab_mcp_connection_check">';
+		return $html . '<p class="ab-settings__save"><button type="submit" class="ab-btn' . esc_attr( $class ) . '">' . esc_html( $label ) . '</button></p></form>';
 	}
 
 	/**

@@ -683,6 +683,70 @@ verschieden den Anfangsstand. Was bleibt und warum:
   Liste nennt das Plugin mit dem allgemeinen Satz. Schaltet Live seit dem Knopf
   selbst, bleibt es so, genannt. Wer eine Übernahme mit der Nummer des Eintrags
   verlangt (`wp_site_push`, accept), kann bei einem bestätigten Paar ausschalten.
+- Der Knopf beim Hinweis (`AB_MCP_Put_Live_Plugin`) schaltet ein Plugin auf
+  Live sofort aus oder ein, auf Wahl der Person. Er schaltet nur, was der
+  jetzige Vergleich nennt, nie AlphaBridge selbst, und nicht, solange ein
+  Klick, ein «Undo» oder ein Lauf der KI offen ist.
+- Braucht ein laufendes Plugin das genannte («Requires Plugins»), steht dort
+  kein Knopf zum Ausschalten, wie unter «Plugins» auch.
+- Einschalten prüft die Website danach und nimmt es zurück, wenn sie nicht
+  antwortet. Erreicht sich die Website selbst nicht, entfällt diese Prüfung,
+  wie beim Einschalten unter «Plugins». Lässt sich ein abgestürztes Plugin
+  nicht zurücknehmen, steht der Text der Prüfung da.
+- Ein Ordner mit mehreren Hauptdateien gilt als ein Plugin: Der Knopf schaltet
+  alle, die der Vergleich nennt.
+- Steht die Rückfrage offen, während die Person ein Plugin für eine wartende
+  Seite einschaltet, nimmt dieser Klick die Seite noch nicht mit, erst der
+  nächste.
+- Die Knöpfe an einer Seite (`AB_MCP_Put_Live_Post`) holen sie aus dem
+  Papierkorb von Live zurück oder veröffentlichen den Entwurf, den ein Klick
+  dort zurückliess. Beides nur für ein Stück, das «Takeover» jetzt nennt, und
+  nicht, solange ein Klick, ein «Undo» oder ein Lauf der KI offen ist.
+- Zurück kommt es mit dem Status von vorher. Kennt WordPress diesen Status
+  nicht mehr, kommt es als Entwurf.
+- Der dritte Knopf (`TRASH`) legt eine Seite oder einen Beitrag, die auf der
+  Kopie gelöscht wurden und hier stehen blieben, in den Papierkorb von Live.
+  Er löscht nie endgültig: Ohne Papierkorb gibt es ihn nicht. Es gibt ihn auch
+  nicht für die Startseite, die Beitragsseite und eine Seite mit Unterseiten.
+- Der Knopf zum Zurückholen steht nur einmal neben der Antwort. Nach dem
+  Neuladen holt die Person die Seite im Papierkorb von wp-admin zurück, wo
+  WordPress sie als Entwurf zurückgibt.
+- «Undo» eines früheren Klicks holt eine so weggelegte Seite nicht zurück: Es
+  gilt dem Klick, das Weglegen war eine eigene Tat danach. Die Karte sagt
+  trotzdem «Your live site is as it was before.» Für diese Seite stimmt das
+  nicht. So ist es auch, wenn jemand sie in wp-admin weglegt.
+- «Undo» nimmt einen Entwurf nicht zurück, auch nicht, wenn ihn die Person
+  inzwischen veröffentlicht hat. Er zählt dann als live.
+- Das Paar einer solchen Seite bleibt ein Rest: Kein Klick nimmt spätere
+  Änderungen der Kopie an ihr mit. Die Liste nennt sie, solange die beiden
+  Fassungen verschieden sind, aber nur wenn der Lauf noch da ist, der den
+  Entwurf machte.
+- Der Link unter einem Satz, der einen Weg in wp-admin beschreibt
+  (`AB_MCP_Put_Live_Way`), führt genau dorthin und ändert nichts. Ohne das
+  Recht, ohne das Stück (gelöscht oder im Papierkorb) und ohne den Ort (ein
+  Theme ohne Menüs) steht keiner; der Satz bleibt.
+- Nennt eine Zeile der Karte mehrere Dinge, hat sie keinen Link; in der Liste
+  «Stayed on the copy» hat jedes seinen eigenen. Ebenso wenig die Meldung von
+  «Alles übernehmen», die mehrere Sätze in einer Zeile sagt.
+- Welches Popup ausgeschaltet ist, weiss nur der Vergleich. Wird es erst nach
+  der Rückfrage ausgeschaltet, fehlt der Link bis zum nächsten Klick auf «Put
+  this state live». In der Antwort an eine KI steht die Nummer nicht.
+- Zur Kopie führt der Link unter der Adresse der Verbindung, deren Schlüssel
+  hier bestätigt ist; von der Kopie kommt nur die Nummer des Stücks. Keiner
+  steht, wenn sicher ist, dass diese Kopie nicht mehr verbunden ist, und
+  keiner, wenn WordPress dieser Website anderswo liegt als die Website: Wo es
+  auf der Kopie liegt, ist dann nicht bekannt. Ob das Stück dort noch besteht
+  und ob die Person es bearbeiten darf, sagt erst die Kopie; wer dort nicht
+  angemeldet ist, meldet sich zuerst an.
+- Zu den Einstellungen eines Plugins führt der Link nur für Yoast SEO und Rank
+  Math, zu einem Formular nur für Contact Form 7 und WPForms. Die Seite ist
+  die, die das Plugin selbst in wp-admin anmeldet: Läuft es hier nicht oder
+  fehlt das Recht dazu, steht keiner. Bei Rank Math ist es «Titles & Meta»;
+  einzelne genannte Einstellungen stehen dort unter «General Settings» oder
+  «Sitemap Settings».
+- Bei Elementor führt der Link in den Element Manager, sobald dort etwas
+  ausgeschaltet ist, sonst zu den Funktionen in den Einstellungen. Ist beides
+  zugleich der Fall, kann es der andere der zwei Orte sein.
 - Ein solches Paar trägt ein Kennzeichen (`base_extra`, `clone`; `by_copy()`),
   auch nachdem ein Lauf es weitergeführt hat. Es entfernt nie etwas auf Live
   und stellt Dateien, die beide Seiten geändert haben, nie zur Wahl: Sie

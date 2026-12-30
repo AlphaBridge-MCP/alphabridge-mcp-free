@@ -175,7 +175,8 @@ final class StagingPageTest extends TestCase {
 		$takes  = 'Your live site gets its changes from here. To put them live, open AlphaBridge → Staging on your live site and click Put this state live there.';
 		$this->paired();
 		$this->on( 'staging' );
-		$page = static function (): array {
+		$there = static fn(): array => array_map( static fn( $a ): string => $a->getAttribute( 'href' ), iterator_to_array( self::xpath( self::page() )->query( '//*[@id="ab-staging-transfer"]//a[starts-with(., "Open AlphaBridge on the live site")]' ), false ) );
+		$page  = static function (): array {
 			$html = self::page();
 			$text = self::text( str_replace( '<', ' <', $html ) );
 			return array( substr_count( $text, 'What you can do: ' ), strpos( $text, 'What you can do: ' ) < strpos( $text, 'More settings' ), $text );
@@ -188,6 +189,7 @@ final class StagingPageTest extends TestCase {
 				self::assertStringNotContainsString( 'Ask the host.', $text, $found );
 				self::assertStringNotContainsString( 'Make a staging copy again', $text, $found );
 				self::assertStringNotContainsString( $takes, $text, 'Not both at once: ' . $found );
+				self::assertSame( array(), $there(), $found );
 			}
 			// The folder in the uploads is there and takes no file: no rule for the web helps.
 			$proof->setValue( null, array( 'available' => false, 'where' => null, 'checked' => 0, 'reason' => 'none', 'findings' => array( 'outside' => 'docroot', 'uploads' => 'not_writable' ), 'message' => 'Ask the host.' ) );
@@ -198,6 +200,7 @@ final class StagingPageTest extends TestCase {
 			$proof->setValue( null, array( 'available' => true, 'where' => 'outside', 'checked' => 0, 'reason' => null, 'findings' => array(), 'message' => null ) );
 			self::assertSame( 0, $page()[0] );
 			self::assertStringContainsString( $takes, $page()[2] );
+			self::assertSame( array( self::LIVE . '/?ab_mcp_open=staging' ), $there(), 'With the way there.' );
 			$proof->setValue( null, array( 'available' => false, 'where' => null, 'checked' => 0, 'reason' => 'moved', 'findings' => array(), 'message' => 'Call it again.' ) );
 			self::assertSame( 0, $page()[0], 'Another reason keeps its own sentence.' );
 			$this->on( 'live' );

@@ -308,7 +308,7 @@ final class PutLiveNewPostTest extends TestCase {
 		self::assertStringContainsString( '1 did not go live: ' . self::L9, $text );
 		$draft = self::put( 'post_a', 'neu1' );
 		$html  = static fn(): string => AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() );
-		$link  = '>' . self::L9 . '</p><ul><li><a href="' . esc_url( admin_url( 'post.php?post=' . $draft . '&action=edit' ) ) . '">post “Neu1”</a></li></ul>';
+		$link  = '>' . self::L9 . '</p><ul><li><a href="' . esc_url( admin_url( 'post.php?post=' . $draft . '&action=edit' ) ) . '">post “Neu1”</a>';
 		self::assertStringContainsString( $link, $html(), 'In the list «Stayed on the copy», with the way to it.' );
 		self::assertStringContainsString( 'post “Neu1”', self::put( 'card' ) );
 		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_status' => 'private' ), array( 'ID' => $draft ) );

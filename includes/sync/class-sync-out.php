@@ -847,10 +847,13 @@ final class AB_MCP_Sync_Out {
 	 * each menu, menu item and term (out_of()), the one
 	 * place that says it, for the question, the list «Stayed on the copy» and
 	 * the list a click writes from: '' where it lays it into the trash of this
-	 * site, else the first reason that holds it here: comments, front,
-	 * posts_page or trash (stays()), under (a page under it stays, also one
-	 * of these), changed or saved (of_report()), or rest; of one of SITE a reason
-	 * of its own (of_site()). One that is no longer here, or in the trash here already, is left out: nothing
+	 * site, else the first reason that holds it here: trash, front, posts_page
+	 * (stays()), under (a page under it stays, also one of these), comments,
+	 * changed or saved (of_report()), or rest; of one of SITE a reason of its
+	 * own (of_site()). The places and under stand before comments, unlike in
+	 * stays(): the sentence on comments has a button that puts the page in the
+	 * trash (AB_MCP_Put_Live_Post::TRASH), which these three do not allow. One
+	 * that is no longer here, or in the trash here already, is left out: nothing
 	 * stays of it. The plan and the step ask stays() again. Reads only.
 	 *
 	 * @param array<string,array>           $entries The entries of the report, by key (AB_MCP_Transfer::unpaired()).
@@ -1015,6 +1018,7 @@ final class AB_MCP_Sync_Out {
 	private static function into_trash( array $entries, $placed = false ) {
 		$out  = array();
 		$free = array();
+		$said = array();
 		foreach ( $entries as $key => $entry ) {
 			$id  = (int) ( $entry['live']['ref'] ?? 0 );
 			$row = AB_MCP_Sync_Rows::post( $id );
@@ -1028,12 +1032,16 @@ final class AB_MCP_Sync_Out {
 			}
 			if ( null !== $held && ! ( $placed && isset( self::PLACES[ $held['key'] ] ) ) ) {
 				$out[ $key ] = in_array( $held['key'], self::SAID, true ) ? $held['key'] : 'rest';
+				if ( 'comments' === $held['key'] && ! $placed ) {
+					$out[ $key ]  = self::places()[ $id ] ?? 'comments';
+					$said[ $key ] = $id;
+				}
 				continue;
 			}
 			$free[ $key ] = $id;
 			$out[ $key ]  = self::of_report( $entry, $row );
 		}
-		$below = AB_MCP_Sync_Rows::children( array_values( $free ) );
+		$below = AB_MCP_Sync_Rows::children( array_values( $free + $said ) );
 		if ( null === $below ) {
 			return array_replace( $out, array_fill_keys( array_keys( $free ), 'rest' ) );
 		}
@@ -1044,6 +1052,9 @@ final class AB_MCP_Sync_Out {
 		} while ( count( $goes ) < count( $was ) );
 		foreach ( $free as $key => $id ) {
 			$out[ $key ] = array() === array_diff( $below[ $id ] ?? array(), $goes ) ? $out[ $key ] : 'under';
+		}
+		foreach ( $said as $key => $id ) {
+			$out[ $key ] = 'comments' !== $out[ $key ] || array() === array_diff( $below[ $id ] ?? array(), $goes ) ? $out[ $key ] : 'under';
 		}
 		return $out;
 	}

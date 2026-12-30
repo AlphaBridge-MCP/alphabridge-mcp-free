@@ -2430,6 +2430,12 @@
 	margin: 4px 0 0;
 }
 
+/* The button beside a plugin the page names. */
+.ab-mcp .ab-turn-plugin {
+	display: inline-block;
+	margin: 6px 8px 8px 0;
+}
+
 /* «Undo» in the line of the last click (P, D). */
 .ab-mcp .ab-ready__undo {
 	display: inline;

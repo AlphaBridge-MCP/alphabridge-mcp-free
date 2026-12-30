@@ -11714,8 +11714,11 @@ msgstr "Hier steht ein Bild oder eine Datei, die der Klick nicht live stellt. Ni
 msgid "This needs %s, which the click does not put live. If it is not on the live site yet, create it there yourself. Then click Put this state live again."
 msgstr "Dafür braucht es %s. Das stellt der Klick nicht live. Gibt es das auf der Live-Website noch nicht, leg es dort selbst an. Klicke dann nochmals auf «Diesen Stand live stellen»."
 
-msgid "AlphaBridge has to look at the copy again before this can go live. Click Put this state live above."
-msgstr "AlphaBridge muss sich die Kopie nochmals ansehen, bevor das live gehen kann. Klicke oben auf «Diesen Stand live stellen»."
+msgid "AlphaBridge has to look at the copy again before this can go live. Click Put this state live."
+msgstr "AlphaBridge muss sich die Kopie nochmals ansehen, bevor das live gehen kann. Klicke auf «Diesen Stand live stellen»."
+
+msgid "Load this page again"
+msgstr "Seite neu laden"
 
 msgid "This was interrupted. What to do is written at the top of this section."
 msgstr "Das wurde unterbrochen. Was zu tun ist, steht oben in diesem Abschnitt."
@@ -11737,8 +11740,8 @@ msgstr "Damit neu auf der Live-Website: %s."
 msgid "New on the live site and still there: %s. Before you delete it, check whether you still need it."
 msgstr "Neu auf der Live-Website und noch da: %s. Prüf vor dem Löschen, ob du es noch brauchst."
 
-msgid "To put it live again, click Put this state live above."
-msgstr "Um es nochmals live zu stellen, klicke oben auf «Diesen Stand live stellen»."
+msgid "To put it live again, click Put this state live."
+msgstr "Um es nochmals live zu stellen, klicke auf «Diesen Stand live stellen»."
 
 #, php-format
 msgid "With Undo you take back each of these on its own: %s. New images are removed from the live site, unless something there still uses them or the copy no longer has them."
@@ -11860,11 +11863,11 @@ msgstr "Eine andere Übernahme ist noch offen, deshalb wurde diese Seite nicht �
 msgid "Another takeover runs right now, so this page was not taken over. Wait until it is done, then use Put live again."
 msgstr "Gerade läuft eine andere Übernahme, deshalb wurde diese Seite nicht übernommen. Warten, bis sie fertig ist, danach erneut auf «Live stellen» klicken."
 
-msgid "This page was not taken over and nothing was written: it or its contents changed since the state was fetched. Use Fetch the state from staging above, then take it over."
-msgstr "Diese Seite wurde nicht übernommen, und nichts wurde geschrieben: Die Seite oder ihre Inhalte haben sich seit dem Abholen des Stands geändert. Oben Stand von Staging holen klicken, danach übernehmen."
+msgid "This page was not taken over and nothing was written: it or its contents changed since the state was fetched. Use Fetch the state from staging, then take it over."
+msgstr "Diese Seite wurde nicht übernommen, und nichts wurde geschrieben: Die Seite oder ihre Inhalte haben sich seit dem Abholen des Stands geändert. Stand von Staging holen klicken, danach übernehmen."
 
-msgid "This page was not taken over. Use Fetch the state from staging above, then take it over; if it is refused again, ask your AI assistant why."
-msgstr "Diese Seite wurde nicht übernommen. Oben Stand von Staging holen klicken, danach übernehmen; wird es wieder abgelehnt, den KI-Assistenten nach dem Grund fragen."
+msgid "This page was not taken over. Use Fetch the state from staging, then take it over; if it is refused again, ask your AI assistant why."
+msgstr "Diese Seite wurde nicht übernommen. Stand von Staging holen klicken, danach übernehmen; wird es wieder abgelehnt, den KI-Assistenten nach dem Grund fragen."
 
 msgid "The packages fetched so far or their report are no longer on this site: they are removed a day after they arrived, or the pair of the sites changed since. Begin again with Fetch the state from staging on the page AlphaBridge → Staging."
 msgstr "Die bisher abgeholten Pakete oder ihr Bericht sind nicht mehr auf dieser Website: Pakete werden einen Tag nach ihrer Ankunft entfernt, oder das Paar der Websites hat sich seither geändert. Mit Stand von Staging holen auf der Seite AlphaBridge → Staging neu beginnen."
@@ -11872,8 +11875,8 @@ msgstr "Die bisher abgeholten Pakete oder ihr Bericht sind nicht mehr auf dieser
 msgid "Another takeover or way back is still open, so this pair was not taken back and nothing was written. Go on with it or abort it in its row or in the list below, then use Undo this change again."
 msgstr "Eine andere Übernahme oder ein anderer Rückweg ist noch offen, deshalb wurde dieses Paar nicht zurückgenommen, und nichts wurde geschrieben. Den offenen Lauf in seiner Zeile oder unten in der Liste fortsetzen oder abbrechen, danach erneut auf «Diese Änderung rückgängig machen» klicken."
 
-msgid "This page was not taken over and nothing was written: the fetched state is older than a day. Use Fetch the state from staging above, then take it over."
-msgstr "Diese Seite wurde nicht übernommen, und nichts wurde geschrieben: Der abgeholte Stand ist älter als ein Tag. Oben Stand von Staging holen klicken, danach übernehmen."
+msgid "This page was not taken over and nothing was written: the fetched state is older than a day. Use Fetch the state from staging, then take it over."
+msgstr "Diese Seite wurde nicht übernommen, und nichts wurde geschrieben: Der abgeholte Stand ist älter als ein Tag. Stand von Staging holen klicken, danach übernehmen."
 
 msgid "A takeover is open on this site: fetching goes on by itself once it is done."
 msgstr "Auf dieser Website ist eine Übernahme offen: Das Abholen geht von selbst weiter, sobald sie fertig ist."
@@ -13102,8 +13105,8 @@ msgstr "Auf der Kopie geändert"
 msgid "The list appears here once AlphaBridge has looked at the whole copy. That goes on above."
 msgstr "Die Liste erscheint hier, sobald sich AlphaBridge die ganze Kopie angesehen hat. Das läuft oben weiter."
 
-msgid "AlphaBridge has to look at the copy again to see what changed there. Click Fetch the state from staging above."
-msgstr "AlphaBridge muss sich die Kopie nochmals ansehen, um zu sehen, was sich dort geändert hat. Klicke oben auf «Stand von Staging holen»."
+msgid "AlphaBridge has to look at the copy again to see what changed there. Click Fetch the state from staging."
+msgstr "AlphaBridge muss sich die Kopie nochmals ansehen, um zu sehen, was sich dort geändert hat. Klicke auf «Stand von Staging holen»."
 
 #, php-format
 msgid "State of the copy on %s."
@@ -13165,6 +13168,103 @@ msgstr "Noch auf der Live-Website: %1$s. Verwendet wird es noch hier: %2$s."
 #, php-format
 msgid "Undo did not bring this back: %s. It is in the trash of the live site now. If you want it there again, restore it from the trash."
 msgstr "Rückgängig hat das nicht zurückgeholt: %s. Es liegt jetzt im Papierkorb der Live-Website. Willst du es dort wieder haben, stell es aus dem Papierkorb wieder her."
+
+msgid "Restore it from the trash"
+msgstr "Aus dem Papierkorb zurückholen"
+
+msgid "Put it in the trash on the live site"
+msgstr "Auf der Live-Website in den Papierkorb legen"
+
+msgid "“%s” is in the trash of the live site now."
+msgstr "«%s» liegt jetzt im Papierkorb der Live-Website."
+
+msgid "Your visitors do not see it any more."
+msgstr "Deine Besucher sehen es nicht mehr."
+
+msgid "“%s” could not be put in the trash. It is still on the live site. Try again, or put it in the trash there yourself."
+msgstr "«%s» liess sich nicht in den Papierkorb legen. Es steht weiterhin auf der Live-Website. Versuch es nochmals, oder leg es dort selbst in den Papierkorb."
+
+#, php-format
+msgid "“%s” is back on the live site."
+msgstr "«%s» ist wieder auf der Live-Website."
+
+#, php-format
+msgid "“%s” is back on the live site. Click Put this state live again."
+msgstr "«%s» ist wieder auf der Live-Website. Klicke noch einmal auf «Diesen Stand live stellen»."
+
+#, php-format
+msgid "Its address is now %s, because the old one is in use."
+msgstr "Die Adresse ist jetzt %s, weil die alte schon vergeben ist."
+
+#, php-format
+msgid "“%s” could not be restored. It is still in the trash of the live site. Try again, or restore it there in the trash yourself."
+msgstr "«%s» liess sich nicht zurückholen. Es liegt weiterhin im Papierkorb der Live-Website. Versuch es nochmals, oder hol es dort im Papierkorb selbst zurück."
+
+msgid "Open it on the live site"
+msgstr "Auf der Live-Website öffnen"
+
+msgid "Open Media on the live site"
+msgstr "Medien der Live-Website öffnen"
+
+msgid "Open Settings → Reading"
+msgstr "Einstellungen → Lesen öffnen"
+
+msgid "Open Settings → Writing"
+msgstr "Einstellungen → Schreiben öffnen"
+
+msgid "Open it in the editor"
+msgstr "Im Editor öffnen"
+
+msgid "Open the menus"
+msgstr "Menüs öffnen"
+
+msgid "Open the widgets"
+msgstr "Widgets öffnen"
+
+msgid "Open this popup"
+msgstr "Dieses Popup öffnen"
+
+msgid "Open the settings of Elementor"
+msgstr "Einstellungen von Elementor öffnen"
+
+msgid "Open it on the copy"
+msgstr "Auf der Kopie öffnen"
+
+msgid "Open the editor on the copy"
+msgstr "Editor der Kopie öffnen"
+
+msgid "Open the widgets on the copy"
+msgstr "Widgets der Kopie öffnen"
+
+msgid "Open AlphaBridge on the live site"
+msgstr "AlphaBridge auf der Live-Website öffnen"
+
+msgid "Open your live site"
+msgstr "Live-Website öffnen"
+
+msgid "Open the Customizer"
+msgstr "Customizer öffnen"
+
+#, php-format
+msgid "Open the settings of %s"
+msgstr "Einstellungen von %s öffnen"
+
+msgid "Open this form"
+msgstr "Dieses Formular öffnen"
+
+msgid "Look at the draft"
+msgstr "Entwurf ansehen"
+
+msgid "Publish the draft"
+msgstr "Entwurf veröffentlichen"
+
+#, php-format
+msgid "“%s” is published on the live site now."
+msgstr "«%s» ist jetzt auf der Live-Website veröffentlicht."
+
+#, php-format
+msgid "“%s” could not be published. It is still a draft on the live site. Try again, or open the draft and publish it there."
+msgstr "«%s» liess sich nicht veröffentlichen. Es ist auf der Live-Website weiterhin ein Entwurf. Versuch es nochmals, oder öffne den Entwurf und veröffentliche ihn dort."
 
 #, php-format
 msgid "Undo left this on the live site, because AlphaBridge could not be sure that it came from the click: %s. Visitors do not see it, so you can leave it as it is."
@@ -13610,14 +13710,14 @@ msgstr "«Alles rückgängig» nimmt es zurück."
 msgid "Stopped at %1$d of %2$d. Click Go on to continue."
 msgstr "Angehalten bei %1$d von %2$d. Mit «Weiter» geht es weiter."
 
-msgid "Nothing happened for ten minutes, so it ended there. For the rest, click Put this state live above."
-msgstr "Zehn Minuten lang geschah nichts, darum endete es dort. Klicke für den Rest oben auf «Diesen Stand live stellen»."
+msgid "Nothing happened for ten minutes, so it ended there. For the rest, click Put this state live."
+msgstr "Zehn Minuten lang geschah nichts, darum endete es dort. Klicke für den Rest auf «Diesen Stand live stellen»."
 
 msgid "Nothing happened for ten minutes, so it ended there."
 msgstr "Zehn Minuten lang geschah nichts, darum endete es dort."
 
-msgid "Nothing happened for ten minutes, so it ended there. For the rest, click Fetch the state from staging above."
-msgstr "Zehn Minuten lang geschah nichts, darum endete es dort. Klicke für den Rest oben auf «Stand von Staging holen»."
+msgid "Nothing happened for ten minutes, so it ended there. For the rest, click Fetch the state from staging."
+msgstr "Zehn Minuten lang geschah nichts, darum endete es dort. Klicke für den Rest auf «Stand von Staging holen»."
 
 #, php-format
 msgid "Put live on %s:"
@@ -13915,6 +14015,40 @@ msgstr "Das wurde auf der Live-Website gelöscht, darum bringt der Klick es nich
 
 msgid "This plugin is off on the copy but keeps running on the live site, so the live site can behave differently from the copy. The click does not turn it off, because a tool that copies a site turns some plugins off by itself. If you turned it off yourself and want it off on the live site too, turn it off there under Plugins."
 msgstr "Dieses Plugin ist auf der Kopie ausgeschaltet, läuft auf der Live-Website aber weiter. Die Live-Website kann sich darum anders verhalten als die Kopie. Der Klick schaltet es nicht aus, denn ein Werkzeug, das eine Website kopiert, schaltet manche Plugins von sich aus ab. Hast du es selbst ausgeschaltet und soll es auch auf der Live-Website aus sein, schalte es dort unter «Plugins» aus."
+
+msgid "Turn it off on the live site"
+msgstr "Auf der Live-Website ausschalten"
+
+#, php-format
+msgid "Turn off %s"
+msgstr "%s ausschalten"
+
+#, php-format
+msgid "%s is off on the live site now."
+msgstr "%s ist auf der Live-Website jetzt ausgeschaltet."
+
+msgid "Turn it back on"
+msgstr "Wieder einschalten"
+
+#, php-format
+msgid "%s runs on the live site now."
+msgstr "%s läuft jetzt auf der Live-Website."
+
+#, php-format
+msgid "Turn on %s"
+msgstr "%s einschalten"
+
+#, php-format
+msgid "%s runs on the live site now. Click Put this state live again."
+msgstr "%s läuft jetzt auf der Live-Website. Klicke nochmals auf «Diesen Stand live stellen»."
+
+#, php-format
+msgid "%s could not be turned on, because the live site stopped answering with it. It is off again. Check under Plugins whether it needs an update or another plugin first, then try again."
+msgstr "%s liess sich nicht einschalten, weil die Live-Website damit nicht mehr antwortete. Es ist wieder aus. Sieh unter «Plugins» nach, ob es zuerst ein Update oder ein anderes Plugin braucht, und versuch es dann nochmals."
+
+#, php-format
+msgid "%s could not be turned on, and nothing changed on the live site. Check under Plugins whether it needs an update or another plugin first, then try again."
+msgstr "%s liess sich nicht einschalten, und auf der Live-Website hat sich nichts geändert. Sieh unter «Plugins» nach, ob es zuerst ein Update oder ein anderes Plugin braucht, und versuch es dann nochmals."
 
 msgid "This plugin is active on one site and not on the other. The click leaves that as it is, because a tool that copies a site turns some plugins off by itself. If you changed it yourself, do the same on the live site."
 msgstr "Dieses Plugin ist auf der einen Website aktiv und auf der anderen nicht. Der Klick lässt das so, denn ein Werkzeug, das eine Website kopiert, schaltet manche Plugins von sich aus ab. Hast du es selbst geändert, mach dasselbe auf der Live-Website."

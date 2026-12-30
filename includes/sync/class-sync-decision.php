@@ -503,6 +503,8 @@ final class AB_MCP_Sync_Decision {
 			if ( self::trashed( $l ) ) {
 				return self::result( $item, 'residual', '0', null, 'none', 'In the trash on this site: still a rest. A rest is removed only where its object is no longer on this site.' );
 			}
+			// A post public here that is another there: for the page «Takeover» alone (AB_MCP_Transfer::stayed()), which says so of one a person published.
+			$item += self::apart( $pair, $s, $l, $ctx ) ? array( 'apart' => true ) : array();
 			return self::result( $item, 'deleted' === $ls[0] ? 'residual_removed' : 'residual', '0', null, 'none' );
 		}
 		if ( AB_MCP_Sync_Canon::VERSION !== $pair['canon'] ) {
@@ -559,6 +561,21 @@ final class AB_MCP_Sync_Decision {
 			$item['back'] = self::comes_back( $pair, $s, $l, $ctx );
 		}
 		return self::table_result( $item, '3', $row, null );
+	}
+
+	/**
+	 * Whether a post of a rest is public here and differs from the one there,
+	 * compared as two sides changed since a base are (row 5 and 6).
+	 *
+	 * @param array      $pair Pair.
+	 * @param array|null $s    Its staging line.
+	 * @param array|null $l    Its line on this site.
+	 * @param array      $ctx  context().
+	 * @return bool False also where one is held, or in the trash there.
+	 */
+	private static function apart( array $pair, $s, $l, array $ctx ) {
+		return 'post' === $pair['kind'] && null !== $s && null !== $l && ! isset( $s['held'] ) && ! isset( $l['held'] ) && ! self::trashed( $s )
+			&& 'publish' === ( $l['post_status'] ?? null ) && ( ! AB_MCP_Sync_Proposal::mapped_same( $s, $l ) || ! self::refs_agree( $s, $l, $ctx ) );
 	}
 
 	/**
@@ -1211,6 +1228,7 @@ final class AB_MCP_Sync_Decision {
 			if ( array() !== $read['held'] && array() === self::locks_of( $item ) ) {
 				$items[ $i ]['locks'][] = self::lock( AB_MCP_Sync_Forms::LOCK );
 				$items[ $i ]['form']    = $read['why'];
+				$items[ $i ]            = array_intersect_key( $read, array( 'popup' => true ) ) + $items[ $i ];
 			}
 		}
 	}
@@ -1891,7 +1909,7 @@ final class AB_MCP_Sync_Decision {
 		if ( isset( $item['single'] ) ) {
 			$out['single'] = $item['single'];
 		}
-		foreach ( array( 'trashed', 'gone', 'struck', 'anew', 'back', 'with', 'mixed', 'given', 'form', 'plugins', 'silent' ) as $field ) {
+		foreach ( array( 'trashed', 'gone', 'struck', 'anew', 'back', 'with', 'mixed', 'given', 'form', 'popup', 'plugins', 'silent', 'apart' ) as $field ) {
 			if ( isset( $item[ $field ] ) ) {
 				$out[ $field ] = $item[ $field ];
 			}

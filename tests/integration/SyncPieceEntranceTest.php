@@ -477,7 +477,7 @@ final class SyncPieceEntranceTest extends TestCase {
 		self::assertStringContainsString( 'Nothing was written. Make a new report (wp_site_diff)', $page->get_error_message() );
 		// The click says it to a person, with the way, no tool (Behebung L5).
 		self::assertStringContainsString( 'nothing was written', $refused->get_error_message() );
-		self::assertStringContainsString( 'Use Fetch the state from staging above', $refused->get_error_message() );
+		self::assertStringContainsString( 'Use Fetch the state from staging, then take it over', $refused->get_error_message() );
 		self::assertDoesNotMatchRegularExpression( '/\bwp_[a-z_]+|\bentry \d|\bab_mcp_/', $refused->get_error_message() );
 		$nothing( '(c)' );
 		// Its pair gone again: the same form begins the run of the person
@@ -1339,7 +1339,7 @@ final class SyncPieceEntranceTest extends TestCase {
 			$writers->setValue( null, $kept );
 			$click = AB_MCP_Transfer::take_over( $report_id, (int) $post['n'], $state, true );
 			self::assertSame( 'ab_mcp_sync_push_piece', is_wp_error( $click ) ? $click->get_error_code() : json_encode( $click ) );
-			self::assertStringContainsString( 'Use Fetch the state from staging above', $click->get_error_message(), 'The way, in words for a person (Behebung L5).' );
+			self::assertStringContainsString( 'Use Fetch the state from staging, then take it over', $click->get_error_message(), 'The way, in words for a person (Behebung L5).' );
 			self::assertSame( 0, self::runs() );
 			self::assertNull( AB_MCP_Sync_Run::open_run() );
 			self::assertSame( $files, self::uploads_of( 'a' ), 'No image here.' );
@@ -1538,7 +1538,7 @@ final class SyncPieceEntranceTest extends TestCase {
 			$click = AB_MCP_Transfer::take_over( $report_id, (int) $block['n'], (string) $state, true );
 			self::assertSame( 'ab_mcp_sync_push_kind', is_wp_error( $click ) ? $click->get_error_code() : json_encode( $click ) );
 			// In words for a person, with the way, no tool (Behebung L5).
-			self::assertStringContainsString( 'Use Fetch the state from staging above', $click->get_error_message() );
+			self::assertStringContainsString( 'Use Fetch the state from staging, then take it over', $click->get_error_message() );
 			self::assertDoesNotMatchRegularExpression( '/\bwp_[a-z_]+|\bentry \d|\bab_mcp_/', $click->get_error_message() );
 			self::assertSame( $runs, self::runs(), 'No run begins.' );
 		} finally {

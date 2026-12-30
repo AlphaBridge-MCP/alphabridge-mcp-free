@@ -811,12 +811,22 @@ final class TransferAllChooseTest extends TestCase {
 		self::assertStringNotContainsString( 'data-ab-auto=', $html );
 		$block = self::text( self::block( $html ) );
 		self::assertStringContainsString( '1 of 3 changes went live.', $block );
-		self::assertStringContainsString( 'Nothing happened for ten minutes, so it ended there. For the rest, click Put this state live above.', $block );
+		self::assertStringContainsString( 'Nothing happened for ten minutes, so it ended there. For the rest, click Put this state live.', $block );
 		// Without a current state the card has no such button; the form of the fetching has its own, but not surely while it goes on.
 		$old  = array( 'report' => null, 'all' => null, 'pieces' => array() ) + $in;
 		$text = static fn( array $in ): string => self::text( AB_MCP_Transfer_View::html( self::view( $in, array( 'chain' => $chain ) ) ) );
-		self::assertStringContainsString( 'so it ended there. For the rest, click Fetch the state from staging above.', $text( $old ) );
+		self::assertStringContainsString( 'so it ended there. For the rest, click Fetch the state from staging.', $text( $old ) );
 		self::assertMatchesRegularExpression( '/so it ended there\.(?! For the rest)/', $text( array( 'pickup' => array( 'stage' => 'objects', 'notes' => array() ) ) + $old ) );
+		// The button each of these names stands under it; once where the next sentence right below names it too.
+		$at   = array( 'buttons' => array( 'put' => '<i>P</i>', 'anew' => '<i>N</i>', 'fetch' => '<i>F</i>', 'reload' => '<i>R</i>' ) );
+		$list = static fn( array $in, array $chain ): string => AB_MCP_Transfer_View::html( $at + self::view( $in, array( 'chain' => $chain ) ) );
+		self::assertStringContainsString( 'click Put this state live.</p><i>N</i><p', $list( $in, $chain ) );
+		$html = $list( $old, array( 'done' => 0, 'back' => null ) + $chain );
+		self::assertStringContainsString( 'click Fetch the state from staging.</p><i>F</i></div><p', $html );
+		self::assertSame( 1, substr_count( $html, '<i>F</i>' ) );
+		self::assertStringContainsString( 'Click Fetch the state from staging.</p><i>F</i>', $list( $old, array( 'left' => 0 ) + $chain ) );
+		// What stopped it is the room of the protected folder: with that the click goes on.
+		self::assertStringContainsString( 'try again.</p><i>P</i>', $list( $in, array( 'held' => 'Give the protected folder (ab-mcp-store) write permission. Then try again.' ) + $chain ) );
 		self::assertStringContainsString( 'Put all live (3)', $block );
 		self::assertStringContainsString( 'What went live stays live.', $block );
 		self::assertStringNotContainsString( 'Undo all', $block, 'No button «Undo all» below, so no word of it (F1).' );
@@ -890,7 +900,7 @@ final class TransferAllChooseTest extends TestCase {
 			);
 			$whole = self::text( AB_MCP_Transfer_View::html( self::view( $entrance, array( 'put' => $put ) ) ) );
 			self::assertStringNotContainsString( 'To put changes live, use Put this state live above.', $whole, $case );
-			self::assertStringContainsString( 'no state' === $case ? 'AlphaBridge has to look at the copy again to see what changed there. Click Fetch the state from staging above.' : 'The list appears here once AlphaBridge has looked at the whole copy. That goes on above.', $whole, $case );
+			self::assertStringContainsString( 'no state' === $case ? 'AlphaBridge has to look at the copy again to see what changed there. Click Fetch the state from staging.' : 'The list appears here once AlphaBridge has looked at the whole copy. That goes on above.', $whole, $case );
 			$here = 'Here you see what stayed on the copy and why, and what already went live.';
 			self::assertStringContainsString( 'To put changes live, use Put this state live above. ' . $here, self::text( AB_MCP_Transfer_View::html( self::view( $in, array( 'put' => $put ) ) ) ), 'With one it does.' );
 			// Nor while another person puts live: the card has no button then (put_button(), F8).

@@ -1331,7 +1331,7 @@ final class SyncPickupDecideTest extends TestCase {
 			self::assertSame( 'ab_mcp_sync_push_shown', $fresh->get_error_code(), $case . ': ' . $fresh->get_error_message() );
 			$html = self::row_html( $n );
 			self::assertStringNotContainsString( 'ab_mcp_transfer_decide', $html, $case . ': ' . $html );
-			self::assertStringContainsString( 'AlphaBridge has to look at the copy again before this can go live. Click Put this state live above.', $html, $case . ': the way.' );
+			self::assertStringContainsString( 'AlphaBridge has to look at the copy again before this can go live. Click Put this state live.', $html, $case . ': the way.' );
 			self::every_button_says_r();
 
 			// Gegenprobe: the bases of before aligned again, the fresh form takes the page over.

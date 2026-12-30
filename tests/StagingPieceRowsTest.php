@@ -52,7 +52,7 @@ final class StagingPieceRowsTest extends TestCase {
 	const NOT_FOR_A_PERSON = '/\bwp_[a-z_]+|\bcase\b|\bentry \d|\brun \d|\bab_mcp_/i';
 
 	/** AnswerWayTest::WAY, the part a sentence of the page uses. */
-	const WAY = '/\b(AlphaBridge →|[Uu]se |[Aa]sk |[Cc]heck |[Cc]hoose |[Cc]lick(?:ed)? Put this state live )/';
+	const WAY = '/\b(AlphaBridge →|[Uu]se |[Aa]sk |[Cc]heck |[Cc]hoose |[Cc]lick(?:ed)? Put this state live\b)/';
 
 	protected function setUp(): void {
 		ab_test_reset();
@@ -85,6 +85,11 @@ final class StagingPieceRowsTest extends TestCase {
 		$row = self::xpath( $html )->query( '//*[@data-entry="' . $n . '"]' )->item( 0 );
 		self::assertNotNull( $row, "A row for entry $n: " . self::text( $html ) );
 		return trim( (string) preg_replace( '/\s+/u', ' ', $row->textContent ) );
+	}
+
+	/** What the link under a sentence says that asks to upload a file on the live site (AB_MCP_Put_Live_Way); '' under any other. */
+	private static function media_way( string $says ): string {
+		return in_array( $says, array( self::ELSEWHERE, self::UPLOAD ), true ) ? 'Open Media on the live site (opens in a new tab)' : '';
 	}
 
 	/** The page as AB_MCP_Transfer::view() gives it on the production site, with the entrance of the person. */
@@ -328,7 +333,7 @@ final class StagingPieceRowsTest extends TestCase {
 				'This is different on the copy and on the live site, and nothing shows where it was changed. If the version on the copy is the right one, make the change directly on the live site. | ' . implode( ' | ', array_map( static fn( int $i ): string => 'page “seite-' . $i . '”', range( 1, 10 ) ) ) . ' | and 2 more | page “seite-11” | page “seite-12”',
 				'This waits for page “parent-page”, which has to go live first. Once that is done, click Put this state live again. | page “about”',
 				'The click does not take this along, so the live site stays as it is. If you changed it on the copy, do the same on the live site. | 1 other item',
-				'The click does not take over the settings of your theme. If you changed one on the copy, set it on the live site yourself, under Appearance → Customize.',
+				'The click does not take over the settings of your theme. If you changed one on the copy, set it on the live site yourself, under Appearance → Customize. | Open the Customizer (opens in a new tab)',
 			),
 			$said
 		);
@@ -427,7 +432,7 @@ final class StagingPieceRowsTest extends TestCase {
 		$list  = $text( '//ul[contains(@class, "list-of-stays")]//li[not(.//li)]' );
 		self::assertEqualsCanonicalizing( array( 'page “ohne-grund”', 'page “ohne-zeile”', 'page “mit-bild”' ), $list );
 		$rows = array_filter( $text( '//ul[contains(@class, "list-of-pairs")]/li/p[@class="ab-direct__status"]' ), static fn( string $said ): bool => ! str_contains( $said, 'your AI assistant link the two' ) );
-		self::assertSame( array( self::STAYS, 'Deleted on the live site but still used on the copy: image “haus.jpg”. On the copy, replace it or take it out, then click Put this state live again.', 'AlphaBridge has to look at the copy again before this can go live. Click Put this state live above.' ), $rows );
+		self::assertSame( array( self::STAYS, 'Deleted on the live site but still used on the copy: image “haus.jpg”. On the copy, replace it or take it out, then click Put this state live again.', 'AlphaBridge has to look at the copy again before this can go live. Click Put this state live.' ), $rows );
 		self::assertCount( count( $stays ), array_merge( $list, $rows ), 'The number of the card.' );
 		self::assertSame( 2, substr_count( self::text( $html ), self::STAYS ), 'Of the page with a row, and of the one without.' );
 	}
@@ -572,7 +577,7 @@ final class StagingPieceRowsTest extends TestCase {
 	 * What no click may read (AB_MCP_Sync_Start::locked()). Prüft: one
 	 * sentence for a script and one for a password, each over what it holds
 	 * for by kind and name, never alone; a page both sites have is the way to
-	 * it here, a new one has none.
+	 * it here, by its name and with the link under it, a new one has none.
 	 * Sonst: the person reads that something stays, and not what.
 	 */
 	public function testWhatNoClickMayReadIsNamedUnderItsSentence(): void {
@@ -586,8 +591,8 @@ final class StagingPieceRowsTest extends TestCase {
 		}
 		self::assertSame(
 			array(
-				'This contains something the click cannot check, a script for example, so it stays on the copy. Please make this change directly on the live site.' => array( array( 'page “leistungen”', 1 ), array( 'post “neu”', 0 ) ),
-				'This is protected by a password. The click never takes passwords along, so it stays on the copy. Please make this change directly on the live site.' => array( array( 'page “intern”', 1 ) ),
+				'This contains something the click cannot check, a script for example, so it stays on the copy. Please make this change directly on the live site.' => array( array( 'page “leistungen”Open it on the live site (opens in a new tab)', 1 ), array( 'post “neu”', 0 ) ),
+				'This is protected by a password. The click never takes passwords along, so it stays on the copy. Please make this change directly on the live site.' => array( array( 'page “intern”Open it on the live site (opens in a new tab)', 1 ) ),
 			),
 			$out
 		);
@@ -1332,7 +1337,7 @@ final class StagingPieceRowsTest extends TestCase {
 	 * Sonst: the sentence sends the person to fetch again in a circle.
 	 */
 	public function testTheSentenceOfTheContentsStandsOnlyWhereARowWaitsForThem(): void {
-		$said  = 'AlphaBridge has to look at the copy again before this can go live. Click Put this state live above.';
+		$said  = 'AlphaBridge has to look at the copy again before this can go live. Click Put this state live.';
 		$cases = array(
 			'nothing goes' => array(),
 			'all taken'    => array( self::piece( 4, array( 'result' => self::shown_result( 'done' ) ) ) ),
@@ -1362,7 +1367,7 @@ final class StagingPieceRowsTest extends TestCase {
 
 		$html = AB_MCP_Transfer_View::html( self::view( self::entrance( array( self::waits( 60 ) ), array( 'after' => 50, 'packages' => self::NO_PACKAGES ) ) ) );
 		$row  = self::row( $html, 60 );
-		self::assertStringContainsString( 'AlphaBridge has to look at the copy again before this can go live. Click Put this state live above.', $row, 'The same way as on the first page.' );
+		self::assertStringContainsString( 'AlphaBridge has to look at the copy again before this can go live. Click Put this state live.', $row, 'The same way as on the first page.' );
 		self::assertStringNotContainsString( 'Fetch the state from staging', self::text( $html ) );
 		self::assertStringContainsString( $fifty . ' First page', self::text( $html ) );
 		$links = array();
@@ -1644,6 +1649,22 @@ final class StagingPieceRowsTest extends TestCase {
 		self::assertStringContainsString( 'older than a day', $aged->get_error_message() );
 		self::assertStringNotContainsString( 'changed since', $aged->get_error_message() );
 		self::assertMatchesRegularExpression( self::WAY, $aged->get_error_message() );
+	}
+
+	/**
+	 * Prüft: each refusal that sends the person to fetch the state again has
+	 * that button right under it, and one that says to wait has none.
+	 * Sonst: the person is sent up the page to look for the button.
+	 */
+	public function testARefusalThatNamesTheFetchingHasItsButtonRightUnderIt(): void {
+		$buttons = array( 'put' => '<b>put</b>', 'anew' => '<b>anew</b>', 'fetch' => '<b>fetch</b>', 'reload' => '<b>reload</b>' );
+		foreach ( array( 'ab_mcp_sync_report_expired' => 1, 'ab_mcp_sync_push_shown' => 1, 'ab_mcp_sync_run_db' => 1, 'ab_mcp_sync_run_busy' => 0 ) as $code => $has ) {
+			$text = AB_MCP_Transfer::refusal_for_person( new \WP_Error( $code, 'x' ) )->get_error_message();
+			$html = AB_MCP_Transfer_View::outcome_html( array( 'outcome' => array( 'ok' => false, 'text' => $text ), 'buttons' => $buttons ) );
+			self::assertSame( $has, substr_count( $html, esc_html( $text ) . '</p><b>fetch</b>' ), $code );
+			self::assertSame( $has, substr_count( $html, '<b>' ), $code );
+			self::assertStringNotContainsString( 'above', $text );
+		}
 	}
 
 	/**
@@ -2098,13 +2119,13 @@ final class StagingPieceRowsTest extends TestCase {
 		foreach ( array( null, self::shown_result( 'closed', array( 'written' => array() ) ) ) as $result ) {
 			$in   = self::entrance( array( self::piece( 4, $over + array( 'result' => $result ) ) ) );
 			$html = AB_MCP_Transfer_View::html( self::view( $in ) );
-			self::assertSame( 'About us Page · ' . ( $new ? 'new' : 'changed' ) . $says, self::row( $html, 4 ) );
+			self::assertSame( 'About us Page · ' . ( $new ? 'new' : 'changed' ) . $says . self::media_way( $says ), self::row( $html, 4 ) );
 			self::assertSame( array(), self::forms( $html ) );
 		}
 		$run  = array( 'run_id' => 7, 'state' => 'closed_aborted', 'plan' => array( 'report_id' => 'r1', 'selection' => array( 'single_item' => 4 ) ) );
 		$said = new \ReflectionMethod( AB_MCP_Transfer_View::class, 'said_html' );
 		$text = self::text( $said->invoke( null, self::view( $in, array( 'run' => array( 'run' => $run ), 'outcome' => array( 'ok' => true, 'text' => 'Closed.' ) ) ), $in ) );
-		self::assertSame( ( in_array( $says, array( self::STAYS, self::APART, self::ELSEWHERE ), true ) ? 'About us ' : '' ) . $says, $text );
+		self::assertSame( ( in_array( $says, array( self::STAYS, self::APART, self::ELSEWHERE ), true ) ? 'About us ' : '' ) . $says . self::media_way( $says ), $text );
 		if ( ! $new ) {
 			$row = self::conflict_html( array( 'way' => 'refused', 'form' => null, 'refused' => $held, 'effect' => array( 'objects' => array( array( 'n' => 11, 'name' => 'About us' ) ) ) ) );
 			self::assertSame( 'About us Page' . $says, self::row( $row, 11 ) );
@@ -2128,7 +2149,7 @@ final class StagingPieceRowsTest extends TestCase {
 	public function testAnImageThatStaysIsCalledAFileWithItsWay( string $kind, string $lock, array $facts, string $says ): void {
 		$held  = array( 'code' => 'ab_mcp_sync_locked', 'text' => '', 'why' => array( 'lock' => $lock, 'facts' => $facts ), 'way' => null );
 		$piece = self::piece( 4, array( 'kind' => $kind, 'title' => 'Team', 'action' => 'create', 'refused' => $held ) );
-		self::assertStringEndsWith( 'new' . $says, self::row( AB_MCP_Transfer_View::html( self::view( self::entrance( array( $piece ) ) ) ), 4 ) );
+		self::assertStringEndsWith( 'new' . $says . self::media_way( $says ), self::row( AB_MCP_Transfer_View::html( self::view( self::entrance( array( $piece ) ) ) ), 4 ) );
 	}
 }
 

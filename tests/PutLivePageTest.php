@@ -131,6 +131,11 @@ final class PutLivePageTest extends TestCase {
 		return trim( (string) preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( str_replace( '<', ' <', $html ) ), ENT_QUOTES, 'UTF-8' ) ) );
 	}
 
+	/** Where each button «Open your live site» leads. */
+	private static function to_the_live_site( string $html ): array {
+		return array_map( static fn( $a ): string => $a->getAttribute( 'href' ), iterator_to_array( self::xpath( $html )->query( '//a[contains(@class, "ab-btn")][starts-with(., "Open your live site")]' ), false ) );
+	}
+
 	/** The forms of the HTML with the mark: the action and the stand of each. */
 	private static function marks( string $html ): array {
 		$x   = self::xpath( $html );
@@ -2062,6 +2067,7 @@ final class PutLivePageTest extends TestCase {
 			self::assertStringNotContainsString( 'interrupted', $html );
 			self::assertSame( array(), self::marks( $html ), 'The page sends nothing by itself.' );
 			$x = self::xpath( $html );
+			self::assertSame( str_contains( $said, $look ) ? array( 'https://example.test/' ) : array(), self::to_the_live_site( $html ), 'The way to the site it asks to look at.' );
 			foreach ( array( 'do' => 'checked', 'state' => $seen, '_wpnonce' => 'nonce-ab_mcp_put_live_' . $seen ) as $name => $value ) {
 				self::assertSame( $value, $x->query( '//form[@class="ab-ready__put"]//input[@name="' . $name . '"]' )->item( 0 )?->getAttribute( 'value' ), $name );
 			}
@@ -2072,6 +2078,7 @@ final class PutLivePageTest extends TestCase {
 		}
 		$html = AB_MCP_Transfer_View::put_html( self::view( array( 'click' => self::click( array( 'stop' => true, 'held' => 'The cause.', 'broke' => null ) + $undo ) ) ) );
 		self::assertStringContainsString( "$stops. The cause. To go on, click Put this state live. To take back what went live, click Undo.", self::text( $html ) );
+		self::assertSame( array(), self::to_the_live_site( $html ) );
 		self::assertSame( 0, self::xpath( $html )->query( '//form[@class="ab-ready__put"]//input[@name="state"]' )->length );
 		self::assertSame( 0, self::xpath( $html )->query( '//form[@class="ab-ready__undo"]//input[@name="ended"]' )->length );
 		self::assertStringContainsString( 'Something was interrupted on this site (no. 3).', self::text( AB_MCP_Transfer_View::interrupted_line( array( 'run_id' => 3, 'state' => 'interrupted' ), array( 'click' => null ) ) ) );
@@ -2192,6 +2199,29 @@ final class PutLivePageTest extends TestCase {
 		$codes = array_values( array_column( $mine, 0 ) );
 		sort( $codes );
 		self::assertSame( array( 'ab_mcp_put_live_busy', 'ab_mcp_put_live_check_ended', 'ab_mcp_put_live_check_ended', 'ab_mcp_put_live_other', 'ab_mcp_put_live_stale', 'ab_mcp_put_live_unconfirmed', 'ab_mcp_put_live_unkept' ), $codes, (string) wp_json_encode( $mine ) );
+	}
+
+	/**
+	 * Prüft that the page has «Load this page again» under every sentence of
+	 * the click and of «Undo all» that asks for it, in the words their classes
+	 * say it with.
+	 */
+	public function testEverySentenceThatAsksToLoadThePageAgainHasTheButton(): void {
+		$says = new \ReflectionMethod( AB_MCP_Transfer_View::class, 'reload_under' );
+		$n    = 0;
+		foreach ( array( 'class-put-live.php', 'class-transfer-all.php', 'class-transfer-view.php' ) as $file ) {
+			preg_match_all( "/__\( '((?:[^'\\\\]|\\\\.)*, then (?:reload this page|load this page again)\.)'/", (string) file_get_contents( AB_MCP_DIR . 'includes/' . $file ), $found );
+			foreach ( array_unique( $found[1] ) as $text ) {
+				if ( str_starts_with( $text, 'Another person is undoing' ) ) {
+					// Its button stands right in chain_html().
+					continue;
+				}
+				++$n;
+				self::assertStringContainsString( '>Load this page again</a>', $says->invoke( null, AB_MCP_Put_Live::plain( 'It stopped there: ' . $text . ( str_starts_with( $text, 'That did not work' ) ? ' Technical detail: the database of this site refused a write to its options table.' : '' ) ) ), $text );
+			}
+		}
+		self::assertSame( 8, $n );
+		self::assertSame( '', $says->invoke( null, 'Live. Your visitors see it now.' ) );
 	}
 }
 

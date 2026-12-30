@@ -195,10 +195,12 @@ class AB_MCP_Post_Status {
 	 * trash notes, gives the comments back their states and runs the hooks
 	 * other plugins listen to — a plain status write does none of that.
 	 *
-	 * WordPress deletes the status and time notes BEFORE it saves the post. A
-	 * save that fails — WordPress does not save a post without title, content
-	 * and excerpt, a plugin can refuse, the database can fail — leaves the post
-	 * in the trash without them, and a file under it then counts as published:
+	 * WordPress deletes the status and time notes, and that of the address the
+	 * post had, BEFORE it saves the post. A save that fails — WordPress does not
+	 * save a post without title, content and excerpt, a plugin can refuse, the
+	 * database can fail — leaves the post in the trash without them, so the next
+	 * try would leave it at the address of the trash, and a file under it then
+	 * counts as published:
 	 * get_post_status() reads a trashed parent's status from that note, and
 	 * takes "publish" where there is none. So the notes are kept, and put back
 	 * where the post is still in the trash and has none.
@@ -212,7 +214,7 @@ class AB_MCP_Post_Status {
 		$id    = (int) $id;
 		$to    = (string) $status;
 		$notes = array();
-		foreach ( array( '_wp_trash_meta_status', '_wp_trash_meta_time' ) as $key ) {
+		foreach ( array( '_wp_trash_meta_status', '_wp_trash_meta_time', '_wp_desired_post_slug' ) as $key ) {
 			$notes[ $key ] = (array) get_post_meta( $id, $key );
 		}
 		$pin = static function ( $new_status, $post_id ) use ( $id, $to ) {
