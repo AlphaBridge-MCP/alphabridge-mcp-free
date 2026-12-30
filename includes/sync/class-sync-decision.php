@@ -575,7 +575,7 @@ final class AB_MCP_Sync_Decision {
 	 */
 	private static function apart( array $pair, $s, $l, array $ctx ) {
 		return 'post' === $pair['kind'] && null !== $s && null !== $l && ! isset( $s['held'] ) && ! isset( $l['held'] ) && ! self::trashed( $s )
-			&& 'publish' === ( $l['post_status'] ?? null ) && ! ( AB_MCP_Sync_Proposal::mapped_same( $s, $l ) && self::refs_agree( $s, $l, $ctx ) );
+			&& 'publish' === ( $l['post_status'] ?? null ) && ( ! AB_MCP_Sync_Proposal::mapped_same( $s, $l ) || ! self::refs_agree( $s, $l, $ctx ) );
 	}
 
 	/**
