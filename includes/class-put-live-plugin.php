@@ -197,10 +197,15 @@ final class AB_MCP_Put_Live_Plugin {
 		if ( ! empty( $waits['runs'] ) ) {
 			return $said; // By now, as this site has it: a button of a page from before.
 		}
+		$ran   = $on ? self::running( $ref ) : array();
+		$fresh = array();
 		foreach ( $files as $file ) {
-			$done = $on ? self::turn_on( $file, $name, $said ) : self::turn_off( $file );
+			$done = $on ? self::turn_on( $file, $name, $said, $fresh ) : self::turn_off( $file );
 			if ( is_wp_error( $done ) ) {
 				return $on ? $done : null;
+			}
+			if ( ! in_array( $file, $ran, true ) ) {
+				$fresh[] = $file;
 			}
 		}
 		return $on ? $said : '';
@@ -223,12 +228,15 @@ final class AB_MCP_Put_Live_Plugin {
 	 * check runs at its end (AB_MCP_Activation_Guard::finish_at_shutdown()),
 	 * and what came of it is kept for the page after it.
 	 *
-	 * @param string $file Main file.
-	 * @param string $name The name of the plugin.
-	 * @param string $runs What the page says once it runs.
+	 * @param string   $file  Main file.
+	 * @param string   $name  The name of the plugin.
+	 * @param string   $runs  What the page says once it runs.
+	 * @param string[] $fresh Its other main files this click turned on before.
+	 *                        They are off again where this one cannot be on, as
+	 *                        what the page says then is about the whole plugin.
 	 * @return array|WP_Error
 	 */
-	private static function turn_on( $file, $name, $runs ) {
+	private static function turn_on( $file, $name, $runs, array $fresh ) {
 		require_once __DIR__ . '/lifecycle/class-activation-guard.php';
 		$ended = true;
 		$was   = false;
@@ -237,10 +245,13 @@ final class AB_MCP_Put_Live_Plugin {
 		};
 		add_action( 'update_option_active_plugins', $sees, 10, 2 );
 		register_shutdown_function(
-			static function () use ( &$ended, &$was, $file, $name, $runs ) {
-				if ( $ended ) {
-					AB_MCP_Transfer::keep_outcome( in_array( $file, self::running( $file ), true ) ? $runs : self::failed( $name, $was ) );
+			static function () use ( &$ended, &$was, $file, $name, $runs, $fresh ) {
+				if ( ! $ended ) {
+					return;
 				}
+				$on = in_array( $file, self::running( $file ), true );
+				AB_MCP_Transfer::keep_outcome( $on ? $runs : self::failed( $name, $was ) );
+				$on || array_map( array( __CLASS__, 'turn_off' ), array_reverse( $fresh ) );
 			}
 		);
 		$said  = AB_MCP_Activation_Guard::plugin( $file );
@@ -250,6 +261,7 @@ final class AB_MCP_Put_Live_Plugin {
 			// It runs; or it could not be turned off again, and the check says what to do.
 			return $said;
 		}
+		array_map( array( __CLASS__, 'turn_off' ), array_reverse( $fresh ) );
 		if ( 'ab_mcp_activation_rolled_back' === $said->get_error_code() ) {
 			return self::failed( $name, true, self::fatal_of( $said ) );
 		}

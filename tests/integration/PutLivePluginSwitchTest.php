@@ -398,6 +398,41 @@ final class PutLivePluginSwitchTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: of a plugin with two main files the first can be turned on, and the
+	 * second cannot: the live site stops answering with it, or its code ends the
+	 * request. Neither runs afterwards, as what the page says holds for the
+	 * whole plugin.
+	 * Sonst: the page says that nothing changed, and half of the plugin runs.
+	 */
+	#[TestWith( array( "add_action( 'init', static function () { throw new Error( 'kaputt' ); } );", self::BROKE ) )]
+	#[TestWith( array( 'class WP_Post {}', self::REFUSED ) )]
+	public function testOfAPluginWithTwoMainFilesNoneStaysOnWhereOneCannot( string $code, string $said ): void {
+		$second = 'ab-it-braucht/ab-it-zweite.php';
+		$is     = "<?php\n/**\n * Plugin Name: AB IT Zweite\n * Version: 1.0.0\n */\n";
+		$write  = static fn( string $site, string $php ) => file_put_contents( AB_MCP_IT_Sites::docroot( $site ) . '/wp-content/plugins/' . $second, $php );
+		$write( 'a', $is );
+		$write( 'b', $is );
+		wp_cache_flush();
+		self::on( 'a', 'activate_plugin', $second );
+		self::of( 'page_a', 'Eins' );
+		self::of( 'a_copy' );
+		self::on( 'b', 'deactivate_plugins', array( 'ab-it-braucht/ab-it-braucht.php', $second ) );
+		self::of( 'fetched' );
+		$on   = static function () use ( $second ): array {
+			wp_cache_flush();
+			return array_values( array_intersect( array( 'ab-it-braucht/ab-it-braucht.php', $second ), (array) get_option( 'active_plugins' ) ) );
+		};
+		self::assertCount( 2, $on() );
+		$page = self::press( self::page(), self::LIST, 'Turn it off on the live site' );
+		self::assertSame( array(), $on() );
+		$write( 'a', "$is\n$code\n" );
+		$page = self::press( $page, self::LIST, 'Turn it back on' );
+		self::assertStringContainsString( $said, self::text( $page, self::LIST ) );
+		self::assertSame( array(), $on() );
+		self::assertSame( 200, self::asks( '/' )[0] );
+	}
+
+	/**
 	 * Prüft, without AlphaBridge Pro: a page waits for Contact Form 7, which is
 	 * off on the live site. Where it is not installed there is no button; where
 	 * it is, the button turns it on, the page says so in place of the reason,
