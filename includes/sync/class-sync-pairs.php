@@ -289,7 +289,7 @@ final class AB_MCP_Sync_Unit_Proof {
 		}
 		$same = hash_equals( $l, $s );
 		$base = $same ? $l : ( $this->fields[ $on ? 'noted' : 'began' ][ $kind . "\0" . $ref ][ $part ] ?? null );
-		if ( $on && ( $base !== $l || ! AB_MCP_Sync_Pairs::turns_on( (array) $lines['staging'], (array) $lines['live'] ) ) ) {
+		if ( $on && ( $base !== $l || ! AB_MCP_Sync_Pairs::turns_on( $lines['staging'] ?? array(), $lines['live'] ?? array() ) ) ) {
 			return null;
 		}
 		return ! is_string( $base ) ? null : array(

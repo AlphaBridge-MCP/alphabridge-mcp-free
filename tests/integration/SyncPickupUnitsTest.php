@@ -45,7 +45,8 @@ final class SyncPickupUnitsTest extends TestCase {
 		tearDown as private media_tear_down;
 	}
 
-	/** The reason of a plugin of which only the switch differs. */
+	/** The reason of a plugin that is off on the copy and runs on here, and of one of which the switch differs in another way. */
+	private const OFF    = 'This plugin is off on the copy but keeps running on the live site, so the live site can behave differently from the copy. The click does not turn it off, because a tool that copies a site turns some plugins off by itself. If you turned it off yourself and want it off on the live site too, turn it off there under Plugins.';
 	private const SWITCH = 'This plugin is active on one site and not on the other. The click leaves that as it is, because a tool that copies a site turns some plugins off by itself. If you changed it yourself, do the same on the live site.';
 
 	/** The reasons of a plugin or theme both sites changed, and of one that differs and nothing says where it was changed. */
@@ -449,7 +450,7 @@ final class SyncPickupUnitsTest extends TestCase {
 			self::said( array( 'plugin ab-it-aktiv', 'plugin ab-it-einzeln.php', 'theme ab-it-eltern', 'plugin ab-it-basis', 'plugin ab-it-zwei', 'plugin ab-it-routinen', 'plugin ab-it-braucht', 'theme ab-it-kind', 'theme_choice theme_choice' ) )
 		);
 		$stays = self::of( 'stayed' );
-		self::assertSame( array( 'plugin “AB IT Braucht”' ), $stays[ self::SWITCH ] ?? null, 'Turned off before it.' );
+		self::assertSame( array( 'plugin “AB IT Braucht”' ), $stays[ self::OFF ] ?? null, 'Turned off before it.' );
 		self::assertSame( array( 'plugin “AB IT Routinen”', 'plugin “AB IT Schreiber”' ), $stays[ self::BOTH ] ?? null, 'Changed on both; the second writes into its own folder.' );
 	}
 
@@ -483,6 +484,8 @@ final class SyncPickupUnitsTest extends TestCase {
 			'plugin ab-it-routinen' => array( 'open', 'none', 1 ),
 		);
 		self::assertSame( $want, self::said( $names ) );
+		$stays = self::of( 'stayed' );
+		self::assertSame( array( array( 'plugin “AB IT Braucht”' ), array( 'plugin “AB IT Routinen”' ) ), array( $stays[ self::OFF ] ?? null, $stays[ self::SWITCH ] ?? null ), 'Off there, and off here.' );
 		self::assertSame( array( 'began', null ), array( self::pair_of( 'plugin', 'ab-it-inaktiv' )['base_extra']['modes']['activation'] ?? null, self::pair_of( 'plugin', 'ab-it-braucht' )['base_extra']['modes']['activation'] ?? null ) );
 		$rows = self::rows();
 		self::of( 'fetched' );
@@ -582,7 +585,7 @@ final class SyncPickupUnitsTest extends TestCase {
 		);
 		$stays = self::of( 'stayed' );
 		self::assertCount( 2, $stays['This was removed on the copy. The click leaves it on the live site. If you no longer need it, remove it there yourself.'] ?? array(), (string) wp_json_encode( $stays ) );
-		self::assertSame( array( 'plugin “AB IT Braucht”' ), $stays[ self::SWITCH ] ?? null, 'Turned off after the first fetching.' );
+		self::assertSame( array( 'plugin “AB IT Braucht”' ), $stays[ self::OFF ] ?? null, 'Turned off after the first fetching.' );
 		copy( AB_MCP_IT_Code::path( 'a', 'theme', 'ab-it-anderes-eltern' ) . '/style.css', AB_MCP_IT_Code::path( 'b', 'theme', 'ab-it-anderes-eltern' ) . '/style.css' );
 		self::of( 'fetched' );
 		self::assertSame( 'active', self::pair_of( 'theme', 'ab-it-anderes-eltern' )['state'], 'The same again: its pair holds again.' );
