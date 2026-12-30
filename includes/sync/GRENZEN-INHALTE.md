@@ -1441,6 +1441,14 @@ Seite stehen, und die Liste nennt beide.
   Startseite dazu fünf Minuten im Objektcache. Das Auffrischen leert beides;
   mit einem dauerhaften Objektcache ist es nicht gemessen, ebenso wenig mit
   Archiven eigener Inhaltstypen.
+- Rank Math zeigt Besuchern nichts, bis jemand es auf dieser Website verbindet
+  oder den Schritt überspringt; Pro setzt darum mit den Einstellungen den
+  Schalter dafür. Sein Name ist an Rank Math 1.0.285 gemessen; ändert ihn eine
+  spätere Version, sieht der Besucher die Einstellungen erst, wenn jemand Rank
+  Math auf Live verbindet oder den Schritt überspringt.
+- «Undo» lässt diesen Schalter liegen. Lief Rank Math auf Live schon vor dem
+  Klick, war aber nie verbunden und nie übersprungen, gibt es nach «Undo»
+  weiter aus, mit den zurückgelegten Einstellungen.
 - Ein Bild, das nur als Logo in diesen Zeilen steht, gilt beim Aufräumen der
   Medien weiter als vielleicht verwendet, nicht als sicher verwendet.
 
