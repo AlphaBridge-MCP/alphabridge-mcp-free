@@ -457,4 +457,33 @@ final class PutLiveWayTest extends TestCase {
 		self::assertSame( array( array( 'Open the widgets on the copy', PutLiveCopyTest::COPY . '/wp-admin/widgets.php' ) ), $area( false ) );
 		self::assertSame( array(), $area( true ) );
 	}
+
+	/**
+	 * Prüft: two settings of the theme changed on the copy stay there, and the
+	 * sentence sends the person to Appearance → Customize. One link under it
+	 * leads there, and WordPress opens the Customizer; without the right to it
+	 * there is none, and none under the sentence that asks for the same version
+	 * of the theme on both sites.
+	 * Sonst: the person looks for the menu, which a block theme does not show.
+	 */
+	public function testTheSettingsOfTheThemeHaveTheWayToTheCustomizer(): void {
+		set_theme_mod( 'zz_farbe', 'rot' );
+		set_theme_mod( 'zz_rand', 'rot' );
+		self::by( SyncRemoveTest::class, 'a_copy' );
+		self::by( SyncRemoveTest::class, 'with_the_click' );
+		self::b( array( array( 'op' => 'theme_mod', 'name' => 'zz_farbe', 'value' => 'gelb' ), array( 'op' => 'theme_mod', 'name' => 'zz_rand', 'value' => 'gelb' ) ) );
+		self::of( 'fetched' );
+		$html = AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() );
+		$way  = array( array( 'Open the Customizer', admin_url( 'customize.php' ) ) );
+		self::assertStringContainsString( 'under Appearance → Customize.', html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES, 'UTF-8' ) );
+		self::assertSame( $way, self::ways( $html ) );
+		list( $status, $page ) = self::opened( $way[0][1] );
+		self::assertSame( array( 200, true ), array( $status, str_contains( $page, 'wp-customizer' ) ) );
+		$stays = static fn( array $held ): array => self::ways( '<section>' . AB_MCP_Transfer_View::stays_html( array( 'x' => array( 'kind' => 'theme_mod', 'subtype' => '', 'live' => '0', 'ref' => 'zz_farbe', 'name' => '', 'why' => 'theme', 'held' => $held ) ), array() ) . '</section>' );
+		self::assertSame( $way, $stays( array( 'lock' => 'theme_mod:not_offered', 'facts' => array() ) ) );
+		self::assertSame( array(), $stays( array( 'lock' => \AB_MCP_Transfer_Held::VERSION, 'facts' => array( 'theme' => 'Twenty Twenty-Five' ) ) ) );
+		self::assertSame( $way, $stays( array( 'lock' => \AB_MCP_Transfer_Held::UNOFFERED, 'facts' => array() ) ) );
+		$this->hook( 'user_has_cap', static fn( array $all ): array => array( 'edit_theme_options' => false ) + $all );
+		self::assertSame( array(), $stays( array() ) );
+	}
 }

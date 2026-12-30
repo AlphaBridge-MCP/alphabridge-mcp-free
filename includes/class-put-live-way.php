@@ -33,10 +33,11 @@ final class AB_MCP_Put_Live_Way {
 	const MENUS = 'menus';
 
 	/** To one screen, whatever the sentence is of. */
-	const WIDGETS = 'widgets';
-	const MEDIA   = 'media';
-	const READING = 'reading';
-	const WRITING = 'writing';
+	const WIDGETS    = 'widgets';
+	const MEDIA      = 'media';
+	const READING    = 'reading';
+	const WRITING    = 'writing';
+	const CUSTOMIZER = 'customizer';
 
 	/** To where Elementor has what it shows switched on and off. */
 	const ELEMENTOR = 'elementor';
@@ -57,9 +58,10 @@ final class AB_MCP_Put_Live_Way {
 
 	/** The screens: their address in wp-admin and the right WordPress asks for there. */
 	const SCREENS = array(
-		self::MEDIA   => array( 'upload.php', 'upload_files' ),
-		self::READING => array( 'options-reading.php', 'manage_options' ),
-		self::WRITING => array( 'options-writing.php', 'manage_options' ),
+		self::MEDIA      => array( 'upload.php', 'upload_files' ),
+		self::READING    => array( 'options-reading.php', 'manage_options' ),
+		self::WRITING    => array( 'options-writing.php', 'manage_options' ),
+		self::CUSTOMIZER => array( 'customize.php', 'customize' ),
 	);
 
 	/**
@@ -251,6 +253,9 @@ final class AB_MCP_Put_Live_Way {
 			case self::WRITING:
 				/* translators: Settings → Writing: the menu of wp-admin, as WordPress names it in this language. */
 				return __( 'Open Settings → Writing', 'alphabridge-mcp' );
+			case self::CUSTOMIZER:
+				/* translators: Customizer: what Appearance → Customize opens, as WordPress names it in this language. */
+				return __( 'Open the Customizer', 'alphabridge-mcp' );
 			case self::ELEMENTOR:
 				return __( 'Open the settings of Elementor', 'alphabridge-mcp' );
 			case self::COPY:

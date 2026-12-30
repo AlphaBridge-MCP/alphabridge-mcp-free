@@ -2695,15 +2695,18 @@ final class AB_MCP_Transfer_View {
 	 * UNOFFERED); else that it could not be checked, where the entrance writes
 	 * such settings; else that the click takes none.
 	 *
-	 * @param array $held Its reason: lock and facts; none for no own one.
+	 * @param array  $held Its reason: lock and facts; none for no own one.
+	 * @param string $way  Set to the way it sends the person (AB_MCP_Put_Live_Way); '' for none.
 	 * @return string Plain text.
 	 */
-	private static function theme_text( array $held ) {
+	private static function theme_text( array $held, &$way = '' ) {
+		$way   = '';
 		$theme = (string) ( $held['facts']['theme'] ?? '' );
 		if ( AB_MCP_Transfer_Held::VERSION === ( $held['lock'] ?? null ) && '' !== $theme ) {
 			/* translators: %s: the name of a theme. «Put this state live» is the button of this page. */
 			return sprintf( __( 'These settings of your theme stay on the copy, because the theme %s has another version there than on the live site. Bring it to the same version on both sites, then click Put this state live again.', 'alphabridge-mcp' ), $theme );
 		}
+		$way = AB_MCP_Put_Live_Way::CUSTOMIZER;
 		if ( in_array( $held['lock'] ?? null, array( AB_MCP_Transfer_Held::VERSION, AB_MCP_Transfer_Held::UNOFFERED ), true ) ) {
 			return __( 'These settings of your theme stay on the copy, so the live site can look different. If something is missing on the live site, set it there yourself, under Appearance → Customize.', 'alphabridge-mcp' );
 		}
@@ -2823,7 +2826,7 @@ final class AB_MCP_Transfer_View {
 				/* translators: %s: a folder of the website, e.g. uploads/my-gallery. */
 				return sprintf( __( 'Files in this folder stay on the copy, because the folder is protected: %s. If they belong to the look of your site, bring them to the live site yourself, in the plugin that uses them.', 'alphabridge-mcp' ), 'uploads/' . (string) $one['ref'] );
 			case 'theme':
-				return self::theme_text( (array) ( $one['held'] ?? array() ) );
+				return self::theme_text( (array) ( $one['held'] ?? array() ), $way );
 			case 'plugin_settings':
 				return self::plugin_text( $one['ref'], (string) ( $one['held']['lock'] ?? '' ) );
 			case 'row':

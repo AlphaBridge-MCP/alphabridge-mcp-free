@@ -13230,6 +13230,9 @@ msgstr "Abrir o AlphaBridge no site de produção"
 msgid "Open your live site"
 msgstr "Abrir o seu site de produção"
 
+msgid "Open the Customizer"
+msgstr "Abrir o Personalizador"
+
 msgid "Look at the draft"
 msgstr "Ver o rascunho"
 
