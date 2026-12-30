@@ -13188,6 +13188,33 @@ msgstr "Die Adresse ist jetzt %s, weil die alte schon vergeben ist."
 msgid "“%s” could not be restored. It is still in the trash of the live site. Try again, or restore it there in the trash yourself."
 msgstr "«%s» liess sich nicht zurückholen. Es liegt weiterhin im Papierkorb der Live-Website. Versuchen Sie es nochmals, oder holen Sie es dort im Papierkorb selbst zurück."
 
+msgid "Open it on the live site"
+msgstr "Auf der Live-Website öffnen"
+
+msgid "Open Media on the live site"
+msgstr "Medien der Live-Website öffnen"
+
+msgid "Open Settings → Reading"
+msgstr "Einstellungen → Lesen öffnen"
+
+msgid "Open Settings → Writing"
+msgstr "Einstellungen → Schreiben öffnen"
+
+msgid "Open it in the editor"
+msgstr "Im Editor öffnen"
+
+msgid "Open the menus"
+msgstr "Menüs öffnen"
+
+msgid "Open the widgets"
+msgstr "Widgets öffnen"
+
+msgid "Open this popup"
+msgstr "Dieses Popup öffnen"
+
+msgid "Open the settings of Elementor"
+msgstr "Einstellungen von Elementor öffnen"
+
 msgid "Look at the draft"
 msgstr "Entwurf ansehen"
 

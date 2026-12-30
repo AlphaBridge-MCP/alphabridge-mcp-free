@@ -673,15 +673,16 @@ final class AB_MCP_Sync_Forms {
 	 * @param array<int,string> $made  The numbers of those the same run creates before it => their hash, '' for none.
 	 * @param array<string,string> $on   The plugins that do not run here and that the click turns on before it (coming()); none for a run, which asks what runs now.
 	 * @param array<int,string> $soon  As $made, of those the next click creates, once their plugin runs here.
-	 * @return array{held:array[],free:int[],plugins?:array<string,string>,why?:string|true} held: the calls that hold it, each as read() gives it, without a plugin where it does not read; free: the numbers there of the forms of TYPES it waits for no more; plugins: those of $on it goes after; why: what holds it, where something does, a plugin that does not run here (its name in PLUGINS) before a form (true) before a popup that is missing (POPUP) before one that does not open (POPUP_OFF) before a form the next click brings (NEXT).
+	 * @return array{held:array[],free:int[],plugins?:array<string,string>,why?:string|true,popup?:int} held: the calls that hold it, each as read() gives it, without a plugin where it does not read; free: the numbers there of the forms of TYPES it waits for no more; plugins: those of $on it goes after; popup: with POPUP_OFF the number here of the first popup that does not open; why: what holds it, where something does, a plugin that does not run here (its name in PLUGINS) before a form (true) before a popup that is missing (POPUP) before one that does not open (POPUP_OFF) before a form the next click brings (NEXT).
 	 */
 	public static function judged( array $there, array $here, array $pairs, array $made, array $on = array(), array $soon = array() ) {
 		$out  = array(
 			'held' => array(),
 			'free' => array(),
 		);
-		$why  = array();
-		$same = array();
+		$why   = array();
+		$same  = array();
+		$popup = 0;
 		foreach ( $here as $text ) {
 			$call = self::read( $text );
 			if ( null !== $call ) {
@@ -706,12 +707,15 @@ final class AB_MCP_Sync_Forms {
 				$out['free'] = array_merge( $out['free'], isset( self::TYPES[ self::PLUGINS[ $call[0] ]['type'] ?? '' ] ) && $call[3] > 0 ? array( $call[3] ) : array() );
 			} elseif ( ! self::before( $call, $made ) ) {
 				$out['held'][] = $call;
-				$why[]         = $off && self::before( $call, $soon ) ? self::NEXT : self::why( $call );
+				$is            = $off && self::before( $call, $soon ) ? self::NEXT : self::why( $call );
+				$why[]         = $is;
+				$popup         = 0 === $popup && self::POPUP_OFF === $is ? self::entry( $call )[0] : $popup;
 			}
 		}
 		if ( array() !== $why ) {
 			$first      = array_filter( array_merge( array_keys( self::PLUGINS ), array( true, self::POPUP, self::POPUP_OFF, self::NEXT ) ), static fn( $one ): bool => in_array( $one, $why, true ) );
 			$out['why'] = reset( $first );
+			$out       += self::POPUP_OFF === $out['why'] ? array( 'popup' => $popup ) : array();
 		}
 		return $out;
 	}
@@ -945,11 +949,12 @@ final class AB_MCP_Sync_Forms {
 	 * What a refusal keeps of what holds an object, for its sentence
 	 * (AB_MCP_Transfer_Held::text()).
 	 *
-	 * @param string|true $why What judged() says holds it.
-	 * @return array{form:string}
+	 * @param string|true $why   What judged() says holds it.
+	 * @param int         $popup The number here of the popup that does not open, for the way to it (AB_MCP_Put_Live_Way); 0 where it is not known.
+	 * @return array{form:string,popup?:string}
 	 */
-	public static function facts( $why ) {
-		return array( 'form' => true === $why ? '1' : (string) $why );
+	public static function facts( $why, $popup = 0 ) {
+		return array( 'form' => true === $why ? '1' : (string) $why ) + ( (int) $popup > 0 ? array( 'popup' => (string) (int) $popup ) : array() );
 	}
 
 	/**

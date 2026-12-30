@@ -916,7 +916,7 @@ final class AB_MCP_Sync_Report {
 					break 2;
 				}
 				// What only the page «Takeover» says is not part of the answer.
-				$entries[] = array_diff_key( $entry, array( 'apart' => true ) );
+				$entries[] = array_diff_key( $entry, array( 'apart' => true, 'popup' => true ) );
 			}
 		}
 		$last = array() === $entries ? null : (int) end( $entries )['n'];

@@ -13188,6 +13188,33 @@ msgstr "Son adresse est maintenant %s, car l’ancienne est déjà utilisée."
 msgid "“%s” could not be restored. It is still in the trash of the live site. Try again, or restore it there in the trash yourself."
 msgstr "« %s » n’a pas pu être restauré. Cet élément est toujours dans la corbeille du site de production. Réessayez, ou restaurez-le vous-même là-bas, dans la corbeille."
 
+msgid "Open it on the live site"
+msgstr "Ouvrir sur le site de production"
+
+msgid "Open Media on the live site"
+msgstr "Ouvrir les médias du site de production"
+
+msgid "Open Settings → Reading"
+msgstr "Ouvrir Réglages → Lecture"
+
+msgid "Open Settings → Writing"
+msgstr "Ouvrir Réglages → Écriture"
+
+msgid "Open it in the editor"
+msgstr "Ouvrir dans l’éditeur"
+
+msgid "Open the menus"
+msgstr "Ouvrir les menus"
+
+msgid "Open the widgets"
+msgstr "Ouvrir les widgets"
+
+msgid "Open this popup"
+msgstr "Ouvrir cette popup"
+
+msgid "Open the settings of Elementor"
+msgstr "Ouvrir les réglages d’Elementor"
+
 msgid "Look at the draft"
 msgstr "Voir le brouillon"
 

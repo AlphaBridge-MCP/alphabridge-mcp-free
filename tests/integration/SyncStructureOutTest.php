@@ -1285,6 +1285,9 @@ final class SyncStructureOutTest extends TestCase {
 		$doc = new \DOMDocument();
 		$doc->loadHTML( '<!doctype html><meta charset="utf-8"><body>' . \AB_MCP_Transfer_View::put_html( AB_MCP_Transfer::view() ), LIBXML_NOERROR | LIBXML_NOWARNING );
 		$x   = new \DOMXPath( $doc );
+		foreach ( iterator_to_array( $x->query( '//a[contains(@class, "ab-btn")]' ) ) as $button ) {
+			$button->parentNode->removeChild( $button );
+		}
 		$out = array( 'goes' => 0, 'stay' => 0, 'names' => array(), 'stays' => array() );
 		foreach ( $x->query( '//div[contains(@class, "ab-ready__ask")]//ul[contains(@class, "list-of-stays")]' ) as $list ) {
 			$names = array_map( static fn( $li ): string => trim( $li->textContent ), iterator_to_array( $x->query( './li', $list ) ) );
@@ -1510,7 +1513,8 @@ final class SyncStructureOutTest extends TestCase {
 	 * Prüft: after «Yes» an item deleted on the copy is changed on the live
 	 * site, a category too in the second case, and a person deletes another
 	 * item there herself: what was changed stays, and the card says so by name
-	 * and what to do, nothing of a trash; the list says the same. Of the one
+	 * and what to do, nothing of a trash, of one thing alone with the way to
+	 * it; the list says the same. Of the one
 	 * that is gone neither says anything.
 	 * Sonst: the card sends the person to a trash these things do not have.
 	 */
@@ -1537,6 +1541,8 @@ final class SyncStructureOutTest extends TestCase {
 		self::assertSame( array( array( 'Aktion bis Mai', 'Bleibt' ), $both ), array( self::titles_of( $menu ), term_exists( $term, 'category' ) !== null ) );
 		$text = self::live( 'card' )[0];
 		self::assertStringContainsString( $both ? 'Stay on the live site: category “Aktionen” and menu item “Aktion bis Mai”. They were changed there after you confirmed. To remove them, delete them there yourself.' : 'Stays on the live site: menu item “Aktion bis Mai”. It was changed there after you confirmed. To remove it, delete it there yourself.', str_replace( 'menu item “Aktion bis Mai” and category “Aktionen”', 'category “Aktionen” and menu item “Aktion bis Mai”', $text ) );
+		// One thing has the way to it under the line, of two the list has each with its own.
+		self::assertSame( $both ? 0 : 1, substr_count( \AB_MCP_Transfer_View::put_html( AB_MCP_Transfer::view() ), '<a class="ab-btn ab-btn--ghost ab-btn--sm" href="' . esc_url( admin_url( "nav-menus.php?action=edit&menu=$menu" ) ) . '"' ) );
 		self::assertStringNotContainsString( 'trash', $text );
 		self::assertStringNotContainsString( 'Von Hand', $text . wp_json_encode( self::copy_of( 'stayed' ) ) );
 		self::assertSame( array( self::STAYS['edited'] => $both ? array( 'category “Aktionen”', 'menu item “Aktion bis Mai”' ) : array( 'menu item “Aktion bis Mai”' ) ), self::listed_out() );

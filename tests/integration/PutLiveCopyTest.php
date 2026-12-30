@@ -1305,8 +1305,8 @@ final class PutLiveCopyTest extends TestCase {
 		$doc = new \DOMDocument();
 		$doc->loadHTML( '<!doctype html><meta charset="utf-8"><body>' . \AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() ), LIBXML_NOERROR | LIBXML_NOWARNING );
 		$x   = new \DOMXPath( $doc );
-		foreach ( iterator_to_array( $x->query( '//form' ) ) as $form ) {
-			$form->parentNode->removeChild( $form );
+		foreach ( iterator_to_array( $x->query( '//form | //a[contains(@class, "ab-btn")]' ) ) as $button ) {
+			$button->parentNode->removeChild( $button );
 		}
 		$out = array();
 		foreach ( $x->query( '//h3[.="Stayed on the copy"]/following-sibling::ul[1]/li' ) as $li ) {

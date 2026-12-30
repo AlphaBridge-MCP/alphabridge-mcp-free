@@ -776,6 +776,11 @@ function get_edit_post_link( $post = 0, $context = 'display' ) {
 	return null !== get_post( $post ) && current_user_can( 'edit_post', (int) $post ) ? admin_url( 'post.php?post=' . (int) $post . '&action=edit' ) : null;
 }
 
+/** What the theme of the test supports: a classic one, unless ab_test_theme_supports names it. */
+function current_theme_supports( $feature, ...$args ) {
+	return in_array( $feature, $GLOBALS['ab_test_theme_supports'] ?? array( 'menus', 'widgets' ), true );
+}
+
 class WP_Error {
 	private $code;
 	private $message;

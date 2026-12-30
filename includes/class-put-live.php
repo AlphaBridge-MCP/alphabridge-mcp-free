@@ -103,6 +103,7 @@ defined( 'ABSPATH' ) || exit;
 require_once __DIR__ . '/class-put-live-theme.php';
 require_once __DIR__ . '/class-put-live-address.php';
 require_once __DIR__ . '/class-put-live-plugin.php';
+require_once __DIR__ . '/class-put-live-way.php';
 require_once __DIR__ . '/class-put-live-post.php';
 require_once __DIR__ . '/class-transfer-view.php';
 
@@ -2845,6 +2846,8 @@ final class AB_MCP_Put_Live {
 		$e['named']  = array_map( static fn( $live ): string => $title( (int) $live ), array_values( $kept ) );
 		$e['stayed'] = array();
 		$e['still']  = array();
+		// Where each of them is here, for the way to it (AB_MCP_Put_Live_Way).
+		$e['where'] = array();
 		if ( is_array( $e['pro'] ) ) {
 			// What the entrance listed beside the pieces and its runs did not
 			// write: changed on the live site since the question, it was not
@@ -2864,6 +2867,7 @@ final class AB_MCP_Put_Live {
 					}
 					if ( $here && 'post' !== $one['kind'] ) {
 						$e['still'][ $key ] = AB_MCP_Transfer_View::out_word( $one['kind'], (string) $one['subtype'], $one['live']['ref'] );
+						$e['where'][]       = array( 'kind' => (string) $one['kind'], 'subtype' => (string) $one['subtype'], 'live' => (string) $one['live']['ref'] );
 						continue;
 					}
 					if ( $here ) {
@@ -2872,7 +2876,7 @@ final class AB_MCP_Put_Live {
 					}
 				}
 				if ( AB_MCP_Put_Live_Theme::stays( $e['pro'], $key, $here ) ) {
-					$stays[ $key ] = array( (string) $one['kind'], self::admin_name( (string) $key, $one, $now ) );
+					$stays[ $key ] = array( (string) $one['kind'], self::admin_name( (string) $key, $one, $now ), (int) ( $one['live']['ref'] ?? 0 ) );
 				} elseif ( $here ) {
 					$e['named'][] = self::pro_name( (string) $key, $one );
 				} else {
@@ -5370,6 +5374,7 @@ final class AB_MCP_Put_Live {
 			'named'  => array_values( (array) $e['named'] ),
 			'stayed' => array_values( (array) $e['stayed'] ),
 			'still'  => array_values( (array) $e['still'] ),
+			'where'  => array_values( (array) ( $e['where'] ?? array() ) ),
 			'behind' => array_values( (array) ( $e['behind'] ?? array() ) ),
 			// The time of its line: one undone before its end has none, so when it began.
 			'ended'  => (int) $e['ended'] > 0 ? (int) $e['ended'] : (int) $e['begun'],

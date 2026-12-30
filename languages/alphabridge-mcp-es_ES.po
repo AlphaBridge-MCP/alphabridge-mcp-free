@@ -13188,6 +13188,33 @@ msgstr "Su dirección ahora es %s, porque la anterior ya está en uso."
 msgid "“%s” could not be restored. It is still in the trash of the live site. Try again, or restore it there in the trash yourself."
 msgstr "No se pudo restaurar «%s». Sigue en la papelera del sitio de producción. Inténtalo de nuevo o restáuralo allí, en la papelera, tú mismo."
 
+msgid "Open it on the live site"
+msgstr "Abrir en el sitio de producción"
+
+msgid "Open Media on the live site"
+msgstr "Abrir los medios del sitio de producción"
+
+msgid "Open Settings → Reading"
+msgstr "Abrir Ajustes → Lectura"
+
+msgid "Open Settings → Writing"
+msgstr "Abrir Ajustes → Escritura"
+
+msgid "Open it in the editor"
+msgstr "Abrir en el editor"
+
+msgid "Open the menus"
+msgstr "Abrir los menús"
+
+msgid "Open the widgets"
+msgstr "Abrir los widgets"
+
+msgid "Open this popup"
+msgstr "Abrir este popup"
+
+msgid "Open the settings of Elementor"
+msgstr "Abrir los ajustes de Elementor"
+
 msgid "Look at the draft"
 msgstr "Ver el borrador"
 

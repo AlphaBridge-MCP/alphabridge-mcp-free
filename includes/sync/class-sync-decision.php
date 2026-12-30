@@ -1228,6 +1228,7 @@ final class AB_MCP_Sync_Decision {
 			if ( array() !== $read['held'] && array() === self::locks_of( $item ) ) {
 				$items[ $i ]['locks'][] = self::lock( AB_MCP_Sync_Forms::LOCK );
 				$items[ $i ]['form']    = $read['why'];
+				$items[ $i ]            = array_intersect_key( $read, array( 'popup' => true ) ) + $items[ $i ];
 			}
 		}
 	}
@@ -1908,7 +1909,7 @@ final class AB_MCP_Sync_Decision {
 		if ( isset( $item['single'] ) ) {
 			$out['single'] = $item['single'];
 		}
-		foreach ( array( 'trashed', 'gone', 'struck', 'anew', 'back', 'with', 'mixed', 'given', 'form', 'plugins', 'silent', 'apart' ) as $field ) {
+		foreach ( array( 'trashed', 'gone', 'struck', 'anew', 'back', 'with', 'mixed', 'given', 'form', 'popup', 'plugins', 'silent', 'apart' ) as $field ) {
 			if ( isset( $item[ $field ] ) ) {
 				$out[ $field ] = $item[ $field ];
 			}

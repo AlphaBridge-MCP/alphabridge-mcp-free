@@ -293,6 +293,22 @@ final class AB_MCP_Transfer_View {
 	/** After OUT those of what the site editor keeps, whose sentences lead there (AB_MCP_Sync_Out::SITE). */
 	const OUT_SITE = array( 'site_changed', 'site_saved', 'site_used', 'site_fallback', 'site', 'site_removed' );
 
+	/** The way each of these sentences sends the person (AB_MCP_Put_Live_Way); none for the others. */
+	const OUT_WAYS = array(
+		'front'        => AB_MCP_Put_Live_Way::READING,
+		'posts_page'   => AB_MCP_Put_Live_Way::READING,
+		'trash'        => AB_MCP_Put_Live_Way::PIECE,
+		'used'         => AB_MCP_Put_Live_Way::PIECE,
+		'default'      => AB_MCP_Put_Live_Way::WRITING,
+		'above'        => AB_MCP_Put_Live_Way::PIECE,
+		'edited'       => AB_MCP_Put_Live_Way::PIECE,
+		'menu_items'   => AB_MCP_Put_Live_Way::MENUS,
+		'back'         => AB_MCP_Put_Live_Way::PIECE,
+		'site_changed' => AB_MCP_Put_Live_Way::EDITOR,
+		'site_saved'   => AB_MCP_Put_Live_Way::EDITOR,
+		'other'        => AB_MCP_Put_Live_Way::PIECE,
+	);
+
 	/** The settings of a theme WordPress shows by a name of its own (OPTION_WORDS). */
 	const THEME_WORDS = array( 'background_color', 'background_image', 'header_image', 'header_image_data', 'header_textcolor' );
 
@@ -1644,7 +1660,7 @@ final class AB_MCP_Transfer_View {
 	 * @return string HTML, escaped; '' for none.
 	 */
 	private static function put_trash( array $all ) {
-		$rows = self::trash_rows( $all );
+		list( $rows, $urls ) = self::trash_rows( $all );
 		$list = static fn( array $of ): string => '<ul class="ab-staging-transfer__list-of-stays">' . self::stays_rows( array_values( array_intersect_key( $rows, $of ) ), array(), count( $of ) ) . '</ul>';
 		$goes = array_filter( $all, static fn( array $one ): bool => AB_MCP_Put_Live::TRASH === $one['line'] );
 		$left = array_diff_key( $all, $goes );
@@ -1660,11 +1676,15 @@ final class AB_MCP_Transfer_View {
 		foreach ( array_merge( self::OUT, self::OUT_SITE ) as $why ) {
 			// A sentence can name what shows a thing here, so one reason can have several.
 			$texts = array();
+			$ways  = array();
 			foreach ( array_filter( $left, static fn( array $one ): bool => $why === $one['why'] ) as $key => $one ) {
-				$texts[ self::out_text( $why, $one['live'] ) ][ $key ] = $one;
+				$text                   = self::out_text( $why, $one['live'], $way );
+				$texts[ $text ][ $key ] = $one;
+				$ways[ $text ]          = $way;
+				$rows[ $key ]          .= AB_MCP_Put_Live_Way::button_to( $way, $urls[ $key ] );
 			}
 			foreach ( $texts as $text => $of ) {
-				$html .= '<p class="ab-direct__status">' . esc_html( $text ) . '</p>' . $list( $of );
+				$html .= '<p class="ab-direct__status">' . esc_html( $text ) . '</p>' . $list( $of ) . self::way_once( $ways[ $text ] );
 			}
 		}
 		return $html;
@@ -1678,7 +1698,7 @@ final class AB_MCP_Transfer_View {
 	 * once they are cut, each has its number behind it.
 	 *
 	 * @param array[] $all By key: kind, subtype and live, the number here.
-	 * @return array<string,string> By the same key: HTML, escaped.
+	 * @return array{0:array<string,string>,1:array<string,string>} By the same key: HTML, escaped; and the address it leads to, not escaped, '' for none.
 	 */
 	private static function trash_rows( array $all ) {
 		$words = array();
@@ -1688,7 +1708,7 @@ final class AB_MCP_Transfer_View {
 			$id            = 'widget' === $kind ? (string) $one['live'] : (int) $one['live'];
 			$fresh         = 'post' === $kind && false === wp_cache_get( $id, 'posts' );
 			$words[ $key ] = self::reset_word( $kind, (string) $one['subtype'], $id ) ?? self::out_word( $kind, (string) $one['subtype'], $id );
-			$urls[ $key ]  = self::out_url( $kind, (string) $one['subtype'], $id );
+			$urls[ $key ]  = AB_MCP_Put_Live_Way::url( $kind, (string) $one['subtype'], $id );
 			if ( $fresh ) {
 				// As stays_items(): only its title was needed.
 				wp_cache_delete( $id, 'posts' );
@@ -1699,7 +1719,7 @@ final class AB_MCP_Transfer_View {
 			$word          = esc_html( $times[ $word ] > 1 ? $word . ' (#' . $all[ $key ]['live'] . ')' : $word );
 			$words[ $key ] = '' === $urls[ $key ] ? $word : '<a href="' . esc_url( $urls[ $key ] ) . '">' . $word . '</a>';
 		}
-		return $words;
+		return array( $words, $urls );
 	}
 
 	/**
@@ -1738,26 +1758,14 @@ final class AB_MCP_Transfer_View {
 	}
 
 	/**
-	 * Where in wp-admin a thing deleted on the copy is to be found here: its own
-	 * page, of a menu item that of its menu, of a menu the menu screen with it, of a widget that of all widgets.
+	 * The link of a way that is no way to each thing a sentence is of, for once
+	 * under it (AB_MCP_Put_Live_Way::of_each()).
 	 *
-	 * @param string     $kind    Its kind.
-	 * @param string     $subtype Its type or taxonomy.
-	 * @param int|string $live    Its number here.
-	 * @return string The address, '' where this account has none.
+	 * @param string $way The way of the sentence; '' for none.
+	 * @return string HTML, escaped; '' where each has its own, or there is none.
 	 */
-	private static function out_url( $kind, $subtype, $live ) {
-		if ( 'menu_item' === $kind ) {
-			$menus = current_user_can( 'edit_theme_options' ) && current_theme_supports( 'menus' ) ? wp_get_object_terms( $live, 'nav_menu', array( 'fields' => 'ids' ) ) : array();
-			return is_array( $menus ) && array() !== $menus ? admin_url( 'nav-menus.php?action=edit&menu=' . (int) $menus[0] ) : '';
-		}
-		if ( 'menu' === $kind ) {
-			return current_user_can( 'edit_theme_options' ) && current_theme_supports( 'menus' ) ? admin_url( 'nav-menus.php?action=edit&menu=' . (int) $live ) : '';
-		}
-		if ( 'widget' === $kind ) {
-			return current_user_can( 'edit_theme_options' ) && current_theme_supports( 'widgets' ) ? admin_url( 'widgets.php' ) : '';
-		}
-		return (string) ( 'term' === $kind ? get_edit_term_link( $live, $subtype ) : get_edit_post_link( $live, 'raw' ) );
+	private static function way_once( $way ) {
+		return AB_MCP_Put_Live_Way::of_each( $way ) ? '' : AB_MCP_Put_Live_Way::button( $way );
 	}
 
 	/**
@@ -1768,9 +1776,11 @@ final class AB_MCP_Transfer_View {
 	 *
 	 * @param string     $why  One of OUT or OUT_SITE, next or next_out.
 	 * @param int|string $live Its number here, for what shows it.
+	 * @param string     $way  Set to the way the sentence sends the person (OUT_WAYS); '' for none.
 	 * @return string Plain text.
 	 */
-	private static function out_text( $why, $live = 0 ) {
+	private static function out_text( $why, $live = 0, &$way = '' ) {
+		$way = self::OUT_WAYS[ $why ] ?? '';
 		switch ( $why ) {
 			case 'comments':
 				return __( 'Stays on the live site, because it has comments there. To remove it, put it in the trash on the live site.', 'alphabridge-mcp' );
@@ -1808,7 +1818,7 @@ final class AB_MCP_Transfer_View {
 			case 'menu_next':
 				return self::menu_next_text();
 			case 'menu_used':
-				return self::menu_used_text( (int) $live );
+				return self::menu_used_text( (int) $live, $way );
 			case 'back':
 				return __( 'Stays on the live site, because Undo brought it back there. To remove it, delete it there yourself.', 'alphabridge-mcp' );
 			case 'held_menu':
@@ -1828,7 +1838,7 @@ final class AB_MCP_Transfer_View {
 			case 'site_used':
 				$by = array_values( array_unique( array_filter( array_map( static fn( array $one ): string => self::change_word( $one + array( 'ref' => (string) $one['live'] ) ), AB_MCP_Sync_Out::shown_here( (int) $live ) ) ) ) );
 				/* translators: %s: what shows it on the live site, by kind and name, separated by commas (page “About us”, widget “Text” in “Footer”). */
-				return array() === $by ? self::out_text( AB_MCP_Sync_Out::site_left() ) : sprintf( __( 'Stays on the live site, because it is still used there: %s. Take it out of there, then click Put this state live again.', 'alphabridge-mcp' ), self::words_list( array_slice( $by, 0, self::USED ), count( $by ) ) );
+				return array() === $by ? self::out_text( AB_MCP_Sync_Out::site_left(), 0, $way ) : sprintf( __( 'Stays on the live site, because it is still used there: %s. Take it out of there, then click Put this state live again.', 'alphabridge-mcp' ), self::words_list( array_slice( $by, 0, self::USED ), count( $by ) ) );
 			case 'site_fallback':
 				return AB_MCP_Sync_Out::stays_fallback();
 			case 'site':
@@ -1838,6 +1848,7 @@ final class AB_MCP_Transfer_View {
 			case 'next_out':
 				return __( 'This is removed from the live site with the next click on Put this state live.', 'alphabridge-mcp' );
 		}
+		$way = AB_MCP_Put_Live_Way::PIECE;
 		return __( 'Stays on the live site. To remove it, put it in the trash there yourself.', 'alphabridge-mcp' );
 	}
 
@@ -1855,13 +1866,14 @@ final class AB_MCP_Transfer_View {
 	 * shows, each by its name (AB_MCP_Sync_Out::shown_here()); where nothing does
 	 * any more, as a menu that stays for no reason of its own.
 	 *
-	 * @param int $live The menu here.
+	 * @param int    $live The menu here.
+	 * @param string $way  See out_text().
 	 * @return string Plain text.
 	 */
-	private static function menu_used_text( $live ) {
+	private static function menu_used_text( $live, &$way = '' ) {
 		$by = array_values( array_unique( array_filter( array_map( static fn( array $one ): string => self::change_word( $one + array( 'ref' => (string) $one['live'] ) ), AB_MCP_Sync_Out::shown_here( $live, true ) ) ) ) );
 		/* translators: %s: what shows it on the live site, by kind and name, separated by commas (page “About us”, widget “Text” in “Footer”). */
-		return array() === $by ? self::out_text( 'other' ) : sprintf( __( 'Stays on the live site, because it is still used there: %s. Take it out of there, then click Put this state live again.', 'alphabridge-mcp' ), self::words_list( array_slice( $by, 0, self::USED ), count( $by ) ) );
+		return array() === $by ? self::out_text( 'other', 0, $way ) : sprintf( __( 'Stays on the live site, because it is still used there: %s. Take it out of there, then click Put this state live again.', 'alphabridge-mcp' ), self::words_list( array_slice( $by, 0, self::USED ), count( $by ) ) );
 	}
 
 	/**
@@ -2063,6 +2075,8 @@ final class AB_MCP_Transfer_View {
 		if ( array() !== $still ) {
 			/* translators: %s: what it is, joined, e.g. menu item “Contact” and category “News”. */
 			$html .= '<p class="ab-note">' . esc_html( sprintf( _n( 'Stays on the live site: %s. It was changed there after you confirmed. To remove it, delete it there yourself.', 'Stay on the live site: %s. They were changed there after you confirmed. To remove them, delete them there yourself.', count( $still ), 'alphabridge-mcp' ), wp_sprintf( '%l', $still ) ) ) . '</p>';
+			// One link for one thing; of more the list below has each with its own.
+			$html .= 1 === count( $still ) ? AB_MCP_Put_Live_Way::button( AB_MCP_Put_Live_Way::PIECE, (array) ( $line['where'][0] ?? array() ) ) : '';
 		}
 		foreach ( (array) ( $line['behind'] ?? array() ) as $one ) {
 			$said = 'menu' === ( $one[0] ?? '' )
@@ -2071,6 +2085,7 @@ final class AB_MCP_Transfer_View {
 				/* translators: %s: the name of the widget area, as wp-admin shows it (Footer, …). */
 				: __( 'The widgets in “%s” did not go live with the click, because it was not clear which widgets belong there. The other changes are not affected. Please set up this widget area directly on the live site, under Appearance → Widgets.', 'alphabridge-mcp' );
 			$html .= '<p class="ab-note">' . esc_html( sprintf( $said, (string) ( $one[1] ?? '' ) ) ) . '</p>';
+			$html .= 'menu' === ( $one[0] ?? '' ) ? AB_MCP_Put_Live_Way::button( AB_MCP_Put_Live_Way::MENUS, array( 'kind' => 'menu', 'live' => $one[2] ?? 0 ) ) : AB_MCP_Put_Live_Way::button( AB_MCP_Put_Live_Way::WIDGETS );
 		}
 		return $html;
 	}
@@ -2341,11 +2356,12 @@ final class AB_MCP_Transfer_View {
 			return '';
 		}
 		$groups = array_fill_keys( self::REASONS, array() );
-		$out    = self::trash_rows( array_filter( $stays, static fn( array $one ): bool => 'out' === ( $one['why'] ?? null ) ) );
+		$ways   = array();
+		list( $out, $urls ) = self::trash_rows( array_filter( $stays, static fn( array $one ): bool => 'out' === ( $one['why'] ?? null ) ) );
 		foreach ( $stays as $key => $one ) {
 			// A form the next click takes stands with the page that shows it, under one sentence.
 			$why  = AB_MCP_Sync_Forms::NEXT === ( $one['held']['facts']['form'] ?? null ) ? 'row' : (string) ( $one['why'] ?? '' );
-			$text = self::stays_text( (string) $key, 'struck' === $why ? array( 'why' => '' ) + $one : $one, $in );
+			$text = self::stays_text( (string) $key, 'struck' === $why ? array( 'why' => '' ) + $one : $one, $in, $way );
 			$one += array( 'awaits' => self::awaited_by( (string) $key, $one, $in ) );
 			$text = self::awaited_text( $one['awaits'], $text );
 			if ( '' === $why && ( AB_MCP_Transfer_Held::UNPUBLISHED === ( $one['held']['lock'] ?? null ) || isset( $one['held']['name'] ) ) ) {
@@ -2360,11 +2376,15 @@ final class AB_MCP_Transfer_View {
 				if ( null === AB_MCP_Put_Live::admitted() && ! $one['struck']['alone'] ) {
 					// No click of Free takes an area: what else is another in it is made here.
 					$groups[''][ $text ][] = $one;
+					$ways[''][ $text ]     = $way;
 				}
 				continue;
 			}
 			// Two menus can have one sentence, but each what was removed from it.
-			$groups[ $why ][ 'part' === $why ? $text . "\0" . $key : $text ][] = 'out' === $why ? $out[ $key ] : $one;
+			$at                     = 'part' === $why ? $text . "\0" . $key : $text;
+			$groups[ $why ][ $at ][] = 'out' === $why ? $out[ $key ] . AB_MCP_Put_Live_Way::button_to( $way, $urls[ $key ] ) : $one;
+			// One sentence of two things that leads to another place for each leads nowhere.
+			$ways[ $why ][ $at ] = $way === ( $ways[ $why ][ $at ] ?? $way ) ? $way : '';
 		}
 		// What the next click takes has its row above, or on a later page of it; what is different on both sites its row there.
 		unset( $groups['row'][''], $groups['unclear'][''] );
@@ -2384,6 +2404,7 @@ final class AB_MCP_Transfer_View {
 				$n     = count( $all );
 				$words = array();
 				$said  = explode( "\0", (string) $text, 2 )[0];
+				$way   = (string) ( $ways[ $why ][ $text ] ?? '' );
 				$text  = '<p class="ab-direct__status">' . esc_html( $said ) . '</p>';
 				if ( 'part' === $why ) {
 					// Its sentence says «it»: first what it is.
@@ -2396,12 +2417,13 @@ final class AB_MCP_Transfer_View {
 					$words = array();
 				} elseif ( 'protected' !== $why ) {
 					// What the person opens or removes themselves: each with the way to this very one.
-					$words = 'out' === $why ? array_slice( $all, 0, $room - count( $rows ) ) : self::stays_items( $all, $room - count( $rows ), in_array( $why, array( 'draft', 'removed', 'locked', 'password', 'pro' ), true ) );
+					$words = 'out' === $why ? array_slice( $all, 0, $room - count( $rows ) ) : self::stays_items( $all, $room - count( $rows ), in_array( $why, array( 'draft', 'removed', 'locked', 'password', 'pro' ), true ), $way );
 					/* translators: %d: how many. */
 					$text .= '<ul>' . ( array() === $words ? '<li>' . esc_html( sprintf( _n( '%d other item', '%d other items', $n, 'alphabridge-mcp' ), $n ) ) . '</li>' : self::stays_rows( $words, array(), $n ) ) . '</ul>';
 				}
 				$text  .= 'plugin_settings' === $why ? self::cause_html( (string) ( $all[0]['held']['lock'] ?? '' ) ) : '';
 				$text  .= self::awaited_button( $all[0]['awaits'] ?? null ) . self::named_button( $said, $in['buttons'] ?? array() );
+				$text  .= 'part' === $why ? AB_MCP_Put_Live_Way::button( $way, $all[0] ) : self::way_once( $way );
 				$room  -= max( 0, count( $words ) - 1 );
 				$rows[] = $text;
 				$ns[]   = $n;
@@ -2475,9 +2497,10 @@ final class AB_MCP_Transfer_View {
 	 * @param array[] $all   What they are (change_word()).
 	 * @param int     $most  How many at most.
 	 * @param bool    $links Whether each is the way to it (stays_link()).
+	 * @param string  $way   The way of their sentence, under each that has no button of its own (AB_MCP_Put_Live_Way::of_each()).
 	 * @return string[] HTML, escaped.
 	 */
-	private static function stays_items( array $all, $most, $links = false ) {
+	private static function stays_items( array $all, $most, $links = false, $way = '' ) {
 		$out = array();
 		foreach ( $all as $one ) {
 			if ( count( $out ) >= $most ) {
@@ -2486,6 +2509,7 @@ final class AB_MCP_Transfer_View {
 			$id    = in_array( $one['kind'], array( 'post', 'attachment' ), true ) ? (int) $one['live'] : 0;
 			$fresh = $id > 0 && false === wp_cache_get( $id, 'posts' );
 			$word  = $links ? self::stays_link( $one ) : esc_html( self::change_word( $one ) );
+			$leads = '' !== $word && AB_MCP_Put_Live_Way::of_each( $way ) ? AB_MCP_Put_Live_Way::button( $way, $one ) : '';
 			if ( $fresh ) {
 				// Only its title was needed: 500 pages of a page builder would hold 30 MB until the end of the request.
 				wp_cache_delete( $id, 'posts' );
@@ -2501,7 +2525,7 @@ final class AB_MCP_Transfer_View {
 				} elseif ( 'draft' === ( $one['why'] ?? null ) ) {
 					$turns = self::draft_html( AB_MCP_Transfer_Held::finding( (int) $one['live'] ) );
 				}
-				$out[] = $word . $turns;
+				$out[] = $word . ( '' === $turns ? $leads : $turns );
 			}
 		}
 		return $out;
@@ -2590,11 +2614,12 @@ final class AB_MCP_Transfer_View {
 	 * @param array|null $plugin  awaited_piece() or awaited_row().
 	 * @param string     $text    See awaited_text().
 	 * @param string[]   $buttons buttons().
+	 * @param string     $leads   The link of the way it sends the person (AB_MCP_Put_Live_Way::button()).
 	 * @return string HTML, escaped.
 	 */
-	private static function awaited_html( $plugin, $text, array $buttons ) {
+	private static function awaited_html( $plugin, $text, array $buttons, $leads = '' ) {
 		$text = self::awaited_text( $plugin, $text );
-		return '<p class="ab-direct__status">' . esc_html( $text ) . '</p>' . self::awaited_button( $plugin ) . self::named_button( $text, $buttons );
+		return '<p class="ab-direct__status">' . esc_html( $text ) . '</p>' . self::awaited_button( $plugin ) . self::named_button( $text, $buttons ) . $leads;
 	}
 
 	/**
@@ -2639,7 +2664,7 @@ final class AB_MCP_Transfer_View {
 			$menus = array_map( static fn( $menu ): array => array( 'kind' => 'menu', 'subtype' => '', 'live' => (string) $menu, 'ref' => (string) $menu, 'name' => '' ), (array) ( $one['menus'] ?? array() ) );
 			$word  = implode( ', ', array_merge( self::words_of( $menus, self::REMOVED ), array( $word ) ) );
 		}
-		$url = '' !== $word && (int) $one['live'] > 0 && in_array( $one['kind'], array( 'post', 'attachment' ), true ) ? (string) get_edit_post_link( (int) $one['live'], 'raw' ) : '';
+		$url = '' !== $word && in_array( $one['kind'], array( 'post', 'attachment' ), true ) ? AB_MCP_Put_Live_Way::url( $one['kind'], '', $one['live'] ) : '';
 		return '' === $url ? esc_html( $word ) : '<a href="' . esc_url( $url ) . '">' . esc_html( $word ) . '</a>';
 	}
 
@@ -2710,9 +2735,11 @@ final class AB_MCP_Transfer_View {
 	 * @param string $key Its key.
 	 * @param array  $one What it is, with why and parts.
 	 * @param array  $in  The entrance.
+	 * @param string $way Set to the way the sentence sends the person (AB_MCP_Put_Live_Way); '' for none.
 	 * @return string Plain text; '' for what the next click can take or its row under «Different on the copy and on the live site» says.
 	 */
-	private static function stays_text( $key, array $one, array $in ) {
+	private static function stays_text( $key, array $one, array $in, &$way = '' ) {
+		$way = '';
 		$put = (array) ( $in['unpaired']['put'] ?? array() );
 		switch ( (string) ( $one['why'] ?? '' ) ) {
 			case 'draft':
@@ -2733,9 +2760,10 @@ final class AB_MCP_Transfer_View {
 				}
 				return self::removed_text();
 			case 'out':
-				return self::out_text( (string) $one['out'], $one['live'] );
+				return self::out_text( (string) $one['out'], $one['live'], $way );
 			case 'part':
 				$parts = (array) ( $one['parts'] ?? array() );
+				$way   = null === AB_MCP_Put_Live::admitted() ? AB_MCP_Put_Live_Way::PIECE : '';
 				// Only with an entrance the next click brings the rest of it.
 				$said = null === AB_MCP_Put_Live::admitted()
 					/* translators: %s: what was removed, by kind and name, e.g. menu item “Contact”, menu item “Prices” and 2 more. */
@@ -2744,8 +2772,10 @@ final class AB_MCP_Transfer_View {
 					: __( 'Removed from it on the copy: %s. The click does not remove this on the live site, so all of it stays there as it is. Remove the same on the live site, then click Put this state live again.', 'alphabridge-mcp' );
 				return sprintf( $said, self::words_list( self::words_of( $parts, self::REMOVED ), count( $parts ) ) );
 			case 'locked':
+				$way = AB_MCP_Put_Live_Way::PIECE;
 				return __( 'This contains something the click cannot check, a script for example, so it stays on the copy. Please make this change directly on the live site.', 'alphabridge-mcp' );
 			case 'password':
+				$way = AB_MCP_Put_Live_Way::PIECE;
 				return __( 'This is protected by a password. The click never takes passwords along, so it stays on the copy. Please make this change directly on the live site.', 'alphabridge-mcp' );
 			case 'setting':
 				/* translators: %s: where in wp-admin, e.g. Settings → Permalinks. */
@@ -2764,6 +2794,7 @@ final class AB_MCP_Transfer_View {
 			case 'pro':
 				return __( 'AlphaBridge Pro takes these live with the same click. Without Pro, make these changes directly on the live site.', 'alphabridge-mcp' );
 			case 'unclear':
+				$way = AB_MCP_Put_Live_Way::PIECE;
 				return self::decided_in_row( $key, $in ) ? '' : __( 'This is different on the copy and on the live site, and nothing shows where it was changed. If the version on the copy is the right one, make the change directly on the live site.', 'alphabridge-mcp' );
 			case 'language':
 				return __( 'These translations are not the same on both sites, and the click keeps those of the live site. WordPress updates translations by itself. If you translated something yourself on the copy, do the same on the live site.', 'alphabridge-mcp' );
@@ -2777,7 +2808,7 @@ final class AB_MCP_Transfer_View {
 			case 'row':
 				foreach ( (array) ( $in['pieces'] ?? array() ) as $piece ) {
 					if ( $key === $piece['kind'] . '|' . $piece['ref'] ) {
-						return null === $piece['form'] ? self::refused_text( $piece ) : '';
+						return null === $piece['form'] ? self::refused_text( $piece, $way ) : '';
 					}
 				}
 				if ( self::decided_in_row( $key, $in ) ) {
@@ -2785,7 +2816,7 @@ final class AB_MCP_Transfer_View {
 				}
 				if ( is_array( $one['held'] ?? null ) ) {
 					// Past the rows the page shows: locked in the report for its page builder.
-					return AB_MCP_Transfer_Held::text( $one['held'], self::title_here( (int) $one['live'], (string) $one['name'] ), (int) $one['live'] < 1 );
+					return AB_MCP_Transfer_Held::text( $one['held'], self::title_here( (int) $one['live'], (string) $one['name'] ), (int) $one['live'] < 1, '', $way );
 				}
 				// Past the rows the page shows: what the click found of it (left_rows() of AB_MCP_Transfer).
 				if ( array_key_exists( $key, (array) ( $put['left'] ?? array() ) ) ) {
@@ -2796,7 +2827,7 @@ final class AB_MCP_Transfer_View {
 						'title'    => $one['name'],
 						'identity' => array(),
 					) + $one;
-					return null === $row['refused'] ? '' : self::refused_text( $row );
+					return null === $row['refused'] ? '' : self::refused_text( $row, $way );
 				}
 				$goal = $put['goal'][ $key ] ?? array_column( (array) ( $put['set'] ?? array() ), null, 'key' )[ $key ] ?? array();
 				if ( ! empty( $one['next'] ) && ! empty( $goal['goes'] ) && ! isset( $put['stays'][ $key ] ) ) {
@@ -2808,10 +2839,10 @@ final class AB_MCP_Transfer_View {
 		}
 		if ( isset( $one['held']['facts']['form'] ) ) {
 			// A widget area, a pattern or a template that shows a form: by the name the list has for it.
-			return AB_MCP_Transfer_Held::text( $one['held'], 'widget_area' === $one['kind'] ? (string) ( $GLOBALS['wp_registered_sidebars'][ (string) $one['ref'] ]['name'] ?? $one['ref'] ) : self::title_here( (int) $one['live'], (string) $one['name'] ) );
+			return AB_MCP_Transfer_Held::text( $one['held'], 'widget_area' === $one['kind'] ? (string) ( $GLOBALS['wp_registered_sidebars'][ (string) $one['ref'] ]['name'] ?? $one['ref'] ) : self::title_here( (int) $one['live'], (string) $one['name'] ), false, '', $way );
 		}
 		if ( isset( $one['held']['name'] ) || in_array( $one['held']['lock'] ?? null, array( AB_MCP_Transfer_Held::NAVIGATION, AB_MCP_Transfer_Held::UNPUBLISHED ), true ) ) {
-			return AB_MCP_Transfer_Held::text( $one['held'], $one['held']['name'] ?? '' );
+			return AB_MCP_Transfer_Held::text( $one['held'], $one['held']['name'] ?? '', false, '', $way );
 		}
 		if ( 'menu:name' === ( $one['held']['lock'] ?? null ) ) {
 			return self::menu_name_text();
@@ -2820,6 +2851,7 @@ final class AB_MCP_Transfer_View {
 			// The copy may differ by the tool that made it, or by its theme: no advice without «If».
 			return __( 'The click does not take this along, so the live site stays as it is. If you changed it on the copy, do the same on the live site.', 'alphabridge-mcp' );
 		}
+		$way = AB_MCP_Put_Live_Way::PIECE;
 		return __( 'Please make this change directly on the live site.', 'alphabridge-mcp' );
 	}
 
@@ -3360,7 +3392,7 @@ final class AB_MCP_Transfer_View {
 					/* translators: %s: a page or post, by kind and name, e.g. page “Team”. Undo is a button. */
 					$text = sprintf( __( 'Undo did not bring this back: %s. It is in the trash of the live site now. If you want it there again, restore it from the trash.', 'alphabridge-mcp' ), $word );
 			}
-			$html .= '<p class="ab-note">' . esc_html( $text ) . '</p>' . ( 'trash' === $one['at'] ? AB_MCP_Put_Live_Post::restore_button( (int) $one['live'] ) : '' );
+			$html .= '<p class="ab-note">' . esc_html( $text ) . '</p>' . ( 'trash' === $one['at'] ? AB_MCP_Put_Live_Post::restore_button( (int) $one['live'] ) : AB_MCP_Put_Live_Way::button( 'moved' === $one['at'] ? AB_MCP_Put_Live_Way::PIECE : '', $one ) );
 		}
 		return $html;
 	}
@@ -3500,10 +3532,12 @@ final class AB_MCP_Transfer_View {
 	 * (decide_html()); the list of what stayed on the copy leaves it to the row.
 	 *
 	 * @param array $row    The row.
-	 * @param array $decide Its decide, with the way again or refused.
+	 * @param array  $decide Its decide, with the way again or refused.
+	 * @param string $way    Set to the way it sends the person (AB_MCP_Put_Live_Way); '' for none.
 	 * @return string Plain text.
 	 */
-	private static function decide_refused( array $row, array $decide ) {
+	private static function decide_refused( array $row, array $decide, &$way = '' ) {
+		$way = '';
 		if ( 'refused' === $decide['way'] && ! empty( $decide['gone'] ) ) {
 			return __( 'This is in the trash or deleted on one of the two sites, so it cannot go live. If you still need it, restore it there. Then click Put this state live again.', 'alphabridge-mcp' );
 		}
@@ -3514,7 +3548,8 @@ final class AB_MCP_Transfer_View {
 					'held'    => array(),
 					'later'   => ! empty( $decide['later'] ),
 					'decide'  => true,
-				) + $row
+				) + $row,
+				$way
 			);
 		}
 		if ( 'refused' === $decide['way'] && array() !== (array) ( $decide['held'] ?? array() ) ) {
@@ -3522,7 +3557,8 @@ final class AB_MCP_Transfer_View {
 				array(
 					'refused' => null,
 					'held'    => (array) $decide['held'],
-				)
+				),
+				$way
 			);
 		}
 		return self::look_again();
@@ -3552,7 +3588,8 @@ final class AB_MCP_Transfer_View {
 			return self::result_html( (array) $decide['result'], $row['buttons'] ?? array() );
 		}
 		if ( in_array( $decide['way'], array( 'again', 'refused' ), true ) ) {
-			return self::awaited_html( self::awaited_row( $decide ), self::decide_refused( $row, $decide ), $row['buttons'] ?? array() )
+			$text = self::decide_refused( $row, $decide, $way );
+			return self::awaited_html( self::awaited_row( $decide ), $text, $row['buttons'] ?? array(), AB_MCP_Put_Live_Way::button( $way, $row ) )
 				. ( empty( $decide['gone'] ) ? self::draft_html( $decide['refused']['why'] ?? null ) : AB_MCP_Put_Live_Post::restore_button( self::trashable( $row ) ) );
 		}
 		// Empty where the pair is unclear and the two sites hold the same by now: then no colon without a list.
@@ -3767,7 +3804,8 @@ final class AB_MCP_Transfer_View {
 			return $html . self::result_html( $piece['result'], $piece['buttons'] ?? array() ) . '</li>';
 		}
 		if ( null === $piece['form'] ) {
-			return $html . self::awaited_html( self::awaited_piece( $piece ), self::refused_text( $piece ), $piece['buttons'] ?? array() ) . self::draft_html( $piece['refused']['why'] ?? null ) . '</li>';
+			$text = self::refused_text( $piece, $way );
+			return $html . self::awaited_html( self::awaited_piece( $piece ), $text, $piece['buttons'] ?? array(), AB_MCP_Put_Live_Way::button( $way, $piece ) ) . self::draft_html( $piece['refused']['why'] ?? null ) . '</li>';
 		}
 		$html .= self::goes_html( $piece, $notes );
 		if ( is_array( $run ) ) {
@@ -3928,9 +3966,10 @@ final class AB_MCP_Transfer_View {
 		list( $type, $name ) = self::piece_name( $piece );
 		$result              = is_array( $piece['result'] ) ? $piece['result'] : null;
 		$why                 = '';
+		$way                 = '';
 		if ( null !== $result && is_array( $piece['refused']['why'] ?? null ) ) {
 			// A rule of the piece itself holds it: the reason, not that the takeover stopped; its name where the sentence has none.
-			$why  = self::refused_text( $piece );
+			$why  = self::refused_text( $piece, $way );
 			$text = ( false === strpos( $why, (string) $name ) ? '<strong>' . esc_html( $name ) . '</strong> ' : '' ) . esc_html( $why );
 		} elseif ( null !== $result && 'done' === $result['state'] ) {
 			/* translators: 1: the kind of the piece (Page, Post, Image), 2: its name. */
@@ -3953,7 +3992,7 @@ final class AB_MCP_Transfer_View {
 					: sprintf( __( '%1$s %2$s is going live. Its row below shows how far it is.', 'alphabridge-mcp' ), $type, $name )
 			);
 		}
-		return '<div class="notice inline notice-' . ( null !== $result && 'done' === $result['state'] ? 'success' : 'warning' ) . ' ab-staging-transfer__outcome"><p>' . $text . '</p>' . self::named_button( $why, $view['buttons'] ?? array() ) . ( '' === $why ? '' : self::draft_html( $piece['refused']['why'] ) ) . '</div>';
+		return '<div class="notice inline notice-' . ( null !== $result && 'done' === $result['state'] ? 'success' : 'warning' ) . ' ab-staging-transfer__outcome"><p>' . $text . '</p>' . self::named_button( $why, $view['buttons'] ?? array() ) . ( '' === $why ? '' : self::draft_html( $piece['refused']['why'] ) ) . AB_MCP_Put_Live_Way::button( $way, $piece ) . '</div>';
 	}
 
 	/**
@@ -4167,15 +4206,17 @@ final class AB_MCP_Transfer_View {
 	 * else: by hand); a lock; any other refusal of its
 	 * plan.
 	 *
-	 * @param array $piece The piece.
+	 * @param array  $piece The piece.
+	 * @param string $way   Set to the way it sends the person (AB_MCP_Put_Live_Way); '' for none.
 	 * @return string
 	 */
-	private static function refused_text( array $piece ) {
+	private static function refused_text( array $piece, &$way = '' ) {
+		$way     = '';
 		$refused = $piece['refused'];
 		if ( is_array( $refused['why'] ?? null ) ) {
 			// The contents of one the report locks are not here: its title on this site, else its address, as the list beside it calls it.
 			$name = isset( $refused['live'] ) && is_string( $piece['identity']['post_name'] ?? null ) ? self::title_here( $refused['live'], $piece['identity']['post_name'] ) : self::piece_name( $piece )[1];
-			return AB_MCP_Transfer_Held::text( $refused['why'], $name, 'create' === ( $piece['action'] ?? null ), (string) ( $piece['kind'] ?? '' ) );
+			return AB_MCP_Transfer_Held::text( $refused['why'], $name, 'create' === ( $piece['action'] ?? null ), (string) ( $piece['kind'] ?? '' ), $way );
 		}
 		if ( is_array( $refused ) && null !== ( $refused['way'] ?? null ) ) {
 			// A row on both sites after the first CHOSEN (B2 of the Behebung at the end of «Paaren 2»): it waits for a decision above and a new fetch (T1), never a hint to write over the live versions there.
@@ -4220,6 +4261,7 @@ final class AB_MCP_Transfer_View {
 		if ( array() !== $pair ) {
 			// By name in the row itself: one with the proposal equal is only
 			// counted under «Different on the copy and on the live site», never listed (Behebung K3).
+			$way = AB_MCP_Put_Live_Way::PIECE;
 			/* translators: %s: what it needs first, by kind and name, separated by commas, e.g. image “team.jpg”. */
 			return sprintf( __( 'This needs %s, which is on the copy and on the live site, and AlphaBridge cannot tell whether the two belong together. Make your change directly on the live site, or let your AI assistant link the two and then click Put this state live again.', 'alphabridge-mcp' ), implode( ', ', array_unique( $pair ) ) );
 		}
@@ -4232,7 +4274,7 @@ final class AB_MCP_Transfer_View {
 		}
 		if ( array() === $names || ( $pieces && ! $listed ) ) {
 			// What it needs first is in no row (AB_MCP_Transfer::listed()): none to send the person to.
-			return AB_MCP_Transfer_Held::text();
+			return AB_MCP_Transfer_Held::text( array(), '', false, '', $way );
 		}
 		if ( isset( $piece['mutual'] ) ) {
 			// Each needs the other first (AB_MCP_Transfer::mutual()): the way stands at one of the two.

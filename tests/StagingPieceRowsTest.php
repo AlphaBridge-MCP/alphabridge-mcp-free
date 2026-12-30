@@ -87,6 +87,11 @@ final class StagingPieceRowsTest extends TestCase {
 		return trim( (string) preg_replace( '/\s+/u', ' ', $row->textContent ) );
 	}
 
+	/** What the link under a sentence says that asks to upload a file on the live site (AB_MCP_Put_Live_Way); '' under any other. */
+	private static function media_way( string $says ): string {
+		return in_array( $says, array( self::ELSEWHERE, self::UPLOAD ), true ) ? 'Open Media on the live site (opens in a new tab)' : '';
+	}
+
 	/** The page as AB_MCP_Transfer::view() gives it on the production site, with the entrance of the person. */
 	private static function view( array $entrance, array $over = array() ): array {
 		return array_replace(
@@ -572,7 +577,7 @@ final class StagingPieceRowsTest extends TestCase {
 	 * What no click may read (AB_MCP_Sync_Start::locked()). Prüft: one
 	 * sentence for a script and one for a password, each over what it holds
 	 * for by kind and name, never alone; a page both sites have is the way to
-	 * it here, a new one has none.
+	 * it here, by its name and with the link under it, a new one has none.
 	 * Sonst: the person reads that something stays, and not what.
 	 */
 	public function testWhatNoClickMayReadIsNamedUnderItsSentence(): void {
@@ -586,8 +591,8 @@ final class StagingPieceRowsTest extends TestCase {
 		}
 		self::assertSame(
 			array(
-				'This contains something the click cannot check, a script for example, so it stays on the copy. Please make this change directly on the live site.' => array( array( 'page “leistungen”', 1 ), array( 'post “neu”', 0 ) ),
-				'This is protected by a password. The click never takes passwords along, so it stays on the copy. Please make this change directly on the live site.' => array( array( 'page “intern”', 1 ) ),
+				'This contains something the click cannot check, a script for example, so it stays on the copy. Please make this change directly on the live site.' => array( array( 'page “leistungen”Open it on the live site (opens in a new tab)', 1 ), array( 'post “neu”', 0 ) ),
+				'This is protected by a password. The click never takes passwords along, so it stays on the copy. Please make this change directly on the live site.' => array( array( 'page “intern”Open it on the live site (opens in a new tab)', 1 ) ),
 			),
 			$out
 		);
@@ -2114,13 +2119,13 @@ final class StagingPieceRowsTest extends TestCase {
 		foreach ( array( null, self::shown_result( 'closed', array( 'written' => array() ) ) ) as $result ) {
 			$in   = self::entrance( array( self::piece( 4, $over + array( 'result' => $result ) ) ) );
 			$html = AB_MCP_Transfer_View::html( self::view( $in ) );
-			self::assertSame( 'About us Page · ' . ( $new ? 'new' : 'changed' ) . $says, self::row( $html, 4 ) );
+			self::assertSame( 'About us Page · ' . ( $new ? 'new' : 'changed' ) . $says . self::media_way( $says ), self::row( $html, 4 ) );
 			self::assertSame( array(), self::forms( $html ) );
 		}
 		$run  = array( 'run_id' => 7, 'state' => 'closed_aborted', 'plan' => array( 'report_id' => 'r1', 'selection' => array( 'single_item' => 4 ) ) );
 		$said = new \ReflectionMethod( AB_MCP_Transfer_View::class, 'said_html' );
 		$text = self::text( $said->invoke( null, self::view( $in, array( 'run' => array( 'run' => $run ), 'outcome' => array( 'ok' => true, 'text' => 'Closed.' ) ) ), $in ) );
-		self::assertSame( ( in_array( $says, array( self::STAYS, self::APART, self::ELSEWHERE ), true ) ? 'About us ' : '' ) . $says, $text );
+		self::assertSame( ( in_array( $says, array( self::STAYS, self::APART, self::ELSEWHERE ), true ) ? 'About us ' : '' ) . $says . self::media_way( $says ), $text );
 		if ( ! $new ) {
 			$row = self::conflict_html( array( 'way' => 'refused', 'form' => null, 'refused' => $held, 'effect' => array( 'objects' => array( array( 'n' => 11, 'name' => 'About us' ) ) ) ) );
 			self::assertSame( 'About us Page' . $says, self::row( $row, 11 ) );
@@ -2144,7 +2149,7 @@ final class StagingPieceRowsTest extends TestCase {
 	public function testAnImageThatStaysIsCalledAFileWithItsWay( string $kind, string $lock, array $facts, string $says ): void {
 		$held  = array( 'code' => 'ab_mcp_sync_locked', 'text' => '', 'why' => array( 'lock' => $lock, 'facts' => $facts ), 'way' => null );
 		$piece = self::piece( 4, array( 'kind' => $kind, 'title' => 'Team', 'action' => 'create', 'refused' => $held ) );
-		self::assertStringEndsWith( 'new' . $says, self::row( AB_MCP_Transfer_View::html( self::view( self::entrance( array( $piece ) ) ) ), 4 ) );
+		self::assertStringEndsWith( 'new' . $says . self::media_way( $says ), self::row( AB_MCP_Transfer_View::html( self::view( self::entrance( array( $piece ) ) ) ), 4 ) );
 	}
 }
 

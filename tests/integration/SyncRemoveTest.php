@@ -2298,7 +2298,7 @@ final class SyncRemoveTest extends TestCase {
 		$doc  = new \DOMDocument();
 		$doc->loadHTML( '<!doctype html><meta charset="utf-8"><body>' . $html, LIBXML_NOERROR | LIBXML_NOWARNING );
 		$out = array();
-		foreach ( ( new \DOMXPath( $doc ) )->query( '//div[contains(@class, "ab-ready__ask")]//ul//a' ) as $a ) {
+		foreach ( ( new \DOMXPath( $doc ) )->query( '//div[contains(@class, "ab-ready__ask")]//ul//a[not(contains(@class, "ab-btn"))]' ) as $a ) {
 			$out[ trim( $a->textContent ) ] = $a->getAttribute( 'href' );
 		}
 		return array( self::text_of( $html ), $out );

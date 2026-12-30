@@ -710,6 +710,19 @@ verschieden den Anfangsstand. Was bleibt und warum:
   Änderungen der Kopie an ihr mit. Die Liste nennt sie, solange die beiden
   Fassungen verschieden sind, aber nur wenn der Lauf noch da ist, der den
   Entwurf machte.
+- Der Link unter einem Satz, der einen Weg in wp-admin beschreibt
+  (`AB_MCP_Put_Live_Way`), führt genau dorthin und ändert nichts. Ohne das
+  Recht, ohne das Stück (gelöscht oder im Papierkorb) und ohne den Ort (ein
+  Theme ohne Menüs) steht keiner; der Satz bleibt.
+- Nennt eine Zeile der Karte mehrere Dinge, hat sie keinen Link; in der Liste
+  «Stayed on the copy» hat jedes seinen eigenen. Ebenso wenig die Meldung von
+  «Alles übernehmen», die mehrere Sätze in einer Zeile sagt.
+- Welches Popup ausgeschaltet ist, weiss nur der Vergleich. Wird es erst nach
+  der Rückfrage ausgeschaltet, fehlt der Link bis zum nächsten Klick auf «Put
+  this state live». In der Antwort an eine KI steht die Nummer nicht.
+- Bei Elementor führt der Link in den Element Manager, sobald dort etwas
+  ausgeschaltet ist, sonst zu den Funktionen in den Einstellungen. Ist beides
+  zugleich der Fall, kann es der andere der zwei Orte sein.
 - Ein solches Paar trägt ein Kennzeichen (`base_extra`, `clone`; `by_copy()`),
   auch nachdem ein Lauf es weitergeführt hat. Es entfernt nie etwas auf Live
   und stellt Dateien, die beide Seiten geändert haben, nie zur Wahl: Sie

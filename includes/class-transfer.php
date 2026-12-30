@@ -2600,6 +2600,7 @@ final class AB_MCP_Transfer {
 			'kind'     => (string) $entry['kind'],
 			'subtype'  => (string) ( $entry['subtype'] ?? '' ),
 			'ref'      => (string) ( $entry['staging']['ref'] ?? '' ),
+			'live'     => (int) ( $entry['live']['ref'] ?? 0 ),
 			'identity' => $entry['staging']['identity'] ?? array(),
 			'action'   => (string) $single['action'],
 			'verdict'  => (string) $single['verdict'],

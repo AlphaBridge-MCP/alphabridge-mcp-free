@@ -1,0 +1,307 @@
+<?php
+/**
+ * The link under a sentence of «Takeover» that sends a person somewhere in
+ * wp-admin of the live site (AB_MCP_Put_Live_Way): it looks like a button, leads
+ * to the very place the sentence means and changes nothing. None where this
+ * person may not go there, or what it leads to is not there.
+ *
+ * @package AlphaBridge_MCP
+ */
+
+declare( strict_types = 1 );
+
+namespace AlphaBridge\Tests\Integration;
+
+use AB_MCP_IT_Code;
+use AB_MCP_IT_Sites;
+use AB_MCP_Put_Live;
+use AB_MCP_Sync_Out;
+use AB_MCP_Sync_Pickup;
+use AB_MCP_Transfer;
+use AB_MCP_Transfer_View;
+use PHPUnit\Framework\TestCase;
+
+require_once __DIR__ . '/support/trait-sync-media-helpers.php';
+require_once __DIR__ . '/PutLivePluginSwitchTest.php';
+require_once __DIR__ . '/PutLivePopupsTest.php';
+require_once __DIR__ . '/PutLiveElementorTest.php';
+require_once __DIR__ . '/SyncRemoveTest.php';
+
+final class PutLiveWayTest extends TestCase {
+
+	use SyncMediaHelpers {
+		setUp as private media_set_up;
+		tearDown as private media_tear_down;
+	}
+
+	private const LIVE = 'Open it on the live site';
+
+	/** What the page says of the field of a_protected_page(). */
+	private const PROTECTED = 'A plugin there protects the field "_regel", so everything stayed as it is. Please make this change directly on the live site.';
+
+	/** What the link of every way says after its name, for whoever hears the page. */
+	private const TAB = ' (opens in a new tab)';
+
+	/** @var array[] The filters of a case, taken away after it. */
+	private $hooks = array();
+
+	protected function setUp(): void {
+		self::of( 'leave_copy' );
+		$this->media_set_up();
+		AB_MCP_Transfer::load();
+		require_once AB_MCP_DIR . 'includes/sync/class-sync-start.php';
+		AB_MCP_IT_Code::start();
+		wp_cache_flush();
+	}
+
+	protected function tearDown(): void {
+		foreach ( $this->hooks as $hook ) {
+			remove_filter( ...$hook );
+		}
+		$this->hooks = array();
+		AB_MCP_Sync_Out::admit( null );
+		AB_MCP_Put_Live::admit( null );
+		AB_MCP_Sync_Pickup::cancel();
+		$loader = AB_MCP_IT_Sites::docroot( 'b' ) . '/wp-content/mu-plugins/' . \AB_MCP_Preview_Protection::LOADER_FILE;
+		if ( is_file( $loader ) ) {
+			unlink( $loader );
+		}
+		AB_MCP_IT_Code::clear();
+		self::of( 'leave_copy' );
+		$this->media_tear_down();
+		AB_MCP_IT_Sites::reset( 'a' );
+		AB_MCP_IT_Sites::reset( 'b' );
+		wp_cache_flush();
+	}
+
+	private static function of( string $helper, ...$args ) {
+		return ( new \ReflectionMethod( PutLiveCopyTest::class, $helper ) )->invoke( null, ...$args );
+	}
+
+	private function hook( string $name, callable $callback, int $priority = 10 ): void {
+		add_filter( $name, $callback, $priority, 9 );
+		$this->hooks[] = array( $name, $callback, $priority );
+	}
+
+	/** Every way «Takeover» shows this person now, as the row it stands in, its name and where it leads. */
+	private static function ways( string $html = '' ): array {
+		$doc = new \DOMDocument();
+		$doc->loadHTML( '<!doctype html><meta charset="utf-8"><body>' . ( '' === $html ? AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() ) : $html ), LIBXML_NOERROR | LIBXML_NOWARNING );
+		$out = array();
+		foreach ( ( new \DOMXPath( $doc ) )->query( '//a[contains(@class, "ab-btn--ghost") and contains(@class, "ab-btn--sm")]' ) as $a ) {
+			self::assertSame( array( '_blank', 'noopener' ), array( $a->getAttribute( 'target' ), $a->getAttribute( 'rel' ) ) );
+			self::assertStringEndsWith( self::TAB, $a->textContent );
+			$out[] = array( substr( trim( $a->textContent ), 0, -strlen( self::TAB ) ), $a->getAttribute( 'href' ) );
+		}
+		return $out;
+	}
+
+	/** A page of both sites, changed on the copy, whose field a rule of the live site protects: the click left it there. Its number. */
+	private function a_protected_page(): int {
+		$id = self::of( 'page_a', 'preise' );
+		update_post_meta( $id, '_regel', 'alt' );
+		self::of( 'a_copy' );
+		$this->hook( 'auth_post_meta__regel', '__return_false' );
+		self::b(
+			array(
+				array( 'op' => 'update_post', 'args' => array( 'ID' => $id, 'post_content' => 'Neu.' ) ),
+				array( 'op' => 'update_meta', 'post' => $id, 'key' => '_regel', 'value' => 'neu' ),
+			)
+		);
+		self::of( 'first_click' );
+		self::assertSame( 'Wie am Anfang.', self::of( 'text_a', $id ) );
+		return $id;
+	}
+
+	/** A helper of another case, by its class and name. */
+	private static function by( string $test, string $helper, ...$args ) {
+		return ( new \ReflectionMethod( $test, $helper ) )->invoke( null, ...$args );
+	}
+
+	/** One thing of the list «Stayed on the copy» as the page shows it: its links. */
+	private static function shown( string $kind, string $subtype, $live, string $out ): array {
+		return self::ways( '<section>' . AB_MCP_Transfer_View::stays_html( array( 'x' => array( 'kind' => $kind, 'subtype' => $subtype, 'live' => (string) $live, 'ref' => (string) $live, 'name' => 'x', 'why' => 'out', 'out' => $out ) ), array() ) . '</section>' );
+	}
+
+	/** The line of a click that ended, with what it left: its links. */
+	private static function line( array $left ): array {
+		$line = $left + array( 'id' => 'x', 'phase' => 'done', 'done' => 1, 'ended' => 1766150000, 'stop' => false, 'named' => array(), 'undo' => null, 'mine' => true );
+		return self::ways( '<section>' . ( new \ReflectionMethod( AB_MCP_Transfer_View::class, 'put_line' ) )->invoke( null, $line ) . '</section>' );
+	}
+
+	/** One request of the browser of the administrator of A to where a link leads: the status and the page. */
+	private static function opened( string $url ): array {
+		list( $status, , $page ) = self::by( PutLivePluginSwitchTest::class, 'asks', substr( strtok( $url, '#' ), strlen( AB_MCP_IT_Sites::url( 'a' ) ) ) );
+		return array( $status, $page );
+	}
+
+	/* --------------------------------------------------------------- cases */
+
+	/**
+	 * Prüft: a page stays as it is, as a plugin of the live site protects a
+	 * field of it, and the sentence asks to change it there. The link under it
+	 * leads to this very page in the editor of the live site, which opens.
+	 * Sonst: the person looks for the page herself.
+	 */
+	public function testAPageAPluginProtectsHasTheWayToItsEditing(): void {
+		$id   = $this->a_protected_page();
+		$html = AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() );
+		$url  = admin_url( "post.php?post=$id&action=edit" );
+		self::assertStringContainsString( self::PROTECTED, html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES, 'UTF-8' ) );
+		// In the list and in the row of the page.
+		self::assertSame( array( array( self::LIVE, $url ), array( self::LIVE, $url ) ), self::ways( $html ) );
+		list( $status, $page ) = self::opened( $url );
+		self::assertSame( 200, $status );
+		self::assertStringContainsString( 'Preise', $page );
+		self::assertStringContainsString( 'post-php', $page );
+	}
+
+	/**
+	 * Prüft: without the right to change this very page, once it lies in the
+	 * trash of the live site, and once it is deleted there, the sentence stands
+	 * as before and has no link.
+	 * Sonst: the link ends at an error of WordPress.
+	 */
+	public function testWithoutTheRightOrThePageThereIsNoLink(): void {
+		$id    = $this->a_protected_page();
+		$shown = static function (): array {
+			wp_cache_flush();
+			$html = AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() );
+			return array( str_contains( html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES, 'UTF-8' ), self::PROTECTED ), self::ways( $html ) );
+		};
+		$never = static fn( $caps, $cap, $user, $args ) => 'edit_post' === $cap && $id === (int) ( $args[0] ?? 0 ) ? array( 'do_not_allow' ) : $caps;
+		add_filter( 'map_meta_cap', $never, 10, 4 );
+		$this->hooks[] = array( 'map_meta_cap', $never, 10 );
+		self::assertSame( array( true, array() ), $shown() );
+		remove_filter( 'map_meta_cap', $never, 10 );
+		self::assertCount( 2, $shown()[1] );
+		wp_trash_post( $id );
+		self::assertSame( array( true, array() ), $shown() );
+		wp_delete_post( $id, true );
+		self::assertSame( array( true, array() ), $shown() );
+	}
+
+	/**
+	 * Prüft: the home page of the live site is deleted on the copy, and its
+	 * posts page only a draft there. Both stay, and under the sentence of each
+	 * one link leads to Settings → Reading, in the question as in the list.
+	 */
+	public function testTheHomePageHasTheWayToSettingsReading(): void {
+		$home = self::by( SyncRemoveTest::class, 'on_a', 'page', 'startseite' );
+		$blog = self::by( SyncRemoveTest::class, 'on_a', 'page', 'blog' );
+		$goes = self::by( SyncRemoveTest::class, 'on_a', 'page', 'angebot' );
+		update_option( 'show_on_front', 'page' );
+		update_option( 'page_on_front', $home );
+		update_option( 'page_for_posts', $blog );
+		self::assertTrue( AB_MCP_Sync_Out::admit( SyncRemoveTestEntrance::class ) );
+		SyncRemoveTestClick::reset();
+		self::by( SyncRemoveTest::class, 'a_copy' );
+		self::by( SyncRemoveTest::class, 'with_the_click' );
+		self::by( SyncRemoveTest::class, 'trashed_on_copy', $home );
+		self::b( array( array( 'op' => 'update_post', 'args' => array( 'ID' => $blog, 'post_status' => 'draft' ) ), array( 'op' => 'update_post', 'args' => array( 'ID' => $goes, 'post_content' => 'Neu.' ) ) ) );
+		self::of( 'asked' );
+		$way = array( 'Open Settings → Reading', admin_url( 'options-reading.php' ) );
+		self::assertSame( array( $way ), self::ways( AB_MCP_Transfer_View::put_html( AB_MCP_Transfer::view() ) ) );
+		$list = self::ways();
+		self::assertSame( array( $way ), array_values( array_unique( $list, SORT_REGULAR ) ) );
+		self::assertCount( 3, $list, 'Two sentences of the list, and the row of the posts page.' );
+	}
+
+	/**
+	 * Prüft: each thing that stays has the way to where a person changes it: a
+	 * menu whose items changed to this very menu, a menu a theme switch left as
+	 * well, or to the menus where it is not here; the widgets of an area to the
+	 * widgets; what the site editor keeps to itself there; a category to its
+	 * page, the default one to Settings → Writing. Of several things in one
+	 * line none is chosen. A theme without menus has no way to them.
+	 */
+	public function testMenusWidgetsCategoriesAndTheEditorHaveTheirWays(): void {
+		$menu  = (int) wp_create_nav_menu( 'Haupt' );
+		$item  = (int) wp_update_nav_menu_item( $menu, 0, array( 'menu-item-title' => 'Kontakt', 'menu-item-url' => 'https://example.org/', 'menu-item-status' => 'publish' ) );
+		$term  = (int) wp_insert_term( 'Aktionen', 'category' )['term_id'];
+		$block = (int) wp_insert_post( array( 'post_type' => 'wp_block', 'post_status' => 'publish', 'post_title' => 'Vorlage' ) );
+		$to    = admin_url( "nav-menus.php?action=edit&menu=$menu" );
+		$of    = static fn( string $kind, string $subtype, int $live ): array => array( 'kind' => $kind, 'subtype' => $subtype, 'live' => (string) $live );
+		add_theme_support( 'menus' );
+		add_theme_support( 'widgets' );
+		self::assertSame( array( array( 'Open the menus', $to ) ), self::shown( 'menu', '', $menu, 'menu_items' ) );
+		self::assertSame( array( array( self::LIVE, $to ) ), self::shown( 'menu_item', '', $item, 'edited' ) );
+		self::assertSame( array( array( self::LIVE, get_edit_term_link( $term, 'category' ) ) ), self::shown( 'term', 'category', $term, 'used' ) );
+		self::assertSame( array( array( 'Open Settings → Writing', admin_url( 'options-writing.php' ) ) ), self::shown( 'term', 'category', $term, 'default' ) );
+		self::assertSame( array( array( 'Open it in the editor', admin_url( "post.php?post=$block&action=edit" ) ) ), self::shown( 'post', 'wp_block', $block, 'site_changed' ) );
+		self::assertSame( array(), self::shown( 'post', 'page', $block, 'comments' ), 'A sentence that sends nobody anywhere.' );
+		self::assertSame(
+			array( array( 'Open the widgets', admin_url( 'widgets.php' ) ), array( 'Open the menus', $to ), array( 'Open the menus', admin_url( 'nav-menus.php' ) ) ),
+			self::line( array( 'behind' => array( array( 'widget_area', 'Fuss', 0 ), array( 'menu', 'Haupt', $menu ), array( 'menu', 'Neu', 0 ) ) ) )
+		);
+		self::assertSame( array( array( self::LIVE, get_edit_term_link( $term, 'category' ) ) ), self::line( array( 'still' => array( 'category “Aktionen”' ), 'where' => array( $of( 'term', 'category', $term ) ) ) ) );
+		self::assertSame( array(), self::line( array( 'still' => array( 'a', 'b' ), 'where' => array( $of( 'term', 'category', $term ), $of( 'menu_item', '', $item ) ) ) ) );
+		self::assertSame( array(), self::line( array( 'still' => array( 'category “Aktionen”' ) ) ), 'The line of a click of an earlier version.' );
+		$this->hook( 'current_theme_supports-menus', '__return_false' );
+		self::assertSame( array(), self::shown( 'menu', '', $menu, 'menu_items' ) );
+	}
+
+	/**
+	 * Prüft: a page of the copy opens a popup that is switched off on the live
+	 * site: the link under its sentence opens this very popup there. In the
+	 * answer to an assistant nothing says its number.
+	 */
+	public function testAPopupThatIsOffHasTheWayToIt(): void {
+		register_post_type( 'popup', array( 'public' => false, 'show_ui' => true ) );
+		add_shortcode( 'popup_trigger', '__return_empty_string' );
+		try {
+			self::by( PutLivePopupsTest::class, 'popup', 'a', 'Andere Aktion', '2026-10-01 08:00:00' );
+			$popup = self::by( PutLivePopupsTest::class, 'popup', 'a', 'Sommeraktion', '2026-10-01 08:00:00' );
+			self::of( 'a_copy' );
+			self::by( PutLivePopupsTest::class, 'fields', 'a', $popup, array( 'enabled' => '0' ) );
+			self::on_b( self::args( 'page', 'angebot', self::by( PutLivePopupsTest::class, 'opens', $popup ) ) );
+			self::of( 'fetched' );
+			$ways = array_filter( self::ways(), static fn( array $way ): bool => 'Open this popup' === $way[0] );
+			self::assertSame( array( admin_url( "post.php?post=$popup&action=edit" ) ), array_values( array_unique( array_column( $ways, 1 ) ) ) );
+			$source = (string) \AB_MCP_Sync_Anchor::active()['source_id'];
+			$told   = \AB_MCP_Staging_Gate::as_person( static fn() => wp_json_encode( self::by( \AB_MCP_Sync_Report::class, 'page', \AB_MCP_Sync_Report::find( \AB_MCP_Sync_Report::mine(), $source ), null ) ) );
+			self::assertStringContainsString( '"form":"popup_off"', $told );
+			self::assertStringNotContainsString( '"popup":', $told );
+		} finally {
+			unregister_post_type( 'popup' );
+			remove_shortcode( 'popup_trigger' );
+		}
+	}
+
+	/**
+	 * Prüft: an element of a page is switched off in Elementor on the live
+	 * site: the link leads to the Element Manager of Elementor, where somebody
+	 * switched it off there, else to the features in its settings, at the
+	 * address Elementor gives.
+	 */
+	public function testAnElementThatIsOffHasTheWayToTheSettingsOfElementor(): void {
+		$elementor = static fn( string $helper, ...$args ) => self::by( PutLiveElementorTest::class, $helper, ...$args );
+		$elementor( 'elementor' );
+		try {
+			$id = $elementor( 'page', 'team', $elementor( 'tree', 'Alt' ) );
+			$elementor( 'copy', 'a_copy' );
+			$elementor( 'saved', $id, array( '_elementor_data' => $elementor( 'tree', 'Neu', array( 'button' => array( 'text' => 'Los' ) ) ) ) );
+			update_option( 'elementor_disabled_elements', array( 'button' ) );
+			$elementor( 'elementor', array( 'button' ) );
+			self::of( 'fetched' );
+			$way = static fn( string $page ): array => array( array( 'Open the settings of Elementor', admin_url( 'admin.php?page=' . $page ) ) );
+			$now = static fn(): array => array_values( array_unique( self::ways(), SORT_REGULAR ) );
+			self::assertStringContainsString( 'is switched off in Elementor on the live site', $elementor( 'stays_with', 'team' ) );
+			self::assertSame( $way( 'elementor-element-manager' ), $now() );
+			delete_option( 'elementor_disabled_elements' );
+			self::assertSame( $way( 'elementor#tab-experiments' ), $now() );
+			$own = new class() {
+				public static function get_settings_tab_url( $tab ): string {
+					return admin_url( "admin.php?page=elementor-settings#tab-$tab" );
+				}
+			};
+			class_alias( get_class( $own ), 'Elementor\Settings' );
+			self::assertSame( $way( 'elementor-settings#tab-experiments' ), $now() );
+			\Elementor\Plugin::$instance = null;
+			self::assertSame( array(), self::by( self::class, 'ways', '<section>' . \AB_MCP_Put_Live_Way::button( \AB_MCP_Put_Live_Way::ELEMENTOR ) . '</section>' ) );
+		} finally {
+			\Elementor\Plugin::$instance = null;
+			delete_option( 'elementor_disabled_elements' );
+		}
+	}
+}

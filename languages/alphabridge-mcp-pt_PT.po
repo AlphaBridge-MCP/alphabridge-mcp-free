@@ -13188,6 +13188,33 @@ msgstr "O endereço é agora %s, porque o antigo já está em uso."
 msgid "“%s” could not be restored. It is still in the trash of the live site. Try again, or restore it there in the trash yourself."
 msgstr "Não foi possível restaurar «%s». Continua no lixo do site de produção. Tente de novo ou restaure-o aí, no lixo."
 
+msgid "Open it on the live site"
+msgstr "Abrir no site de produção"
+
+msgid "Open Media on the live site"
+msgstr "Abrir a Multimédia do site de produção"
+
+msgid "Open Settings → Reading"
+msgstr "Abrir Definições → Leitura"
+
+msgid "Open Settings → Writing"
+msgstr "Abrir Definições → Escrita"
+
+msgid "Open it in the editor"
+msgstr "Abrir no editor"
+
+msgid "Open the menus"
+msgstr "Abrir os menus"
+
+msgid "Open the widgets"
+msgstr "Abrir os widgets"
+
+msgid "Open this popup"
+msgstr "Abrir este popup"
+
+msgid "Open the settings of Elementor"
+msgstr "Abrir as definições do Elementor"
+
 msgid "Look at the draft"
 msgstr "Ver o rascunho"
 

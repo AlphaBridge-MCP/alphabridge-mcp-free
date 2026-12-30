@@ -285,7 +285,7 @@ final class AB_MCP_Put_Live_Post {
 			return '';
 		}
 		$url = (string) get_preview_post_link( (int) $id );
-		return ( '' === $url ? '' : '<p><a class="ab-btn ab-btn--ghost ab-btn--sm" href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . esc_html__( 'Look at the draft', 'alphabridge-mcp' ) . '<span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'alphabridge-mcp' ) . '</span></a></p>' )
+		return AB_MCP_Put_Live_Way::link( $url, __( 'Look at the draft', 'alphabridge-mcp' ) )
 			. self::button( self::PUBLISH, $id, __( 'Publish the draft', 'alphabridge-mcp' ) );
 	}
 
