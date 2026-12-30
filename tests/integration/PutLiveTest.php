@@ -3043,7 +3043,8 @@ final class PutLiveTest extends TestCase {
 		$row   = static function (): string {
 			$view = AB_MCP_Transfer::view();
 			self::assertSame( 1, preg_match( '/data-entry="' . self::n_of( $view['entrance'], 'neu1' ) . '">(.*?)<\/li>/s', AB_MCP_Transfer_View::html( $view ), $row ) );
-			return self::text( $row[1] );
+			// Without the link under its sentence (AB_MCP_Put_Live_Way).
+			return self::text( (string) preg_replace( '~<a class="ab-btn .*?</a>~s', '', $row[1] ) );
 		};
 		$click = self::asked();
 		self::put_live( (string) $click['print'] );

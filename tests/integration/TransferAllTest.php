@@ -1331,7 +1331,8 @@ final class TransferAllTest extends TestCase {
 	private static function row_now( string $slug ): string {
 		$view = AB_MCP_Transfer::view();
 		self::assertSame( 1, preg_match( '/data-entry="' . self::n_of( $view['entrance'], $slug ) . '">(.*?)<\/li>/s', AB_MCP_Transfer_View::html( $view ), $row ) );
-		return self::text( $row[1] );
+		// Without the link under its sentence (AB_MCP_Put_Live_Way).
+		return self::text( (string) preg_replace( '~<a class="ab-btn .*?</a>~s', '', $row[1] ) );
 	}
 
 	/**
