@@ -1647,6 +1647,22 @@ final class StagingPieceRowsTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: each refusal that sends the person to fetch the state again has
+	 * that button right under it, and one that says to wait has none.
+	 * Sonst: the person is sent up the page to look for the button.
+	 */
+	public function testARefusalThatNamesTheFetchingHasItsButtonRightUnderIt(): void {
+		$buttons = array( 'put' => '<b>put</b>', 'anew' => '<b>anew</b>', 'fetch' => '<b>fetch</b>', 'reload' => '<b>reload</b>' );
+		foreach ( array( 'ab_mcp_sync_report_expired' => 1, 'ab_mcp_sync_push_shown' => 1, 'ab_mcp_sync_run_db' => 1, 'ab_mcp_sync_run_busy' => 0 ) as $code => $has ) {
+			$text = AB_MCP_Transfer::refusal_for_person( new \WP_Error( $code, 'x' ) )->get_error_message();
+			$html = AB_MCP_Transfer_View::outcome_html( array( 'outcome' => array( 'ok' => false, 'text' => $text ), 'buttons' => $buttons ) );
+			self::assertSame( $has, substr_count( $html, esc_html( $text ) . '</p><b>fetch</b>' ), $code );
+			self::assertSame( $has, substr_count( $html, '<b>' ), $code );
+			self::assertStringNotContainsString( 'above', $text );
+		}
+	}
+
+	/**
 	 * Prüft: a page that still uses an image deleted on the live site says
 	 * so with the name of the image and what to do on the copy, one or more
 	 * of them, also beside something else it waits for; «… has to go live

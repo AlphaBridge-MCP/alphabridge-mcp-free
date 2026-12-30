@@ -4399,7 +4399,11 @@ final class AB_MCP_Transfer_View {
 		if ( array_filter( $puts, static fn( string $one ): bool => false !== strpos( $text, $one ) ) ) {
 			return $buttons['put'];
 		}
-		return false !== strpos( $text, self::rested_text( array() ) ) ? $buttons['fetch'] : ( self::says_reload( $text ) ? $buttons['reload'] : '' );
+		$fetches = array_merge( array( self::rested_text( array() ) ), array_values( AB_MCP_Transfer::fetch_again_texts() ) );
+		if ( array_filter( $fetches, static fn( string $one ): bool => false !== strpos( $text, $one ) ) ) {
+			return $buttons['fetch'];
+		}
+		return self::says_reload( $text ) ? $buttons['reload'] : '';
 	}
 
 	/**

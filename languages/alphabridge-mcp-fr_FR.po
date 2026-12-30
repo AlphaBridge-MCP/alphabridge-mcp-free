@@ -11863,11 +11863,11 @@ msgstr "Une autre reprise est encore ouverte, cette page n’a donc pas été re
 msgid "Another takeover runs right now, so this page was not taken over. Wait until it is done, then use Put live again."
 msgstr "Une autre reprise est en cours, cette page n’a donc pas été reprise. Attendez qu’elle soit terminée, puis utilisez à nouveau « Mettre en ligne »."
 
-msgid "This page was not taken over and nothing was written: it or its contents changed since the state was fetched. Use Fetch the state from staging above, then take it over."
-msgstr "Cette page n’a pas été reprise et rien n’a été écrit : elle ou son contenu a changé depuis la récupération de l’état. Utilisez Récupérer l’état depuis le staging ci-dessus, puis reprenez-la."
+msgid "This page was not taken over and nothing was written: it or its contents changed since the state was fetched. Use Fetch the state from staging, then take it over."
+msgstr "Cette page n’a pas été reprise et rien n’a été écrit : elle ou son contenu a changé depuis la récupération de l’état. Utilisez Récupérer l’état depuis le staging, puis reprenez-la."
 
-msgid "This page was not taken over. Use Fetch the state from staging above, then take it over; if it is refused again, ask your AI assistant why."
-msgstr "Cette page n’a pas été reprise. Utilisez Récupérer l’état depuis le staging ci-dessus, puis reprenez-la ; si elle est de nouveau refusée, demandez pourquoi à votre assistant IA."
+msgid "This page was not taken over. Use Fetch the state from staging, then take it over; if it is refused again, ask your AI assistant why."
+msgstr "Cette page n’a pas été reprise. Utilisez Récupérer l’état depuis le staging, puis reprenez-la ; si elle est de nouveau refusée, demandez pourquoi à votre assistant IA."
 
 msgid "The packages fetched so far or their report are no longer on this site: they are removed a day after they arrived, or the pair of the sites changed since. Begin again with Fetch the state from staging on the page AlphaBridge → Staging."
 msgstr "Les paquets récupérés jusqu’ici ou leur rapport ne sont plus sur ce site : ils sont supprimés un jour après leur arrivée, ou la paire des sites a changé depuis. Recommencez avec Récupérer l’état depuis le staging sur la page AlphaBridge → Staging."
@@ -11875,8 +11875,8 @@ msgstr "Les paquets récupérés jusqu’ici ou leur rapport ne sont plus sur ce
 msgid "Another takeover or way back is still open, so this pair was not taken back and nothing was written. Go on with it or abort it in its row or in the list below, then use Undo this change again."
 msgstr "Une autre reprise ou un autre retour en arrière est encore ouvert, cette paire n’a donc pas été annulée et rien n’a été écrit. Poursuivez-le ou abandonnez-le dans sa ligne ou dans la liste ci-dessous, puis utilisez à nouveau « Annuler cette modification »."
 
-msgid "This page was not taken over and nothing was written: the fetched state is older than a day. Use Fetch the state from staging above, then take it over."
-msgstr "Cette page n’a pas été reprise et rien n’a été écrit : l’état récupéré date de plus d’un jour. Utilisez Récupérer l’état depuis le staging ci-dessus, puis reprenez-la."
+msgid "This page was not taken over and nothing was written: the fetched state is older than a day. Use Fetch the state from staging, then take it over."
+msgstr "Cette page n’a pas été reprise et rien n’a été écrit : l’état récupéré date de plus d’un jour. Utilisez Récupérer l’état depuis le staging, puis reprenez-la."
 
 msgid "A takeover is open on this site: fetching goes on by itself once it is done."
 msgstr "Une reprise est ouverte sur ce site : la récupération continue d’elle-même dès qu’elle est terminée."

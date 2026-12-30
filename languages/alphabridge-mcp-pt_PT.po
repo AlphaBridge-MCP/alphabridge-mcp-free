@@ -11863,11 +11863,11 @@ msgstr "Outra assunção ainda está aberta, por isso esta página não foi assu
 msgid "Another takeover runs right now, so this page was not taken over. Wait until it is done, then use Put live again."
 msgstr "Neste momento decorre outra assunção, por isso esta página não foi assumida. Aguarde até terminar e depois use «Publicar» de novo."
 
-msgid "This page was not taken over and nothing was written: it or its contents changed since the state was fetched. Use Fetch the state from staging above, then take it over."
-msgstr "Esta página não foi assumida e nada foi escrito: ela ou o seu conteúdo mudou desde que o estado foi obtido. Use Obter o estado do staging acima e depois assuma-a."
+msgid "This page was not taken over and nothing was written: it or its contents changed since the state was fetched. Use Fetch the state from staging, then take it over."
+msgstr "Esta página não foi assumida e nada foi escrito: ela ou o seu conteúdo mudou desde que o estado foi obtido. Use Obter o estado do staging e depois assuma-a."
 
-msgid "This page was not taken over. Use Fetch the state from staging above, then take it over; if it is refused again, ask your AI assistant why."
-msgstr "Esta página não foi assumida. Use Obter o estado do staging acima e depois assuma-a; se for recusada de novo, pergunte o motivo ao assistente de IA."
+msgid "This page was not taken over. Use Fetch the state from staging, then take it over; if it is refused again, ask your AI assistant why."
+msgstr "Esta página não foi assumida. Use Obter o estado do staging e depois assuma-a; se for recusada de novo, pergunte o motivo ao assistente de IA."
 
 msgid "The packages fetched so far or their report are no longer on this site: they are removed a day after they arrived, or the pair of the sites changed since. Begin again with Fetch the state from staging on the page AlphaBridge → Staging."
 msgstr "Os pacotes obtidos até agora ou o seu relatório já não estão neste site: são removidos um dia depois de chegarem, ou o par dos sites mudou entretanto. Recomece com Obter o estado do staging na página AlphaBridge → Staging."
@@ -11875,8 +11875,8 @@ msgstr "Os pacotes obtidos até agora ou o seu relatório já não estão neste 
 msgid "Another takeover or way back is still open, so this pair was not taken back and nothing was written. Go on with it or abort it in its row or in the list below, then use Undo this change again."
 msgstr "Outra assunção ou caminho de volta ainda está aberto, por isso este par não foi revertido e nada foi escrito. Prossiga com ele ou cancele-o na sua linha ou na lista em baixo e depois use «Anular esta alteração» de novo."
 
-msgid "This page was not taken over and nothing was written: the fetched state is older than a day. Use Fetch the state from staging above, then take it over."
-msgstr "Esta página não foi assumida e nada foi escrito: o estado obtido tem mais de um dia. Use Obter o estado do staging acima e depois assuma-a."
+msgid "This page was not taken over and nothing was written: the fetched state is older than a day. Use Fetch the state from staging, then take it over."
+msgstr "Esta página não foi assumida e nada foi escrito: o estado obtido tem mais de um dia. Use Obter o estado do staging e depois assuma-a."
 
 msgid "A takeover is open on this site: fetching goes on by itself once it is done."
 msgstr "Há uma assunção aberta neste site: a obtenção continua sozinha assim que ela terminar."

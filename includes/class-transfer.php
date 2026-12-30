@@ -4120,7 +4120,7 @@ final class AB_MCP_Transfer {
 								);
 							},
 							// Never shown as it is: refusal_for_person() says busy and a failed lock in its own words.
-							__( 'This page was not taken over. Use Fetch the state from staging above, then take it over; if it is refused again, ask your AI assistant why.', 'alphabridge-mcp' )
+							self::fetch_again_texts()['else']
 						);
 					}
 				);
@@ -4137,6 +4137,21 @@ final class AB_MCP_Transfer {
 			return in_array( $begun->get_error_code(), $own, true ) ? $begun : self::refusal_for_person( $begun );
 		}
 		return $begun;
+	}
+
+	/**
+	 * The sentences that send a person to fetch the state again before a page
+	 * goes live, by why it did not (refusal_for_person()). The button they name
+	 * stands under them (AB_MCP_Transfer_View::named_button()).
+	 *
+	 * @return array<string,string>
+	 */
+	public static function fetch_again_texts() {
+		return array(
+			'old'     => __( 'This page was not taken over and nothing was written: the fetched state is older than a day. Use Fetch the state from staging, then take it over.', 'alphabridge-mcp' ),
+			'changed' => __( 'This page was not taken over and nothing was written: it or its contents changed since the state was fetched. Use Fetch the state from staging, then take it over.', 'alphabridge-mcp' ),
+			'else'    => __( 'This page was not taken over. Use Fetch the state from staging, then take it over; if it is refused again, ask your AI assistant why.', 'alphabridge-mcp' ),
+		);
 	}
 
 	/**
@@ -4161,11 +4176,11 @@ final class AB_MCP_Transfer {
 		} elseif ( in_array( $code, array( 'ab_mcp_sync_run_busy', 'ab_mcp_sync_order_lock' ), true ) ) {
 			$text = __( 'Another takeover runs right now, so this page was not taken over. Wait until it is done, then use Put live again.', 'alphabridge-mcp' );
 		} elseif ( 'ab_mcp_sync_report_expired' === $code ) {
-			$text = __( 'This page was not taken over and nothing was written: the fetched state is older than a day. Use Fetch the state from staging above, then take it over.', 'alphabridge-mcp' );
+			$text = self::fetch_again_texts()['old'];
 		} elseif ( in_array( $code, array_merge( AB_MCP_Sync_Pickup::NO_REPORT, AB_MCP_Sync_Pickup::NO_CONTENTS, array( 'ab_mcp_sync_objects_changed', 'ab_mcp_sync_push_changed', 'ab_mcp_sync_push_gone', 'ab_mcp_sync_push_pair', 'ab_mcp_sync_push_shown' ) ), true ) ) {
-			$text = __( 'This page was not taken over and nothing was written: it or its contents changed since the state was fetched. Use Fetch the state from staging above, then take it over.', 'alphabridge-mcp' );
+			$text = self::fetch_again_texts()['changed'];
 		} else {
-			$text = __( 'This page was not taken over. Use Fetch the state from staging above, then take it over; if it is refused again, ask your AI assistant why.', 'alphabridge-mcp' );
+			$text = self::fetch_again_texts()['else'];
 		}
 		return new WP_Error( $code, $text, $refused->get_error_data() );
 	}

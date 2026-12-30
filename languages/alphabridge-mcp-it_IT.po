@@ -11863,11 +11863,11 @@ msgstr "Un altro trasferimento è ancora aperto, quindi questa pagina non è sta
 msgid "Another takeover runs right now, so this page was not taken over. Wait until it is done, then use Put live again."
 msgstr "In questo momento è in corso un altro trasferimento, quindi questa pagina non è stata trasferita. Attendi che finisca, poi usa di nuovo “Metti online”."
 
-msgid "This page was not taken over and nothing was written: it or its contents changed since the state was fetched. Use Fetch the state from staging above, then take it over."
-msgstr "Questa pagina non è stata trasferita e non è stato scritto nulla: essa o il suo contenuto è cambiato da quando lo stato è stato recuperato. Usa Recupera lo stato dallo staging qui sopra, poi trasferiscila."
+msgid "This page was not taken over and nothing was written: it or its contents changed since the state was fetched. Use Fetch the state from staging, then take it over."
+msgstr "Questa pagina non è stata trasferita e non è stato scritto nulla: essa o il suo contenuto è cambiato da quando lo stato è stato recuperato. Usa Recupera lo stato dallo staging, poi trasferiscila."
 
-msgid "This page was not taken over. Use Fetch the state from staging above, then take it over; if it is refused again, ask your AI assistant why."
-msgstr "Questa pagina non è stata trasferita. Usa Recupera lo stato dallo staging qui sopra, poi trasferiscila; se viene rifiutata di nuovo, chiedi il motivo al tuo assistente IA."
+msgid "This page was not taken over. Use Fetch the state from staging, then take it over; if it is refused again, ask your AI assistant why."
+msgstr "Questa pagina non è stata trasferita. Usa Recupera lo stato dallo staging, poi trasferiscila; se viene rifiutata di nuovo, chiedi il motivo al tuo assistente IA."
 
 msgid "The packages fetched so far or their report are no longer on this site: they are removed a day after they arrived, or the pair of the sites changed since. Begin again with Fetch the state from staging on the page AlphaBridge → Staging."
 msgstr "I pacchetti recuperati finora o il loro rapporto non sono più su questo sito: vengono rimossi un giorno dopo il loro arrivo, oppure la coppia dei siti è cambiata nel frattempo. Ricomincia con Recupera lo stato dallo staging nella pagina AlphaBridge → Staging."
@@ -11875,8 +11875,8 @@ msgstr "I pacchetti recuperati finora o il loro rapporto non sono più su questo
 msgid "Another takeover or way back is still open, so this pair was not taken back and nothing was written. Go on with it or abort it in its row or in the list below, then use Undo this change again."
 msgstr "Un altro trasferimento o un’altra via del ritorno è ancora aperto, quindi questa coppia non è stata riportata indietro e non è stato scritto nulla. Proseguilo o abbandonalo nella sua riga o nell’elenco qui sotto, poi usa di nuovo “Annulla questa modifica”."
 
-msgid "This page was not taken over and nothing was written: the fetched state is older than a day. Use Fetch the state from staging above, then take it over."
-msgstr "Questa pagina non è stata trasferita e non è stato scritto nulla: lo stato recuperato ha più di un giorno. Usa Recupera lo stato dallo staging qui sopra, poi trasferiscila."
+msgid "This page was not taken over and nothing was written: the fetched state is older than a day. Use Fetch the state from staging, then take it over."
+msgstr "Questa pagina non è stata trasferita e non è stato scritto nulla: lo stato recuperato ha più di un giorno. Usa Recupera lo stato dallo staging, poi trasferiscila."
 
 msgid "A takeover is open on this site: fetching goes on by itself once it is done."
 msgstr "Su questo sito è aperto un trasferimento: il recupero prosegue da solo appena è concluso."

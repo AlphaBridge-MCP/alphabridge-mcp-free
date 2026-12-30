@@ -11863,11 +11863,11 @@ msgstr "Eine andere Übernahme ist noch offen, deshalb wurde diese Seite nicht �
 msgid "Another takeover runs right now, so this page was not taken over. Wait until it is done, then use Put live again."
 msgstr "Gerade läuft eine andere Übernahme, deshalb wurde diese Seite nicht übernommen. Warten, bis sie fertig ist, danach erneut auf „Live stellen“ klicken."
 
-msgid "This page was not taken over and nothing was written: it or its contents changed since the state was fetched. Use Fetch the state from staging above, then take it over."
-msgstr "Diese Seite wurde nicht übernommen, und nichts wurde geschrieben: Die Seite oder ihre Inhalte haben sich seit dem Abholen des Stands geändert. Oben Stand von Staging holen klicken, danach übernehmen."
+msgid "This page was not taken over and nothing was written: it or its contents changed since the state was fetched. Use Fetch the state from staging, then take it over."
+msgstr "Diese Seite wurde nicht übernommen, und nichts wurde geschrieben: Die Seite oder ihre Inhalte haben sich seit dem Abholen des Stands geändert. Stand von Staging holen klicken, danach übernehmen."
 
-msgid "This page was not taken over. Use Fetch the state from staging above, then take it over; if it is refused again, ask your AI assistant why."
-msgstr "Diese Seite wurde nicht übernommen. Oben Stand von Staging holen klicken, danach übernehmen; wird es wieder abgelehnt, den KI-Assistenten nach dem Grund fragen."
+msgid "This page was not taken over. Use Fetch the state from staging, then take it over; if it is refused again, ask your AI assistant why."
+msgstr "Diese Seite wurde nicht übernommen. Stand von Staging holen klicken, danach übernehmen; wird es wieder abgelehnt, den KI-Assistenten nach dem Grund fragen."
 
 msgid "The packages fetched so far or their report are no longer on this site: they are removed a day after they arrived, or the pair of the sites changed since. Begin again with Fetch the state from staging on the page AlphaBridge → Staging."
 msgstr "Die bisher abgeholten Pakete oder ihr Bericht sind nicht mehr auf dieser Website: Pakete werden einen Tag nach ihrer Ankunft entfernt, oder das Paar der Websites hat sich seither geändert. Mit Stand von Staging holen auf der Seite AlphaBridge → Staging neu beginnen."
@@ -11875,8 +11875,8 @@ msgstr "Die bisher abgeholten Pakete oder ihr Bericht sind nicht mehr auf dieser
 msgid "Another takeover or way back is still open, so this pair was not taken back and nothing was written. Go on with it or abort it in its row or in the list below, then use Undo this change again."
 msgstr "Eine andere Übernahme oder ein anderer Rückweg ist noch offen, deshalb wurde dieses Paar nicht zurückgenommen, und nichts wurde geschrieben. Den offenen Lauf in seiner Zeile oder unten in der Liste fortsetzen oder abbrechen, danach erneut auf „Diese Änderung rückgängig machen“ klicken."
 
-msgid "This page was not taken over and nothing was written: the fetched state is older than a day. Use Fetch the state from staging above, then take it over."
-msgstr "Diese Seite wurde nicht übernommen, und nichts wurde geschrieben: Der abgeholte Stand ist älter als ein Tag. Oben Stand von Staging holen klicken, danach übernehmen."
+msgid "This page was not taken over and nothing was written: the fetched state is older than a day. Use Fetch the state from staging, then take it over."
+msgstr "Diese Seite wurde nicht übernommen, und nichts wurde geschrieben: Der abgeholte Stand ist älter als ein Tag. Stand von Staging holen klicken, danach übernehmen."
 
 msgid "A takeover is open on this site: fetching goes on by itself once it is done."
 msgstr "Auf dieser Website ist eine Übernahme offen: Das Abholen geht von selbst weiter, sobald sie fertig ist."
