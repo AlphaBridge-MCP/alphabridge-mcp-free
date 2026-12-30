@@ -6653,7 +6653,7 @@ final class PutLiveTest extends TestCase {
 		$click                = self::asked();
 		self::chains_refused( static fn(): bool => true, static fn() => self::put( 'go', (string) $click['print'] ) );
 		$text = self::card();
-		self::assertMatchesRegularExpression( '/Stopped after 0 of 1 changes\. .*To go on, click Put this state live\. Put live \d{4}-\d{2}-\d{2} \d{2}:\d{2} \(2 changes\) · Undo/', $text );
+		self::assertMatchesRegularExpression( '/Stopped after 0 of 1 changes\. .*To go on, click Put this state live\. Load this page again Put live \d{4}-\d{2}-\d{2} \d{2}:\d{2} \(2 changes\) · Undo/', $text );
 		self::assertStringNotContainsString( 'click Undo', $text );
 		self::undo_by_itself();
 		self::assertSame( array(), self::published(), 'What the first click put live went back.' );
