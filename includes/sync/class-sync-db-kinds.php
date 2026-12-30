@@ -2746,7 +2746,7 @@ class AB_MCP_Sync_Kind_Plugin_Settings extends AB_MCP_Sync_Db_Kind {
 
 	/** {@inheritdoc} */
 	protected function read( $ref, array $source, $pair ) {
-		return $this->settings( (string) $ref, $source, false );
+		return $this->object_of( (string) $ref, $source, false );
 	}
 
 	/**
@@ -2763,7 +2763,7 @@ class AB_MCP_Sync_Kind_Plugin_Settings extends AB_MCP_Sync_Db_Kind {
 			if ( ! is_array( $one ) || ! isset( $one['ref'], $one['source'] ) || ! is_array( $one['source'] ) ) {
 				return new WP_Error( 'ab_mcp_sync_object_invalid', 'export() takes a list of array( \'kind\' => …, \'ref\' => …, \'source\' => AB_MCP_Sync_Inventory::source() ). Use that form.' );
 			}
-			$result = $this->settings( (string) $one['ref'], $one['source'], true );
+			$result = $this->object_of( (string) $one['ref'], $one['source'], true );
 			if ( is_array( $result ) ) {
 				$out[] = $result + array( 'content' => array() );
 			}
@@ -2789,7 +2789,7 @@ class AB_MCP_Sync_Kind_Plugin_Settings extends AB_MCP_Sync_Db_Kind {
 	 * @param bool   $content Whether it comes with its content (export()).
 	 * @return array|null
 	 */
-	private function settings( $ref, array $source, $content ) {
+	private function object_of( $ref, array $source, $content ) {
 		$of   = AB_MCP_Sync_Plugin_Settings::of( $ref );
 		$rows = AB_MCP_Sync_Plugin_Settings::rows( $ref );
 		if ( array() === $rows ) {
