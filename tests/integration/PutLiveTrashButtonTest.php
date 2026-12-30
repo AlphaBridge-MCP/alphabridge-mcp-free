@@ -304,13 +304,8 @@ final class PutLiveTrashButtonTest extends TestCase {
 		return array_column( $rows, 'post_status', 'ID' );
 	}
 
-	/**
-	 * Prüft: a page and a post deleted on the copy were changed on the live
-	 * site after «Yes». The card names both, each with its button; once one is
-	 * in the trash it names the other alone, and once that is back both again.
-	 * Sonst: the card says that it stays while it is in the trash.
-	 */
-	public function testTheLineOfTheClickHasAButtonForEachThatStayed(): void {
+	/** A page and a post deleted on the copy, both changed on the live site after «Yes», so that the click left them: their ids. */
+	private static function two_that_stayed(): array {
 		$ids = array( self::out( 'on_a', 'page', 'preise', array( 'post_title' => 'Preise' ) ), self::out( 'on_a', 'post', 'aktion', array( 'post_title' => 'Aktion' ) ) );
 		self::out( 'on_a', 'page', 'geht' );
 		self::out( 'a_copy' );
@@ -327,6 +322,47 @@ final class PutLiveTrashButtonTest extends TestCase {
 			}
 		};
 		self::of( 'yes' );
+		return $ids;
+	}
+
+	/**
+	 * Prüft: the line of the click names a page whatever became of it since.
+	 * Where the live site keeps no trash any more, or the page is the home
+	 * page by now or has a page under it, the line has no button for it, and
+	 * that of an old tab does nothing.
+	 * Sonst: WordPress deletes the page for good, or the home page is gone.
+	 */
+	public function testTheLineOfTheClickHasNoButtonForWhatCannotGo(): void {
+		list( $page, $post ) = self::two_that_stayed();
+		$stays = static function ( int $buttons ) use ( $page ): void {
+			$text = self::web( 'text', self::web( 'page' ), self::CARD );
+			self::assertStringContainsString( 'Stay on the live site: Preise and Aktion.', $text );
+			self::assertSame( $buttons, substr_count( $text, self::TRASH ) );
+			self::assertStringContainsString( self::STALE, self::button( 'sends', 'trash', $page ) );
+			self::assertSame( 'publish', self::button( 'row', $page )[0] ?? null );
+		};
+		self::with_pro_there( "define( 'EMPTY_TRASH_DAYS', 0 );" );
+		$stays( 0 );
+		self::with_pro_there();
+		update_option( 'show_on_front', 'page' );
+		update_option( 'page_on_front', $page );
+		$stays( 1 );
+		self::assertSame( $page, (int) get_option( 'page_on_front' ) );
+		update_option( 'show_on_front', 'posts' );
+		update_option( 'page_on_front', 0 );
+		self::out( 'on_a', 'page', 'unterseite', array( 'post_parent' => $page ) );
+		$stays( 1 );
+		self::assertSame( 'publish', self::button( 'row', $post )[0] );
+	}
+
+	/**
+	 * Prüft: a page and a post deleted on the copy were changed on the live
+	 * site after «Yes». The card names both, each with its button; once one is
+	 * in the trash it names the other alone, and once that is back both again.
+	 * Sonst: the card says that it stays while it is in the trash.
+	 */
+	public function testTheLineOfTheClickHasAButtonForEachThatStayed(): void {
+		$ids = self::two_that_stayed();
 		self::with_pro_there();
 		$both  = 'Stay on the live site: Preise and Aktion. They were changed there after you confirmed.';
 		$shown = self::web( 'page' );
