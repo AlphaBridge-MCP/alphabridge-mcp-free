@@ -1162,6 +1162,15 @@ return array(
 		'expect'  => '/testAPackageThatNamesNoFormBringsAPageWithOneTheLiveSiteHas/',
 	),
 	array(
+		'id'      => 'inhalte/popup-counts',
+		'clause'  => 'AB_MCP_Sync_Exclusions::without_counts(): what Popup Maker counts at a popup by itself is no change',
+		'file'    => 'includes/sync/class-sync-exclusions.php',
+		'search'  => '$keys = self::$forms ? self::COUNTS[ $type ] ?? array() : array();',
+		'replace' => '$keys = array();',
+		'run'     => $it( 'PutLivePopupsTest', 'testAPopupThatWasOnlyOpenedIsNoChange' ),
+		'expect'  => '/testAPopupThatWasOnlyOpenedIsNoChange/',
+	),
+	array(
 		'id'      => 'inhalte/wpforms-order',
 		'clause'  => 'AB_MCP_Sync_Forms::form(): the order of the fields and the choices of a form of WPForms counts',
 		'file'    => 'includes/sync/class-sync-forms.php',

@@ -108,6 +108,17 @@ final class AB_MCP_Sync_Exclusions {
 		'wpforms'            => array( 'wpforms_form_locations', 'wpforms_entries_count', 'wpforms_entries_count_previous_week', 'wpforms_entries_count_previous_week_skip_trends', 'wpforms_lite_connect_form_entries_count', 'wpforms_iif_checkboxes', 'wpforms_product_events_integrations', 'wpforms_product_events_entries', 'wpforms_product_events_entry_day', 'wpforms_product_events_published', '_wpforms_antispam_upgraded', '_wpforms_ai_revisions' ),
 	);
 
+	/**
+	 * What a plugin counts at its own posts by itself, by their type, and left
+	 * out only there: Popup Maker 1.25.1 how often visitors opened a popup,
+	 * clicked in it or sent its form, when they did last, and when the counts
+	 * were set back (classes/Model/Popup.php, classes/Services). Each site
+	 * keeps its own.
+	 */
+	const COUNTS = array(
+		'popup' => array( 'popup_open_count', 'popup_open_count_total', 'popup_last_opened', 'popup_conversion_count', 'popup_conversion_count_total', 'popup_last_conversion', 'popup_conversion_rate', 'popup_count_reset', '_pum_form_conversion_count', '_pum_link_click_count' ),
+	);
+
 	/** @var bool Whether the forms of other plugins, and the numbers by which contents name them, are read as such; false only while this site answers a live site of an older version (AB_MCP_Sync_Forms::for_order()). */
 	public static $forms = true;
 
@@ -152,6 +163,19 @@ final class AB_MCP_Sync_Exclusions {
 	public static function post_meta( $key ) {
 		$key = (string) $key;
 		return in_array( $key, self::POST_META_KEYS, true ) || self::form_meta( $key ) || self::starts( $key, self::POST_META_PREFIXES ) || AB_MCP_Sync_Elementor::generated( $key ) || ( in_array( $key, self::VIEWS, true ) && self::views() );
+	}
+
+	/**
+	 * The fields of a post without what its plugin counts there (COUNTS); all
+	 * of them for a live site of an older version, which compares them all.
+	 *
+	 * @param string       $type Type of post.
+	 * @param array[]|null $meta Its meta rows, null where they could not be read.
+	 * @return array[]|null
+	 */
+	public static function without_counts( $type, $meta ) {
+		$keys = self::$forms ? self::COUNTS[ $type ] ?? array() : array();
+		return array() === $keys || ! is_array( $meta ) ? $meta : array_values( array_filter( $meta, static fn( $one ): bool => ! in_array( $one['key'], $keys, true ) ) );
 	}
 
 	/**

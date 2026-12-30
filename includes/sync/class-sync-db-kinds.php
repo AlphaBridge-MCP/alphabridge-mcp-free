@@ -549,7 +549,7 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 		}
 		return array(
 			'row'  => $row,
-			'meta' => AB_MCP_Sync_Rows::meta( 'post', (int) $id ),
+			'meta' => AB_MCP_Sync_Exclusions::without_counts( $row['post_type'] ?? '', AB_MCP_Sync_Rows::meta( 'post', (int) $id ) ),
 			'tax'  => AB_MCP_Sync_Rows::object_terms( (int) $id ),
 		);
 	}

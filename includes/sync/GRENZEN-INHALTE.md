@@ -286,6 +286,9 @@ geschrieben, Live behält seinen Stand. `views` zählt nur auf einer Website mit
   Menüpunkte in Pro), lässt sein Stück liegen.
 - The Post Grid lässt seinen Feldnamen einstellen; erkannt wird nur der ab Werk.
 - Ein selbst geschriebener Zähler in einem Theme, meist `post_views_count`, ist nicht erfasst; er geht mit wie jedes Feld.
+- Was Popup Maker beim Öffnen, Klicken und Absenden an einem Popup zählt (`COUNTS`), zählt nur dort nicht als Änderung;
+  dasselbe Feld an einer Seite ist ein gewöhnliches. Der Schalter `enabled` und `data_version` werden verglichen, auch wo
+  das Plugin sie selbst ergänzt.
 
 ## Post: Beitragsbild
 
