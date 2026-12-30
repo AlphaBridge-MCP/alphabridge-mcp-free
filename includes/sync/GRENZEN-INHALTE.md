@@ -669,12 +669,20 @@ bei jedem Holen eine Grundlage (`units_made()`, `set_unit_base()` mit dem Beleg
 `AB_MCP_Sync_Unit_Proof::of_report()`): auf beiden gleich den Stand von jetzt,
 verschieden den Anfangsstand. Was bleibt und warum:
 
-- Welche Hauptdateien eines Plugins laufen, bekommt nie eine Grundlage
-  (`COPY_PARTS`): Kopierwerkzeuge schalten Plugins von sich aus aus, vor allem
-  solche für Anmeldung und Sicherheit. Der Schalter bleibt offen, die Karte
-  nennt das Plugin, auf Live ändert sich nichts. Ist dasselbe Plugin auch
-  aktualisiert, gehen seine Dateien live; den Schalter nennt die Karte erst
-  danach.
+- Welche Hauptdateien eines Plugins laufen, bekommt nur dann eine Grundlage,
+  wenn die Kopie das Plugin eingeschaltet hat (`turns_on()`: jede Hauptdatei,
+  die auf Live läuft, läuft auch dort, und mindestens eine mehr) und Live noch
+  so geschaltet ist wie beim Knopf; auch bei einem Paar von früher. Dann schaltet der
+  Klick es ein, die Rückfrage nennt es, «Undo» schaltet es aus. Ohne Stand vom
+  Knopf (Verbindungscode) bleibt der Schalter offen.
+- Der Klick schaltet nie ein Plugin aus, auch nicht bei einem bestätigten Paar
+  (Pro: `never_off()`): Kopierwerkzeuge schalten Plugins von sich aus aus, vor
+  allem solche für Anmeldung und Sicherheit. Rückfrage und Liste sagen, dass es
+  auf Live weiterläuft; eine neue Fassung seiner Dateien geht live. Läuft auf
+  der Kopie nur eine von zwei Hauptdateien nicht, sagt die Rückfrage nichts, die
+  Liste nennt das Plugin mit dem allgemeinen Satz. Schaltet Live seit dem Knopf
+  selbst, bleibt es so, genannt. Wer eine Übernahme mit der Nummer des Eintrags
+  verlangt (`wp_site_push`, accept), kann bei einem bestätigten Paar ausschalten.
 - Ein solches Paar trägt ein Kennzeichen (`base_extra`, `clone`; `by_copy()`),
   auch nachdem ein Lauf es weitergeführt hat. Es entfernt nie etwas auf Live
   und stellt Dateien, die beide Seiten geändert haben, nie zur Wahl: Sie
@@ -1293,6 +1301,17 @@ sicher als dasselbe hat. Die Tabelle der sieben Plugins steht an einer Stelle: `
 von Contact Form 7 oder WPForms Lite ist selbst ein Stück (nächste Abschnitte); von den anderen Plugins nimmt der Klick
 keines mit.
 
+- **Zuerst muss das Plugin auf Live laufen** (`runs()`; gilt auch für Popup Maker). Läuft es dort nicht, bleibt das Stück
+  mit dem Namen des Plugins, auch wenn das Formular noch in der Datenbank liegt; dieser Grund geht allen anderen vor. Als
+  laufend gilt es, wenn sein Shortcode oder sein Inhaltstyp angemeldet ist (auch bei umbenanntem Ordner) oder WordPress
+  eine seiner Hauptdateien lädt. Der Typ `popup` zählt nicht: So kann ihn jedes Plugin nennen.
+- **Schaltet derselbe Klick das Plugin ein oder bringt er es neu** (`coming()`, nur mit Pro), zählt die Rückfrage das Stück
+  mit, und es geht nach dem Plugin. Jeder Lauf fragt vor dem Schreiben, was dann läuft: Bricht das Einschalten ab, bleibt
+  das Stück mit dem Satz. Ein neues Plugin läuft erst eine Runde nach seinen Dateien; das Stück wird dann nochmals versucht.
+- **Ist auch das Formular neu**, nimmt der Klick nur das Plugin mit; Formular und Seite nimmt der nächste, und die Liste sagt
+  das vorher und nachher (`NEXT`). Den Schreiber für Formulare gibt es auf Live erst, wenn das Plugin läuft.
+- `[contact-form]` ohne Nummer gehört einem anderen Plugin (Jetpack) und bekommt den Namen Contact Form 7 nie; die Seite
+  bleibt wie bisher mit dem Satz zum Formular.
 - **Dasselbe Formular** heisst: gleiche Nummer und gleiche Erstellzeit. Gesucht wird der Eintrag wie im Plugin selbst;
   Contact Form 7 nimmt zuerst den Hash, dann die Nummer, dann den Titel. Der alte Shortcode `[contact-form 1 "…"]`
   geht wie dort über die frühere Nummer (`_old_cf7_unit_id`).

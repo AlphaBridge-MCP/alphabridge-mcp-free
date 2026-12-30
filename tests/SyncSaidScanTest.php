@@ -99,6 +99,7 @@ final class SyncSaidScanTest extends TestCase {
 		'class-sync-env.php: $complete ? null : $why'                       => 'files_line(): a code (by_code, …), said by why_files() (RETURNS) in judged().',
 		'class-sync-option-schema.php: $resolved -> get_error_message ( )'  => 'The messages of AB_MCP_Sync_Option_Name::settle(), which testTheMessagesOfSettleAreKnown holds to the list.',
 		'class-sync-pairs-tool.php: $now'                                   => 'now(): a gettext text, or a WP_Error that call() returns before.',
+		'class-sync-forms.php: reset ( $first )' => 'judged(): why an object stays for a form, a word of its constants or true, no text.',
 		'class-sync-gone.php: array ( \'nav_menu_item\' , \'\' , time ( ) , array_column ( array_filter ( $menus , static fn ( $term ) => \'nav_menu\' === $term [ \'taxonomy\' ] ) , \'term_id\' ) )' => 'before(): the note of a menu item, its menus by number, never a sentence.',
 		'class-sync-gone.php: array_merge ( array ( $post -> post_type , $language , $now ? time ( ) : AB_MCP_Sync_Rows :: modified_at ( $post -> post_modified_gmt ?? null ) ) , $name )' => 'before(): what the staging copy notes of a post (its type, its language, a time, of one of the site editor the SHA-256 of its name), never a sentence.',
 		'class-sync-gone.php: array_merge ( array ( (string) $taxonomy , $language , time ( ) , $ttid ) , $menu ? array ( hash ( \'sha256\' , (string) $row [ \'slug\' ] ) ) : array ( ) )' => 'before_term(): the note of a term, never a sentence.',

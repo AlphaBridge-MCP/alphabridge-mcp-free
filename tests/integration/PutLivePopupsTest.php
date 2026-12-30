@@ -40,6 +40,9 @@ final class PutLivePopupsTest extends TestCase {
 	/** Why a page stays: its popup is here, and does not open. */
 	private const OFF = '“%1$s” stays on the copy, because it opens a popup that is switched off on the live site. Check that popup there and switch it on. Then click Put this state live again.';
 
+	/** Why a page stays: Popup Maker does not run on the live site. */
+	private const NEEDS = '“%1$s” stays on the copy, because it needs the plugin %2$s, which does not run on the live site. Turn it on there, or install it first, then click Put this state live again. The other changes are not affected.';
+
 	/** What PutLiveFormsTest says of a page that shows a form, and of one both sites changed. */
 	private const FORM = '“%1$s” stays on the copy, because it shows a form the click does not take along. Create this form on the live site, in the same plugin, and make the changes to “%1$s” there by hand. The other changes are not affected.';
 	private const BOTH = 'Both sites changed this since you made the copy, so the click keeps the version of the live site. If you still want your change from the copy, make it on the live site as well.';
@@ -57,6 +60,9 @@ final class PutLivePopupsTest extends TestCase {
 		AB_MCP_Transfer::load();
 		require_once AB_MCP_DIR . 'includes/sync/class-sync-start.php';
 		register_post_type( 'popup', array( 'public' => false, 'labels' => array( 'singular_name' => 'Popup' ) ) );
+		// Popup Maker runs here, and WPForms, by their shortcodes.
+		add_shortcode( 'popup_trigger', '__return_empty_string' );
+		add_shortcode( 'wpforms', '__return_empty_string' );
 	}
 
 	protected function tearDown(): void {
@@ -66,6 +72,8 @@ final class PutLivePopupsTest extends TestCase {
 		AB_MCP_Sync_Pickup::cancel();
 		self::copy( 'leave_copy' );
 		unregister_post_type( 'popup' );
+		remove_shortcode( 'popup_trigger' );
+		remove_shortcode( 'wpforms' );
 		$this->media_tear_down();
 	}
 
@@ -315,6 +323,32 @@ final class PutLivePopupsTest extends TestCase {
 		self::copy( 'yes' );
 		self::assertSame( 'Hier geändert.', self::copy( 'text_a', $page ) );
 		self::assertEqualsCanonicalizing( array( sprintf( self::FORM, 'anfrage' ), self::BOTH ), self::stays() );
+	}
+
+	/**
+	 * Prüft, a popup both sites have, published and switched on, where Popup
+	 * Maker does not run on the live site: a new page for each way to open it
+	 * stays, with the plugin by its name, though something else gives its posts
+	 * their type there; the plain page goes. Once it runs there the next click
+	 * brings each.
+	 * Sonst: red at df7ce04c, each goes live and its button does nothing.
+	 */
+	public function testAPageWaitsForPopupMakerToRunOnTheLiveSite(): void {
+		$popup = self::popup( 'a', 'Sommeraktion', self::BEFORE );
+		self::copy( 'a_copy' );
+		remove_shortcode( 'popup_trigger' );
+		$ways = self::ways( $popup );
+		self::made( $ways + array( 'schlicht' => 'Neu.' ) );
+		self::assertSame( 1, self::question() );
+		$stays = array_map( static fn( string $name ): string => sprintf( self::NEEDS, $name, 'Popup Maker' ), array_keys( $ways ) );
+		self::assertEqualsCanonicalizing( $stays, self::stays() );
+		self::assertSame( self::LIVE, self::copy( 'yes' ) );
+		self::assertSame( array( 'schlicht' ), self::live( array_keys( $ways + array( 'schlicht' => '' ) ) ) );
+		self::assertEqualsCanonicalizing( $stays, self::stays() );
+		add_shortcode( 'popup_trigger', '__return_empty_string' );
+		self::assertSame( count( $ways ), self::question() );
+		self::copy( 'yes' );
+		self::assertSame( array_keys( $ways ), self::live( array_keys( $ways ) ) );
 	}
 
 	/**

@@ -537,6 +537,23 @@ final class AB_MCP_Transfer_View {
 	}
 
 	/**
+	 * The names of plugins, as change_word() has them, each once and in order.
+	 *
+	 * @param string[] $refs Their folders or files.
+	 * @return string[]
+	 */
+	public static function plugin_names( array $refs ) {
+		$names = array();
+		foreach ( $refs as $ref ) {
+			$name    = trim( (string) preg_replace( '/\s+/u', ' ', wp_html_excerpt( self::plugin_name( (string) $ref ), 60, '…' ) ) );
+			$names[] = '' === $name ? (string) $ref : $name;
+		}
+		$names = array_values( array_unique( $names ) );
+		sort( $names );
+		return $names;
+	}
+
+	/**
 	 * How many changes are still only on the copy, the first of them by kind
 	 * and name (at most NAMED, each word once), and the way to why; where
 	 * none has a word here, the sentence of the line of a click that counts
@@ -1462,7 +1479,9 @@ final class AB_MCP_Transfer_View {
 	 * the plan r2 «Oberfläche» and r3, Thomas reads them before the merge):
 	 * with an entrance (pro) the groups that go live as well, the plugins
 	 * and themes that go live in a new version and those removed into a
-	 * backup, the plugins turned on and off and the new theme, by name;
+	 * backup, the plugins turned on and off and the new theme, by name; with
+	 * one or without, the plugins that run on though they are off on the copy
+	 * (off_text());
 	 * then what it says of the pages and posts deleted on the copy
 	 * (put_trash()), and how many changes stay as they are on the live site
 	 * (stay), as a link to «More settings» → «Takeover»; right after it,
@@ -1479,6 +1498,7 @@ final class AB_MCP_Transfer_View {
 		$stay = (int) ( $click['stay'] ?? 0 );
 		$more = (int) ( $click['more'] ?? 0 );
 		$html = '';
+		$runs = self::off_text( array_map( 'strval', (array) ( $click['off'] ?? array() ) ) );
 		if ( null !== $pro ) {
 			$said   = array();
 			$counts = array_map( 'intval', (array) ( $pro['groups'] ?? array() ) );
@@ -1517,6 +1537,9 @@ final class AB_MCP_Transfer_View {
 				/* translators: %s: names of plugins, comma-separated. */
 				$said[] = sprintf( __( 'Turned on: %s.', 'alphabridge-mcp' ), implode( ', ', $on ) );
 			}
+			if ( '' !== $runs ) {
+				$said[] = $runs;
+			}
 			$off = array_map( 'strval', (array) ( $pro['off'] ?? array() ) );
 			if ( array() !== $off ) {
 				/* translators: %s: names of plugins, comma-separated. */
@@ -1528,6 +1551,8 @@ final class AB_MCP_Transfer_View {
 				$said[] = sprintf( __( 'New theme: %s.', 'alphabridge-mcp' ), implode( ', ', $theme ) );
 			}
 			$html .= array() === $said ? '' : '<p>' . esc_html( implode( ' ', $said ) ) . '</p>';
+		} elseif ( '' !== $runs ) {
+			$html .= '<p>' . esc_html( $runs ) . '</p>';
 		}
 		$html .= self::put_trash( (array) ( $click['trash'] ?? array() ) );
 		if ( $stay > 0 ) {
@@ -1550,6 +1575,26 @@ final class AB_MCP_Transfer_View {
 			$html .= '<p class="ab-ready__small">' . esc_html( $undo ) . '</p>';
 		}
 		return $html;
+	}
+
+	/**
+	 * That plugins off on the copy run on here (Thomas 29.12.2026 13:51:43).
+	 *
+	 * @param string[] $names Their names.
+	 * @return string Plain text; '' for none.
+	 */
+	private static function off_text( array $names ) {
+		if ( array() === $names ) {
+			return '';
+		}
+		return sprintf(
+			1 === count( $names )
+				/* translators: %s: the name of a plugin. */
+				? __( '%s is off on the copy but keeps running on the live site, so the live site can behave differently from the copy. If you turned it off yourself and want it off there too, turn it off on the live site under Plugins.', 'alphabridge-mcp' )
+				/* translators: %s: names of plugins, comma-separated. */
+				: __( 'These plugins are off on the copy but keep running on the live site, so the live site can behave differently from the copy: %s. If you turned them off yourself and want them off there too, turn them off on the live site under Plugins.', 'alphabridge-mcp' ),
+			implode( ', ', $names )
+		);
 	}
 
 	/**
@@ -2256,7 +2301,8 @@ final class AB_MCP_Transfer_View {
 		$groups = array_fill_keys( self::REASONS, array() );
 		$out    = self::trash_rows( array_filter( $stays, static fn( array $one ): bool => 'out' === ( $one['why'] ?? null ) ) );
 		foreach ( $stays as $key => $one ) {
-			$why  = (string) ( $one['why'] ?? '' );
+			// A form the next click takes stands with the page that shows it, under one sentence.
+			$why  = AB_MCP_Sync_Forms::NEXT === ( $one['held']['facts']['form'] ?? null ) ? 'row' : (string) ( $one['why'] ?? '' );
 			$text = self::stays_text( (string) $key, 'struck' === $why ? array( 'why' => '' ) + $one : $one, $in );
 			if ( '' === $why && ( AB_MCP_Transfer_Held::UNPUBLISHED === ( $one['held']['lock'] ?? null ) || isset( $one['held']['name'] ) ) ) {
 				// The settings of the home page have one name: one line for them.
@@ -2509,6 +2555,9 @@ final class AB_MCP_Transfer_View {
 				/* translators: %s: where in wp-admin, e.g. Settings → Permalinks. */
 				return sprintf( __( 'This setting is made for each website separately, so it never goes live by itself. If you want it on the live site too, set it there under %s.', 'alphabridge-mcp' ), self::setting_page( (string) $one['ref'] ) );
 			case 'switch':
+				if ( ! empty( $one['off'] ) ) {
+					return __( 'This plugin is off on the copy but keeps running on the live site, so the live site can behave differently from the copy. The click does not turn it off, because a tool that copies a site turns some plugins off by itself. If you turned it off yourself and want it off on the live site too, turn it off there under Plugins.', 'alphabridge-mcp' );
+				}
 				return __( 'This plugin is active on one site and not on the other. The click leaves that as it is, because a tool that copies a site turns some plugins off by itself. If you changed it yourself, do the same on the live site.', 'alphabridge-mcp' );
 			case 'both':
 				return __( 'Both sites changed this since you made the copy, so the click keeps the version of the live site. If you still want your change from the copy, make it on the live site as well.', 'alphabridge-mcp' );

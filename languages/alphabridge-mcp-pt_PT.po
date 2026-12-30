@@ -11668,6 +11668,10 @@ msgid "“%1$s” stays on the copy, because it opens a popup that is switched o
 msgstr "«%1$s» fica na cópia, porque abre um popup que está desativado no site de produção. Verifique esse popup lá e ative-o. Depois clique de novo em Publicar este estado."
 
 #, php-format
+msgid "“%1$s” stays on the copy, because it needs the plugin %2$s, which does not run on the live site. Turn it on there, or install it first, then click Put this state live again. The other changes are not affected."
+msgstr "«%1$s» fica na cópia, porque precisa do plugin %2$s, que não está ativo no site de produção. Ative-o lá ou instale-o primeiro e depois clique de novo em Publicar este estado. As outras alterações não são afetadas."
+
+#, php-format
 msgid "“%1$s” stays on the copy: Elementor on the live site does not have one of its elements. Update Elementor there to the version of the copy, then click Put this state live again."
 msgstr "«%1$s» fica na cópia: o Elementor no site de produção não tem um dos elementos dela. Atualize o Elementor lá para a versão da cópia e depois clique de novo em Publicar este estado."
 
@@ -13266,6 +13270,14 @@ msgid "Turned on: %s."
 msgstr "Ativados: %s."
 
 #, php-format
+msgid "%s is off on the copy but keeps running on the live site, so the live site can behave differently from the copy. If you turned it off yourself and want it off there too, turn it off on the live site under Plugins."
+msgstr "%s está desativado na cópia, mas continua ativo no site de produção, que por isso se pode comportar de forma diferente da cópia. Se foi desativado por si e o quer desativado também lá, desative-o no site de produção, em Plugins."
+
+#, php-format
+msgid "These plugins are off on the copy but keep running on the live site, so the live site can behave differently from the copy: %s. If you turned them off yourself and want them off there too, turn them off on the live site under Plugins."
+msgstr "Estes plugins estão desativados na cópia, mas continuam ativos no site de produção, que por isso se pode comportar de forma diferente da cópia: %s. Se foram desativados por si e os quer desativados também lá, desative-os no site de produção, em Plugins."
+
+#, php-format
 msgid "Turned off: %s."
 msgstr "Desativados: %s."
 
@@ -13900,6 +13912,9 @@ msgstr "Os utilizadores, os comentários e as definições dos plugins ficam com
 
 msgid "This was deleted on the live site, so the click does not bring it back. If you want it there again, install it there yourself."
 msgstr "Isto foi eliminado no site de produção, por isso o clique não o traz de volta. Se o quiser aí de novo, instale-o diretamente aí."
+
+msgid "This plugin is off on the copy but keeps running on the live site, so the live site can behave differently from the copy. The click does not turn it off, because a tool that copies a site turns some plugins off by itself. If you turned it off yourself and want it off on the live site too, turn it off there under Plugins."
+msgstr "Este plugin está desativado na cópia, mas continua ativo no site de produção, que por isso se pode comportar de forma diferente da cópia. O clique não o desativa, porque uma ferramenta que copia um site desativa por si só alguns plugins. Se foi desativado por si e o quer desativado também no site de produção, desative-o lá, em Plugins."
 
 msgid "This plugin is active on one site and not on the other. The click leaves that as it is, because a tool that copies a site turns some plugins off by itself. If you changed it yourself, do the same on the live site."
 msgstr "Este plugin está ativo num site e no outro não. O clique deixa-o como está, porque uma ferramenta que copia um site desativa por si só alguns plugins. Se foi alterado por si, faça o mesmo no site de produção."

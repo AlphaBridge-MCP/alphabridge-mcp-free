@@ -649,6 +649,13 @@ final class PutLivePageTest extends TestCase {
 			self::assertStringNotContainsString( $sentence, $text );
 		}
 
+		// The plugins off on the copy that run on, after those turned on, with an entrance and without one.
+		$runs = static fn( ?array $of, array $names ): string => self::text( AB_MCP_Transfer_View::put_html( self::view( array( 'click' => self::click( array( 'phase' => 'confirm', 'n' => 2, 'm' => 0, 'pro' => $of, 'off' => $names ) ) ) ) ) );
+		$one  = 'Classic Editor is off on the copy but keeps running on the live site, so the live site can behave differently from the copy. If you turned it off yourself and want it off there too, turn it off on the live site under Plugins.';
+		self::assertStringContainsString( 'Turned on: Akismet, Jetpack <i>. ' . $one . ' New theme: Astra.', $runs( array( 'off' => array() ) + $pro, array( 'Classic Editor' ) ) );
+		self::assertStringContainsString( $one, $runs( null, array( 'Classic Editor' ) ) );
+		self::assertStringContainsString( 'These plugins are off on the copy but keep running on the live site, so the live site can behave differently from the copy: Akismet, Classic Editor. If you turned them off yourself and want them off there too, turn them off on the live site under Plugins.', $runs( null, array( 'Akismet', 'Classic Editor' ) ) );
+
 		// listed() of the entrance gives them as new and gone.
 		PutLivePageTestEntrance::$listed = array(
 			'list'  => array( 'plugin|akismet' => array( 'kind' => 'environment' ) ),
@@ -1049,6 +1056,8 @@ final class PutLivePageTest extends TestCase {
 			'a page new on both'            => array( '', $entry( 'post', 'pair', 'new_both', $page + array( 'proposal' => 'differs' ) ), 0 ),
 			'a plugin that runs on one site' => array( 'switch', $unit( 'plugin', 'none', 'open' ) + array( 'differs' => array( 'activation' ), 'parts' => array( 'files' => 'equal', 'activation' => 'open' ) ), 1 ),
 			'one the live site updated'     => array( 'switch', $unit( 'plugin', 'none', 'open' ) + array( 'differs' => array( 'files', 'activation' ), 'parts' => array( 'files' => 'changed_live', 'activation' => 'open' ) ), 1 ),
+			'one turned off, confirmed'     => array( 'switch', $unit( 'plugin', 'switch', 'changed_on_staging' ) + array( 'differs' => array( 'activation' ), 'parts' => array( 'files' => 'equal', 'activation' => 'changed_on_staging' ), 'staging' => array( 'active' => array(), 'version' => '1.2' ), 'live' => array( 'active' => array( 'x.php' ), 'version' => '1.2' ) ), 2 ),
+			'one turned on, confirmed'      => array( 'pro', $unit( 'plugin', 'switch', 'changed_on_staging' ) + array( 'differs' => array( 'activation' ), 'parts' => array( 'files' => 'equal', 'activation' => 'changed_on_staging' ), 'staging' => array( 'active' => array( 'x.php' ), 'version' => '1.2' ), 'live' => array( 'active' => array(), 'version' => '1.2' ) ), 2 ),
 			'one whose files stay as well'  => array( 'differs', $unit( 'plugin', 'none', 'differs' ) + array( 'differs' => array( 'files', 'activation' ) ), 1 ),
 			'one whose files have no base'  => array( 'differs', $unit( 'theme', 'none', 'open' ) + array( 'differs' => array( 'files' ), 'parts' => array( 'files' => 'open' ) ), 1 ),
 			'one turned on here as well'    => array( 'differs', $unit( 'plugin', 'none', 'changed_live' ) + array( 'differs' => array( 'files', 'activation' ), 'parts' => array( 'files' => 'open', 'activation' => 'changed_live' ) ), 1 ),

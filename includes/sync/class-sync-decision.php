@@ -323,9 +323,10 @@ final class AB_MCP_Sync_Decision {
 	 * @param string[]|null $running The widgets of this site whose type is registered here; null: not asked, all.
 	 * @param callable|null $forms function( string[] $there, string[] $here ): bool, whether an
 	 *                           object stays for a form it shows (AB_MCP_Sync_Forms::judged()); null: not asked.
+	 * @param array<string,string> $on The plugins of forms the click turns on before what shows them (AB_MCP_Sync_Forms::coming()).
 	 * @return array entries (numbered), counts, blocked, pairs.
 	 */
-	public static function report( array $staging, array $live, array $pairs, callable $complete, array $b9 = array(), $guarded = array(), $apart = null, $here = null, $given = null, array $out = array(), $running = null, $forms = null ) {
+	public static function report( array $staging, array $live, array $pairs, callable $complete, array $b9 = array(), $guarded = array(), $apart = null, $here = null, $given = null, array $out = array(), $running = null, $forms = null, array $on = array() ) {
 		$ctx   = self::context( $complete, $b9, $pairs );
 		$by    = array(
 			's' => self::index( $staging ),
@@ -406,7 +407,7 @@ final class AB_MCP_Sync_Decision {
 		self::operation_locks( $items, $complete, $running );
 		self::guard_locks( $items, $guarded );
 		self::builder_locks( $items, $apart );
-		self::form_locks( $items, $forms );
+		self::form_locks( $items, $forms, $on );
 		self::graph( $items, $pairs );
 		// The verdict of each item as a piece of its own (the run of one
 		// piece, AB_MCP_Sync_Single), from the places the graph noted.
@@ -1160,14 +1161,19 @@ final class AB_MCP_Sync_Decision {
 	 * another plugin it shows, before a person is asked; never beside one it
 	 * has already. A form (AB_MCP_Sync_Forms::TYPES) that is created in the same run
 	 * locks nothing: the graph puts it before what shows it. Those that are here
-	 * already are noted (forms), so that the graph waits for none of them.
+	 * already are noted (forms), so that the graph waits for none of them. What
+	 * goes only after a plugin the click turns on names it (plugins); a form no
+	 * run writes before that plugin runs here goes with the next click, and what
+	 * shows it as well (AB_MCP_Sync_Forms::NEXT).
 	 *
-	 * @param array[]       $items Items (changed in place).
-	 * @param callable|null $forms See report().
+	 * @param array[]              $items Items (changed in place).
+	 * @param callable|null        $forms See report().
+	 * @param array<string,string> $on    See report().
 	 */
-	private static function form_locks( array &$items, $forms ) {
+	private static function form_locks( array &$items, $forms, array $on ) {
 		$pairs = array();
 		$made  = array();
+		$soon  = array();
 		foreach ( null === $forms ? array() : $items as $i => $item ) {
 			if ( ! isset( AB_MCP_Sync_Forms::TYPES[ (string) $item['subtype'] ], $item['s']['ref'] ) ) {
 				continue;
@@ -1177,18 +1183,28 @@ final class AB_MCP_Sync_Decision {
 				$items[ $i ]['locks'][] = self::lock( '*:meta_without_rule' );
 				$items[ $i ]['silent']  = (string) AB_MCP_Sync_Post_Writer::bytes( $item['s']['silent'][0] );
 			}
+			$written = AB_MCP_Sync_Single::written( $item['kind'], $item['subtype'] );
+			$next    = ! $written && in_array( $item['action'], array( 'create', 'take_over' ), true ) && array() === self::locks_of( $item ) && AB_MCP_Sync_Forms::waits_for_plugin( $item['subtype'], $on );
+			if ( $next ) {
+				$items[ $i ]['form'] = AB_MCP_Sync_Forms::NEXT;
+			}
 			if ( 'active' === ( $item['pair']['state'] ?? null ) ) {
 				$pairs[ (int) $item['s']['ref'] ] = (int) $item['pair']['live_ref'];
-			} elseif ( 'create' === $item['action'] && AB_MCP_Sync_Single::written( $item['kind'], $item['subtype'] ) ) {
+			} elseif ( 'create' === $item['action'] && $written ) {
 				$made[ (int) $item['s']['ref'] ] = AB_MCP_Sync_Forms::hash_of( $item['s'] );
+			} elseif ( 'create' === $item['action'] && $next ) {
+				$soon[ (int) $item['s']['ref'] ] = AB_MCP_Sync_Forms::hash_of( $item['s'] );
 			}
 		}
 		foreach ( null === $forms ? array() : $items as $i => $item ) {
 			if ( ! in_array( $item['action'], array( 'create', 'take_over', 'choose' ), true ) || empty( $item['s']['forms'] ) ) {
 				continue;
 			}
-			$read                 = $forms( $item['s']['forms'], (array) ( $item['l']['forms'] ?? array() ), $pairs, $made );
+			$read                 = $forms( $item['s']['forms'], (array) ( $item['l']['forms'] ?? array() ), $pairs, $made, $on, $soon );
 			$items[ $i ]['forms'] = array_fill_keys( $read['free'], true );
+			if ( isset( $read['plugins'] ) ) {
+				$items[ $i ]['plugins'] = array_values( $read['plugins'] );
+			}
 			if ( array() !== $read['held'] && array() === self::locks_of( $item ) ) {
 				$items[ $i ]['locks'][] = self::lock( AB_MCP_Sync_Forms::LOCK );
 				$items[ $i ]['form']    = $read['why'];
@@ -1872,7 +1888,7 @@ final class AB_MCP_Sync_Decision {
 		if ( isset( $item['single'] ) ) {
 			$out['single'] = $item['single'];
 		}
-		foreach ( array( 'trashed', 'gone', 'struck', 'anew', 'back', 'with', 'mixed', 'given', 'form', 'silent' ) as $field ) {
+		foreach ( array( 'trashed', 'gone', 'struck', 'anew', 'back', 'with', 'mixed', 'given', 'form', 'plugins', 'silent' ) as $field ) {
 			if ( isset( $item[ $field ] ) ) {
 				$out[ $field ] = $item[ $field ];
 			}
@@ -2011,8 +2027,9 @@ final class AB_MCP_Sync_Decision {
 	 *
 	 * With a pair no person confirmed (AB_MCP_Sync_Pairs::by_copy(), from a
 	 * fetching) a unit removed on staging is kept here, one whose files
-	 * changed on both sides is locked without a choice, and which main files
-	 * run, which has no base there, is equal or open and hides nothing of its
+	 * changed on both sides is locked without a choice, and of which main files
+	 * run only what the copy turned on (AB_MCP_Sync_Pairs::turns_on()) counts as
+	 * its change, unless a person confirmed that part: anything else is equal or open and hides nothing of its
 	 * files. Where its files have the base of the state the copy began from,
 	 * and the copy lacks some of the version this site has, or of none that
 	 * reads, they are open; a new version there is told from that base.
@@ -2200,6 +2217,11 @@ final class AB_MCP_Sync_Decision {
 				&& ( null === $paths ? 'folder' === ( $l['form'] ?? null ) : array() !== $paths['only_live'] ) ) {
 				// The copy lacks files of the version this site has: the tool that made it may have left them out, whatever a person changed beside them, and with the swap they would go here.
 				$states['files'] = 'open';
+			}
+			$asked = 'proposal' === ( AB_MCP_Sync_Pairs::UNIT_MODES[ $pair['base_extra']['modes']['activation'] ?? '' ] ?? null );
+			if ( $copy && ! $asked && isset( $states['activation'] ) && AB_MCP_Sync_Pairs::is_switch( $kind, 'activation' ) && ( 'changed_on_staging' !== $states['activation'] || ! AB_MCP_Sync_Pairs::turns_on( $s, $l ) ) ) {
+				// Such a pair turns a plugin on, never off, unless a person confirmed this very part: a tool that copies a site turns some off by itself, also one a click turned on here.
+				$states['activation'] = in_array( 'activation', $differs, true ) ? 'open' : 'equal';
 			}
 			$entry['parts'] = $states;
 			foreach ( array( 'conflict', 'changed_on_staging', 'changed_live', 'changed_alike', 'open', 'kept_apart', 'equal' ) as $result ) {

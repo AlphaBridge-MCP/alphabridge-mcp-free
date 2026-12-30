@@ -126,8 +126,9 @@ final class AB_MCP_Sync_Pairs_Calls {
  *   writes that result with branch 5.
  * - of_report(): a report of a fetching (origin clone), of which it reads
  *   itself both sides of each unit, and the state the copy began from
- *   (AB_MCP_Sync_Start::units()). It holds a part with its base: the same on
- *   both sites in that report, or that state.
+ *   (AB_MCP_Sync_Start::units()), of the switches of the plugins also once it
+ *   is used up. It holds a part with its base: the same on both sites in that
+ *   report, or that state.
  *
  * The constructor is private; a copy, an unserialized one or one put
  * together otherwise is refused (__clone(), __wakeup(), __unserialize()).
@@ -244,12 +245,14 @@ final class AB_MCP_Sync_Unit_Proof {
 		if ( is_wp_error( $began ) ) {
 			return $began;
 		}
+		$noted = array() === $began ? AB_MCP_Sync_Start::units( (string) $source_id, true ) : $began;
 		return new self(
 			array(
 				'origin' => 'clone',
 				'source' => (string) $source_id,
 				'lines'  => $lines,
 				'began'  => $began,
+				'noted'  => is_wp_error( $noted ) ? array() : $noted,
 			)
 		);
 	}
@@ -274,17 +277,21 @@ final class AB_MCP_Sync_Unit_Proof {
 	 * @param string $kind      Kind.
 	 * @param string $ref       Name.
 	 * @param string $part      Part.
-	 * @return array{mode:string,base_live:string,base_staging:string}|null Null for a part of which neither says anything, and for one the stage pairs never gives a base (AB_MCP_Sync_Pairs::COPY_PARTS).
+	 * @return array{mode:string,base_live:string,base_staging:string}|null Null for a part of which neither says anything, and for one the stage pairs never gives a base (AB_MCP_Sync_Pairs::COPY_PARTS; which main files of a plugin run only where the copy turned it on and this site has it as when the copy was made).
 	 */
 	public function base( $source_id, $kind, $ref, $part ) {
-		$lines = 'clone' === $this->fields['origin'] && $this->fields['source'] === $source_id && in_array( $part, AB_MCP_Sync_Pairs::COPY_PARTS[ $kind ] ?? array(), true ) ? $this->lines( $kind, $ref ) : null;
+		$on    = AB_MCP_Sync_Pairs::is_switch( $kind, $part );
+		$lines = 'clone' === $this->fields['origin'] && $this->fields['source'] === $source_id && ( $on || in_array( $part, AB_MCP_Sync_Pairs::COPY_PARTS[ $kind ] ?? array(), true ) ) ? $this->lines( $kind, $ref ) : null;
 		$s     = isset( $lines['staging'] ) ? AB_MCP_Sync_Pairs::unit_part( $kind, $part, $lines['staging'] ) : ''; // '' for a site that has it no more.
 		$l     = isset( $lines['live'] ) ? AB_MCP_Sync_Pairs::unit_part( $kind, $part, $lines['live'] ) : '';
 		if ( null === $lines || null === $s || null === $l ) {
 			return null;
 		}
 		$same = hash_equals( $l, $s );
-		$base = $same ? $l : ( $this->fields['began'][ $kind . "\0" . $ref ][ $part ] ?? null );
+		$base = $same ? $l : ( $this->fields[ $on ? 'noted' : 'began' ][ $kind . "\0" . $ref ][ $part ] ?? null );
+		if ( $on && ( $base !== $l || ! AB_MCP_Sync_Pairs::turns_on( $lines['staging'] ?? array(), $lines['live'] ?? array() ) ) ) {
+			return null;
+		}
 		return ! is_string( $base ) ? null : array(
 			'mode'         => $same ? 'alike' : 'began',
 			'base_live'    => $base,
@@ -304,7 +311,8 @@ final class AB_MCP_Sync_Unit_Proof {
 	 * source: the unit, its parts, modes and values, and the source in it.
 	 * The report of a fetching (clone) holds it where it gives each part
 	 * named this very base (base()), with its own lines; of a pair there is
-	 * already only a part the same on both sites.
+	 * already only a part the same on both sites, and which main files of a
+	 * plugin run.
 	 *
 	 * @param string $source_id The source the base is set for.
 	 * @param array  $op        The operation.
@@ -314,7 +322,7 @@ final class AB_MCP_Sync_Unit_Proof {
 		if ( 'clone' === $this->fields['origin'] ) {
 			foreach ( $op['parts'] as $part => $one ) {
 				$base = $this->base( $source_id, $op['kind'], $op['ref'], $part );
-				if ( null === $base || $one !== $base || ( isset( $op['pair_id'] ) && 'alike' !== $base['mode'] ) ) {
+				if ( null === $base || $one !== $base || ( isset( $op['pair_id'] ) && 'alike' !== $base['mode'] && ! AB_MCP_Sync_Pairs::is_switch( $op['kind'], $part ) ) ) {
 					return false;
 				}
 			}
@@ -446,9 +454,10 @@ final class AB_MCP_Sync_Pairs {
 
 	/**
 	 * The parts the stage pairs of a fetching gives a base, by the kind of the
-	 * unit. Never which main files of a plugin run: a tool that copies a site
-	 * turns plugins off by itself, those that guard the login above all, and
-	 * nothing tells that from the work of a person.
+	 * unit. Which main files of a plugin run is none of them: a tool that copies
+	 * a site turns plugins off by itself, those that guard the login above all,
+	 * and nothing tells that from the work of a person. Only a plugin the copy
+	 * turned on gets that part beside its files (turns_on()).
 	 */
 	const COPY_PARTS = array(
 		'plugin'       => array( 'files' ),
@@ -1447,6 +1456,47 @@ final class AB_MCP_Sync_Pairs {
 	 */
 	public static function by_copy( array $pair ) {
 		return true === ( $pair['base_extra']['clone'] ?? null );
+	}
+
+	/**
+	 * Whether a part of a unit is which main files of a plugin run.
+	 *
+	 * @param string $kind Kind.
+	 * @param string $part Part.
+	 * @return bool
+	 */
+	public static function is_switch( $kind, $part ) {
+		return 'plugin' === $kind && 'activation' === $part;
+	}
+
+	/**
+	 * Whether the copy turned a plugin on, and off nothing of it: every main
+	 * file that runs on this site runs there, and one more at least. All the
+	 * pair of a fetching (by_copy()) switches.
+	 *
+	 * @param array $staging Its line of the copy, or that side of its entry.
+	 * @param array $live    That of this site.
+	 * @return bool
+	 */
+	public static function turns_on( array $staging, array $live ) {
+		$there = $staging['active'] ?? null;
+		$here  = $live['active'] ?? null;
+		return is_array( $there ) && is_array( $here ) && array() === array_diff( $here, $there ) && array() !== array_diff( $there, $here );
+	}
+
+	/**
+	 * Whether a plugin, or a main file of it, runs on this site and not on the
+	 * copy: no click turns it off here.
+	 *
+	 * @param array $staging As turns_on().
+	 * @param array $live    As turns_on().
+	 * @param bool  $whole   Only where nothing of it runs there.
+	 * @return bool
+	 */
+	public static function is_off( array $staging, array $live, $whole = false ) {
+		$there = $staging['active'] ?? null;
+		$here  = $live['active'] ?? null;
+		return is_array( $there ) && is_array( $here ) && array() !== array_diff( $here, $there ) && ( ! $whole || array() === $there );
 	}
 
 	/**

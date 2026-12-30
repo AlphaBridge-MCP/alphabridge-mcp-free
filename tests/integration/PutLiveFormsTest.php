@@ -47,6 +47,9 @@ final class PutLiveFormsTest extends TestCase {
 	/** Why a page stays for a form it shows. */
 	private const STAYS = '“%1$s” stays on the copy, because it shows a form the click does not take along. Create this form on the live site, in the same plugin, and make the changes to “%1$s” there by hand. The other changes are not affected.';
 
+	/** Why a page stays whose plugin does not run on the live site. */
+	private const NEEDS = '“%1$s” stays on the copy, because it needs the plugin %2$s, which does not run on the live site. Turn it on there, or install it first, then click Put this state live again. The other changes are not affected.';
+
 	/** Why the version of the live site stays where both sites changed a page. */
 	private const BOTH = 'Both sites changed this since you made the copy, so the click keeps the version of the live site. If you still want your change from the copy, make it on the live site as well.';
 
@@ -56,6 +59,9 @@ final class PutLiveFormsTest extends TestCase {
 	/** The tables of the plugins that have their own: the column of the time a form was made. */
 	private const TABLES = array( 'nf3_forms' => 'created_at', 'fluentform_forms' => 'created_at', 'frm_forms' => 'created_at', 'gf_form' => 'date_created' );
 
+	/** The shortcodes of the plugins with tables: they run here, as those with a type of post do by it. */
+	private const CODES = array( 'ninja_form', 'fluentform', 'formidable', 'gravityform' );
+
 	protected function setUp(): void {
 		self::copy( 'leave_copy' );
 		$this->media_set_up();
@@ -63,6 +69,9 @@ final class PutLiveFormsTest extends TestCase {
 		require_once AB_MCP_DIR . 'includes/sync/class-sync-start.php';
 		foreach ( self::TYPES as $type ) {
 			register_post_type( $type, array( 'public' => false ) );
+		}
+		foreach ( self::CODES as $code ) {
+			add_shortcode( $code, '__return_empty_string' );
 		}
 	}
 
@@ -78,6 +87,7 @@ final class PutLiveFormsTest extends TestCase {
 			AB_MCP_Sync_Engine::register_writers();
 		}
 		array_map( 'unregister_post_type', self::TYPES );
+		array_map( 'remove_shortcode', self::CODES );
 		foreach ( array_keys( self::TABLES ) as $table ) {
 			foreach ( array( 'a', 'b' ) as $site ) {
 				$GLOBALS['wpdb']->query( 'DROP TABLE IF EXISTS `' . AB_MCP_IT_Sites::prefix( $site ) . $table . '`' ); // phpcs:ignore WordPress.DB
@@ -360,6 +370,78 @@ final class PutLiveFormsTest extends TestCase {
 		self::assertSame( 1, self::question() );
 		self::assertSame( self::LIVE, self::copy( 'yes' ) );
 		self::assertSame( self::para( 'Neu.' ) . $call, self::copy( 'text_a', $page ) );
+	}
+
+	/**
+	 * Prüft, without AlphaBridge Pro, a form from before the copy was made whose
+	 * plugin does not run on the live site: a new page that shows it stays, with
+	 * the plugin by its name; the text of a page that shows it there already and
+	 * a plain page go live, and of one both sites changed the list says that.
+	 * Once the plugin runs there the next click brings the page. Turned off
+	 * after the question, it holds its page all the same.
+	 * Sonst: red at df7ce04c, visitors read the shortcode as text.
+	 */
+	#[TestWith( array( 'cf7', 'Contact Form 7' ) )]
+	#[TestWith( array( 'wpforms', 'WPForms' ) )]
+	#[TestWith( array( 'ninja_form', 'Ninja Forms' ) )]
+	public function testAPageWaitsForThePluginOfItsForm( string $plugin, string $name ): void {
+		$ninja = 'ninja_form' === $plugin;
+		$ninja && self::table( 'nf3_forms' );
+		$id    = $ninja ? self::row( 'a', 'nf3_forms', 'Kontakt', '2026-11-02 08:00:00' ) : self::form( 'a', $plugin, 'Kontakt', '2026-11-02 08:00:00', '1111111' );
+		$call  = $ninja ? self::code( "[ninja_form id=\"$id\"]" ) : self::shown( $plugin, $id, 'Kontakt', '1111111', false );
+		$page  = self::copy( 'page_a', 'kontakt', self::para( 'Alt.' ) . $call );
+		$both  = self::copy( 'page_a', 'angebot' );
+		self::copy( 'a_copy' );
+		$runs = static function ( bool $on ) use ( $ninja, $plugin ): void {
+			if ( $ninja ) {
+				$on ? add_shortcode( 'ninja_form', '__return_empty_string' ) : remove_shortcode( 'ninja_form' );
+			} else {
+				$on ? register_post_type( self::TYPES[ $plugin ], array( 'public' => false ) ) : unregister_post_type( self::TYPES[ $plugin ] );
+			}
+		};
+		$runs( false );
+		self::on_b( self::args( 'page', 'anfrage', $call ) );
+		self::on_b( self::args( 'page', 'schlicht', 'Neu.' ) );
+		self::edited( array( $page => self::para( 'Neu.' ) . $call, $both => $call ) );
+		wp_update_post( wp_slash( array( 'ID' => $both, 'post_content' => 'Hier geändert.' ) ) );
+		$stays = array( sprintf( self::NEEDS, 'anfrage', $name ), self::BOTH );
+		self::assertSame( 2, self::question() );
+		self::assertEqualsCanonicalizing( $stays, self::stays(), 'Said before «Yes» as well.' );
+		self::assertSame( self::LIVE, self::copy( 'yes' ) );
+		self::assertSame( array( self::para( 'Neu.' ) . $call, 'Hier geändert.', 'Neu.', null ), array( self::copy( 'text_a', $page ), self::copy( 'text_a', $both ), self::copy( 'public_a' )['schlicht'] ?? null, self::copy( 'public_a' )['anfrage'] ?? null ) );
+		self::assertEqualsCanonicalizing( $stays, self::stays() );
+
+		$runs( true );
+		self::on_b( self::args( 'page', 'zweite', 'Neu.' ) );
+		self::assertGreaterThanOrEqual( 2, self::question() );
+		$runs( false );
+		self::copy( 'yes' );
+		self::assertSame( array( 'zweite' ), array_values( array_intersect( array( 'anfrage', 'zweite' ), array_keys( self::copy( 'public_a' ) ) ) ) );
+		self::assertContains( $stays[0], array_map( static fn( string $said ): string => str_replace( 'Anfrage', 'anfrage', $said ), self::stays() ) );
+
+		$runs( true );
+		self::question();
+		self::copy( 'yes' );
+		self::assertSame( $call, self::copy( 'public_a' )['anfrage'] ?? null );
+	}
+
+	/**
+	 * Prüft, what holds a page of several calls: a plugin that does not run here
+	 * before any other reason, then a form, then the form the next click brings;
+	 * the plugin a click turns on holds nothing and is named; [contact-form]
+	 * without a number is no call of Contact Form 7, whose name it never gets.
+	 */
+	public function testAPluginThatDoesNotRunHereStandsBeforeAnyOtherReason(): void {
+		unregister_post_type( self::TYPES['cf7'] );
+		$line   = static fn( ...$call ): string => \AB_MCP_Sync_Canon::encode( $call );
+		$judged = static fn( array $there, array $on = array(), array $soon = array() ): array => \AB_MCP_Sync_Forms::judged( $there, array(), array(), array(), $on, $soon );
+		$cf7    = $line( 'contact-form-7', '1111111', 'Kontakt', 12, 1700000000 );
+		$ninja  = $line( 'ninja-forms', '5', '', 5, 1700000000 );
+		$on     = array( 'contact-form-7' => 'plugin|contact-form-7' );
+		$soon   = array( 12 => str_pad( '1111111', 40, '0' ) );
+		self::assertSame( array( 'contact-form-7', true, true, 'next', true ), array_column( array( $judged( array( $ninja, $cf7 ) ), $judged( array( $ninja, $cf7 ), $on, $soon ), $judged( array( $cf7 ), $on ), $judged( array( $cf7 ), $on, $soon ), $judged( array( $line( 'contact-form-7', '~0', '', 0, 0 ) ) ) ), 'why' ) );
+		self::assertSame( $on, $judged( array( $cf7 ), $on )['plugins'] );
+		self::assertArrayNotHasKey( 'plugins', $judged( array( $ninja ), $on ) );
 	}
 
 	/** Prüft, a shortcode written out as text, in a block of code as the editor stores it and masked with a second bracket: no form is called, so the page goes live. */

@@ -11668,6 +11668,10 @@ msgid "“%1$s” stays on the copy, because it opens a popup that is switched o
 msgstr "„%1$s“ bleibt auf der Kopie, weil dort ein Popup geöffnet wird, das auf der Live-Website ausgeschaltet ist. Prüfen Sie dieses Popup dort und schalten Sie es ein. Klicken Sie dann nochmals auf „Diesen Stand live stellen“."
 
 #, php-format
+msgid "“%1$s” stays on the copy, because it needs the plugin %2$s, which does not run on the live site. Turn it on there, or install it first, then click Put this state live again. The other changes are not affected."
+msgstr "„%1$s“ bleibt auf der Kopie, weil dafür das Plugin %2$s nötig ist, das auf der Live-Website nicht läuft. Schalten Sie es dort ein oder installieren Sie es zuerst und klicken Sie dann nochmals auf „Diesen Stand live stellen“. Die anderen Änderungen sind davon nicht betroffen."
+
+#, php-format
 msgid "“%1$s” stays on the copy: Elementor on the live site does not have one of its elements. Update Elementor there to the version of the copy, then click Put this state live again."
 msgstr "„%1$s“ bleibt auf der Kopie: Elementor auf der Live-Website kennt eines ihrer Elemente nicht. Aktualisieren Sie Elementor dort auf die Fassung der Kopie und klicken Sie dann nochmals auf „Diesen Stand live stellen“."
 
@@ -13266,6 +13270,14 @@ msgid "Turned on: %s."
 msgstr "Eingeschaltet: %s."
 
 #, php-format
+msgid "%s is off on the copy but keeps running on the live site, so the live site can behave differently from the copy. If you turned it off yourself and want it off there too, turn it off on the live site under Plugins."
+msgstr "%s ist auf der Kopie ausgeschaltet, läuft auf der Live-Website aber weiter. Die Live-Website kann sich darum anders verhalten als die Kopie. Haben Sie es selbst ausgeschaltet und soll es auch dort aus sein, schalten Sie es auf der Live-Website unter „Plugins“ aus."
+
+#, php-format
+msgid "These plugins are off on the copy but keep running on the live site, so the live site can behave differently from the copy: %s. If you turned them off yourself and want them off there too, turn them off on the live site under Plugins."
+msgstr "Diese Plugins sind auf der Kopie ausgeschaltet, laufen auf der Live-Website aber weiter: %s. Die Live-Website kann sich darum anders verhalten als die Kopie. Haben Sie sie selbst ausgeschaltet und sollen sie auch dort aus sein, schalten Sie sie auf der Live-Website unter „Plugins“ aus."
+
+#, php-format
 msgid "Turned off: %s."
 msgstr "Ausgeschaltet: %s."
 
@@ -13900,6 +13912,9 @@ msgstr "Benutzer, Kommentare und Einstellungen von Plugins bleiben auf der Live-
 
 msgid "This was deleted on the live site, so the click does not bring it back. If you want it there again, install it there yourself."
 msgstr "Das wurde auf der Live-Website gelöscht, darum bringt der Klick es nicht zurück. Möchten Sie es dort wieder haben, installieren Sie es dort selbst."
+
+msgid "This plugin is off on the copy but keeps running on the live site, so the live site can behave differently from the copy. The click does not turn it off, because a tool that copies a site turns some plugins off by itself. If you turned it off yourself and want it off on the live site too, turn it off there under Plugins."
+msgstr "Dieses Plugin ist auf der Kopie ausgeschaltet, läuft auf der Live-Website aber weiter. Die Live-Website kann sich darum anders verhalten als die Kopie. Der Klick schaltet es nicht aus, denn ein Werkzeug, das eine Website kopiert, schaltet manche Plugins von sich aus ab. Haben Sie es selbst ausgeschaltet und soll es auch auf der Live-Website aus sein, schalten Sie es dort unter „Plugins“ aus."
 
 msgid "This plugin is active on one site and not on the other. The click leaves that as it is, because a tool that copies a site turns some plugins off by itself. If you changed it yourself, do the same on the live site."
 msgstr "Dieses Plugin ist auf der einen Website aktiv und auf der anderen nicht. Der Klick lässt das so, denn ein Werkzeug, das eine Website kopiert, schaltet manche Plugins von sich aus ab. Haben Sie es selbst geändert, machen Sie dasselbe auf der Live-Website."
