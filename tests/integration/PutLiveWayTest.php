@@ -15,6 +15,7 @@ namespace AlphaBridge\Tests\Integration;
 use AB_MCP_IT_Code;
 use AB_MCP_IT_Sites;
 use AB_MCP_Put_Live;
+use AB_MCP_Put_Live_Way;
 use AB_MCP_Sync_Out;
 use AB_MCP_Sync_Pickup;
 use AB_MCP_Transfer;
@@ -205,6 +206,27 @@ final class PutLiveWayTest extends TestCase {
 		$list = self::ways();
 		self::assertSame( array( $way ), array_values( array_unique( $list, SORT_REGULAR ) ) );
 		self::assertCount( 3, $list, 'Two sentences of the list, and the row of the posts page.' );
+	}
+
+	/**
+	 * Prüft: two categories deleted on the copy stay, as posts of the live site
+	 * use them. In the question each has its own link to its own page.
+	 * Sonst: the question names what a person does there, and only the list
+	 * after the click has the way.
+	 */
+	public function testInTheQuestionEachThingThatStaysHasItsOwnWay(): void {
+		$all  = array();
+		$ways = array();
+		foreach ( array( 'Rezepte', 'Reisen' ) as $name ) {
+			$id = (int) wp_insert_term( $name, 'category' )['term_id'];
+
+			$all[ "term-$id" ] = array( 'kind' => 'term', 'subtype' => 'category', 'live' => $id, 'line' => 'stays', 'why' => 'used' );
+			$ways[]            = array( self::LIVE, AB_MCP_Put_Live_Way::url( 'term', 'category', $id ) );
+		}
+		self::assertStringContainsString( 'term.php', $ways[0][1] );
+		self::assertNotSame( $ways[0], $ways[1] );
+		$html = ( new \ReflectionMethod( AB_MCP_Transfer_View::class, 'put_trash' ) )->invoke( null, $all );
+		self::assertSame( $ways, self::ways( '<section>' . $html . '</section>' ) );
 	}
 
 	/**
