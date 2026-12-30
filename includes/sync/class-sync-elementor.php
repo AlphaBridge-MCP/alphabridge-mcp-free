@@ -492,21 +492,14 @@ final class AB_MCP_Sync_Elementor {
 	}
 
 	/**
-	 * Where a person switches on in Elementor here what switched_off() finds
-	 * off: its Element Manager where somebody switched elements off there, else
-	 * the features in its settings, at the address Elementor itself gives.
+	 * Whether somebody switched elements off in the Element Manager of
+	 * Elementor here; where nobody did, what switched_off() finds is a feature
+	 * in its settings.
 	 *
-	 * @return string The address, not escaped; '' where Elementor does not run here.
+	 * @return bool|null Null where Elementor does not run here.
 	 */
-	public static function switches_url() {
-		if ( null === self::plugin() ) {
-			return '';
-		}
-		if ( array() !== array_filter( (array) self::stored( 'elementor_disabled_elements' ) ) ) {
-			return admin_url( 'admin.php?page=elementor-element-manager' );
-		}
-		$own = is_callable( array( '\Elementor\Settings', 'get_settings_tab_url' ) ) ? \Elementor\Settings::get_settings_tab_url( 'experiments' ) : '';
-		return is_string( $own ) && 0 === strpos( $own, admin_url() ) ? $own : admin_url( 'admin.php?page=elementor#tab-experiments' );
+	public static function manager_used() {
+		return null === self::plugin() ? null : array() !== array_filter( (array) self::stored( 'elementor_disabled_elements' ) );
 	}
 
 	/**

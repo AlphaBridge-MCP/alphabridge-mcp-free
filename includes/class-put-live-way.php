@@ -112,6 +112,23 @@ final class AB_MCP_Put_Live_Way {
 	}
 
 	/**
+	 * Where Elementor has the switch of an element that is off here: in its
+	 * Element Manager where somebody switched elements off there, else among
+	 * the features in its settings, at the address Elementor itself gives.
+	 *
+	 * @return string Its address; '' where Elementor does not run here.
+	 */
+	private static function elementor() {
+		$used = AB_MCP_Sync_Elementor::manager_used();
+		if ( null === $used ) {
+			return '';
+		}
+		$own = ! $used && is_callable( array( '\Elementor\Settings', 'get_settings_tab_url' ) ) ? \Elementor\Settings::get_settings_tab_url( 'experiments' ) : '';
+		$own = is_string( $own ) && 0 === strpos( $own, admin_url() ) ? $own : admin_url( 'admin.php?page=elementor#tab-experiments' );
+		return $used ? admin_url( 'admin.php?page=elementor-element-manager' ) : $own;
+	}
+
+	/**
 	 * Where a way leads.
 	 *
 	 * @param string $way The way.
@@ -123,7 +140,7 @@ final class AB_MCP_Put_Live_Way {
 			return current_user_can( self::SCREENS[ $way ][1] ) ? admin_url( self::SCREENS[ $way ][0] ) : '';
 		}
 		if ( self::ELEMENTOR === $way ) {
-			return current_user_can( 'manage_options' ) ? AB_MCP_Sync_Elementor::switches_url() : '';
+			return current_user_can( 'manage_options' ) ? self::elementor() : '';
 		}
 		if ( self::WIDGETS === $way ) {
 			return self::url( 'widget_area', '', 0 );
