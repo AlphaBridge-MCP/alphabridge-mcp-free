@@ -698,6 +698,18 @@ verschieden den Anfangsstand. Was bleibt und warum:
 - Steht die Rückfrage offen, während die Person ein Plugin für eine wartende
   Seite einschaltet, nimmt dieser Klick die Seite noch nicht mit, erst der
   nächste.
+- Die Knöpfe an einer Seite (`AB_MCP_Put_Live_Post`) holen sie aus dem
+  Papierkorb von Live zurück oder veröffentlichen den Entwurf, den ein Klick
+  dort zurückliess. Beides nur für ein Stück, das «Takeover» jetzt nennt, und
+  nicht, solange ein Klick, ein «Undo» oder ein Lauf der KI offen ist.
+- Zurück kommt es mit dem Status von vorher. Kennt WordPress diesen Status
+  nicht mehr, kommt es als Entwurf.
+- «Undo» nimmt einen Entwurf nicht zurück, auch nicht, wenn ihn die Person
+  inzwischen veröffentlicht hat. Er zählt dann als live.
+- Das Paar einer solchen Seite bleibt ein Rest: Kein Klick nimmt spätere
+  Änderungen der Kopie an ihr mit. Die Liste nennt sie, solange die beiden
+  Fassungen verschieden sind, aber nur wenn der Lauf noch da ist, der den
+  Entwurf machte.
 - Ein solches Paar trägt ein Kennzeichen (`base_extra`, `clone`; `by_copy()`),
   auch nachdem ein Lauf es weitergeführt hat. Es entfernt nie etwas auf Live
   und stellt Dateien, die beide Seiten geändert haben, nie zur Wahl: Sie
