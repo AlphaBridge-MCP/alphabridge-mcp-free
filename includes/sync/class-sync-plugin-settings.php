@@ -193,7 +193,7 @@ final class AB_MCP_Sync_Plugin_Settings {
 		foreach ( self::PLUGINS[ self::of( $ref )['plugin'] ]['fills'][ $row ] ?? array() as $name => $adds ) {
 			if ( self::has( array( $name ), (string) $field ) ) {
 				$is = self::plain( $value );
-				return '' === $is || ( self::HOME === $adds ? is_string( $is ) && untrailingslashit( $is ) === untrailingslashit( (string) home_url() ) : $is === self::plain( $adds ) );
+				return '' === $is || ( self::HOME === $adds ? is_string( $is ) && rtrim( $is, '/' ) === rtrim( (string) home_url(), '/' ) : $is === self::plain( $adds ) );
 			}
 		}
 		return false;

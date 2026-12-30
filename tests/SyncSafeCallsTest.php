@@ -312,6 +312,9 @@ final class SyncSafeCallsTest extends TestCase {
 		// the rows (AB_MCP_Sync_Rows) for every comparison; what it asks of
 		// WordPress besides are the rights of the account, the lock, the store
 		// and the probes of the check.
+		'class-sync-plugin-settings.php' => array(
+			'home_url' => array( 1, 'filled(): the address of this site, to tell whether a field of Rank Math holds only what its screen adds by itself; compared only, never written.' ),
+		),
 		'class-sync-refs.php'   => array(
 			'home_url' => array( 1, 'upload_path(): the host of this site, to tell whether the uploads lie at its root; compared only, never written.' ),
 		),
