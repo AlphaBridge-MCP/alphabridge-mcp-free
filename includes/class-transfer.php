@@ -1457,9 +1457,10 @@ final class AB_MCP_Transfer {
 	 * (AB_MCP_Sync_Out::each()), by key; its name has why out, and in out that
 	 * reason (rest, site or other for one that goes: so it stands in the list where a click
 	 * tried it and could not). One that is there no more, or in the
-	 * trash there since the report, counts and stands nowhere but in binned, by
-	 * its number here: the button that put it there has one beside its answer
-	 * that brings it back (AB_MCP_Transfer_View::named_posts()).
+	 * trash there since the report, counts and stands nowhere but, of a page or
+	 * post, in binned, by its number here: beside the answer of the button that
+	 * put it there stands the one that brings it back
+	 * (AB_MCP_Transfer_View::named_posts()).
 	 *
 	 * @param array                         $put     put of unpaired(), its names with why.
 	 * @param array<string,array>           $removed The entries of these, by name_key().
@@ -1472,7 +1473,7 @@ final class AB_MCP_Transfer {
 		$none         = array_intersect_key( array_diff_key( $removed, $put['trash'] ), $put['names'] );
 		$put['names'] = array_diff_key( $put['names'], $none );
 		$put['stay'] -= count( $none );
-		$put['binned'] = array_values( array_map( static fn( array $entry ): int => 'post' === $entry['kind'] ? (int) ( $entry['live']['ref'] ?? 0 ) : 0, $none ) );
+		$put['binned'] = array_values( array_map( static fn( array $entry ): int => AB_MCP_Sync_Out::page( $entry['kind'], $entry['subtype'] ?? null ) ? (int) ( $entry['live']['ref'] ?? 0 ) : 0, $none ) );
 		// One the copy has no note of keeps the reason it has without a click that takes such things out.
 		foreach ( array_diff( array_intersect_key( $put['trash'], $put['names'] ), array( 'removed' ) ) as $key => $why ) {
 			$put['names'][ $key ] = array(

@@ -847,11 +847,13 @@ final class AB_MCP_Sync_Out {
 	 * each menu, menu item and term (out_of()), the one
 	 * place that says it, for the question, the list «Stayed on the copy» and
 	 * the list a click writes from: '' where it lays it into the trash of this
-	 * site, else the first reason that holds it here: comments, front,
-	 * posts_page or trash (stays()), under (a page under it stays, also one
-	 * of these; both places and under before comments, for only one with
-	 * comments alone can a person put in the trash with nothing else changed), changed or saved (of_report()), or rest; of one of SITE a reason
-	 * of its own (of_site()). One that is no longer here, or in the trash here already, is left out: nothing
+	 * site, else the first reason that holds it here: trash, front, posts_page
+	 * (stays()), under (a page under it stays, also one of these), comments,
+	 * changed or saved (of_report()), or rest; of one of SITE a reason of its
+	 * own (of_site()). The places and under stand before comments, unlike in
+	 * stays(): the sentence on comments has a button that puts the page in the
+	 * trash (AB_MCP_Put_Live_Post::TRASH), which these three do not allow. One
+	 * that is no longer here, or in the trash here already, is left out: nothing
 	 * stays of it. The plan and the step ask stays() again. Reads only.
 	 *
 	 * @param array<string,array>           $entries The entries of the report, by key (AB_MCP_Transfer::unpaired()).

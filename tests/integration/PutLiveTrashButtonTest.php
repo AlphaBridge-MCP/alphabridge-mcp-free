@@ -408,12 +408,13 @@ final class PutLiveTrashButtonTest extends TestCase {
 
 	/**
 	 * Prüft: the question «Put this state live?» says why the page stays, as
-	 * the list does; the button is in the list alone.
-	 * Sonst: it stands beside «Yes, put live».
+	 * the list does; the button is in the list alone. Whoever clicks it while
+	 * the question stands goes on from there: «Yes» puts the rest live.
+	 * Sonst: it stands beside «Yes, put live», or takes the question away.
 	 */
-	public function testTheQuestionHasNoSuchButton(): void {
+	public function testTheQuestionHasNoSuchButtonAndGoesOnAfterIt(): void {
 		self::out( 'on_a', 'page', 'eins' );
-		self::one_with_a_comment();
+		$page = self::one_with_a_comment();
 		self::assertTrue( AB_MCP_Sync_Out::admit( SyncRemoveTestEntrance::class ) );
 		self::out( 'with_the_click' );
 		self::out( 'trashed_on_copy', self::out( 'live_page', 'eins' ) );
@@ -423,5 +424,11 @@ final class PutLiveTrashButtonTest extends TestCase {
 		self::assertStringContainsString( self::COMMENTS, $card );
 		self::assertStringNotContainsString( self::TRASH, $card );
 		self::assertStringContainsString( self::TRASH, \AB_MCP_Transfer_View::html( $view ) );
+		self::with_pro_there();
+		self::web( 'press', self::web( 'page' ), self::button( 'under', self::COMMENTS ), self::TRASH );
+		self::assertSame( 'trash', self::button( 'row', $page )[0] );
+		self::assertSame( 'confirm', self::of( 'click' )['phase'] );
+		self::assertSame( 'Live. Your visitors see it now.', self::of( 'yes' ) );
+		self::assertSame( 'trash', self::out( 'status_of', self::out( 'live_page', 'eins__trashed' ) ) );
 	}
 }
