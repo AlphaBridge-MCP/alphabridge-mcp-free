@@ -11660,6 +11660,14 @@ msgid "“%1$s” stays on the copy, because it shows a form the click does not 
 msgstr "« %1$s » reste sur la copie, car il s’y trouve un formulaire que le clic n’emporte pas. Créez ce formulaire sur le site de production, dans la même extension, et faites-y à la main les modifications de « %1$s ». Les autres modifications ne sont pas concernées."
 
 #, php-format
+msgid "“%1$s” stays on the copy, because it opens a popup the click does not take along. Create this popup on the live site, in the same plugin, and make the changes to “%1$s” there by hand. The other changes are not affected."
+msgstr "« %1$s » reste sur la copie, car il s’y ouvre une popup que le clic n’emporte pas. Créez cette popup sur le site de production, dans la même extension, et faites-y à la main les modifications de « %1$s ». Les autres modifications ne sont pas concernées."
+
+#, php-format
+msgid "“%1$s” stays on the copy, because it opens a popup that is switched off on the live site. Check that popup there and switch it on. Then click Put this state live again."
+msgstr "« %1$s » reste sur la copie, car il s’y ouvre une popup qui est désactivée sur le site de production. Vérifiez cette popup là-bas et activez-la. Cliquez ensuite de nouveau sur Mettre cet état en ligne."
+
+#, php-format
 msgid "“%1$s” stays on the copy: Elementor on the live site does not have one of its elements. Update Elementor there to the version of the copy, then click Put this state live again."
 msgstr "« %1$s » reste sur la copie : Elementor sur le site de production ne dispose pas de l’un de ses éléments. Mettez Elementor à jour là-bas vers la version de la copie, puis cliquez de nouveau sur Mettre cet état en ligne."
 

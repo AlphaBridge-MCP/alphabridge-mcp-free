@@ -1322,6 +1322,26 @@ keines mit.
 - Gelesen, nicht mit den Plugins selbst gefahren: Typ, Tabellen und Spalten von Forminator, Ninja Forms, Fluent Forms und
   Formidable im öffentlichen Quelltext, von Gravity Forms in seiner Dokumentation.
 
+## Seiten, die ein Popup von Popup Maker öffnen (`AB_MCP_Sync_Forms`)
+
+Popups gehen nicht mit; die Karte nennt sie. Eine Seite (Beitrag, Muster, Vorlage, Widget-Bereich), die eines öffnet, geht
+nach derselben Regel wie eine mit Formular: gleiche Nummer und gleiche Erstellzeit, oder der Aufruf steht auf Live schon.
+Zusätzlich muss das Popup dort veröffentlicht und eingeschaltet sein (`opens()`); ist es das nicht, sagt der Satz das.
+
+- **Aufrufe über die Nummer** (`opened()`): Klasse `popmake-<Nummer>` an einem Element oder in `className` eines Blocks, ein
+  Link, dessen Adresse auf `#popmake-<Nummer>` endet (auch der einer Navigation), `openPopupId` an jedem Block, `id` des
+  Shortcodes `popup_trigger`.
+- **Nicht erkannt**, die Seite geht wie bisher: die Klasse mit dem Namen des Popups statt der Nummer, eine eigene
+  CSS-Auswahl im Auslöser des Popups, `openpopup_id` im Newsletter-Formular von Popup Maker. Ebenso Knöpfe in Elementor und
+  in Feldern von ACF, `id="custom"` und HTML, das mitten in einem Tag endet.
+- Ein Popup, das von selbst öffnet, hält keine Seite auf: In der Seite zeigt nichts auf das Popup.
+- Ein Knopf zu einem Popup, das es auf der Kopie nicht (mehr) gibt, hält die Seite wie einer zu einem neuen.
+- Fehlt ein Popup und ist ein zweites ausgeschaltet, steht der Satz zum fehlenden; zeigt die Seite auch ein Formular, das
+  nicht mitgeht, steht der Satz zum Formular.
+- Nennt die Kopie die Popups nicht (ältere Fassung, Paket der KI), gilt dasselbe wie bei den Formularen; ist das Popup
+  dieser Nummer auf Live ausgeschaltet, sagt der Satz das.
+- Gelesen in Popup Maker 1.25.1.
+
 ## Formulare von Contact Form 7 als eigenes Stück
 
 Der Typ `wpcf7_contact_form` wird gelesen, verglichen und gepaart wie ein Muster. Schreiben kann ihn nur ein Schreiber,

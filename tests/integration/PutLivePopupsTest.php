@@ -23,6 +23,7 @@ use PHPUnit\Framework\TestCase;
 require_once __DIR__ . '/support/trait-sync-media-helpers.php';
 require_once __DIR__ . '/PutLiveTest.php';
 require_once __DIR__ . '/PutLiveCopyTest.php';
+require_once __DIR__ . '/PutLiveFormsTest.php';
 
 final class PutLivePopupsTest extends TestCase {
 
@@ -30,6 +31,18 @@ final class PutLivePopupsTest extends TestCase {
 		setUp as private media_set_up;
 		tearDown as private media_tear_down;
 	}
+
+	private const LIVE = 'Live. Your visitors see it now.';
+
+	/** Why a page stays: its popup is none here, or another one. */
+	private const STAYS = '“%1$s” stays on the copy, because it opens a popup the click does not take along. Create this popup on the live site, in the same plugin, and make the changes to “%1$s” there by hand. The other changes are not affected.';
+
+	/** Why a page stays: its popup is here, and does not open. */
+	private const OFF = '“%1$s” stays on the copy, because it opens a popup that is switched off on the live site. Check that popup there and switch it on. Then click Put this state live again.';
+
+	/** What PutLiveFormsTest says of a page that shows a form, and of one both sites changed. */
+	private const FORM = '“%1$s” stays on the copy, because it shows a form the click does not take along. Create this form on the live site, in the same plugin, and make the changes to “%1$s” there by hand. The other changes are not affected.';
+	private const BOTH = 'Both sites changed this since you made the copy, so the click keeps the version of the live site. If you still want your change from the copy, make it on the live site as well.';
 
 	/** When a popup was made that both sites have, and one made since. */
 	private const BEFORE = '2026-11-02 08:00:00';
@@ -83,6 +96,72 @@ final class PutLivePopupsTest extends TestCase {
 		wp_cache_flush();
 	}
 
+	private static function para( string $text ): string {
+		return "<!-- wp:paragraph -->\n<p>$text</p>\n<!-- /wp:paragraph -->\n\n";
+	}
+
+	/** A button of the editor with these attributes of its block, a class and an address. */
+	private static function button( string $attributes, string $class = '', string $address = '' ): string {
+		return "<!-- wp:buttons -->\n<div class=\"wp-block-buttons\"><!-- wp:button $attributes -->\n<div class=\"wp-block-button $class\"><a class=\"wp-block-button__link wp-element-button\"" . ( '' === $address ? '' : " href=\"$address\"" ) . ">Ansehen</a></div>\n<!-- /wp:button --></div>\n<!-- /wp:buttons -->";
+	}
+
+	/** A button that opens a popup, as the advice of the plugin has it: a class of its own. */
+	private static function opens( int $popup ): string {
+		return self::button( '{"className":"popmake-' . $popup . '"}', "popmake-$popup" );
+	}
+
+	/** A shortcode in its block. */
+	private static function code( string $code ): string {
+		return "<!-- wp:shortcode -->\n$code\n<!-- /wp:shortcode -->";
+	}
+
+	/** Every way a person opens a popup from a page by its number. */
+	private static function ways( int $popup ): array {
+		return array(
+			'klasse'      => self::para( '<span class="gross popmake-' . $popup . ' popmake-do-default">Ansehen</span>' ),
+			'feld'        => '<!-- wp:latest-posts {"className":"popmake-' . $popup . '"} /-->',
+			'link'        => self::button( '{}', '', '#popmake-' . $popup ),
+			'ganzer-link' => self::para( '<a href="https://example.org/angebot/?a=1&amp;b=2#popmake-' . $popup . '">Ansehen</a>' ),
+			'navigation'  => '<!-- wp:navigation --><!-- wp:navigation-link {"label":"Ansehen","url":"#popmake-' . $popup . '","kind":"custom"} /--><!-- /wp:navigation -->',
+			'blockfeld'   => self::button( '{"openPopupId":"' . $popup . '"}' ),
+			'shortcode'   => self::code( '[popup_trigger id="' . $popup . '" tag="button"]Ansehen[/popup_trigger]' ),
+		);
+	}
+
+	/** What only looks like one: no page waits for it. */
+	private static function no_ways( int $popup ): array {
+		return array(
+			'nur-zu'       => self::para( '<span class="popmake-close popmake-overlay popmake-title popmake-content popmake-do-default">Zu</span>' ),
+			'andere-namen' => self::para( '<span class="popmake-umfrage popmake-' . $popup . '-gross mein-popmake-' . $popup . ' popmake-0">Ansehen</span>' ),
+			'andere-links' => self::para( '<a href="#popmake-' . $popup . '-mehr">Eins</a> <a href="/popmake-' . $popup . '/">Zwei</a> <a href="#popmake-umfrage">Drei</a> <span data-ziel="#popmake-' . $popup . '">Vier</span>' ),
+			'ohne-nummer'  => self::button( '{"openPopupId":""}' ) . self::button( '{"openPopupId":0}' ),
+			'andere-codes' => self::code( '[popup_trigger id="custom" custom_id="' . $popup . '"]Ansehen[/popup_trigger][popup_trigger]Ansehen[/popup_trigger][popup id="' . $popup . '"]Text[/popup][popup_close]Zu[/popup_close][popup_cookie name="a" expires="1 day"][pum_sub_form openpopup="1" openpopup_id="' . $popup . '"]' ),
+			'als-text'     => "<!-- wp:code -->\n<pre class=\"wp-block-code\"><code>&lt;a class=\"popmake-$popup\" href=\"#popmake-$popup\"&gt; &#91;popup_trigger id=\"$popup\"]</code></pre>\n<!-- /wp:code -->\n\n" . self::para( "So geht es: [[popup_trigger id=\"$popup\"]], popmake-$popup, openPopupId" ),
+		);
+	}
+
+	/** Pages of the copy changed there, as wp-admin saves them. */
+	private static function edited( array $texts ): void {
+		self::copy( 'edited', $texts );
+	}
+
+	/** Pages new on the copy, by their names. */
+	private static function made( array $pages ): void {
+		foreach ( $pages as $name => $text ) {
+			self::on_b( self::args( 'page', (string) $name, $text ) );
+		}
+	}
+
+	/** Of these names the pages the live site has now. */
+	private static function live( array $names ): array {
+		return array_values( array_intersect( $names, array_keys( self::copy( 'public_a' ) ) ) );
+	}
+
+	/** The sentences of the list «Stayed on the copy» that stand for a page. */
+	private static function stays(): array {
+		return array_keys( array_filter( self::copy( 'stayed' ), static fn( array $names ): bool => array() !== array_filter( $names, static fn( string $name ): bool => str_starts_with( $name, 'page “' ) ) ) );
+	}
+
 	/** Fetched and asked: how many changes the question says go live. */
 	private static function question(): int {
 		self::copy( 'fetched' );
@@ -95,6 +174,199 @@ final class PutLivePopupsTest extends TestCase {
 	}
 
 	/* -------------------------------------------------------------- cases */
+
+	/**
+	 * Prüft, a page both sites have gets a button on the copy that opens a new
+	 * popup there, and the live site has made another popup under that number
+	 * since: the page stays as it is and is named with what to do, the plain
+	 * change beside it goes live, and «Takeover» has no button for the page.
+	 * Sonst: red at 2875c1e9, the page goes live and its button opens the
+	 * other popup.
+	 */
+	public function testAPageWhosePopupIsAnotherOneOnTheLiveSiteStays(): void {
+		$page  = self::copy( 'page_a', 'angebot' );
+		$plain = self::copy( 'page_a', 'schlicht' );
+		self::copy( 'a_copy' );
+		$popup = self::popup( 'b', 'Frühling', self::SINCE );
+		self::popup( 'a', 'Umfrage', '2026-12-29 11:00:00', $popup );
+		self::edited( array( $page => self::para( 'Neuer Text.' ) . self::opens( $popup ), $plain => 'Neu.' ) );
+		self::assertSame( 1, self::question(), 'The question counts the plain page alone.' );
+		self::assertSame( array( sprintf( self::STAYS, 'Angebot' ) ), self::stays(), 'Said before «Yes» as well.' );
+		self::assertSame( self::LIVE, self::copy( 'yes' ) );
+		self::assertSame( array( 'Wie am Anfang.', 'Neu.' ), array( self::copy( 'text_a', $page ), self::copy( 'text_a', $plain ) ) );
+		self::assertSame( array( sprintf( self::STAYS, 'Angebot' ) ), self::stays() );
+		$row = array_column( AB_MCP_Transfer::view()['entrance']['pieces'], null, 'ref' )[ (string) $page ];
+		self::assertSame( array( null, 'ab_mcp_sync_locked' ), array( $row['form'], $row['refused']['code'] ?? null ) );
+	}
+
+	/**
+	 * Prüft, a new page for each way to open a popup by its number, where the
+	 * live site has nothing under that number, or a post: each stays, with the
+	 * sentence. A page with what only looks like one goes live as before.
+	 * Sonst: red at 2875c1e9, each goes live and its button does nothing.
+	 */
+	#[TestWith( array( false ) )]
+	#[TestWith( array( true ) )]
+	public function testAPageWithoutItsPopupStaysWhateverOpensIt( bool $taken ): void {
+		self::copy( 'a_copy' );
+		$popup = self::popup( 'b', 'Frühling', self::SINCE );
+		if ( $taken ) {
+			$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_type' => 'post' ), array( 'ID' => self::popup( 'a', 'Beitrag', self::SINCE, $popup ) ) ); // phpcs:ignore WordPress.DB
+			wp_cache_flush();
+		}
+		$ways = self::ways( $popup );
+		$no   = $taken ? array( 'schlicht' => 'Neu.' ) : self::no_ways( $popup );
+		self::made( $ways + $no );
+		self::assertSame( count( $no ), self::question(), (string) wp_json_encode( self::stays(), JSON_UNESCAPED_UNICODE ) );
+		self::assertStringStartsWith( self::LIVE, self::copy( 'yes' ) );
+		self::assertSame( array_keys( $no ), self::live( array_keys( $ways + $no ) ) );
+		self::assertEqualsCanonicalizing( array_map( static fn( string $name ): string => sprintf( self::STAYS, $name ), array_keys( $ways ) ), self::stays() );
+	}
+
+	/**
+	 * Prüft, a page of the copy that opens a popup both sites have, which is
+	 * switched off on the live site, or a draft there: it stays, and the
+	 * sentence says that, never that the popup is missing. Once it opens there
+	 * the next click brings the page.
+	 * Sonst: red at 2875c1e9, the page goes live and its button does nothing.
+	 */
+	#[TestWith( array( 'off' ) )]
+	#[TestWith( array( 'draft' ) )]
+	public function testAPageWaitsForItsPopupThatDoesNotOpenOnTheLiveSite( string $how ): void {
+		$popup = self::popup( 'a', 'Sommeraktion', self::BEFORE );
+		$plain = self::copy( 'page_a', 'schlicht' );
+		self::copy( 'a_copy' );
+		$draft = static function ( string $status ) use ( $popup ): void {
+			$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_status' => $status ), array( 'ID' => $popup ) ); // phpcs:ignore WordPress.DB
+			wp_cache_flush();
+		};
+		'off' === $how ? self::fields( 'a', $popup, array( 'enabled' => '0' ) ) : $draft( 'draft' );
+		self::made( array( 'angebot' => self::opens( $popup ) ) );
+		self::edited( array( $plain => 'Neu.' ) );
+		self::assertSame( 1, self::question() );
+		self::assertSame( array( sprintf( self::OFF, 'angebot' ) ), self::stays() );
+		self::assertSame( self::LIVE, self::copy( 'yes' ) );
+		self::assertSame( array( array(), array( sprintf( self::OFF, 'angebot' ) ) ), array( self::live( array( 'angebot' ) ), self::stays() ) );
+
+		// The plugin takes one without the field as switched on.
+		'off' === $how ? $GLOBALS['wpdb']->delete( $GLOBALS['wpdb']->postmeta, array( 'post_id' => $popup, 'meta_key' => 'enabled' ) ) : $draft( 'publish' ); // phpcs:ignore WordPress.DB
+		wp_cache_flush();
+		self::assertSame( 1, self::question() );
+		self::assertStringStartsWith( self::LIVE, self::copy( 'yes' ) );
+		self::assertSame( array( array( 'angebot' ), array() ), array( self::live( array( 'angebot' ) ), self::stays() ) );
+	}
+
+	/**
+	 * Prüft, a text changed beside a button both sites have, and a new button
+	 * on another page, both to a popup from before the copy was made: both
+	 * pages go live. With a second button on the first, to a popup that is new
+	 * on the copy, that page stays.
+	 */
+	public function testAPopupBothSitesHaveHoldsNoPage(): void {
+		$popup = self::popup( 'a', 'Sommeraktion', self::BEFORE );
+		$page  = self::copy( 'page_a', 'angebot', self::para( 'Alt.' ) . self::opens( $popup ) );
+		$other = self::copy( 'page_a', 'kontakt' );
+		self::copy( 'a_copy' );
+		$text = self::para( 'Neu.' ) . self::opens( $popup );
+		self::edited( array( $page => $text, $other => $text ) );
+		self::assertSame( 2, self::question() );
+		self::assertSame( self::LIVE, self::copy( 'yes' ) );
+		self::assertSame( array( $text, $text, array() ), array( self::copy( 'text_a', $page ), self::copy( 'text_a', $other ), self::stays() ) );
+
+		self::edited( array( $page => $text . self::opens( self::popup( 'b', 'Frühling', self::SINCE ) ) ) );
+		self::question();
+		self::assertNotSame( 'confirm', self::copy( 'click' )['phase'], 'Nothing goes with this click.' );
+		self::assertSame( array( $text, array( sprintf( self::STAYS, 'Angebot' ) ) ), array( self::copy( 'text_a', $page ), self::stays() ) );
+	}
+
+	/**
+	 * Prüft, a page beside a popup that opens by itself: nothing in the page
+	 * opens it, so it goes live. One whose button stands on the live site
+	 * already goes as well, though its popup is gone there.
+	 */
+	public function testAPageThatOpensNothingNewGoesLive(): void {
+		$popup = self::popup( 'a', 'Sommeraktion', self::BEFORE );
+		$page  = self::copy( 'page_a', 'angebot', self::para( 'Alt.' ) . self::opens( $popup ) );
+		self::copy( 'a_copy' );
+		wp_delete_post( $popup, true );
+		$auto = self::popup( 'b', 'Frühling', self::SINCE );
+		self::fields( 'b', $auto, array( 'popup_settings' => serialize( array( 'triggers' => array( array( 'type' => 'auto_open', 'settings' => array( 'delay' => '500' ) ) ) ) ) ) );
+		$text = self::para( 'Neu.' ) . self::button( '{"openPopupId":' . $popup . '}' );
+		self::edited( array( $page => $text ) );
+		self::made( array( 'aktion' => 'Unsere Aktion.' ) );
+		self::assertSame( 2, self::question() );
+		self::assertStringStartsWith( self::LIVE, self::copy( 'yes' ) );
+		self::assertSame( array( $text, array( 'aktion' ), array() ), array( self::copy( 'text_a', $page ), self::live( array( 'aktion' ) ), self::stays() ) );
+	}
+
+	/**
+	 * Prüft, a page that shows a new form and opens a new popup: the sentence
+	 * of the form stands. A page both sites changed that opens a new popup: the
+	 * sentence that both changed it.
+	 */
+	public function testAFormStandsBeforeAPopupAndBothSitesBeforeEither(): void {
+		$page = self::copy( 'page_a', 'angebot' );
+		self::copy( 'a_copy' );
+		$popup = self::popup( 'b', 'Frühling', self::SINCE );
+		self::made( array( 'anfrage' => self::code( '[wpforms id="' . ( $popup + 1 ) . '"]' ) . self::opens( $popup ) ) );
+		self::edited( array( $page => self::opens( $popup ) ) );
+		wp_update_post( wp_slash( array( 'ID' => $page, 'post_content' => 'Hier geändert.' ) ) );
+		self::assertSame( 0, self::question() );
+		self::copy( 'yes' );
+		self::assertSame( 'Hier geändert.', self::copy( 'text_a', $page ) );
+		self::assertEqualsCanonicalizing( array( sprintf( self::FORM, 'anfrage' ), self::BOTH ), self::stays() );
+	}
+
+	/**
+	 * Prüft, the popup of a page that is switched off on the live site, or
+	 * deleted there, once the question stands: the check before the write
+	 * leaves the page, with the sentence that is true then, and the plain page
+	 * goes live. So it does with a copy that does not name the popups of its
+	 * pages.
+	 */
+	#[TestWith( array( 'off' ) )]
+	#[TestWith( array( 'gone' ) )]
+	#[TestWith( array( 'older' ) )]
+	public function testAPopupThatIsGoneAfterTheQuestionHoldsItsPage( string $how ): void {
+		$popup = self::popup( 'a', 'Sommeraktion', self::BEFORE );
+		$plain = self::copy( 'page_a', 'schlicht' );
+		$page  = self::copy( 'page_a', 'angebot' );
+		self::copy( 'a_copy' );
+		self::edited( array( $plain => 'Neu.', $page => self::opens( 'older' === $how ? self::popup( 'b', 'Frühling', self::SINCE ) : $popup ) ) );
+		if ( 'older' === $how ) {
+			( new \ReflectionMethod( PutLiveFormsTest::class, 'clicked_with' ) )->invoke( null, new PutLiveCopyFetcher( false ) );
+		} else {
+			self::assertSame( 2, self::question() );
+			'gone' === $how ? wp_delete_post( $popup, true ) : self::fields( 'a', $popup, array( 'enabled' => '0' ) );
+			self::copy( 'yes' );
+		}
+		self::assertSame( array( 'Neu.', 'Wie am Anfang.' ), array( self::copy( 'text_a', $plain ), self::copy( 'text_a', $page ) ) );
+		self::assertSame( array( sprintf( 'off' === $how ? self::OFF : self::STAYS, 'Angebot' ) ), self::stays() );
+	}
+
+	/**
+	 * Prüft, the widgets of the live site that open a new popup on the copy, by
+	 * a block and by a text with a class: the report holds the area for it.
+	 */
+	#[TestWith( array( 'block' ) )]
+	#[TestWith( array( 'text' ) )]
+	public function testAWidgetAreaWaitsForThePopupItOpens( string $base ): void {
+		update_option( 'widget_text', array( '_multiwidget' => 1 ) );
+		update_option( 'widget_block', array( 2 => array( 'content' => 'Montag geschlossen' ), '_multiwidget' => 1 ) );
+		update_option( 'sidebars_widgets', array( 'wp_inactive_widgets' => array(), 'sidebar-1' => array( 'block-2' ), 'array_version' => 3 ) );
+		self::copy( 'a_copy' );
+		$popup = self::popup( 'b', 'Frühling', self::SINCE );
+		$one   = 'block' === $base ? array( 'content' => self::opens( $popup ) ) : array( 'title' => '', 'text' => '<a class="popmake-' . $popup . '">Ansehen</a>', 'filter' => true, 'visual' => true );
+		self::b(
+			array(
+				array( 'op' => 'update_option', 'name' => 'widget_' . $base, 'value' => ( 'block' === $base ? array( 2 => array( 'content' => 'Montag geschlossen' ) ) : array() ) + array( 3 => $one, '_multiwidget' => 1 ) ),
+				array( 'op' => 'update_option', 'name' => 'sidebars_widgets', 'value' => array( 'wp_inactive_widgets' => array(), 'sidebar-1' => array( 'block-2', $base . '-3' ), 'array_version' => 3 ) ),
+			)
+		);
+		self::question();
+		$entry = array_values( array_filter( ( new \ReflectionMethod( SyncPickupPairsTest::class, 'entries' ) )->invoke( null ), static fn( array $one ): bool => 'widget_area' === $one['kind'] && 'sidebar-1' === ( $one['staging']['ref'] ?? null ) ) )[0];
+		self::assertSame( array( 'locked', 'popup' ), array( $entry['action'], $entry['form'] ?? null ), (string) wp_json_encode( $entry ) );
+	}
 
 	/**
 	 * Prüft, a popup both sites have that somebody only opened since, on the

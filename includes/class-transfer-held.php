@@ -463,7 +463,8 @@ final class AB_MCP_Transfer_Held {
 
 	/**
 	 * Why an entry the report holds back stays, as why(), where its page is one
-	 * of a page builder, shows a form that does not go along (form, AB_MCP_Sync_Forms), is a form
+	 * of a page builder, shows a form that does not go along or opens a popup that does not
+	 * (form, AB_MCP_Sync_Forms), is a form
 	 * that sends no messages on the copy (silent), or is an
 	 * image whose files lie where code decides
 	 * (ELSEWHERE); null for every other lock. With another lock beside
@@ -478,7 +479,7 @@ final class AB_MCP_Transfer_Held {
 		if ( ! empty( $entry['form'] ) ) {
 			return array(
 				'lock'  => (string) ( $keys[0] ?? '' ),
-				'facts' => array( 'form' => '1' ) + ( 'conflict' === ( $entry['result'] ?? null ) ? array( 'both' => '1' ) : array() ),
+				'facts' => AB_MCP_Sync_Forms::facts( $entry['form'] ) + ( 'conflict' === ( $entry['result'] ?? null ) ? array( 'both' => '1' ) : array() ),
 			);
 		}
 		if ( isset( $entry['silent'] ) && 1 === count( $keys ) ) {
@@ -549,7 +550,7 @@ final class AB_MCP_Transfer_Held {
 	 * is not published here (UNPUBLISHED); an image whose files lie where code
 	 * decides (ELSEWHERE); a file another lock of attachment: holds, whether
 	 * another file lies at its place here (its fact file) or not;
-	 * it shows a form the click does not take along (its fact form), or is one that
+	 * it shows a form the click does not take along, or opens a popup (its fact form), or is one that
 	 * sends no messages on the copy (its fact silent, the title); a page of a page
 	 * builder, by what keeps it back; else, also where nothing says which, the general one.
 	 *
@@ -624,6 +625,14 @@ final class AB_MCP_Transfer_Held {
 		if ( '' !== $lock && isset( $facts['form'], $facts['both'] ) ) {
 			// What the person did on this site stands, and the advice to do it is not said again.
 			return __( 'Both sites changed this since you made the copy, so the click keeps the version of the live site. If you still want your change from the copy, make it on the live site as well.', 'alphabridge-mcp' );
+		}
+		if ( '' !== $lock && AB_MCP_Sync_Forms::POPUP_OFF === ( $facts['form'] ?? null ) ) {
+			/* translators: %1$s: the name of the page, pattern, template or widget area. A popup of the plugin Popup Maker. «Put this state live» is the button of this page. */
+			return sprintf( __( '“%1$s” stays on the copy, because it opens a popup that is switched off on the live site. Check that popup there and switch it on. Then click Put this state live again.', 'alphabridge-mcp' ), $name );
+		}
+		if ( '' !== $lock && AB_MCP_Sync_Forms::POPUP === ( $facts['form'] ?? null ) ) {
+			/* translators: %1$s: the name of the page, pattern, template or widget area, twice. A popup of the plugin Popup Maker. */
+			return sprintf( __( '“%1$s” stays on the copy, because it opens a popup the click does not take along. Create this popup on the live site, in the same plugin, and make the changes to “%1$s” there by hand. The other changes are not affected.', 'alphabridge-mcp' ), $name );
 		}
 		if ( '' !== $lock && isset( $facts['form'] ) ) {
 			/* translators: %1$s: the name of the page, pattern, template or widget area, twice. */
