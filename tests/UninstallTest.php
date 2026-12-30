@@ -90,6 +90,9 @@ final class UninstallTest extends TestCase {
 		// The action at which another plugin registers its packer for the purposes of a package
 		// (AB_MCP_Sync_Packers::ACTION, part 8.2a of the move); nothing stored.
 		'ab_mcp_sync_packers',
+		// The action and the nonce of the button that turns a plugin off or on beside
+		// its hint (AB_MCP_Put_Live_Plugin::ACTION); nothing stored.
+		'ab_mcp_put_live_plugin',
 	);
 
 	public static function setUpBeforeClass(): void {
