@@ -26,6 +26,11 @@
  * number that is a reference leads to the same form where the pair of that
  * number says so.
  *
+ * A popup of Popup Maker (POPUPS) is asked for as a form is, by the number of
+ * what opens it (opened()); a page can open one only where it is published here
+ * and switched on (opens()). Popups that open by themselves hold nothing: no
+ * page names them.
+ *
  * An object of the copy goes where the object it is written over on this site
  * makes the very same call already, where the call leads to the same form
  * here, or where the form it names by its hash, or by a number that is a
@@ -62,6 +67,13 @@ final class AB_MCP_Sync_Forms {
 
 	/** The type of post of the forms of WPForms, and its name in PLUGINS. */
 	const WPFORMS = 'wpforms';
+
+	/** Popup Maker, whose popups a page opens (opened()). */
+	const POPUPS = 'popup-maker';
+
+	/** Why a page stays for a popup: it is not here as the same one; it is, but does not open. Any other reason is a form. */
+	const POPUP     = 'popup';
+	const POPUP_OFF = 'popup_off';
 
 	/**
 	 * The fields of a form of it the two sites are compared by, with its title:
@@ -109,7 +121,8 @@ final class AB_MCP_Sync_Forms {
 
 	/**
 	 * The plugins, the one list: their shortcodes, their block with the
-	 * attribute that names the form, and where an entry is: a type of post
+	 * attribute that names the form, what else a content that calls one holds
+	 * (marks), and where an entry is: a type of post
 	 * (its time is post_date_gmt), or a table with the column of its time and,
 	 * where it has one, the column and the value of an entry in its trash.
 	 */
@@ -143,6 +156,11 @@ final class AB_MCP_Sync_Forms {
 		'gravityforms' => array(
 			'shortcodes' => array( 'gravityform' ),
 			'table'      => array( 'gf_form', 'date_created', 'is_trash', '1' ),
+		),
+		self::POPUPS   => array(
+			'shortcodes' => array( 'popup_trigger' ),
+			'marks'      => array( 'popmake-', 'openPopupId' ),
+			'type'       => 'popup',
 		),
 	);
 
@@ -626,7 +644,7 @@ final class AB_MCP_Sync_Forms {
 	 * @param string[]          $here  That of the object it would be written over on this site; none for a new one.
 	 * @param array<int,int>    $pairs The numbers of the forms of TYPES on the copy that have an active pair => their number here.
 	 * @param array<int,string> $made  The numbers of those the same run creates before it => their hash, '' for none.
-	 * @return array{held:array[],free:int[]} held: the calls that hold it, each as read() gives it, without a plugin where it does not read; free: the numbers there of the forms of TYPES it waits for no more.
+	 * @return array{held:array[],free:int[],why?:string|true} held: the calls that hold it, each as read() gives it, without a plugin where it does not read; free: the numbers there of the forms of TYPES it waits for no more; why: what holds it, where something does, a form (true) before a popup that is missing (POPUP) before one that does not open (POPUP_OFF).
 	 */
 	public static function judged( array $there, array $here, array $pairs, array $made ) {
 		$out  = array(
@@ -651,7 +669,42 @@ final class AB_MCP_Sync_Forms {
 				$out['held'][] = $call;
 			}
 		}
+		if ( array() !== $out['held'] ) {
+			$why        = array_map( array( self::class, 'why' ), $out['held'] );
+			$out['why'] = in_array( true, $why, true ) ? true : ( in_array( self::POPUP, $why, true ) ? self::POPUP : self::POPUP_OFF );
+		}
 		return $out;
+	}
+
+	/**
+	 * What a call that holds an object is: that of a form (true), of a popup
+	 * that is not here (POPUP), or of one that is and does not open
+	 * (POPUP_OFF); where nobody names the one on the copy, that of its number.
+	 *
+	 * @param array $call As read() gives it.
+	 * @return string|true
+	 */
+	private static function why( array $call ) {
+		if ( self::POPUPS !== $call[0] ) {
+			return true;
+		}
+		$entry = self::entry( $call );
+		$here  = $entry[0] > 0 && ( self::UNNAMED === $call[3] || $entry === array( $call[3], $call[4] ) );
+		return $here && ! self::opens( $entry[0] ) ? self::POPUP_OFF : self::POPUP;
+	}
+
+	/**
+	 * Whether a popup of this site opens where something calls it: it is
+	 * published and not switched off (PUM_Model_Popup::is_enabled(), 1.25.1,
+	 * which switches one on that lacks the field).
+	 *
+	 * @param int $id The popup.
+	 * @return bool
+	 */
+	private static function opens( $id ) {
+		$row = AB_MCP_Sync_Rows::post( $id );
+		$own = array_column( (array) AB_MCP_Sync_Rows::meta( 'post', $id ), 'value', 'key' );
+		return is_array( $row ) && 'publish' === $row['post_status'] && ( '' === (string) ( $own['enabled'] ?? '' ) || 0 !== (int) $own['enabled'] );
 	}
 
 	/**
@@ -664,7 +717,7 @@ final class AB_MCP_Sync_Forms {
 	private static function same( array $call, array $pairs ) {
 		$entry = self::entry( $call );
 		if ( $entry[0] > 0 && $entry[1] > 0 && array( $call[3], $call[4] ) === $entry ) {
-			return true;
+			return self::POPUPS !== $call[0] || self::opens( $entry[0] );
 		}
 		$id = self::referred( $call );
 		if ( $id > 0 ) {
@@ -772,12 +825,23 @@ final class AB_MCP_Sync_Forms {
 		$there = array_map( static fn( array $call ): string => $known[ self::key( $call ) ] ?? AB_MCP_Sync_Canon::encode( array_merge( array_slice( $call, 0, 3 ), array( self::UNNAMED, 0 ) ) ), $calls );
 		$of    = null === $live_id ? null : AB_MCP_Sync_Db_Kinds::for_pair( $kind );
 		$here  = null === $of ? array() : $of->canonical( array( 'kind' => $kind, 'ref' => (string) $live_id, 'source' => $ctx['source'] ) );
-		$held  = self::judged( $there, is_array( $here ) ? (array) ( $here['forms'] ?? array() ) : array(), (array) ( $ctx['map']['post'] ?? array() ), (array) ( $ctx['forms'] ?? array() ) )['held'];
-		if ( array() === $held ) {
+		$read  = self::judged( $there, is_array( $here ) ? (array) ( $here['forms'] ?? array() ) : array(), (array) ( $ctx['map']['post'] ?? array() ), (array) ( $ctx['forms'] ?? array() ) );
+		if ( array() === $read['held'] ) {
 			return null;
 		}
-		$missing = array_map( static fn( array $call ): array => array( 'space' => $call[0], 'id' => $call[3] > 0 ? $call[3] : (int) $call[1] ), $held );
-		return AB_MCP_Sync_Post_Writer::locked( self::LOCK, AB_MCP_Sync_Post_Writer::missing_text( $missing ), array( 'form' => '1' ) );
+		$missing = array_map( static fn( array $call ): array => array( 'space' => $call[0], 'id' => $call[3] > 0 ? $call[3] : (int) $call[1] ), $read['held'] );
+		return AB_MCP_Sync_Post_Writer::locked( self::LOCK, AB_MCP_Sync_Post_Writer::missing_text( $missing ), self::facts( $read['why'] ) );
+	}
+
+	/**
+	 * What a refusal keeps of what holds an object, for its sentence
+	 * (AB_MCP_Transfer_Held::text()).
+	 *
+	 * @param string|true $why What judged() says holds it.
+	 * @return array{form:string}
+	 */
+	public static function facts( $why ) {
+		return array( 'form' => true === $why ? '1' : (string) $why );
 	}
 
 	/**
@@ -864,11 +928,12 @@ final class AB_MCP_Sync_Forms {
 		foreach ( $texts as $text ) {
 			$text = (string) $text;
 			foreach ( self::PLUGINS as $plugin => $of ) {
-				foreach ( $of['shortcodes'] as $tag ) {
+				foreach ( array_merge( $of['shortcodes'], $of['marks'] ?? array() ) as $tag ) {
 					// The name of the block of each holds that of its shortcode as well.
 					if ( false !== strpos( $text, $tag ) ) {
 						$parser = new WP_Block_Parser();
 						self::walk( $parser->parse( $text ), $out, 0 );
+						self::elements( $text, $out );
 						continue 3;
 					}
 				}
@@ -885,9 +950,11 @@ final class AB_MCP_Sync_Forms {
 	private static function walk( array $blocks, array &$out, $depth ) {
 		foreach ( $depth > AB_MCP_Sync_Refs::MAX_NESTING ? array() : $blocks as $block ) {
 			$name = (string) ( $block['blockName'] ?? '' );
+			$atts = (array) ( $block['attrs'] ?? array() );
+			// Any block can open a popup, also one that shows a form.
+			self::opened( $out, $atts['className'] ?? null, $atts['url'] ?? null, $atts['openPopupId'] ?? null );
 			foreach ( self::PLUGINS as $plugin => $of ) {
 				if ( $name === ( $of['block'][0] ?? null ) ) {
-					$atts = (array) ( $block['attrs'] ?? array() );
 					$cf7  = self::CF7 === $plugin;
 					$id   = $cf7 && ! empty( $atts['hash'] ) ? $atts['hash'] : ( $atts[ $of['block'][1] ] ?? '' );
 					// One nobody chose a form in shows none.
@@ -904,7 +971,9 @@ final class AB_MCP_Sync_Forms {
 			foreach ( (array) ( $block['innerContent'] ?? array() ) as $chunk ) {
 				foreach ( is_string( $chunk ) ? AB_MCP_Sync_Refs::shortcode_units( $chunk ) : array() as $unit ) {
 					foreach ( $unit['escaped'] ? array() : self::PLUGINS as $plugin => $of ) {
-						if ( in_array( $unit['tag'], $of['shortcodes'], true ) ) {
+						if ( self::POPUPS === $plugin && in_array( $unit['tag'], $of['shortcodes'], true ) ) {
+							self::opened( $out, null, null, $unit['atts']['id'] ?? null );
+						} elseif ( in_array( $unit['tag'], $of['shortcodes'], true ) ) {
 							$old = self::CF7_OLD === $unit['tag'];
 							self::add( $out, $plugin, $old ? '~' . (int) reset( $unit['atts'] ) : $unit['atts']['id'] ?? '', self::CF7 === $plugin && ! $old ? $unit['atts']['title'] ?? '' : '' );
 						}
@@ -912,6 +981,47 @@ final class AB_MCP_Sync_Forms {
 				}
 			}
 			self::walk( (array) ( $block['innerBlocks'] ?? array() ), $out, $depth + 1 );
+		}
+	}
+
+	/**
+	 * The popups the elements of a content open. One whose HTML does not read
+	 * to its end opens none, as before.
+	 *
+	 * @param string $text The content.
+	 * @param array  $out  Calls by key().
+	 */
+	private static function elements( $text, array &$out ) {
+		if ( false === strpos( $text, 'popmake-' ) || ! class_exists( 'WP_HTML_Tag_Processor' ) ) {
+			return;
+		}
+		require_once __DIR__ . '/class-sync-html.php';
+		foreach ( AB_MCP_Sync_Html::tag_list( $text ) ?? array() as $one ) {
+			self::opened( $out, $one['attrs']['class'] ?? null, 'A' === $one['tag'] ? $one['attrs']['href'] ?? null : null );
+		}
+	}
+
+	/**
+	 * The popups an element or a block opens by their numbers, as the script of
+	 * Popup Maker 1.25.1 finds them: a class popmake-<number>, an address that
+	 * ends in #popmake-<number>, or the number alone (openPopupId, the id of
+	 * its shortcode). One that goes on after the number opens none. One with the
+	 * name of a popup opens it, and is not read (GRENZEN-INHALTE.md).
+	 *
+	 * @param array $out     Calls by key().
+	 * @param mixed $classes The classes.
+	 * @param mixed $address The address of a link.
+	 * @param mixed $id      The number.
+	 */
+	private static function opened( array &$out, $classes, $address, $id = null ) {
+		$numbers = array( is_int( $id ) || is_string( $id ) ? (string) $id : '' );
+		foreach ( is_string( $classes ) ? (array) preg_split( '/\s+/', $classes ) : array() as $class ) {
+			$numbers[] = 0 === strpos( $class, 'popmake-' ) ? substr( $class, strlen( 'popmake-' ) ) : '';
+		}
+		$at        = is_string( $address ) ? strrpos( $address, '#popmake-' ) : false;
+		$numbers[] = false === $at ? '' : substr( $address, $at + strlen( '#popmake-' ) );
+		foreach ( preg_grep( '/^[1-9][0-9]{0,18}\z/', $numbers ) as $number ) {
+			self::add( $out, self::POPUPS, $number, '' );
 		}
 	}
 

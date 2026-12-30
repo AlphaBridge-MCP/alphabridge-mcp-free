@@ -1191,7 +1191,7 @@ final class AB_MCP_Sync_Decision {
 			$items[ $i ]['forms'] = array_fill_keys( $read['free'], true );
 			if ( array() !== $read['held'] && array() === self::locks_of( $item ) ) {
 				$items[ $i ]['locks'][] = self::lock( AB_MCP_Sync_Forms::LOCK );
-				$items[ $i ]['form']    = true;
+				$items[ $i ]['form']    = $read['why'];
 			}
 		}
 	}
