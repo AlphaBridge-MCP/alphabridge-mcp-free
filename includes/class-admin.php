@@ -2476,7 +2476,8 @@ class AB_MCP_Admin {
 		check_admin_referer( AB_MCP_Put_Live_Post::nonce( $what, $id ) );
 		$said = AB_MCP_Put_Live::post( $what, $id, true );
 		if ( '' !== $said ) {
-			AB_MCP_Transfer::keep_outcome( $said, false, AB_MCP_Put_Live_Post::TRASH === $what && ! is_wp_error( $said ) ? $id : 0 );
+			// In the trash now, or there still as it could not be brought back: the button that does it stands beside what the page says.
+			AB_MCP_Transfer::keep_outcome( $said, false, ( is_wp_error( $said ) ? AB_MCP_Put_Live_Post::RESTORE : AB_MCP_Put_Live_Post::TRASH ) === $what ? $id : 0 );
 		}
 		wp_safe_redirect( add_query_arg( array( 'ab_notice' => 'transfer' ), AB_MCP_Guidance::settings_url( '', 'staging' ) ) . '#' . AB_MCP_Transfer::ANCHOR );
 		exit;

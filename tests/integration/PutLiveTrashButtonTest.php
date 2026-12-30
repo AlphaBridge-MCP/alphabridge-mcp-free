@@ -407,6 +407,26 @@ final class PutLiveTrashButtonTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: a page the button laid into the trash cannot be brought back, as
+	 * the database refuses it. The answer asks to try again, and the button for
+	 * that stands beside it; once the database saves again, it works.
+	 * Sonst: «Try again», and nothing on the page to try it with.
+	 */
+	public function testWhatCouldNotBeBroughtBackKeepsItsButton(): void {
+		$page = self::one_with_a_comment();
+		self::with_pro_there();
+		$shown = self::web( 'press', self::web( 'page' ), self::button( 'under', self::COMMENTS ), self::TRASH );
+		self::with_pro_there( "add_filter( 'query', static fn( \$q ) => 1 === preg_match( '/^UPDATE `?\\w*posts`? SET .*`post_status` = /s', (string) \$q ) ? 'UPDATE ab_it_no_table SET a = 1' : \$q );" );
+		$shown = self::web( 'press', $shown, self::SAID, self::RESTORE );
+		self::assertStringContainsString( '“Team” could not be restored. It is still in the trash of the live site. Try again', self::web( 'text', $shown, self::SAID ) );
+		self::assertSame( 'trash', self::button( 'row', $page )[0] );
+		self::with_pro_there();
+		self::web( 'press', $shown, self::SAID, self::RESTORE );
+		self::assertSame( array( 'publish', 'team', 'Wie am Anfang.' ), self::button( 'row', $page ) );
+		self::assertSame( 1, self::comments( $page ) );
+	}
+
+	/**
 	 * Prüft: the question «Put this state live?» says why the page stays, as
 	 * the list does; the button is in the list alone. After it «Yes» puts
 	 * nothing live, as the question named the page as one that stays; the next
