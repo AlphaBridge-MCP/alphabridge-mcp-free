@@ -43,8 +43,11 @@ final class PutLivePluginSwitchTest extends TestCase {
 	private const BROKE   = 'AB IT Braucht could not be turned on, because the live site stopped answering with it. It is off again. Check under Plugins whether it needs an update or another plugin first, then try again.';
 	private const REFUSED = 'AB IT Braucht could not be turned on, and nothing changed on the live site. Check under Plugins whether it needs an update or another plugin first, then try again.';
 
+	/** A plugin with the name of AlphaBridge's own, as AlphaBridge Pro has it (AB_MCP_Own_Files). */
+	private const OWN = 'alphabridge-mcp-probe/alphabridge-mcp-probe.php';
+
 	/** The main files of the stand-ins of plugins a page can wait for (stand_in()). */
-	private const STAND_INS = array( 'contact-form-7/wp-contact-form-7.php', 'elementor/elementor.php' );
+	private const STAND_INS = array( 'contact-form-7/wp-contact-form-7.php', 'elementor/elementor.php', self::OWN );
 
 	/** The sentence of the list about a plugin that is off on the copy and runs here. */
 	private const OFF = 'This plugin is off on the copy but keeps running on the live site, so the live site can behave differently from the copy.';
@@ -315,6 +318,10 @@ final class PutLivePluginSwitchTest extends TestCase {
 	 * Sonst: whoever changes the form turns plugins of the live site.
 	 */
 	public function testNothingElseIsTurned(): void {
+		foreach ( array( 'a', 'b' ) as $site ) {
+			self::stand_in( $site, self::OWN, "<?php\n/**\n * Plugin Name: AlphaBridge Probe\n * Version: 1.0\n */\n" );
+		}
+		self::on( 'a', 'activate_plugin', self::OWN );
 		self::copy_without( 'ab-it-braucht' );
 		self::on( 'b', 'activate_plugin', 'ab-it-inaktiv/ab-it-inaktiv.php' );
 		$admin = (int) AB_MCP_IT_Sites::site( 'a' )['admin']['user_id'];
@@ -327,12 +334,13 @@ final class PutLivePluginSwitchTest extends TestCase {
 			self::assertSame( $was, (array) get_option( 'active_plugins' ), "$plugin $turn" );
 			return 302 === $status ? self::text( self::page( substr( strtok( $to, '#' ), strlen( AB_MCP_IT_Sites::url( 'a' ) ) ) ), self::LIST ) : $status . ' ' . wp_strip_all_tags( $html );
 		};
+		self::assertStringNotContainsString( 'AlphaBridge Probe', self::text( self::page(), self::LIST ) );
 		self::assertStringContainsString( 'Insufficient permissions.', $sent( $other, 'ab-it-braucht', 'off' ) );
 		self::assertStringNotContainsString( 'Turn it off on the live site', self::asks( '/wp-admin/admin.php?page=alphabridge-staging', null, $other )[2] );
 		self::assertStringStartsWith( '403', $sent( $admin, 'ab-it-braucht', 'off', 'ab_mcp_put_live_plugin_off_ab-it-aktiv' ) );
 		self::assertStringStartsWith( '403', $sent( $admin, 'ab-it-braucht', 'off', 'ab_mcp_put_live_plugin_on_ab-it-braucht' ) );
 		$stale = 'This page was out of date. Nothing was changed.';
-		foreach ( array( array( 'ab-it-aktiv', 'off' ), array( 'ab-it-braucht', 'on' ), array( 'ab-it-inaktiv', 'on' ), array( 'ab-it-aktiv/ab-it-aktiv.php', 'off' ), array( 'alphabridge-mcp', 'off' ), array( 'gibt-es-nicht', 'on' ) ) as list( $plugin, $turn ) ) {
+		foreach ( array( array( 'ab-it-aktiv', 'off' ), array( 'ab-it-braucht', 'on' ), array( 'ab-it-inaktiv', 'on' ), array( 'ab-it-aktiv/ab-it-aktiv.php', 'off' ), array( 'alphabridge-mcp', 'off' ), array( 'alphabridge-mcp-pro', 'off' ), array( 'alphabridge-mcp-probe', 'off' ), array( 'gibt-es-nicht', 'on' ) ) as list( $plugin, $turn ) ) {
 			self::assertStringContainsString( $stale, $sent( $admin, $plugin, $turn ), "$plugin $turn" );
 		}
 		self::of( 'asked' );
