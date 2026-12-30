@@ -11714,8 +11714,11 @@ msgstr "Une image ou un fichier que le clic ne met pas en ligne se trouve ici. S
 msgid "This needs %s, which the click does not put live. If it is not on the live site yet, create it there yourself. Then click Put this state live again."
 msgstr "Il faut pour cela : %s. Le clic ne le met pas en ligne. Si cela n’existe pas encore sur le site de production, créez-le vous-même là-bas. Cliquez ensuite de nouveau sur « Mettre cet état en ligne »."
 
-msgid "AlphaBridge has to look at the copy again before this can go live. Click Put this state live above."
-msgstr "AlphaBridge doit examiner de nouveau la copie avant que ceci puisse être mis en ligne. Cliquez ci-dessus sur « Mettre cet état en ligne »."
+msgid "AlphaBridge has to look at the copy again before this can go live. Click Put this state live."
+msgstr "AlphaBridge doit examiner de nouveau la copie avant que ceci puisse être mis en ligne. Cliquez sur « Mettre cet état en ligne »."
+
+msgid "Load this page again"
+msgstr "Recharger cette page"
 
 msgid "This was interrupted. What to do is written at the top of this section."
 msgstr "Cela a été interrompu. Ce qu’il faut faire est indiqué en haut de cette section."
@@ -11737,8 +11740,8 @@ msgstr "Avec cela, nouveau sur le site de production : %s."
 msgid "New on the live site and still there: %s. Before you delete it, check whether you still need it."
 msgstr "Nouveau sur le site de production et toujours là : %s. Avant de supprimer, vérifiez si vous en avez encore besoin."
 
-msgid "To put it live again, click Put this state live above."
-msgstr "Pour le remettre en ligne, cliquez ci-dessus sur « Mettre cet état en ligne »."
+msgid "To put it live again, click Put this state live."
+msgstr "Pour le remettre en ligne, cliquez sur « Mettre cet état en ligne »."
 
 #, php-format
 msgid "With Undo you take back each of these on its own: %s. New images are removed from the live site, unless something there still uses them or the copy no longer has them."
@@ -13102,8 +13105,8 @@ msgstr "Modifié sur la copie"
 msgid "The list appears here once AlphaBridge has looked at the whole copy. That goes on above."
 msgstr "La liste apparaît ici dès qu’AlphaBridge a examiné toute la copie. Cela se poursuit ci-dessus."
 
-msgid "AlphaBridge has to look at the copy again to see what changed there. Click Fetch the state from staging above."
-msgstr "AlphaBridge doit examiner de nouveau la copie pour voir ce qui y a changé. Cliquez ci-dessus sur « Récupérer l’état depuis le staging »."
+msgid "AlphaBridge has to look at the copy again to see what changed there. Click Fetch the state from staging."
+msgstr "AlphaBridge doit examiner de nouveau la copie pour voir ce qui y a changé. Cliquez sur « Récupérer l’état depuis le staging »."
 
 #, php-format
 msgid "State of the copy on %s."
@@ -13610,14 +13613,14 @@ msgstr "« Tout annuler » l’annule."
 msgid "Stopped at %1$d of %2$d. Click Go on to continue."
 msgstr "Arrêté à %1$d sur %2$d. Cliquez sur « Continuer » pour reprendre."
 
-msgid "Nothing happened for ten minutes, so it ended there. For the rest, click Put this state live above."
-msgstr "Rien ne s’est passé pendant dix minutes, cela s’est donc terminé là. Pour le reste, cliquez ci-dessus sur « Mettre cet état en ligne »."
+msgid "Nothing happened for ten minutes, so it ended there. For the rest, click Put this state live."
+msgstr "Rien ne s’est passé pendant dix minutes, cela s’est donc terminé là. Pour le reste, cliquez sur « Mettre cet état en ligne »."
 
 msgid "Nothing happened for ten minutes, so it ended there."
 msgstr "Rien ne s’est passé pendant dix minutes, cela s’est donc terminé là."
 
-msgid "Nothing happened for ten minutes, so it ended there. For the rest, click Fetch the state from staging above."
-msgstr "Rien ne s’est passé pendant dix minutes, cela s’est donc terminé là. Pour le reste, cliquez ci-dessus sur « Récupérer l’état depuis le staging »."
+msgid "Nothing happened for ten minutes, so it ended there. For the rest, click Fetch the state from staging."
+msgstr "Rien ne s’est passé pendant dix minutes, cela s’est donc terminé là. Pour le reste, cliquez sur « Récupérer l’état depuis le staging »."
 
 #, php-format
 msgid "Put live on %s:"

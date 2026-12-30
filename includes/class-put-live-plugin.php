@@ -298,14 +298,26 @@ final class AB_MCP_Put_Live_Plugin {
 	 * @return string Plain text.
 	 */
 	public static function runs_text( $name, $waits = false ) {
-		return sprintf(
-			$waits
-				/* translators: %s: the name of a plugin. «Put this state live» is the button of this page. */
-				? __( '%s runs on the live site now. Click Put this state live again.', 'alphabridge-mcp' )
-				/* translators: %s: the name of a plugin. */
-				: __( '%s runs on the live site now.', 'alphabridge-mcp' ),
-			$name
-		);
+		/* translators: %s: the name of a plugin. */
+		return sprintf( $waits ? self::waits_text() : __( '%s runs on the live site now.', 'alphabridge-mcp' ), $name );
+	}
+
+	/** @return string runs_text() of one something waits for, before its name stands in it. */
+	private static function waits_text() {
+		/* translators: %s: the name of a plugin. «Put this state live» is the button of this page. */
+		return __( '%s runs on the live site now. Click Put this state live again.', 'alphabridge-mcp' );
+	}
+
+	/**
+	 * Whether an answer is runs_text() of a plugin something waits for, so
+	 * that the page puts the button of the next click under it.
+	 *
+	 * @param string $text Plain text.
+	 * @return bool
+	 */
+	public static function waits_in( $text ) {
+		$parts = array_map( static fn( string $part ): string => preg_quote( $part, '/' ), explode( '%s', self::waits_text() ) );
+		return 1 === preg_match( '/^' . implode( '.+', $parts ) . '\z/su', (string) $text );
 	}
 
 	/**

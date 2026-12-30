@@ -436,12 +436,14 @@ final class AB_MCP_Put_Live {
 	 * nonce of the form checked), for a person, on the live site with the
 	 * confirmed key, under the lock of the chains. $do '' is the click or
 	 * the next step, go «Yes, put live» with the print of the question,
-	 * cancel «Cancel»; checked the click of the person beside the sentence
+	 * cancel «Cancel»; anew the question once more, in place of the one of the
+	 * person that stands with that print, once a plugin something waited for
+	 * runs here; checked the click of the person beside the sentence
 	 * that a request ended in the middle of a change, with the print of that
 	 * interruption (past()): the form that carries it has no mark, so the page
 	 * never sends it by itself.
 	 *
-	 * @param string      $do        '', go, cancel or checked.
+	 * @param string      $do        '', go, cancel, anew or checked.
 	 * @param string      $print     The print of the question the card showed, or of the interruption ('' for the click).
 	 * @param bool        $confirmed True only after the nonce of the form was checked.
 	 * @param object|null $fetcher   The fetcher of the fetching (AB_MCP_Sync_Pickup::begin()); null for that of production.
@@ -655,7 +657,7 @@ final class AB_MCP_Put_Live {
 	 * goes on (goes_back()); one that goes on holds the going back up itself
 	 * (goes_on()).
 	 *
-	 * @param string      $do      '', go, cancel or checked.
+	 * @param string      $do      '', go, cancel, anew or checked.
 	 * @param string      $print   The print the form carried.
 	 * @param object|null $fetcher See step().
 	 * @return string|WP_Error
@@ -675,12 +677,12 @@ final class AB_MCP_Put_Live {
 			$undos = $undos || ( $me === (int) $one['user'] && 'undone' === $one['phase'] && self::runs( $one ) );
 		}
 		$e = null === $at ? null : $entries[ $at ];
+		if ( in_array( $do, array( 'cancel', 'anew' ), true ) && ( null === $e || 'confirm' !== $e['phase'] || ! hash_equals( (string) $e['print'], $print ) ) ) {
+			// The page showed a question that no longer stands (B6 after Codex).
+			return self::stale();
+		}
 		if ( 'cancel' === $do ) {
-			// «Cancel» ends the question without a run; where the page showed
-			// a question that no longer stands, it says so (B6 after Codex).
-			if ( null === $e || 'confirm' !== $e['phase'] || ! hash_equals( (string) $e['print'], $print ) ) {
-				return self::stale();
-			}
+			// «Cancel» ends the question without a run.
 			unset( $entries[ $at ] );
 			self::save( $entries );
 			return '';
@@ -722,12 +724,12 @@ final class AB_MCP_Put_Live {
 		if ( null !== $e && 'check' === $e['phase'] && ! self::rests( $e ) ) {
 			return self::check( $entries, $at, $fetcher, false );
 		}
-		if ( null !== $e && 'confirm' === $e['phase'] && ! self::rests( $e ) ) {
+		if ( null !== $e && 'confirm' === $e['phase'] && 'anew' !== $do && ! self::rests( $e ) ) {
 			// The question stands: only «Yes» or «Cancel» go on.
 			return '';
 		}
 		// A new click: a new entry with a new question; a check or a
-		// question that rests ends without a run.
+		// question that rests, or that the person asks anew, ends without a run.
 		if ( null !== $e && in_array( $e['phase'], array( 'check', 'confirm' ), true ) ) {
 			unset( $entries[ $at ] );
 		}

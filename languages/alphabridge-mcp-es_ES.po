@@ -11714,8 +11714,11 @@ msgstr "Aquí hay una imagen o un archivo que el clic no publica. En la copia, q
 msgid "This needs %s, which the click does not put live. If it is not on the live site yet, create it there yourself. Then click Put this state live again."
 msgstr "Para esto hace falta: %s. El clic no lo publica. Si aún no está en el sitio de producción, créalo tú allí. Luego haz clic de nuevo en «Publicar este estado»."
 
-msgid "AlphaBridge has to look at the copy again before this can go live. Click Put this state live above."
-msgstr "AlphaBridge tiene que volver a mirar la copia antes de que esto se pueda publicar. Haz clic arriba en «Publicar este estado»."
+msgid "AlphaBridge has to look at the copy again before this can go live. Click Put this state live."
+msgstr "AlphaBridge tiene que volver a mirar la copia antes de que esto se pueda publicar. Haz clic en «Publicar este estado»."
+
+msgid "Load this page again"
+msgstr "Volver a cargar esta página"
 
 msgid "This was interrupted. What to do is written at the top of this section."
 msgstr "Esto se interrumpió. Lo que hay que hacer está escrito arriba en esta sección."
@@ -11737,8 +11740,8 @@ msgstr "Con ello, nuevo en el sitio de producción: %s."
 msgid "New on the live site and still there: %s. Before you delete it, check whether you still need it."
 msgstr "Nuevo en el sitio de producción y aún allí: %s. Antes de borrarlo, comprueba si aún lo necesitas."
 
-msgid "To put it live again, click Put this state live above."
-msgstr "Para publicarlo de nuevo, haz clic arriba en «Publicar este estado»."
+msgid "To put it live again, click Put this state live."
+msgstr "Para publicarlo de nuevo, haz clic en «Publicar este estado»."
 
 #, php-format
 msgid "With Undo you take back each of these on its own: %s. New images are removed from the live site, unless something there still uses them or the copy no longer has them."
@@ -13102,8 +13105,8 @@ msgstr "Cambiado en la copia"
 msgid "The list appears here once AlphaBridge has looked at the whole copy. That goes on above."
 msgstr "La lista aparece aquí en cuanto AlphaBridge haya revisado toda la copia. Eso sigue en marcha arriba."
 
-msgid "AlphaBridge has to look at the copy again to see what changed there. Click Fetch the state from staging above."
-msgstr "AlphaBridge tiene que volver a mirar la copia para ver qué ha cambiado allí. Haz clic arriba en «Traer el estado de staging»."
+msgid "AlphaBridge has to look at the copy again to see what changed there. Click Fetch the state from staging."
+msgstr "AlphaBridge tiene que volver a mirar la copia para ver qué ha cambiado allí. Haz clic en «Traer el estado de staging»."
 
 #, php-format
 msgid "State of the copy on %s."
@@ -13610,14 +13613,14 @@ msgstr "«Deshacer todo» lo deshace."
 msgid "Stopped at %1$d of %2$d. Click Go on to continue."
 msgstr "Detenido en %1$d de %2$d. Haz clic en «Continuar» para seguir."
 
-msgid "Nothing happened for ten minutes, so it ended there. For the rest, click Put this state live above."
-msgstr "Durante diez minutos no pasó nada, por eso terminó ahí. Para el resto, haz clic arriba en «Publicar este estado»."
+msgid "Nothing happened for ten minutes, so it ended there. For the rest, click Put this state live."
+msgstr "Durante diez minutos no pasó nada, por eso terminó ahí. Para el resto, haz clic en «Publicar este estado»."
 
 msgid "Nothing happened for ten minutes, so it ended there."
 msgstr "Durante diez minutos no pasó nada, por eso terminó ahí."
 
-msgid "Nothing happened for ten minutes, so it ended there. For the rest, click Fetch the state from staging above."
-msgstr "Durante diez minutos no pasó nada, por eso terminó ahí. Para el resto, haz clic arriba en «Traer el estado de staging»."
+msgid "Nothing happened for ten minutes, so it ended there. For the rest, click Fetch the state from staging."
+msgstr "Durante diez minutos no pasó nada, por eso terminó ahí. Para el resto, haz clic en «Traer el estado de staging»."
 
 #, php-format
 msgid "Put live on %s:"

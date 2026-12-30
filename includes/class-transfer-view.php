@@ -765,8 +765,10 @@ final class AB_MCP_Transfer_View {
 		$active = 'production' === $view['side'] ? $view['status']['anchor']['active'] : null;
 		$runs   = array() !== $view['runs'] || array() !== ( $view['pinned'] ?? array() ) || null !== $view['interrupted'] || null !== $view['run'];
 		$in     = is_array( $view['entrance'] ?? null ) ? $view['entrance'] : null;
+		$view  += array( 'buttons' => self::buttons( $view ) );
 		if ( null !== $in ) {
-			$in['run'] = self::run_auto( $in['run'] ?? null, $view['outcome'] );
+			$in['run']     = self::run_auto( $in['run'] ?? null, $view['outcome'] );
+			$in['buttons'] = $view['buttons'];
 		}
 		$chain = null === $in ? array( null, false ) : self::chain_of( $view, $in );
 		if ( null !== $active ) {
@@ -855,7 +857,7 @@ final class AB_MCP_Transfer_View {
 		if ( null === $view['outcome'] ) {
 			return '';
 		}
-		return '<div class="notice inline notice-' . ( $view['outcome']['ok'] ? 'success' : 'error' ) . ' ab-staging-transfer__outcome"><p>' . esc_html( $view['outcome']['text'] ) . '</p>' . self::said_cause( (string) ( $view['outcome']['cause'] ?? '' ) ) . '</div>';
+		return '<div class="notice inline notice-' . ( $view['outcome']['ok'] ? 'success' : 'error' ) . ' ab-staging-transfer__outcome"><p>' . esc_html( $view['outcome']['text'] ) . '</p>' . self::named_button( $view['outcome']['text'], $view['buttons'] ?? array() ) . self::said_cause( (string) ( $view['outcome']['cause'] ?? '' ) ) . '</div>';
 	}
 
 	/**
@@ -1251,16 +1253,18 @@ final class AB_MCP_Transfer_View {
 		$click = is_array( $put['click'] ) ? $put['click'] : null;
 		$said  = AB_MCP_Put_Live::plain( (string) $said );
 		$html  = self::put_answer( $said ) . self::said_cause( (string) ( $put['cause'] ?? '' ) );
+		$again = self::reload_under( $said );
 		if ( self::put_asks( $click ) ) {
-			return $html . self::put_question( $click );
+			return $html . $again . self::put_question( $click );
 		}
 		// What is still only on the copy is said once: by the answer above, else under the button.
 		$told  = (int) strpos( $said, AB_MCP_Put_Live::elsewhere() ) > 0;
 		$goes  = self::put_goes( $click );
 		$stops = null !== $click && 'take' === $click['phase'] && ! $goes;
 		if ( ! self::put_button( $view ) ) {
-			$html .= '<p class="ab-direct__status">' . esc_html__( 'Another person is putting this state live on this site. Wait until it is done, then reload this page.', 'alphabridge-mcp' ) . '</p>';
+			$html .= '<p class="ab-direct__status">' . esc_html( self::another_text() ) . '</p>' . self::reload_under( self::another_text() );
 		} else {
+			$html .= $again;
 			if ( $goes ) {
 				/* translators: 1: changes put live so far, 2: changes of the question. */
 				$html .= '<div data-ab-auto-far><p class="ab-direct__status">' . esc_html( 'check' === $click['phase'] ? __( 'Checking the copy…', 'alphabridge-mcp' ) : sprintf( __( 'Putting live… %1$d of %2$d', 'alphabridge-mcp' ), $click['taken'], (int) $click['n'] + (int) ( $click['p'] ?? 0 ) ) ) . '</p>';
@@ -1274,7 +1278,7 @@ final class AB_MCP_Transfer_View {
 		}
 		if ( $stops ) {
 			$undo  = self::undo_form( $click, false );
-			$html .= self::put_stopped( $click, '' !== $undo ) . $undo . self::put_licence( $click );
+			$html .= self::put_stopped( $click, '' !== $undo, '' === $again ) . $undo . self::put_licence( $click );
 		}
 		return $html . self::put_line( $put['line'], $click, $ok ) . self::put_line( $put['past'] ?? null, $click, $ok ) . self::put_line( $put['back'] ?? null, $click, $ok );
 	}
@@ -1345,7 +1349,7 @@ final class AB_MCP_Transfer_View {
 	 */
 	public static function put_undo_html( array $view, $ok = true, $stepped = false, $said = '' ) {
 		$put  = is_array( $view['put'] ?? null ) ? $view['put'] : array();
-		$html = '' === (string) $said ? '' : self::put_answer( AB_MCP_Put_Live::plain( (string) $said ) ) . self::said_cause( (string) ( $put['cause'] ?? '' ) );
+		$html = '' === (string) $said ? '' : self::put_answer( AB_MCP_Put_Live::plain( (string) $said ) ) . self::reload_under( (string) $said ) . self::said_cause( (string) ( $put['cause'] ?? '' ) );
 		foreach ( array( $put['line'] ?? null, $put['past'] ?? null, $put['back'] ?? null ) as $line ) {
 			$undo = is_array( $line ) && ! empty( $line['mine'] ) ? $line['undo'] ?? null : null;
 			$half = is_array( $undo ) && 'take' === $line['phase'] && '' !== (string) ( $line['alone'] ?? '' ) ? array( 'phase' => 'done' ) : array();
@@ -1901,16 +1905,17 @@ final class AB_MCP_Transfer_View {
 	 * @param array|null $click The click that goes on, or null.
 	 * @param bool       $marks Whether the form carries the mark.
 	 * @param string     $broke The print of the interruption the card names beside it (AB_MCP_Put_Live::past()), its nonce bound to it; '' for none.
+	 * @param bool       $card  Whether it is that of the card, else one under a sentence of «Takeover» (buttons()), its print that of the question it asks anew.
 	 * @return string HTML, escaped.
 	 */
-	private static function put_form( $click, $marks, $broke = '' ) {
+	private static function put_form( $click, $marks, $broke = '', $card = true ) {
 		$html = '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="ab-ready__put" data-ab-auto-key="' . esc_attr( 'put' . self::auto_key( 'put' ) ) . '"';
 		if ( $marks && is_array( $click ) ) {
 			$html .= self::auto_attrs( (string) $click['stand'], self::AUTO_FRESH - ( time() - (int) $click['moved'] ), true );
 		}
 		$html .= '>' . wp_nonce_field( 'ab_mcp_put_live' . ( '' === $broke ? '' : '_' . $broke ), '_wpnonce', true, false ) . '<input type="hidden" name="action" value="ab_mcp_put_live">';
-		$html .= '' === $broke ? '' : '<input type="hidden" name="do" value="checked"><input type="hidden" name="state" value="' . esc_attr( $broke ) . '">';
-		$html .= '<p><button class="ab-btn ab-btn--big" name="put" value="go_on">' . esc_html__( 'Put this state live', 'alphabridge-mcp' ) . '</button></p>';
+		$html .= '' === $broke ? '' : '<input type="hidden" name="do" value="' . ( $card ? 'checked' : 'anew' ) . '"><input type="hidden" name="state" value="' . esc_attr( $broke ) . '">';
+		$html .= '<p><button class="ab-btn' . ( $card ? ' ab-btn--big' : '' ) . '" name="put" value="go_on">' . esc_html__( 'Put this state live', 'alphabridge-mcp' ) . '</button></p>';
 		if ( $marks && is_array( $click ) ) {
 			$html .= self::auto_line( 'check' === $click['phase'] ? __( 'Paused. To go on, click Put this state live.', 'alphabridge-mcp' ) : self::put_stop_text( $click, false ) );
 		}
@@ -1960,14 +1965,17 @@ final class AB_MCP_Transfer_View {
 	}
 
 	/**
-	 * Sentence 16 as a line of the card.
+	 * Sentence 16 as a line of the card, with the button that loads the page
+	 * again where its cause asks for that.
 	 *
-	 * @param array $click AB_MCP_Put_Live::shown() click or line.
-	 * @param bool  $undo  As put_stop_text().
+	 * @param array $click  AB_MCP_Put_Live::shown() click or line.
+	 * @param bool  $undo   As put_stop_text().
+	 * @param bool  $button Whether that button does not stand on the card yet.
 	 * @return string HTML, escaped.
 	 */
-	private static function put_stopped( array $click, $undo ) {
-		return '<p class="ab-direct__status">' . self::put_said( self::put_stop_text( $click, $undo ) ) . '</p>';
+	private static function put_stopped( array $click, $undo, $button = true ) {
+		$text = self::put_stop_text( $click, $undo );
+		return '<p class="ab-direct__status">' . self::put_said( $text ) . '</p>' . ( $button ? self::reload_under( $text ) : '' );
 	}
 
 	/**
@@ -2267,7 +2275,10 @@ final class AB_MCP_Transfer_View {
 		$report = $in['report'];
 		if ( null === $report || ! $report['done'] ) {
 			$html .= self::waiting_chain_html( $chain, $in ) . self::run_line( $in['run'] );
-			return $html . '<p class="ab-direct__status">' . esc_html__( 'AlphaBridge has to look at the copy again to see what changed there. Click Fetch the state from staging above.', 'alphabridge-mcp' ) . '</p></div>';
+			$fetch = (string) ( $in['buttons']['fetch'] ?? '' );
+			// Not a second one where the sentence right above has it (rested_text()).
+			$fetch = '' !== $fetch && $fetch . '</div>' === substr( $html, -strlen( $fetch . '</div>' ) ) ? '' : $fetch;
+			return $html . '<p class="ab-direct__status">' . esc_html__( 'AlphaBridge has to look at the copy again to see what changed there. Click Fetch the state from staging.', 'alphabridge-mcp' ) . '</p>' . $fetch . '</div>';
 		}
 		/* translators: %s: date and time the state was fetched. */
 		$html .= '<p class="ab-note">' . esc_html( sprintf( __( 'State of the copy on %s.', 'alphabridge-mcp' ), self::when( $report['created'] ) ) ) . '</p>';
@@ -2277,7 +2288,7 @@ final class AB_MCP_Transfer_View {
 		$rows  = '';
 		$shown = false;
 		foreach ( $in['pieces'] as $piece ) {
-			$rows .= self::piece_row( $piece + array( 'report_id' => (string) $report['report_id'], 'later' => $later ), $in['run'], is_array( $pickup ) ? $pickup['notes'] : array() );
+			$rows .= self::piece_row( $piece + array( 'report_id' => (string) $report['report_id'], 'later' => $later, 'buttons' => $in['buttons'] ?? array() ), $in['run'], is_array( $pickup ) ? $pickup['notes'] : array() );
 			$shown = $shown || ( is_array( $run ) && (int) $run['entry'] === (int) $piece['n'] );
 		}
 		$html .= $shown ? '' : self::run_line( $in['run'] );
@@ -2286,7 +2297,7 @@ final class AB_MCP_Transfer_View {
 			/* translators: %d: how many. */
 			$html .= '<p class="ab-note">' . esc_html( sprintf( _n( '%d change made only on the live site stays as it is.', '%d changes made only on the live site stay as they are.', $live, 'alphabridge-mcp' ), $live ) ) . '</p>';
 		}
-		$both  = self::unpaired_html( $in['unpaired'] ?? null, (string) $report['report_id'], $in['run'] );
+		$both  = self::unpaired_html( $in['unpaired'] ?? null, (string) $report['report_id'], $in['run'], $in['buttons'] ?? array() );
 		$html .= '' === $rows ? ( '' === $both ? '<p class="ab-direct__status">' . esc_html__( 'No page, post or image is waiting to go live.', 'alphabridge-mcp' ) . '</p>' : '' ) : '<ul class="ab-staging-transfer__list-of-pieces">' . $rows . '</ul>';
 		$next  = null === $in['next'] ? '' : ' <a href="' . esc_url( self::url( array( 'pieces_after' => (int) $in['next'] ), AB_MCP_Transfer::ANCHOR ) ) . '">' . esc_html__( 'Next 50', 'alphabridge-mcp' ) . '</a>';
 		if ( $later || '' !== $next ) {
@@ -2372,7 +2383,8 @@ final class AB_MCP_Transfer_View {
 				}
 				$n     = count( $all );
 				$words = array();
-				$text  = '<p class="ab-direct__status">' . esc_html( explode( "\0", (string) $text, 2 )[0] ) . '</p>';
+				$said  = explode( "\0", (string) $text, 2 )[0];
+				$text  = '<p class="ab-direct__status">' . esc_html( $said ) . '</p>';
 				if ( 'part' === $why ) {
 					// Its sentence says «it»: first what it is.
 					$text = '<p><strong>' . esc_html( self::words_list( self::words_of( $all, $n ), $n ) ) . '</strong></p>' . $text . self::stays_parts( (array) ( $all[0]['parts'] ?? array() ) );
@@ -2389,7 +2401,7 @@ final class AB_MCP_Transfer_View {
 					$text .= '<ul>' . ( array() === $words ? '<li>' . esc_html( sprintf( _n( '%d other item', '%d other items', $n, 'alphabridge-mcp' ), $n ) ) . '</li>' : self::stays_rows( $words, array(), $n ) ) . '</ul>';
 				}
 				$text  .= 'plugin_settings' === $why ? self::cause_html( (string) ( $all[0]['held']['lock'] ?? '' ) ) : '';
-				$text  .= self::awaited_button( $all[0]['awaits'] ?? null );
+				$text  .= self::awaited_button( $all[0]['awaits'] ?? null ) . self::named_button( $said, $in['buttons'] ?? array() );
 				$room  -= max( 0, count( $words ) - 1 );
 				$rows[] = $text;
 				$ns[]   = $n;
@@ -2571,12 +2583,14 @@ final class AB_MCP_Transfer_View {
 	/**
 	 * awaited_text() in the row of a piece, with its button.
 	 *
-	 * @param array|null $plugin awaited_piece() or awaited_row().
-	 * @param string     $text   See awaited_text().
+	 * @param array|null $plugin  awaited_piece() or awaited_row().
+	 * @param string     $text    See awaited_text().
+	 * @param string[]   $buttons buttons().
 	 * @return string HTML, escaped.
 	 */
-	private static function awaited_html( $plugin, $text ) {
-		return '<p class="ab-direct__status">' . esc_html( self::awaited_text( $plugin, $text ) ) . '</p>' . self::awaited_button( $plugin );
+	private static function awaited_html( $plugin, $text, array $buttons ) {
+		$text = self::awaited_text( $plugin, $text );
+		return '<p class="ab-direct__status">' . esc_html( $text ) . '</p>' . self::awaited_button( $plugin ) . self::named_button( $text, $buttons );
 	}
 
 	/**
@@ -2955,10 +2969,10 @@ final class AB_MCP_Transfer_View {
 		$done = (int) $chain['done'];
 		$of   = (int) $chain['of'];
 		if ( ! $chain['mine'] && ! empty( $chain['back']['open'] ) ) {
-			return '<p class="ab-direct__status">' . esc_html__( 'Another person is undoing changes on this site at the moment. Wait until that is done, then reload this page.', 'alphabridge-mcp' ) . '</p>';
+			return '<p class="ab-direct__status">' . esc_html__( 'Another person is undoing changes on this site at the moment. Wait until that is done, then reload this page.', 'alphabridge-mcp' ) . '</p>' . self::reload_html( AB_MCP_Transfer::ANCHOR );
 		}
 		if ( $chain['open'] && ! $chain['mine'] ) {
-			return '<p class="ab-direct__status">' . esc_html__( 'Another person is putting this state live on this site. Wait until it is done, then reload this page.', 'alphabridge-mcp' ) . '</p>';
+			return '<p class="ab-direct__status">' . esc_html( self::another_text() ) . '</p>' . self::reload_html( AB_MCP_Transfer::ANCHOR );
 		}
 		/* translators: 1: changes put live so far, 2: changes of the question. */
 		$html  = '<p class="ab-direct__status">' . esc_html( sprintf( $chain['open'] ? __( 'Putting live… %1$d of %2$d', 'alphabridge-mcp' ) : __( '%1$d of %2$d changes went live.', 'alphabridge-mcp' ), $done, $of ) ) . '</p>';
@@ -2983,9 +2997,18 @@ final class AB_MCP_Transfer_View {
 			$stays   = is_array( $said ) && $said['of'] > $said['not'] ? '' : __( 'What went live stays live.', 'alphabridge-mcp' );
 			$notes[] = trim( $stays . ( self::undo_offered( $chain ) ? ' ' . __( 'Undo all takes it back.', 'alphabridge-mcp' ) : '' ) );
 		}
+		$under = '';
 		foreach ( array_filter( $notes, 'strlen' ) as $note ) {
-			$html .= '<p class="ab-note">' . esc_html( $note ) . '</p>';
+			// Once under sentences right after one another that name the same button.
+			$named = self::named_button( $note, $in['buttons'] ?? array() );
+			if ( '' === $named && $ended && '' !== $chain['held'] && false !== strpos( $note, 'ab-mcp-store' ) ) {
+				// What stopped it is the room or the rights of the protected folder: with these the click goes on.
+				$named = (string) ( $in['buttons']['put'] ?? '' );
+			}
+			$html .= ( $named === $under ? '' : $under ) . '<p class="ab-note">' . esc_html( $note ) . '</p>';
+			$under = $named;
 		}
+		$html .= $under;
 		if ( $ended ) {
 			return $html;
 		}
@@ -3029,11 +3052,11 @@ final class AB_MCP_Transfer_View {
 	 */
 	private static function rested_text( array $in ) {
 		if ( self::has_state( $in ) ) {
-			return __( 'Nothing happened for ten minutes, so it ended there. For the rest, click Put this state live above.', 'alphabridge-mcp' );
+			return __( 'Nothing happened for ten minutes, so it ended there. For the rest, click Put this state live.', 'alphabridge-mcp' );
 		}
 		return ! empty( $in['alone'] ) || ( is_array( $in['pickup'] ?? null ) && 'done' !== $in['pickup']['stage'] )
 			? __( 'Nothing happened for ten minutes, so it ended there.', 'alphabridge-mcp' )
-			: __( 'Nothing happened for ten minutes, so it ended there. For the rest, click Fetch the state from staging above.', 'alphabridge-mcp' );
+			: __( 'Nothing happened for ten minutes, so it ended there. For the rest, click Fetch the state from staging.', 'alphabridge-mcp' );
 	}
 
 	/**
@@ -3421,9 +3444,10 @@ final class AB_MCP_Transfer_View {
 	 * @param array|null $both   The reading.
 	 * @param string     $report The report of the page.
 	 * @param array|null $run    The open run of a piece of the person, with run_auto().
+	 * @param string[]   $buttons buttons().
 	 * @return string HTML, escaped.
 	 */
-	private static function unpaired_html( $both, $report = '', $run = null ) {
+	private static function unpaired_html( $both, $report = '', $run = null, array $buttons = array() ) {
 		if ( ! is_array( $both ) || 0 === $both['count'] ) {
 			return '';
 		}
@@ -3438,7 +3462,7 @@ final class AB_MCP_Transfer_View {
 				$name = (int) $one['n'] === (int) $row['n'] && '' !== (string) $one['name'] ? (string) $one['name'] : $name;
 			}
 			$html .= '<li class="ab-staging-transfer__piece" data-entry="' . esc_attr( (string) (int) $row['n'] ) . '"><p><strong>' . esc_html( $name ) . '</strong> <span class="ab-note">' . esc_html( $type ) . '</span></p>'
-				. ( null === $decide ? '<p class="ab-direct__status">' . esc_html( $why ) . '</p>' : self::decide_html( array( 'title' => $name ) + $row, $decide, $report, $run ) ) . '</li>';
+				. ( null === $decide ? '<p class="ab-direct__status">' . esc_html( $why ) . '</p>' : self::decide_html( array( 'title' => $name, 'buttons' => $buttons ) + $row, $decide, $report, $run ) ) . '</li>';
 		}
 		$html .= '</ul>';
 		/* translators: %d: how many are shown. */
@@ -3499,10 +3523,10 @@ final class AB_MCP_Transfer_View {
 			return is_array( $run ) ? self::run_line( $run ) : '';
 		}
 		if ( 'result' === $decide['way'] ) {
-			return self::result_html( (array) $decide['result'] );
+			return self::result_html( (array) $decide['result'], $row['buttons'] ?? array() );
 		}
 		if ( in_array( $decide['way'], array( 'again', 'refused' ), true ) ) {
-			return self::awaited_html( self::awaited_row( $decide ), self::decide_refused( $row, $decide ) );
+			return self::awaited_html( self::awaited_row( $decide ), self::decide_refused( $row, $decide ), $row['buttons'] ?? array() );
 		}
 		// Empty where the pair is unclear and the two sites hold the same by now: then no colon without a list.
 		$items = self::effect_html( (array) $decide['effect'], (int) $row['n'] );
@@ -3713,10 +3737,10 @@ final class AB_MCP_Transfer_View {
 			return $html . self::run_line( $run ) . '</li>';
 		}
 		if ( is_array( $piece['result'] ?? null ) && ! is_array( $piece['refused']['why'] ?? null ) ) {
-			return $html . self::result_html( $piece['result'] ) . '</li>';
+			return $html . self::result_html( $piece['result'], $piece['buttons'] ?? array() ) . '</li>';
 		}
 		if ( null === $piece['form'] ) {
-			return $html . self::awaited_html( self::awaited_piece( $piece ), self::refused_text( $piece ) ) . '</li>';
+			return $html . self::awaited_html( self::awaited_piece( $piece ), self::refused_text( $piece ), $piece['buttons'] ?? array() ) . '</li>';
 		}
 		$html .= self::goes_html( $piece, $notes );
 		if ( is_array( $run ) ) {
@@ -3784,6 +3808,7 @@ final class AB_MCP_Transfer_View {
 		}
 		list( $type, $name ) = self::piece_name( $piece );
 		$result              = is_array( $piece['result'] ) ? $piece['result'] : null;
+		$why                 = '';
 		if ( null !== $result && is_array( $piece['refused']['why'] ?? null ) ) {
 			// A rule of the piece itself holds it: the reason, not that the takeover stopped; its name where the sentence has none.
 			$why  = self::refused_text( $piece );
@@ -3809,7 +3834,7 @@ final class AB_MCP_Transfer_View {
 					: sprintf( __( '%1$s %2$s is going live. Its row below shows how far it is.', 'alphabridge-mcp' ), $type, $name )
 			);
 		}
-		return '<div class="notice inline notice-' . ( null !== $result && 'done' === $result['state'] ? 'success' : 'warning' ) . ' ab-staging-transfer__outcome"><p>' . $text . '</p></div>';
+		return '<div class="notice inline notice-' . ( null !== $result && 'done' === $result['state'] ? 'success' : 'warning' ) . ' ab-staging-transfer__outcome"><p>' . $text . '</p>' . self::named_button( $why, $view['buttons'] ?? array() ) . '</div>';
 	}
 
 	/**
@@ -3832,10 +3857,11 @@ final class AB_MCP_Transfer_View {
 	 * with what it takes back (L11) while the backups of its run are
 	 * kept. No second form.
 	 *
-	 * @param array $result The result.
+	 * @param array    $result  The result.
+	 * @param string[] $buttons buttons().
 	 * @return string HTML, escaped.
 	 */
-	private static function result_html( array $result ) {
+	private static function result_html( array $result, array $buttons = array() ) {
 		if ( 'unread' === $result['state'] ) {
 			return '<p class="ab-direct__status">' . esc_html( self::unread_text() ) . '</p>';
 		}
@@ -3895,7 +3921,7 @@ final class AB_MCP_Transfer_View {
 			$lines = array_merge( $lines, empty( $result['beside'] ) ? array( AB_MCP_Sync_Out::stays_copy() ) : array_map( array( self::class, 'alone_text' ), array_filter( $result['alone'], 'get_post' ) ) );
 		}
 		if ( 'done' !== $result['state'] && empty( $result['own_rest'] ) ) {
-			$lines[] = __( 'To put it live again, click Put this state live above.', 'alphabridge-mcp' );
+			$lines[] = self::anew_text();
 		}
 		$links = null !== $result['link'] && 'back' !== $result['state'] ? array( '<a href="' . esc_url( $result['link'] ) . '">' . esc_html__( 'See it on the live site', 'alphabridge-mcp' ) . '</a>' ) : array();
 		if ( $result['way_back'] ) {
@@ -3907,7 +3933,8 @@ final class AB_MCP_Transfer_View {
 			$lines   = empty( $result['unsure'] ) ? array_merge( $lines, array( $each ) ) : $lines;
 			$links[] = '<a href="' . esc_url( self::url( array( 'run' => (int) $result['run_id'] ), AB_MCP_Transfer::ANCHOR_RUN ) ) . '">' . esc_html( self::undo_word() ) . '</a>';
 		}
-		return '<p class="ab-direct__status">' . esc_html( implode( ' ', $lines ) ) . '</p>' . ( array() === $links ? '' : '<p>' . implode( ' · ', $links ) . '</p>' );
+		$text = implode( ' ', $lines );
+		return '<p class="ab-direct__status">' . esc_html( $text ) . '</p>' . self::named_button( $text, $buttons ) . ( array() === $links ? '' : '<p>' . implode( ' · ', $links ) . '</p>' );
 	}
 
 	/**
@@ -4176,7 +4203,124 @@ final class AB_MCP_Transfer_View {
 	 * @return string Plain text.
 	 */
 	public static function look_again() {
-		return __( 'AlphaBridge has to look at the copy again before this can go live. Click Put this state live above.', 'alphabridge-mcp' );
+		return __( 'AlphaBridge has to look at the copy again before this can go live. Click Put this state live.', 'alphabridge-mcp' );
+	}
+
+	/** @return string How what went back goes live once more. */
+	private static function anew_text() {
+		return __( 'To put it live again, click Put this state live.', 'alphabridge-mcp' );
+	}
+
+	/** @return string That the click of another person goes on. */
+	private static function another_text() {
+		return __( 'Another person is putting this state live on this site. Wait until it is done, then reload this page.', 'alphabridge-mcp' );
+	}
+
+	/* ------------------------------------- the button a sentence names */
+
+	/**
+	 * The buttons the sentences of «Takeover» name, to stand right under them
+	 * (named_button()), each '' where the page does not have it: the forms of
+	 * the card and of the fetching, without the mark, so none goes by itself.
+	 * «Put this state live» as the card has it (put_button()), but not while
+	 * the card names an interruption: the person looks at the live site first,
+	 * as it says; nor while a click or an «Undo» of the person goes on, which
+	 * it would not change. «anew», the same under the sentence that a plugin
+	 * runs now: while the question of the person stands, which does not count
+	 * what waited for it, it asks once more in its place. «Fetch the state from
+	 * staging» not while the fetching of another person goes on, which it would
+	 * replace.
+	 *
+	 * @param array $view AB_MCP_Transfer::view().
+	 * @return array{put:string,anew:string,fetch:string,reload:string}
+	 */
+	private static function buttons( array $view ) {
+		$out  = array(
+			'put'    => '',
+			'anew'   => '',
+			'fetch'  => '',
+			'reload' => self::reload_html( AB_MCP_Transfer::ANCHOR ),
+		);
+		$pair = null !== ( $view['status']['anchor']['active'] ?? null ) && class_exists( 'AB_MCP_Sync_Pickup' ) && '' === AB_MCP_Sync_Pickup::lost() ? AB_MCP_Sync_Anchor::pair_print() : null;
+		if ( null === $pair ) {
+			return $out;
+		}
+		$put   = is_array( $view['put'] ?? null ) ? $view['put'] : array();
+		$click = $put['click'] ?? null;
+		$goes  = self::put_goes( $click ) || array() !== array_filter( array( $click, $put['line'] ?? null, $put['past'] ?? null, $put['back'] ?? null ), static fn( $one ): bool => ! empty( $one['undo']['open'] ) );
+		if ( self::put_button( $view ) && ! $goes && null === ( $click['broke'] ?? null ) ) {
+			$out['put']  = self::put_form( null, false, '', false );
+			$out['anew'] = $out['put'];
+		} elseif ( self::put_asks( $click ) && ! $goes && empty( $put['other'] ) ) {
+			$out['anew'] = self::put_form( null, false, (string) $click['print'], false );
+		}
+		if ( empty( $view['entrance']['another'] ) ) {
+			$out['fetch']  = '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="ab-staging-pickup" data-ab-auto-key="' . esc_attr( self::auto_key( 'pickup|' . $pair ) ) . '">' . wp_nonce_field( 'ab_mcp_transfer_pickup', '_wpnonce', true, false );
+			$out['fetch'] .= '<input type="hidden" name="action" value="ab_mcp_transfer_pickup">' . self::pickup_start( array( 'said' => '', 'look' => false, 'open' => '' ) ) . '</form>';
+		}
+		return $out;
+	}
+
+	/**
+	 * The button a sentence names, for right under it.
+	 *
+	 * @param string   $text    Plain text, one sentence or more.
+	 * @param string[] $buttons buttons(), none for no button.
+	 * @return string HTML, escaped; '' where it names none, or the page does not have it.
+	 */
+	private static function named_button( $text, array $buttons ) {
+		if ( array() === $buttons ) {
+			return '';
+		}
+		$text = (string) $text;
+		$puts = array( self::look_again(), self::anew_text(), self::rested_text( array( 'report' => array( 'done' => true ) ) ) );
+		if ( AB_MCP_Put_Live_Plugin::waits_in( $text ) ) {
+			return $buttons['anew'];
+		}
+		if ( array_filter( $puts, static fn( string $one ): bool => false !== strpos( $text, $one ) ) ) {
+			return $buttons['put'];
+		}
+		return false !== strpos( $text, self::rested_text( array() ) ) ? $buttons['fetch'] : ( self::says_reload( $text ) ? $buttons['reload'] : '' );
+	}
+
+	/**
+	 * Whether a sentence asks the person to load the page again.
+	 *
+	 * @param string $text Plain text.
+	 * @return bool
+	 */
+	private static function says_reload( $text ) {
+		$says = array(
+			self::another_text(),
+			// As AB_MCP_Transfer_All and AB_MCP_Put_Live say them.
+			__( 'Nothing was written here: taking over all is already running in another tab, or a request ended early; this frees itself within five minutes. Wait a moment, then load this page again.', 'alphabridge-mcp' ),
+			__( 'Nothing was written here: taking all back is already running in another tab, or a request ended early; this frees itself within five minutes. Wait a moment, then load this page again.', 'alphabridge-mcp' ),
+			AB_MCP_Put_Live::unkept()->get_error_message(),
+		);
+		return array() !== array_filter( $says, static fn( string $one ): bool => false !== strpos( (string) $text, $one ) );
+	}
+
+	/**
+	 * The button that loads the page again, under a sentence of the card that
+	 * asks for it.
+	 *
+	 * @param string $text Plain text.
+	 * @return string HTML, escaped; '' where it does not.
+	 */
+	private static function reload_under( $text ) {
+		return self::says_reload( $text ) ? self::reload_html( 'ab-ready-title' ) : '';
+	}
+
+	/**
+	 * «Load this page again»: a link, so that nothing is sent again. The time
+	 * in the address makes it another one, else the browser would only move to
+	 * the anchor of the page it shows.
+	 *
+	 * @param string $anchor Where the sentence stands.
+	 * @return string HTML, escaped.
+	 */
+	private static function reload_html( $anchor ) {
+		return '<p><a class="ab-btn ab-btn--ghost" href="' . esc_url( self::url( array( 'ab_loaded' => time() ), $anchor ) ) . '">' . esc_html__( 'Load this page again', 'alphabridge-mcp' ) . '</a></p>';
 	}
 
 	/**

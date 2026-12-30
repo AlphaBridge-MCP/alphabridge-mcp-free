@@ -839,7 +839,7 @@ final class TransferAllTest extends TestCase {
 		self::assertFalse( $view['chain']['open'] );
 		$html = AB_MCP_Transfer_View::html( $view );
 		self::assertStringNotContainsString( 'data-ab-auto=', $html );
-		self::assertStringContainsString( 'Nothing happened for ten minutes, so it ended there. For the rest, click Put this state live above.', self::text( $html ) );
+		self::assertStringContainsString( 'Nothing happened for ten minutes, so it ended there. For the rest, click Put this state live.', self::text( $html ) );
 		self::assertStringContainsString( 'Put all live (2)', $html );
 		self::assertNotSame( $all['print'], $view['entrance']['all']['print'] );
 		$runs = self::runs();
@@ -1453,7 +1453,7 @@ final class TransferAllTest extends TestCase {
 		wp_delete_attachment( $image, true );
 		$note = $page();
 		self::assertStringNotContainsString( $says['besetzt'], $note );
-		self::assertStringContainsString( '1 did not go live: AlphaBridge has to look at the copy again before this can go live. Click Put this state live above.', $note );
+		self::assertStringContainsString( '1 did not go live: AlphaBridge has to look at the copy again before this can go live. Click Put this state live.', $note );
 		self::fetch();
 		self::assertSame( '1 of 1 changes went live.', self::to_the_end( self::all_now() ) );
 		self::assertInstanceOf( \WP_Post::class, get_page_by_path( 'besetzt', OBJECT, 'page' ) );

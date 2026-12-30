@@ -52,7 +52,7 @@ final class StagingPieceRowsTest extends TestCase {
 	const NOT_FOR_A_PERSON = '/\bwp_[a-z_]+|\bcase\b|\bentry \d|\brun \d|\bab_mcp_/i';
 
 	/** AnswerWayTest::WAY, the part a sentence of the page uses. */
-	const WAY = '/\b(AlphaBridge →|[Uu]se |[Aa]sk |[Cc]heck |[Cc]hoose |[Cc]lick(?:ed)? Put this state live )/';
+	const WAY = '/\b(AlphaBridge →|[Uu]se |[Aa]sk |[Cc]heck |[Cc]hoose |[Cc]lick(?:ed)? Put this state live\b)/';
 
 	protected function setUp(): void {
 		ab_test_reset();
@@ -427,7 +427,7 @@ final class StagingPieceRowsTest extends TestCase {
 		$list  = $text( '//ul[contains(@class, "list-of-stays")]//li[not(.//li)]' );
 		self::assertEqualsCanonicalizing( array( 'page “ohne-grund”', 'page “ohne-zeile”', 'page “mit-bild”' ), $list );
 		$rows = array_filter( $text( '//ul[contains(@class, "list-of-pairs")]/li/p[@class="ab-direct__status"]' ), static fn( string $said ): bool => ! str_contains( $said, 'your AI assistant link the two' ) );
-		self::assertSame( array( self::STAYS, 'Deleted on the live site but still used on the copy: image “haus.jpg”. On the copy, replace it or take it out, then click Put this state live again.', 'AlphaBridge has to look at the copy again before this can go live. Click Put this state live above.' ), $rows );
+		self::assertSame( array( self::STAYS, 'Deleted on the live site but still used on the copy: image “haus.jpg”. On the copy, replace it or take it out, then click Put this state live again.', 'AlphaBridge has to look at the copy again before this can go live. Click Put this state live.' ), $rows );
 		self::assertCount( count( $stays ), array_merge( $list, $rows ), 'The number of the card.' );
 		self::assertSame( 2, substr_count( self::text( $html ), self::STAYS ), 'Of the page with a row, and of the one without.' );
 	}
@@ -1332,7 +1332,7 @@ final class StagingPieceRowsTest extends TestCase {
 	 * Sonst: the sentence sends the person to fetch again in a circle.
 	 */
 	public function testTheSentenceOfTheContentsStandsOnlyWhereARowWaitsForThem(): void {
-		$said  = 'AlphaBridge has to look at the copy again before this can go live. Click Put this state live above.';
+		$said  = 'AlphaBridge has to look at the copy again before this can go live. Click Put this state live.';
 		$cases = array(
 			'nothing goes' => array(),
 			'all taken'    => array( self::piece( 4, array( 'result' => self::shown_result( 'done' ) ) ) ),
@@ -1362,7 +1362,7 @@ final class StagingPieceRowsTest extends TestCase {
 
 		$html = AB_MCP_Transfer_View::html( self::view( self::entrance( array( self::waits( 60 ) ), array( 'after' => 50, 'packages' => self::NO_PACKAGES ) ) ) );
 		$row  = self::row( $html, 60 );
-		self::assertStringContainsString( 'AlphaBridge has to look at the copy again before this can go live. Click Put this state live above.', $row, 'The same way as on the first page.' );
+		self::assertStringContainsString( 'AlphaBridge has to look at the copy again before this can go live. Click Put this state live.', $row, 'The same way as on the first page.' );
 		self::assertStringNotContainsString( 'Fetch the state from staging', self::text( $html ) );
 		self::assertStringContainsString( $fifty . ' First page', self::text( $html ) );
 		$links = array();

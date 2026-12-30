@@ -11714,8 +11714,11 @@ msgstr "Hier steht ein Bild oder eine Datei, die der Klick nicht live stellt. Ne
 msgid "This needs %s, which the click does not put live. If it is not on the live site yet, create it there yourself. Then click Put this state live again."
 msgstr "Dafür braucht es %s. Das stellt der Klick nicht live. Gibt es das auf der Live-Website noch nicht, legen Sie es dort selbst an. Klicken Sie dann nochmals auf „Diesen Stand live stellen“."
 
-msgid "AlphaBridge has to look at the copy again before this can go live. Click Put this state live above."
-msgstr "AlphaBridge muss sich die Kopie nochmals ansehen, bevor das live gehen kann. Klicken Sie oben auf „Diesen Stand live stellen“."
+msgid "AlphaBridge has to look at the copy again before this can go live. Click Put this state live."
+msgstr "AlphaBridge muss sich die Kopie nochmals ansehen, bevor das live gehen kann. Klicken Sie auf „Diesen Stand live stellen“."
+
+msgid "Load this page again"
+msgstr "Seite neu laden"
 
 msgid "This was interrupted. What to do is written at the top of this section."
 msgstr "Das wurde unterbrochen. Was zu tun ist, steht oben in diesem Abschnitt."
@@ -11737,8 +11740,8 @@ msgstr "Damit neu auf der Live-Website: %s."
 msgid "New on the live site and still there: %s. Before you delete it, check whether you still need it."
 msgstr "Neu auf der Live-Website und noch da: %s. Prüfen Sie vor dem Löschen, ob Sie es noch brauchen."
 
-msgid "To put it live again, click Put this state live above."
-msgstr "Um es nochmals live zu stellen, klicken Sie oben auf „Diesen Stand live stellen“."
+msgid "To put it live again, click Put this state live."
+msgstr "Um es nochmals live zu stellen, klicken Sie auf „Diesen Stand live stellen“."
 
 #, php-format
 msgid "With Undo you take back each of these on its own: %s. New images are removed from the live site, unless something there still uses them or the copy no longer has them."
@@ -13102,8 +13105,8 @@ msgstr "Auf der Kopie geändert"
 msgid "The list appears here once AlphaBridge has looked at the whole copy. That goes on above."
 msgstr "Die Liste erscheint hier, sobald sich AlphaBridge die ganze Kopie angesehen hat. Das läuft oben weiter."
 
-msgid "AlphaBridge has to look at the copy again to see what changed there. Click Fetch the state from staging above."
-msgstr "AlphaBridge muss sich die Kopie nochmals ansehen, um zu sehen, was sich dort geändert hat. Klicken Sie oben auf „Stand von Staging holen“."
+msgid "AlphaBridge has to look at the copy again to see what changed there. Click Fetch the state from staging."
+msgstr "AlphaBridge muss sich die Kopie nochmals ansehen, um zu sehen, was sich dort geändert hat. Klicken Sie auf „Stand von Staging holen“."
 
 #, php-format
 msgid "State of the copy on %s."
@@ -13610,14 +13613,14 @@ msgstr "„Alles rückgängig“ nimmt es zurück."
 msgid "Stopped at %1$d of %2$d. Click Go on to continue."
 msgstr "Angehalten bei %1$d von %2$d. Mit „Weiter“ geht es weiter."
 
-msgid "Nothing happened for ten minutes, so it ended there. For the rest, click Put this state live above."
-msgstr "Zehn Minuten lang geschah nichts, darum endete es dort. Klicken Sie für den Rest oben auf „Diesen Stand live stellen“."
+msgid "Nothing happened for ten minutes, so it ended there. For the rest, click Put this state live."
+msgstr "Zehn Minuten lang geschah nichts, darum endete es dort. Klicken Sie für den Rest auf „Diesen Stand live stellen“."
 
 msgid "Nothing happened for ten minutes, so it ended there."
 msgstr "Zehn Minuten lang geschah nichts, darum endete es dort."
 
-msgid "Nothing happened for ten minutes, so it ended there. For the rest, click Fetch the state from staging above."
-msgstr "Zehn Minuten lang geschah nichts, darum endete es dort. Klicken Sie für den Rest oben auf „Stand von Staging holen“."
+msgid "Nothing happened for ten minutes, so it ended there. For the rest, click Fetch the state from staging."
+msgstr "Zehn Minuten lang geschah nichts, darum endete es dort. Klicken Sie für den Rest auf „Stand von Staging holen“."
 
 #, php-format
 msgid "Put live on %s:"
