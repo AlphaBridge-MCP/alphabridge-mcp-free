@@ -13224,6 +13224,12 @@ msgstr "Editor der Kopie öffnen"
 msgid "Open the widgets on the copy"
 msgstr "Widgets der Kopie öffnen"
 
+msgid "Open AlphaBridge on the live site"
+msgstr "AlphaBridge auf der Live-Website öffnen"
+
+msgid "Open your live site"
+msgstr "Live-Website öffnen"
+
 msgid "Look at the draft"
 msgstr "Entwurf ansehen"
 

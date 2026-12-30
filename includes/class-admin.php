@@ -3654,7 +3654,7 @@ class AB_MCP_Admin {
 			$fields = self::copy_board_fields() . '<input type="hidden" name="shown" value="' . esc_attr( $board['shown'] ) . '">';
 			$html  .= self::share_state_html( array( 'share_password' => $found['unclear'] ? null : (string) AB_MCP_Sync_Pickup::share_password() ) + $board, $copy . '/', $fields );
 			// A step is missing on the copy itself: its loader, or its addresses do not fit.
-			$html  .= $board['step'] ? self::copy_frame( __( 'The copy needs one more step from you. Open it: the card «Show the copy to someone» there says which one.', 'alphabridge-mcp' ) ) : '';
+			$html  .= $board['step'] ? self::copy_frame( __( 'The copy needs one more step from you. Open it: the card «Show the copy to someone» there says which one.', 'alphabridge-mcp' ), $this->copy_button( AB_MCP_Preview_Protection::ANCHOR ) ) : '';
 			$html  .= 0 !== $board['days'] ? self::pro_hint_html( __( 'Pro shares without a time limit', 'alphabridge-mcp' ) ) : '';
 		}
 		return $html . self::copy_share_foot( null !== $board ? $found['at'] : 0, AB_MCP_Preview_Protection::ANCHOR ) . '</section>';
@@ -3697,7 +3697,7 @@ class AB_MCP_Admin {
 		if ( null !== $list && '' !== $open ) {
 			$list['back'] = '';
 		}
-		$html  = self::restore_points_head() . $this->copy_said_html( $open, $text, $said, ' data-ab-rp-going=""' );
+		$html  = self::restore_points_head() . $this->copy_said_html( $open, $text, $said, ' data-ab-rp-going=""', self::POINTS );
 		$html .= null === $list && '' === $open . $text ? '<p class="ab-rp__state">' . esc_html__( 'Not checked yet.', 'alphabridge-mcp' ) . '</p>' : '';
 		$html .= null === $list ? '' : self::restore_points_body( $list, self::copy_board_fields() . '<input type="hidden" name="shown" value="' . esc_attr( $list['shown'] ) . '">' );
 		return $html . self::copy_share_foot( null !== $board ? $found['at'] : 0, self::POINTS, 'points' ) . '</section>';
@@ -3712,12 +3712,26 @@ class AB_MCP_Admin {
 	 * @param string $text Unescaped text, '' for none.
 	 * @param string $why  Its key in share_said().
 	 * @param string $mark An attribute of the line $open, HTML, escaped; '' for none.
+	 * @param string $card Id of the card on the copy the sentence of address names.
 	 * @return string HTML, escaped.
 	 */
-	private function copy_said_html( $open, $text, $why, $mark = '' ) {
+	private function copy_said_html( $open, $text, $why, $mark = '', $card = AB_MCP_Preview_Protection::ANCHOR ) {
 		$html  = '<p class="ab-share__where">' . esc_html__( 'This works on your staging copy. Your live site stays as it is.', 'alphabridge-mcp' ) . '</p>';
 		$html .= '' !== $open ? self::copy_frame( $open, '', $mark ) : '';
-		return $html . ( '' !== $text && $open !== $text ? self::copy_frame( $text, 'no_connection' === $why ? $this->ext_button( self::copy_address() . '/', __( 'Open the copy', 'alphabridge-mcp' ) ) : '' ) : '' );
+		$link  = 'no_connection' === $why ? $this->ext_button( self::copy_address() . '/', __( 'Open the copy', 'alphabridge-mcp' ) ) : '';
+		$link  = 'address' === $why ? $this->copy_button( $card ) : $link;
+		return $html . ( '' !== $text && $open !== $text ? self::copy_frame( $text, $link ) : '' );
+	}
+
+	/**
+	 * «Open the copy», under a sentence that sends the person to a card of its
+	 * page «Staging»: leads to that very card.
+	 *
+	 * @param string $anchor Id of the card there.
+	 * @return string HTML, escaped.
+	 */
+	private function copy_button( $anchor ) {
+		return $this->ext_button( self::copy_staging_page( $anchor ), __( 'Open the copy', 'alphabridge-mcp' ) );
 	}
 
 	/**

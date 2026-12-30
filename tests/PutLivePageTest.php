@@ -131,6 +131,11 @@ final class PutLivePageTest extends TestCase {
 		return trim( (string) preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( str_replace( '<', ' <', $html ) ), ENT_QUOTES, 'UTF-8' ) ) );
 	}
 
+	/** Where each button «Open your live site» leads. */
+	private static function to_the_live_site( string $html ): array {
+		return array_map( static fn( $a ): string => $a->getAttribute( 'href' ), iterator_to_array( self::xpath( $html )->query( '//a[contains(@class, "ab-btn")][starts-with(., "Open your live site")]' ), false ) );
+	}
+
 	/** The forms of the HTML with the mark: the action and the stand of each. */
 	private static function marks( string $html ): array {
 		$x   = self::xpath( $html );
@@ -2062,6 +2067,7 @@ final class PutLivePageTest extends TestCase {
 			self::assertStringNotContainsString( 'interrupted', $html );
 			self::assertSame( array(), self::marks( $html ), 'The page sends nothing by itself.' );
 			$x = self::xpath( $html );
+			self::assertSame( str_contains( $said, $look ) ? array( 'https://example.test/' ) : array(), self::to_the_live_site( $html ), 'The way to the site it asks to look at.' );
 			foreach ( array( 'do' => 'checked', 'state' => $seen, '_wpnonce' => 'nonce-ab_mcp_put_live_' . $seen ) as $name => $value ) {
 				self::assertSame( $value, $x->query( '//form[@class="ab-ready__put"]//input[@name="' . $name . '"]' )->item( 0 )?->getAttribute( 'value' ), $name );
 			}
@@ -2072,6 +2078,7 @@ final class PutLivePageTest extends TestCase {
 		}
 		$html = AB_MCP_Transfer_View::put_html( self::view( array( 'click' => self::click( array( 'stop' => true, 'held' => 'The cause.', 'broke' => null ) + $undo ) ) ) );
 		self::assertStringContainsString( "$stops. The cause. To go on, click Put this state live. To take back what went live, click Undo.", self::text( $html ) );
+		self::assertSame( array(), self::to_the_live_site( $html ) );
 		self::assertSame( 0, self::xpath( $html )->query( '//form[@class="ab-ready__put"]//input[@name="state"]' )->length );
 		self::assertSame( 0, self::xpath( $html )->query( '//form[@class="ab-ready__undo"]//input[@name="ended"]' )->length );
 		self::assertStringContainsString( 'Something was interrupted on this site (no. 3).', self::text( AB_MCP_Transfer_View::interrupted_line( array( 'run_id' => 3, 'state' => 'interrupted' ), array( 'click' => null ) ) ) );

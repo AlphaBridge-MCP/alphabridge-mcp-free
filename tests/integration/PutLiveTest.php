@@ -8751,7 +8751,7 @@ final class PutLiveTest extends TestCase {
 			}
 			self::assertSame( '', self::put() );
 			$html = AB_MCP_Transfer_View::put_html( AB_MCP_Transfer::view() );
-			self::assertStringContainsString( 'Stopped after 2 of 2 changes. Open your live site and look at it. If it works, click Put this state live to go on. If it does not, click Undo. Undo', self::text( $html ) );
+			self::assertStringContainsString( 'Stopped after 2 of 2 changes. Open your live site and look at it. If it works, click Put this state live to go on. If it does not, click Undo. Open your live site (opens in a new tab) Undo', self::text( $html ) );
 			self::assertStringNotContainsString( ' data-ab-auto="', $html );
 		}
 		self::undo_by_itself();

@@ -49,6 +49,12 @@ final class AB_MCP_Put_Live_Way {
 	const COPY_EDITOR  = 'copy_editor';
 	const COPY_WIDGETS = 'copy_widgets';
 
+	/** From the copy to AlphaBridge → Staging of its live site. */
+	const LIVE_STAGING = 'live_staging';
+
+	/** To the live site as visitors see it. */
+	const SITE = 'site';
+
 	/** The screens: their address in wp-admin and the right WordPress asks for there. */
 	const SCREENS = array(
 		self::MEDIA   => array( 'upload.php', 'upload_files' ),
@@ -131,6 +137,17 @@ final class AB_MCP_Put_Live_Way {
 	}
 
 	/**
+	 * AlphaBridge → Staging of the live site this copy is paired with, at the
+	 * address stored here, over its entry (AB_MCP_Guidance::page_of_other_site()).
+	 *
+	 * @return string Its address, not escaped; '' where this site is no copy of a pair.
+	 */
+	private static function live_staging() {
+		$record = AB_MCP_Staging::record();
+		return null !== $record['pair'] && AB_MCP_Staging::ROLE_STAGING === ( $record['role']['value'] ?? null ) ? AB_MCP_Guidance::page_of_other_site( $record['pair']['partner_url'], 'staging', '', true ) : '';
+	}
+
+	/**
 	 * Where a page, a post or an image is edited on the copy.
 	 *
 	 * @param array $one Kind, subtype and ref, its number there.
@@ -196,6 +213,12 @@ final class AB_MCP_Put_Live_Way {
 		if ( self::COPY === $way ) {
 			return self::piece_on_copy( $one );
 		}
+		if ( self::LIVE_STAGING === $way ) {
+			return self::live_staging();
+		}
+		if ( self::SITE === $way ) {
+			return home_url( '/' );
+		}
 		if ( self::COPY_EDITOR === $way || self::COPY_WIDGETS === $way ) {
 			return self::on_copy( self::COPY_EDITOR === $way ? 'site-editor.php' : 'widgets.php' );
 		}
@@ -236,6 +259,10 @@ final class AB_MCP_Put_Live_Way {
 				return __( 'Open the editor on the copy', 'alphabridge-mcp' );
 			case self::COPY_WIDGETS:
 				return __( 'Open the widgets on the copy', 'alphabridge-mcp' );
+			case self::LIVE_STAGING:
+				return __( 'Open AlphaBridge on the live site', 'alphabridge-mcp' );
+			case self::SITE:
+				return __( 'Open your live site', 'alphabridge-mcp' );
 		}
 		return 0 === strpos( $way, self::POPUP ) ? __( 'Open this popup', 'alphabridge-mcp' ) : __( 'Open it on the live site', 'alphabridge-mcp' );
 	}

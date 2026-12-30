@@ -776,7 +776,7 @@ final class AB_MCP_Transfer_View {
 		if ( 'staging' === $view['side'] ) {
 			$keyed = null !== ( $view['status']['key'] ?? null );
 			// Without a store nothing is taken over from here: its sentence says so, not the opposite above it.
-			$html .= $keyed && empty( $view['store']['available'] ) ? '' : '<p class="ab-direct__status">' . esc_html( $keyed ? __( 'Your live site gets its changes from here. To put them live, open AlphaBridge → Staging on your live site and click Put this state live there.', 'alphabridge-mcp' ) : $view['status']['next'] ) . '</p>';
+			$html .= $keyed && empty( $view['store']['available'] ) ? '' : '<p class="ab-direct__status">' . esc_html( $keyed ? __( 'Your live site gets its changes from here. To put them live, open AlphaBridge → Staging on your live site and click Put this state live there.', 'alphabridge-mcp' ) : $view['status']['next'] ) . '</p>' . ( $keyed ? AB_MCP_Put_Live_Way::button( AB_MCP_Put_Live_Way::LIVE_STAGING ) : '' );
 			return $html . self::outcome_html( $view ) . self::technical_html( $view, self::store_html( $view['store'] ) ) . '</section>';
 		}
 		$active = 'production' === $view['side'] ? $view['status']['anchor']['active'] : null;
@@ -1950,10 +1950,12 @@ final class AB_MCP_Transfer_View {
 	 * ended two of them at one place outside a change (twice), it asks the same.
 	 *
 	 * @param array $click AB_MCP_Put_Live::shown() click or line.
-	 * @param bool  $undo  Whether its «Undo» is offered beside the sentence.
+	 * @param bool   $undo  Whether its «Undo» is offered beside the sentence.
+	 * @param string $way   Set to the way it sends the person (AB_MCP_Put_Live_Way); '' for none.
 	 * @return string Plain text.
 	 */
-	private static function put_stop_text( array $click, $undo ) {
+	private static function put_stop_text( array $click, $undo, &$way = '' ) {
+		$way   = '';
 		$broke = $click['broke'] ?? null;
 		if ( is_array( $broke ) ) {
 			$word = is_array( $broke['what'] ) ? self::change_word( $broke['what'] ) : '';
@@ -1963,11 +1965,13 @@ final class AB_MCP_Transfer_View {
 				return sprintf( __( 'This is only half on your live site: %s. Click Undo; that brings back what was there before. Then click Put this state live again. If it stops here a second time, install or update it on the live site yourself.', 'alphabridge-mcp' ), $word );
 			}
 			if ( '' !== $word ) {
+				$way = AB_MCP_Put_Live_Way::SITE;
 				/* translators: 1: changes put live, 2: changes of the question, 3: the change by kind and name, e.g. plugin “Akismet” or page “Team”. */
 				return sprintf( __( 'Stopped after %1$d of %2$d changes, in the middle of this one: %3$s. Open your live site and look at it. If it works, click Put this state live to go on. If it does not, click Undo.', 'alphabridge-mcp' ), (int) $click['taken'], $of, $word );
 			}
 		}
 		if ( is_array( $broke ) || ( $undo && ! empty( $click['twice'] ) ) ) {
+			$way = AB_MCP_Put_Live_Way::SITE;
 			/* translators: 1: changes put live, 2: changes of the question. */
 			return sprintf( __( 'Stopped after %1$d of %2$d changes. Open your live site and look at it. If it works, click Put this state live to go on. If it does not, click Undo.', 'alphabridge-mcp' ), (int) $click['taken'], (int) $click['n'] + (int) ( $click['p'] ?? 0 ) );
 		}
@@ -1982,7 +1986,8 @@ final class AB_MCP_Transfer_View {
 
 	/**
 	 * Sentence 16 as a line of the card, with the button that loads the page
-	 * again where its cause asks for that.
+	 * again where its cause asks for that, and the link to the live site where
+	 * it asks to look at it.
 	 *
 	 * @param array $click  AB_MCP_Put_Live::shown() click or line.
 	 * @param bool  $undo   As put_stop_text().
@@ -1990,8 +1995,8 @@ final class AB_MCP_Transfer_View {
 	 * @return string HTML, escaped.
 	 */
 	private static function put_stopped( array $click, $undo, $button = true ) {
-		$text = self::put_stop_text( $click, $undo );
-		return '<p class="ab-direct__status">' . self::put_said( $text ) . '</p>' . ( $button ? self::reload_under( $text ) : '' );
+		$text = self::put_stop_text( $click, $undo, $way );
+		return '<p class="ab-direct__status">' . self::put_said( $text ) . '</p>' . ( $button ? self::reload_under( $text ) : '' ) . AB_MCP_Put_Live_Way::button( $way );
 	}
 
 	/**

@@ -13224,6 +13224,12 @@ msgstr "Ouvrir l’éditeur de la copie"
 msgid "Open the widgets on the copy"
 msgstr "Ouvrir les widgets de la copie"
 
+msgid "Open AlphaBridge on the live site"
+msgstr "Ouvrir AlphaBridge sur le site de production"
+
+msgid "Open your live site"
+msgstr "Ouvrir votre site de production"
+
 msgid "Look at the draft"
 msgstr "Voir le brouillon"
 

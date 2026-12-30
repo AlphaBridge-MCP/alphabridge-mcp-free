@@ -2099,6 +2099,22 @@ final class CopyBoardTest extends TestCase {
 		return array_map( static fn( $p ): string => trim( $p->textContent ), iterator_to_array( self::xpath( $card )->query( '//div[contains(@class, "notice")]/p[not(a)]' ) ) );
 	}
 
+	/** Where the button under each sentence of the card leads that sends the person to a card of the copy, once for each. */
+	private static function ways( string $card ): array {
+		$out = array();
+		foreach ( self::xpath( $card )->query( '//div[contains(@class, "notice")]/p/a[starts-with(normalize-space(.), "Open the copy")]' ) as $a ) {
+			self::assertSame( '_blank', $a->getAttribute( 'target' ) );
+			self::assertStringContainsString( 'noopener', $a->getAttribute( 'rel' ) );
+			$out[] = $a->getAttribute( 'href' );
+		}
+		return $out;
+	}
+
+	/** The card of the copy with this id, at the address stored for the copy. */
+	private static function on_the_copy( string $id ): string {
+		return self::COPY . '/wp-admin/admin.php?page=alphabridge-staging#' . $id;
+	}
+
 	/** A button of the card does not wait for a lock that is held. */
 	private static function impatient(): void {
 		( new ReflectionProperty( AB_MCP_Admin::class, 'step_wait' ) )->setValue( null, 0 );
@@ -2209,6 +2225,7 @@ final class CopyBoardTest extends TestCase {
 		self::assertSame( 'redirect', $kind );
 		$card = self::after( $to );
 		self::assertSame( array( $sentence ), self::said( $card ) );
+		self::assertSame( self::ADDRESS === $sentence ? array( self::on_the_copy( 'ab-preview' ) ) : array(), self::ways( $card ), 'The way to the card it names.' );
 		self::assertStringContainsString( self::PRIVATE, self::text( $card ), 'The state the copy gave last, with its time.' );
 		self::assertStringContainsString( ' Checked ', self::text( $card ) );
 	}
@@ -2398,9 +2415,13 @@ final class CopyBoardTest extends TestCase {
 	 */
 	public function testAStepThatIsMissingOnTheCopyIsSaid(): void {
 		$this->copy_answers( 200, self::sent( '', array( 'step' => true ) ) );
-		self::assertSame( array( self::STEP ), self::said( self::click( 'Check again' ) ) );
+		$card = self::click( 'Check again' );
+		self::assertSame( array( self::STEP ), self::said( $card ) );
+		self::assertSame( array( self::on_the_copy( 'ab-preview' ) ), self::ways( $card ) );
 		$this->copy_answers( 409, array( 'refused' => 'address' ) );
-		self::assertSame( array( self::ADDRESS, self::STEP ), self::said( self::click( 'Check again' ) ), 'Why there is no newer state, beside the last one.' );
+		$card = self::click( 'Check again' );
+		self::assertSame( array( self::ADDRESS, self::STEP ), self::said( $card ), 'Why there is no newer state, beside the last one.' );
+		self::assertSame( array_fill( 0, 2, self::on_the_copy( 'ab-preview' ) ), self::ways( $card ), 'Each sentence its own.' );
 	}
 
 	/** Why a copy whose role stands does not confirm its address to its live site (notNow()). */
@@ -2812,6 +2833,7 @@ final class CopyBoardTest extends TestCase {
 		self::assertStringStartsNotWith( 'rp_', $notice, 'Not as done.' );
 		$card = self::points_card( str_starts_with( $notice, 'points_' ) ? substr( $notice, strlen( 'points_' ) ) : '' );
 		self::assertSame( null === $sentence ? array() : array( $sentence ), self::said( $card ) );
+		self::assertSame( self::AT_POINTS === $sentence ? array( self::on_the_copy( 'ab-restore-points' ) ) : array(), self::ways( $card ), 'The way to the card it names.' );
 		self::assertStringContainsString( ' 1 of 3 used. ', self::text( $card ) );
 		self::assertStringContainsString( ' Checked ', self::text( $card ) );
 	}
