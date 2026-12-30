@@ -204,6 +204,9 @@ class AB_MCP_Connection_Doctor {
 	public static function tool() {
 		$result = self::run();
 		unset( $result['checked'] );
+		foreach ( $result['checks'] as $i => $check ) {
+			unset( $result['checks'][ $i ]['again'] );
+		}
 		return $result;
 	}
 
@@ -478,16 +481,17 @@ class AB_MCP_Connection_Doctor {
 	 * @param string   $title   Name of the check.
 	 * @param string   $finding One sentence on what is the case.
 	 * @param string[] $steps   What to do, in order; empty when ok.
+	 * @param bool     $again   Whether a step says to run this check again: the page has its button under it (tool() leaves that out).
 	 * @return array
 	 */
-	private static function result( $id, $status, $title, $finding, array $steps = array() ) {
+	private static function result( $id, $status, $title, $finding, array $steps = array(), $again = false ) {
 		return array(
 			'id'      => $id,
 			'status'  => $status,
 			'title'   => $title,
 			'finding' => $finding,
 			'steps'   => 'ok' === $status ? array() : array_values( $steps ),
-		);
+		) + ( $again ? array( 'again' => true ) : array() );
 	}
 
 	/**
@@ -509,7 +513,8 @@ class AB_MCP_Connection_Doctor {
 			sprintf( __( 'The site could not reach itself at %1$s (%2$s), so this check has no answer; that alone says nothing about whether apps can reach it.', 'alphabridge-mcp' ), $url, '' !== $answer['error'] ? $answer['error'] : __( 'no answer', 'alphabridge-mcp' ) ),
 			array(
 				__( 'Check under Tools → Site Health whether WordPress reports a failed loopback request. If it does, this server does not let the site send requests to its own address; once the server allows that, run this check again.', 'alphabridge-mcp' ),
-			)
+			),
+			true
 		);
 	}
 
@@ -580,7 +585,8 @@ class AB_MCP_Connection_Doctor {
 			array(
 				__( 'Under Settings → Permalinks choose “Post name” and click “Save Changes”.', 'alphabridge-mcp' ),
 				__( 'Run this check again: the check of the sign-in addresses shows whether they reach WordPress now.', 'alphabridge-mcp' ),
-			)
+			),
+			true
 		);
 	}
 
@@ -624,7 +630,8 @@ class AB_MCP_Connection_Doctor {
 						/* translators: %s: the MCP endpoint. */
 						sprintf( __( 'A proxy, a cache or a security rule may remove the WWW-Authenticate header from the answers of %s; it must let it through. Where your hosting panel has a setting for it, change it there, then run this check again.', 'alphabridge-mcp' ), $url ),
 						self::token_way(),
-					)
+					),
+					true
 				);
 			}
 			return self::result(
@@ -650,7 +657,8 @@ class AB_MCP_Connection_Doctor {
 						/* translators: %s: the MCP endpoint. */
 						sprintf( __( 'In wp-admin open Wordfence → Firewall, find this blocked request to %s among the blocked requests and allowlist it, or add the address to the firewall’s allowlisted URLs.', 'alphabridge-mcp' ), $url ),
 						__( 'Run this check again; it passes once Wordfence lets the request through.', 'alphabridge-mcp' ),
-					)
+					),
+					true
 				);
 			}
 			$server = isset( $headers['server'] ) ? strtolower( $headers['server'] ) : '';
@@ -680,7 +688,8 @@ class AB_MCP_Connection_Doctor {
 						/* translators: %s: the MCP endpoint. */
 						sprintf( __( 'The server’s firewall rules (ModSecurity on LiteSpeed) must let POST requests with a JSON body to %s through. Where your hosting panel has a setting for it, change it there, then run this check again.', 'alphabridge-mcp' ), $url ),
 						__( 'If the site uses QUIC.cloud’s CDN, check the security settings of this domain in your QUIC.cloud dashboard and allow that address there too.', 'alphabridge-mcp' ),
-					)
+					),
+					true
 				);
 			}
 		}
@@ -696,7 +705,8 @@ class AB_MCP_Connection_Doctor {
 					__( 'Under Settings → Permalinks click “Save Changes” once; WordPress then writes its address rules anew.', 'alphabridge-mcp' ),
 					$rest_way,
 					__( 'If it still answers 404, the server must pass the addresses below /wp-json/ to WordPress’s index.php. Where your hosting panel has a setting for it, change it there, then run this check again.', 'alphabridge-mcp' ),
-				)
+				),
+				true
 			);
 		}
 
@@ -709,7 +719,8 @@ class AB_MCP_Connection_Doctor {
 				array(
 					/* translators: %s: the MCP endpoint. */
 					sprintf( __( 'The server must let POST requests with a JSON body to %s through. Where your hosting panel has a setting for ModSecurity, switch off the rule that blocks them for this address there, then run this check again; the firewall log names the rule.', 'alphabridge-mcp' ), $url ),
-				)
+				),
+				true
 			);
 		}
 
@@ -752,7 +763,8 @@ class AB_MCP_Connection_Doctor {
 					sprintf( __( 'If a security plugin is active, look in its log of blocked requests for the request to %s and allow it.', 'alphabridge-mcp' ), $url ),
 					/* translators: %s: the MCP endpoint. */
 					sprintf( __( 'Otherwise the server’s firewall must let POST requests with a JSON body to %s through. Where your hosting panel has a setting for it, change it there, then run this check again.', 'alphabridge-mcp' ), $url ),
-				)
+				),
+				true
 			);
 		}
 
@@ -782,7 +794,8 @@ class AB_MCP_Connection_Doctor {
 				array(
 					__( 'Read PHP’s error log for the time of this check: with write access on, the tool wp_get_error_log returns the end of wp-content/debug.log (WordPress writes it when WP_DEBUG_LOG is on in wp-config.php); otherwise your hosting panel shows the server’s error log.', 'alphabridge-mcp' ),
 					__( 'If the log names a plugin or theme, update it or switch it off, then run this check again.', 'alphabridge-mcp' ),
-				)
+				),
+				true
 			);
 		}
 
@@ -797,7 +810,8 @@ class AB_MCP_Connection_Doctor {
 				sprintf( __( 'The server must pass POST requests to %1$s on to WordPress; now something else answers them with status %2$d. Where your hosting panel has a setting for it, change it there, then run this check again.', 'alphabridge-mcp' ), $url, $status ),
 				/* translators: %s: where this plugin's REST routes begin. */
 				sprintf( __( 'If a caching plugin or a CDN is in use, exclude the addresses that begin with %s from its cache.', 'alphabridge-mcp' ), $base ),
-			)
+			),
+			true
 		);
 	}
 
@@ -839,7 +853,8 @@ class AB_MCP_Connection_Doctor {
 					__( 'On Apache, add the line CGIPassAuth On to the .htaccess file in the WordPress folder, above the line # BEGIN WordPress. If the server does not accept that line, add these two lines there instead: “RewriteEngine On” and “RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]”.', 'alphabridge-mcp' ),
 					__( 'On nginx or any other server, the server must pass the Authorization header on to PHP. Where your hosting panel has a setting for it, change it there, then run this check again.', 'alphabridge-mcp' ),
 					__( 'Until then, apps that take an address can connect with the token in it: under AlphaBridge → AI Connection → More settings → Address with token, tick “Also offer an address that contains the token.”, save, and create a connection.', 'alphabridge-mcp' ),
-				)
+				),
+				true
 			);
 		}
 		return self::result(
@@ -850,7 +865,8 @@ class AB_MCP_Connection_Doctor {
 			sprintf( __( 'The answer to a request with a token (status %d) did not say whether the header arrived, so this check has no result.', 'alphabridge-mcp' ), $answer['status'] ),
 			array(
 				__( 'Run this check again; if it stays without a result, check the MCP endpoint with a token from a terminal or from the app itself.', 'alphabridge-mcp' ),
-			)
+			),
+			true
 		);
 	}
 
@@ -915,7 +931,8 @@ class AB_MCP_Connection_Doctor {
 				array(
 					__( 'If another plugin that offers OAuth or MCP is active, switch it off and run this check again.', 'alphabridge-mcp' ),
 					$host_step,
-				)
+				),
+				true
 			);
 		}
 		if ( 404 === $status ) {
@@ -927,7 +944,8 @@ class AB_MCP_Connection_Doctor {
 				$title,
 				/* translators: %s: address of the sign-in description. */
 				sprintf( __( 'The address %s answers 404: the server answers the addresses below /.well-known/ itself instead of passing them to WordPress, so Claude, ChatGPT and the AlphaBridge hub cannot find the sign-in.', 'alphabridge-mcp' ), $url ),
-				$steps
+				$steps,
+				true
 			);
 		}
 		if ( 403 === $status || 406 === $status ) {
@@ -940,7 +958,8 @@ class AB_MCP_Connection_Doctor {
 				array(
 					__( 'If a security plugin is active, look in its log of blocked requests for GET requests to the addresses that begin with /.well-known/oauth- and allow them. Otherwise the server’s firewall must let them through. Where your hosting panel has a setting for it, change it there, then run this check again.', 'alphabridge-mcp' ),
 					self::token_way(),
-				)
+				),
+				true
 			);
 		}
 		if ( $status >= 300 && $status < 400 ) {
@@ -964,7 +983,8 @@ class AB_MCP_Connection_Doctor {
 				/* translators: %d: HTTP status. */
 				sprintf( __( 'The server must pass this address on to WordPress; now something else answers it with status %d. Where your hosting panel has a setting for it, change it there, then run this check again.', 'alphabridge-mcp' ), $status ),
 				self::token_way(),
-			)
+			),
+			true
 		);
 	}
 

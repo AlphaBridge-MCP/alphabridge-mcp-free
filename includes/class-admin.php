@@ -4973,9 +4973,10 @@ class AB_MCP_Admin {
 	 * The card «Connection check», right under the connect card: the last
 	 * result of AB_MCP_Connection_Doctor with its age, each check with its
 	 * status as a word (not only a colour), its finding and the numbered
-	 * steps, then what a request from the site to itself cannot see, and
+	 * steps, with «Check again» under them where one says to run the check
+	 * again, then what a request from the site to itself cannot see, and
 	 * the button «Run check». The page never runs the check on load; only
-	 * the button does (handle_connection_check()).
+	 * a button does (handle_connection_check()).
 	 *
 	 * @return string HTML, escaped.
 	 */
@@ -5022,19 +5023,27 @@ class AB_MCP_Admin {
 					}
 					$html .= '</ol>';
 				}
-				$html .= '</li>';
+				$html .= ( empty( $check['again'] ) ? '' : self::doctor_form( __( 'Check again', 'alphabridge-mcp' ), ' ab-btn--ghost ab-btn--sm' ) ) . '</li>';
 			}
 			$html .= '</ul>';
 			$html .= '<p class="ab-note">' . esc_html( isset( $result['limits'] ) ? (string) $result['limits'] : AB_MCP_Connection_Doctor::limits() ) . '</p>';
 		}
 
-		$html .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-		$html .= wp_nonce_field( 'ab_mcp_connection_check', '_wpnonce', true, false );
-		$html .= '<input type="hidden" name="action" value="ab_mcp_connection_check">';
-		$html .= '<p class="ab-settings__save"><button type="submit" class="ab-btn">' . esc_html__( 'Run check', 'alphabridge-mcp' ) . '</button></p>';
-		$html .= '</form></div>';
+		return $html . self::doctor_form( __( 'Run check', 'alphabridge-mcp' ) ) . '</div>';
+	}
 
-		return $html;
+	/**
+	 * The form that runs the connection check (handle_connection_check()): at
+	 * the end of its card, and under a finding that says to run it again.
+	 *
+	 * @param string $label What its button says.
+	 * @param string $class Classes of the button beside its own.
+	 * @return string HTML, escaped.
+	 */
+	private static function doctor_form( $label, $class = '' ) {
+		$html  = '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'ab_mcp_connection_check', '_wpnonce', true, false );
+		$html .= '<input type="hidden" name="action" value="ab_mcp_connection_check">';
+		return $html . '<p class="ab-settings__save"><button type="submit" class="ab-btn' . esc_attr( $class ) . '">' . esc_html( $label ) . '</button></p></form>';
 	}
 
 	/**
