@@ -1320,8 +1320,8 @@ final class AB_MCP_Transfer_View {
 			/* translators: %d: changes on the copy not on the live site yet. */
 			$text = sprintf( _n( '%d change on the copy, not live yet.', '%d changes on the copy, not live yet.', (int) $put['n'], 'alphabridge-mcp' ), (int) $put['n'] );
 		} elseif ( $rest['n'] > 0 ) {
-			// After a click that went live, only what is still on the copy.
-			$text = (int) ( $line['done'] ?? 0 ) > 0 ? self::changes_text( $rest['n'], $rest['names'] ) : self::nothing_text( $rest['n'], $rest['names'] );
+			// After a click that went live, only what is still on the copy; also where it left a draft a person published since.
+			$text = (int) ( $line['done'] ?? 0 ) + (int) ( $rest['live'] ?? 0 ) > 0 ? self::changes_text( $rest['n'], $rest['names'] ) : self::nothing_text( $rest['n'], $rest['names'] );
 		} elseif ( ! empty( $put['listed'] ) ) {
 			return '';
 		} else {
@@ -3012,9 +3012,9 @@ final class AB_MCP_Transfer_View {
 		}
 		if ( $ended && $done > 0 && $done < $of ) {
 			$said = $chain['back']['said'] ?? null;
-			// Not that it stays once a run of it went back; «Undo all» only where its button stands below.
+			// Not that it stays once a run of it went back; «Undo all» only where its button stands below, and takes back all of it: a draft a person published stays.
 			$stays   = is_array( $said ) && $said['of'] > $said['not'] ? '' : __( 'What went live stays live.', 'alphabridge-mcp' );
-			$notes[] = trim( $stays . ( self::undo_offered( $chain ) ? ' ' . __( 'Undo all takes it back.', 'alphabridge-mcp' ) : '' ) );
+			$notes[] = trim( $stays . ( self::undo_offered( $chain ) && array() === (array) ( $chain['public'] ?? array() ) ? ' ' . __( 'Undo all takes it back.', 'alphabridge-mcp' ) : '' ) );
 		}
 		$under = '';
 		foreach ( array_filter( $notes, 'strlen' ) as $note ) {
@@ -4393,11 +4393,8 @@ final class AB_MCP_Transfer_View {
 		}
 		$text = (string) $text;
 		$puts = array( self::look_again(), self::anew_text(), self::rested_text( array( 'report' => array( 'done' => true ) ) ) );
-		if ( AB_MCP_Put_Live_Plugin::waits_in( $text ) || AB_MCP_Put_Live_Post::again_in( $text ) ) {
+		if ( AB_MCP_Put_Live_Plugin::waits_in( $text ) || AB_MCP_Put_Live_Post::again_in( $text ) || array_filter( $puts, static fn( string $one ): bool => false !== strpos( $text, $one ) ) ) {
 			return $buttons['anew'];
-		}
-		if ( array_filter( $puts, static fn( string $one ): bool => false !== strpos( $text, $one ) ) ) {
-			return $buttons['put'];
 		}
 		$fetches = array_merge( array( self::rested_text( array() ) ), array_values( AB_MCP_Transfer::fetch_again_texts() ) );
 		if ( array_filter( $fetches, static fn( string $one ): bool => false !== strpos( $text, $one ) ) ) {

@@ -3081,6 +3081,7 @@ final class AB_MCP_Put_Live {
 		return array(
 			'n'      => count( $goes ) - count( $tried ) + $stay,
 			'goes'   => count( $goes ) - count( $tried ),
+			'live'   => count( $live ),
 			'ended'  => $ended,
 			'listed' => array() !== $list,
 			'names'  => array_values( self::folded( array_intersect_key( $names, $goes ) + self::without_struck( $left ), array_diff_key( $goes, $tried ) ) + $draft ),

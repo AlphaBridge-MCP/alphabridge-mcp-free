@@ -21,6 +21,7 @@ use AB_MCP_Sync_Run;
 use AB_MCP_Sync_Schema;
 use AB_MCP_Transfer;
 use DOMXPath;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/support/trait-sync-media-helpers.php';
@@ -329,6 +330,43 @@ final class PutLivePostButtonTest extends TestCase {
 		$less = static fn( $caps ) => array_diff_key( (array) $caps, array( 'delete_pages' => 1, 'delete_others_pages' => 1, 'delete_published_pages' => 1 ) );
 		add_filter( 'user_has_cap', $less );
 		$this->hooks[] = array( 'user_has_cap', $less );
+		self::assertStringContainsString( self::GONE, $html() );
+		self::assertStringNotContainsString( self::RESTORE, $html() );
+	}
+
+	/**
+	 * Prüft: a page planned for a time that has passed by now, and one whose
+	 * trash notes say two states, come back as a draft.
+	 * Sonst: WordPress publishes the first at once, and the second may show
+	 * visitors what was a draft last.
+	 */
+	#[TestWith( array( 'geplant' ) )]
+	#[TestWith( array( 'zwei' ) )]
+	public function testWhatNobodyMadePublicComesBackAsADraft( string $was ): void {
+		list( $page ) = self::one_deleted_here();
+		if ( 'geplant' === $was ) {
+			update_post_meta( $page, '_wp_trash_meta_status', 'future' );
+		} else {
+			add_post_meta( $page, '_wp_trash_meta_status', 'draft' );
+		}
+		self::web( 'press', self::web( 'page' ), self::under( self::GONE ), self::RESTORE );
+		self::assertSame( array( 'draft', 'weg', 'Wie am Anfang.' ), self::row( $page ) );
+	}
+
+	/**
+	 * Prüft: whoever may not store a frame has no button beside a page that
+	 * holds one, only its sentence.
+	 * Sonst: WordPress takes the frame out as the button saves the page.
+	 */
+	public function testAButtonNeverTakesSomethingOutOfThePage(): void {
+		list( $page ) = self::one_deleted_here();
+		$html         = static fn(): string => \AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() );
+		$less         = static fn( $caps ) => array_diff_key( (array) $caps, array( 'unfiltered_html' => 1 ) );
+		add_filter( 'user_has_cap', $less );
+		$this->hooks[] = array( 'user_has_cap', $less );
+		self::assertStringContainsString( self::RESTORE, $html(), 'Nothing in it that may not be stored.' );
+		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_content' => 'Karte: <iframe src="https://example.com/karte"></iframe>' ), array( 'ID' => $page ) );
+		wp_cache_flush();
 		self::assertStringContainsString( self::GONE, $html() );
 		self::assertStringNotContainsString( self::RESTORE, $html() );
 	}

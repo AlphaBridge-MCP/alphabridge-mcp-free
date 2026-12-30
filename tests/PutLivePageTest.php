@@ -2193,6 +2193,29 @@ final class PutLivePageTest extends TestCase {
 		sort( $codes );
 		self::assertSame( array( 'ab_mcp_put_live_busy', 'ab_mcp_put_live_check_ended', 'ab_mcp_put_live_check_ended', 'ab_mcp_put_live_other', 'ab_mcp_put_live_stale', 'ab_mcp_put_live_unconfirmed', 'ab_mcp_put_live_unkept' ), $codes, (string) wp_json_encode( $mine ) );
 	}
+
+	/**
+	 * Prüft that the page has «Load this page again» under every sentence of
+	 * the click and of «Undo all» that asks for it, in the words their classes
+	 * say it with.
+	 */
+	public function testEverySentenceThatAsksToLoadThePageAgainHasTheButton(): void {
+		$says = new \ReflectionMethod( AB_MCP_Transfer_View::class, 'reload_under' );
+		$n    = 0;
+		foreach ( array( 'class-put-live.php', 'class-transfer-all.php', 'class-transfer-view.php' ) as $file ) {
+			preg_match_all( "/__\( '((?:[^'\\\\]|\\\\.)*, then (?:reload this page|load this page again)\.)'/", (string) file_get_contents( AB_MCP_DIR . 'includes/' . $file ), $found );
+			foreach ( array_unique( $found[1] ) as $text ) {
+				if ( str_starts_with( $text, 'Another person is undoing' ) ) {
+					// Its button stands right in chain_html().
+					continue;
+				}
+				++$n;
+				self::assertStringContainsString( '>Load this page again</a>', $says->invoke( null, AB_MCP_Put_Live::plain( 'It stopped there: ' . $text . ( str_starts_with( $text, 'That did not work' ) ? ' Technical detail: the database of this site refused a write to its options table.' : '' ) ) ), $text );
+			}
+		}
+		self::assertSame( 8, $n );
+		self::assertSame( '', $says->invoke( null, 'Live. Your visitors see it now.' ) );
+	}
 }
 
 /**
@@ -2237,28 +2260,5 @@ final class PutLivePageTestTrash {
 
 	public static function take_out( $live_id ) {
 		return false;
-	}
-
-	/**
-	 * Prüft that the page has «Load this page again» under every sentence of
-	 * the click and of «Undo all» that asks for it, in the words their classes
-	 * say it with.
-	 */
-	public function testEverySentenceThatAsksToLoadThePageAgainHasTheButton(): void {
-		$says = new \ReflectionMethod( AB_MCP_Transfer_View::class, 'reload_under' );
-		$n    = 0;
-		foreach ( array( 'class-put-live.php', 'class-transfer-all.php', 'class-transfer-view.php' ) as $file ) {
-			preg_match_all( "/__\( '((?:[^'\\\\]|\\\\.)*, then (?:reload this page|load this page again)\.)'/", (string) file_get_contents( AB_MCP_DIR . 'includes/' . $file ), $found );
-			foreach ( array_unique( $found[1] ) as $text ) {
-				if ( str_starts_with( $text, 'Another person is undoing' ) ) {
-					// Its button stands right in chain_html().
-					continue;
-				}
-				++$n;
-				self::assertStringContainsString( '>Load this page again</a>', $says->invoke( null, AB_MCP_Put_Live::plain( 'It stopped there: ' . $text . ( str_starts_with( $text, 'That did not work' ) ? ' Technical detail: the database of this site refused a write to its options table.' : '' ) ) ), $text );
-			}
-		}
-		self::assertSame( 7, $n );
-		self::assertSame( '', $says->invoke( null, 'Live. Your visitors see it now.' ) );
 	}
 }

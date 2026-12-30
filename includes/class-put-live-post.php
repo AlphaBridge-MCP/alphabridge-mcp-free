@@ -24,6 +24,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/class-kses-guard.php';
+
 /**
  * Class AB_MCP_Put_Live_Post
  */
@@ -78,31 +80,56 @@ final class AB_MCP_Put_Live_Post {
 		if ( self::PUBLISH === $what ) {
 			return current_user_can( 'publish_post', (int) $id );
 		}
+		$status = self::before( $id );
 		return self::RESTORE === $what && current_user_can( 'delete_post', (int) $id )
-			&& ( ! AB_MCP_Post_Status::status_goes_live( self::before( $id ) ) || AB_MCP_Post_Status::may_publish( (int) $id ) );
+			&& ( AB_MCP_Post_Status::may_publish( (int) $id ) || ( ! AB_MCP_Post_Status::status_goes_live( $status ) && ! AB_MCP_Post_Status::newly_inherits( (int) $id, $status ) ) );
 	}
 
 	/**
-	 * Whether the button stands: the post is where it takes it from now, and
-	 * the person may.
+	 * Whether the button stands: the post is where it takes it from now, the
+	 * person may, and the save keeps all of it (whole()).
 	 *
 	 * @param string $what RESTORE or PUBLISH.
 	 * @param int    $id   Its number here.
 	 * @return bool
 	 */
 	private static function can( $what, $id ) {
-		return ( self::PUBLISH === $what ? 'draft' : 'trash' ) === self::status( $id ) && self::may( $what, $id );
+		return ( self::PUBLISH === $what ? 'draft' : 'trash' ) === self::status( $id ) && self::may( $what, $id ) && self::whole( $id );
+	}
+
+	/**
+	 * Whether a save by this person leaves the text as it is: for an account
+	 * without unfiltered_html WordPress takes out what it may not store, a
+	 * script or a frame, also where only the status changes.
+	 *
+	 * @param int $id Its number here.
+	 * @return bool
+	 */
+	private static function whole( $id ) {
+		if ( ! AB_MCP_Kses_Guard::applies() ) {
+			return true;
+		}
+		foreach ( array( 'post_title', 'post_content', 'post_excerpt' ) as $column ) {
+			if ( null !== AB_MCP_Kses_Guard::difference( (string) get_post_field( $column, (int) $id, 'raw' ), $column ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
 	 * The status a post in the trash had before, by the note of WordPress; a
-	 * draft where the note does not say, or no plugin knows it any more.
+	 * draft where the note does not say, two of them say it apart, no plugin
+	 * knows it any more, or the time it was planned for has passed: with that
+	 * WordPress would publish it at once.
 	 *
 	 * @param int $id Its number here.
 	 * @return string
 	 */
 	private static function before( $id ) {
-		$was = (string) get_post_meta( (int) $id, '_wp_trash_meta_status', true );
+		$all = array_unique( array_map( 'strval', (array) get_post_meta( (int) $id, '_wp_trash_meta_status' ) ) );
+		$was = 1 === count( $all ) ? (string) reset( $all ) : '';
+		$was = 'future' === $was && (int) strtotime( (string) get_post_field( 'post_date_gmt', (int) $id ) . ' UTC' ) < time() + MINUTE_IN_SECONDS ? '' : $was;
 		$was = in_array( $was, array( '', 'trash', 'auto-draft' ), true ) || null === get_post_status_object( $was ) ? '' : $was;
 		return '' !== $was ? $was : ( 'attachment' === get_post_type( (int) $id ) ? 'inherit' : 'draft' );
 	}
@@ -144,7 +171,11 @@ final class AB_MCP_Put_Live_Post {
 		$text = self::back_text( $name, $again );
 		clean_post_cache( $id );
 		$here = (string) get_permalink( $id );
-		$was  = clone get_post( $id );
+		$was  = get_post( $id );
+		if ( ! $was instanceof WP_Post ) {
+			return $text;
+		}
+		$was = clone $was;
 		// The address it would have with its old slug: none of its own where the site does not build it from that.
 		$was->post_name = '' === $slug ? $was->post_name : $slug;
 		if ( (string) get_permalink( $was ) !== $here ) {

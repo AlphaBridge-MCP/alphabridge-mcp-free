@@ -820,7 +820,7 @@ final class TransferAllChooseTest extends TestCase {
 		// The button each of these names stands under it; once where the next sentence right below names it too.
 		$at   = array( 'buttons' => array( 'put' => '<i>P</i>', 'anew' => '<i>N</i>', 'fetch' => '<i>F</i>', 'reload' => '<i>R</i>' ) );
 		$list = static fn( array $in, array $chain ): string => AB_MCP_Transfer_View::html( $at + self::view( $in, array( 'chain' => $chain ) ) );
-		self::assertStringContainsString( 'click Put this state live.</p><i>P</i><p', $list( $in, $chain ) );
+		self::assertStringContainsString( 'click Put this state live.</p><i>N</i><p', $list( $in, $chain ) );
 		$html = $list( $old, array( 'done' => 0, 'back' => null ) + $chain );
 		self::assertStringContainsString( 'click Fetch the state from staging.</p><i>F</i></div><p', $html );
 		self::assertSame( 1, substr_count( $html, '<i>F</i>' ) );
