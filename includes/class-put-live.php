@@ -287,6 +287,9 @@ final class AB_MCP_Put_Live {
 	/** @var array<string,true> What that click wrote so far, by key (its took; confirmed(), K5). */
 	private static $made = array();
 
+	/** @var array<int,string> The runs of the entrance of that click, by id (first_on()). */
+	private static $runs = array();
+
 	/** @var array|null The report that step goes over (report of entrance()), read once for all confirmed() is asked in it. */
 	private static $over = null;
 
@@ -1008,6 +1011,61 @@ final class AB_MCP_Put_Live {
 			}
 		}
 		return $e;
+	}
+
+	/**
+	 * The entry with the settings of a plugin the live site had none of at the
+	 * question and has now as the copy, since a run of the click turned the
+	 * plugin on: they went live with it, and count as taken.
+	 *
+	 * @param array      $e  The entry.
+	 * @param array|null $in The entrance of the person, with the report read now.
+	 * @return array
+	 */
+	private static function came_alike( array $e, $in ) {
+		$source = null;
+		foreach ( is_array( $e['pro'] ) && isset( $in['unpaired']['put']['names'] ) ? array_diff_key( (array) $e['pro']['list'], (array) $e['pro']['took'], $in['unpaired']['put']['names'] ) : array() as $key => $one ) {
+			$pair = isset( $one['bound'] ) && empty( $one['live']['ref'] ) ? self::settings_pair( $key, (array) $e['pro']['runs'] ) : null;
+			$now  = null === $pair ? null : self::pro_bound( $key, $one, $in, $source );
+			if ( is_array( $now ) && '' === self::since( $one['bound'], $now ) ) {
+				$e['pro']['took'][ $key ] = true;
+			}
+		}
+		return $e;
+	}
+
+	/**
+	 * The pair of the settings of a plugin that a run of a click gave them as it
+	 * turned the plugin on, or as it wrote them after that; null for none, and
+	 * for a thing of any other kind.
+	 *
+	 * @param string            $key  The key of the list.
+	 * @param array<int,string> $runs The runs of the entrance of the click, by id.
+	 * @return array|null
+	 */
+	private static function settings_pair( $key, array $runs ) {
+		list( $kind, $ref ) = explode( '|', (string) $key, 2 ) + array( '', '' );
+		$anchor             = 'plugin_settings' === $kind ? AB_MCP_Sync_Anchor::active() : null;
+		$pair               = is_array( $anchor ) ? AB_MCP_Sync_Pairs::find_staging( (string) $anchor['source_id'], $kind, $ref ) : null;
+		return is_array( $pair ) && 'active' === $pair['state'] && isset( $runs[ (int) $pair['last_run'] ] ) ? $pair : null;
+	}
+
+	/**
+	 * What the live site holds now of the settings of a plugin it had none of at
+	 * the question: still none, as the question bound them, where they are what
+	 * the plugin made there itself as a run of this click turned it on (the base
+	 * of the pair of that run, the same for both sites). Anything a person set
+	 * there since is another, also where a pair was aligned to it (aligned()).
+	 *
+	 * @param string $key  The key of the list.
+	 * @param array  $was  What the question bound.
+	 * @param array  $now  The same read now.
+	 * @param array  $runs See settings_pair().
+	 * @return array $now.
+	 */
+	private static function first_on( $key, array $was, array $now, array $runs ) {
+		$pair = AB_MCP_Sync_Engine::is_ref( $was['ref'] ?? 0 ) || '' === (string) $now['live'] ? null : self::settings_pair( $key, $runs );
+		return null !== $pair && $pair['base_live'] === $pair['base_staging'] && (string) $pair['base_live'] === (string) $now['live'] ? array_intersect_key( $was, array_flip( self::LIVE ) ) + $now : $now;
 	}
 
 	/**
@@ -1874,7 +1932,8 @@ final class AB_MCP_Put_Live {
 	/**
 	 * The entry with the report it reads from now on, where that is a new
 	 * one, and how much it had written by then (read), with what it finds of a
-	 * request the server ended (redone()).
+	 * request the server ended (redone()) and of settings that came with their
+	 * plugin (came_alike()).
 	 *
 	 * @param array      $e  The entry.
 	 * @param array|null $in The entrance of the person.
@@ -1883,7 +1942,7 @@ final class AB_MCP_Put_Live {
 	private static function reads( array $e, $in ) {
 		$id = (string) ( $in['report']['report_id'] ?? '' );
 		if ( '' !== $id && $id !== (string) $e['read'][0] ) {
-			$e         = self::redone( $e, $in );
+			$e         = self::came_alike( self::redone( $e, $in ), $in );
 			$e['read'] = array( $id, count( (array) $e['took'] ), count( (array) ( $e['pro']['took'] ?? array() ) ) );
 		}
 		return $e;
@@ -2342,12 +2401,14 @@ final class AB_MCP_Put_Live {
 			// confirmed() answers for the list of this click while its step goes on (F4).
 			self::$asked = $click['list'];
 			self::$made  = $click['took'];
+			self::$runs  = $click['runs'];
 			self::$over  = is_array( $in ) ? array( 'report' => $in['report'] ) : null;
 			try {
 				$said = $class::step( (string) $part, $click, $keep );
 			} finally {
 				self::$asked = null;
 				self::$made  = array();
+				self::$runs  = array();
 				self::$over  = null;
 			}
 			$entries[ $at ]['pro']['begins'] = 0;
@@ -2943,7 +3004,7 @@ final class AB_MCP_Put_Live {
 			'stay'   => $stay,
 			'stays'  => self::folded(
 				array_map(
-					static fn( array $one ): array => null !== self::$entrance && 'pro' === ( $one['why'] ?? null ) ? array( 'why' => 'theme_mod' === ( $one['kind'] ?? null ) ? 'theme' : '' ) + $one : $one,
+					static fn( array $one ): array => null !== self::$entrance && 'pro' === ( $one['why'] ?? null ) ? array( 'why' => array( 'theme_mod' => 'theme', 'plugin_settings' => 'plugin_settings' )[ $one['kind'] ?? '' ] ?? '' ) + $one : $one,
 					$draft + $laid + array_replace_recursive( array_intersect_key( $names, $tried ), array_intersect_key( $next, $names, $tried ) ) + $left
 				)
 			),
@@ -3449,6 +3510,7 @@ final class AB_MCP_Put_Live {
 				AB_MCP_Transfer_Held::UNOFFERED   => array( (string) ( $one['staging_ref'] ?? '' ) ),
 			);
 			$refs[ $lock ] = isset( AB_MCP_Sync_Forms::PLUGINS[ $one['facts']['form'] ?? '' ] ) ? array( (string) ( $one['staging_ref'] ?? '' ) ) : $refs[ $lock ] ?? array();
+			$refs[ $lock ] = 0 === strpos( $lock, 'plugin_settings:' ) ? array( (string) ( $one['staging_ref'] ?? '' ) ) : $refs[ $lock ];
 			foreach ( $refs[ $lock ] as $ref ) {
 				$out[ self::key( (string) $one['kind'], $ref ) ] = array(
 					'lock'  => $lock,
@@ -3750,6 +3812,8 @@ final class AB_MCP_Put_Live {
 			'on'     => $names( $said['on'] ?? null ),
 			'off'    => $names( $said['off'] ?? null ),
 			'theme'  => $names( $said['theme'] ?? null ),
+			// The plugins whose settings go, by their folders.
+			'of'     => array_values( array_map( static fn( $key ): string => explode( '|', (string) $key, 2 )[1], array_filter( array_keys( $list ), static fn( $key ): bool => 0 === strpos( (string) $key, 'plugin_settings|' ) ) ) ),
 			self::BOTH => max( 0, (int) ( $said[ self::BOTH ] ?? 0 ) - count( array_filter( array_column( $front, self::BOTH ) ) ) ),
 			self::QUIET => (array) $quiet,
 			self::KEEPS => $keeps,
@@ -3760,7 +3824,7 @@ final class AB_MCP_Put_Live {
 	}
 
 	/**
-	 * The settings of a theme the entrance names with a reason of their own
+	 * The settings of a theme, and those of a plugin, the entrance names with a reason of their own
 	 * (SETTINGS), by key, each with it as held, as the list reads it
 	 * (AB_MCP_Transfer_View::stays_text()). Only a setting of a theme the report
 	 * names, and only a reason the list has a sentence for.
@@ -3774,7 +3838,8 @@ final class AB_MCP_Put_Live {
 		foreach ( array_intersect_key( $said, $names ) as $key => $why ) {
 			$lock  = is_array( $why ) ? $why['lock'] ?? null : null;
 			$theme = is_array( $why ) && is_string( $why['theme'] ?? null ) ? $why['theme'] : '';
-			if ( 'theme_mod' === $names[ $key ]['kind'] && in_array( $lock, array( AB_MCP_Transfer_Held::VERSION, AB_MCP_Transfer_Held::UNOFFERED ), true ) ) {
+			if ( ( 'theme_mod' === $names[ $key ]['kind'] && in_array( $lock, array( AB_MCP_Transfer_Held::VERSION, AB_MCP_Transfer_Held::UNOFFERED ), true ) )
+				|| ( 'plugin_settings' === $names[ $key ]['kind'] && in_array( $lock, array( AB_MCP_Sync_Plugin_Settings::LOCK_VERSION, AB_MCP_Sync_Plugin_Settings::LOCK_OFF ), true ) ) ) {
 				$out[ $key ] = array(
 					'held' => array(
 						'lock'  => $lock,
@@ -4605,7 +4670,9 @@ final class AB_MCP_Put_Live {
 	 * confirmed, on the live site with the files of the copy, now as well;
 	 * its activation as the question confirmed it is bound.staging.activation
 	 * (the one on the live site is what the step changes; A after Codex on
-	 * 107682e2). With a theme switch in the list, a widget area or menu only
+	 * 107682e2). The settings of a plugin the live site had none of then, only
+	 * while they are what the plugin made there as a run of this click turned it
+	 * on (first_on()). With a theme switch in the list, a widget area or menu only
 	 * once the click found that nothing but the switch changed it
 	 * (AB_MCP_Put_Live_Theme::settle()). False outside a step of the
 	 * entrance, and where it does not read.
@@ -4635,7 +4702,7 @@ final class AB_MCP_Put_Live {
 			}
 			$files = $was['staging']['files'] ?? null;
 		} else {
-			if ( '' !== self::since( $was, $now ) ) {
+			if ( '' !== self::since( $was, '' === $unit ? self::first_on( $key, $was, $now, self::$runs ) : $now ) ) {
 				return false;
 			}
 			$files = '' !== $unit && '' !== (string) ( $was['ref'] ?? '' ) ? ( $was['live']['files'] ?? null ) : null;
@@ -5206,7 +5273,7 @@ final class AB_MCP_Put_Live {
 			'trash'  => (array) $e['trash'],
 			'forms'  => (array) ( $e['forms'] ?? array() ),
 			'off'    => (array) ( $e['off'] ?? array() ),
-			'pro'    => is_array( $e['pro'] ) ? array_intersect_key( $e['pro'], array_flip( array( 'groups', 'new', 'gone', 'on', 'off', 'theme' ) ) ) : null,
+			'pro'    => is_array( $e['pro'] ) ? array_intersect_key( $e['pro'], array_flip( array( 'groups', 'new', 'gone', 'on', 'off', 'theme', 'of' ) ) ) : null,
 			'taken'  => $taken,
 			'done'   => $done,
 			'named'  => array_values( (array) $e['named'] ),

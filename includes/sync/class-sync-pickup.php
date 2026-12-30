@@ -236,6 +236,7 @@ final class AB_MCP_Sync_Pickup {
 		'widget_area' => null,
 		'custom_css'  => null,
 		'theme_mod'   => null,
+		'plugin_settings' => null,
 	);
 
 	/** The kinds of terms the numbers of the page count (counted()). */
@@ -1533,7 +1534,8 @@ final class AB_MCP_Sync_Pickup {
 	 * Whether the locks of an object leave it to the stage pairs: it has none,
 	 * or, a setting of a theme, only the one that says that no run writes it yet
 	 * (theme_mod:*, at theme_mod, as an older copy gives it to every one of
-	 * them); any other, also that one at another place, says that
+	 * them), or, of the settings of a plugin, only that they stay on their site: the
+	 * pair says then which site changed them; any other, also that one at another place, says that
 	 * it was not read as it stands, or holds what no site takes from another
 	 * (AB_MCP_Sync_Kind_Option::theme_mods()).
 	 *
@@ -1542,6 +1544,9 @@ final class AB_MCP_Sync_Pickup {
 	 * @return bool
 	 */
 	public static function open_locks( $kind, $locks ) {
+		if ( 'plugin_settings' === $kind && is_array( $locks ) && array( 'plugin_settings:stays' ) === array_column( $locks, 'key' ) ) {
+			return true;
+		}
 		return array() === $locks || ( 'theme_mod' === $kind && is_array( $locks ) && array( array( 'theme_mod:*', 'theme_mod' ) ) === array_values( array_unique( array_map( static fn( $lock ): array => array( (string) ( $lock['key'] ?? '' ), (string) ( $lock['at'] ?? 'theme_mod' ) ), $locks ), SORT_REGULAR ) ) );
 	}
 

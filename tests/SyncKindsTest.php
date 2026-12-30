@@ -122,6 +122,7 @@ final class SyncKindsTest extends TestCase {
 		'widget_area' => array( 'option:sidebars_widgets', 'option:widget_*' ),
 		'custom_css'  => array( 'post_type:custom_css', 'theme_mod:custom_css_post_id' ),
 		'option'      => array( 'option:*', 'theme_mod:custom_logo' ),
+		'plugin_settings' => array( 'plugin_settings:*' ),
 		// Z8b branch 5: the engine of the files of a plugin and of a theme
 		// (the kind of the code, which Pro holds, with its test).
 		'code'        => array( 'part:plugin:files', 'part:theme:files' ),
@@ -202,6 +203,8 @@ final class SyncKindsTest extends TestCase {
 			'option:stylesheet'              => array( 'option', 'stylesheet', 'locked', null, 'Z8b' ),
 			'option:nav_menu_options'        => array( 'option', 'nav_menu_options', 'locked', 'menu', 'Z8d' ),
 			'option:*'                       => array( 'option', 'blogname', 'z8', 'option', null ),
+			// Settings of a plugin.
+			'plugin_settings:*'              => array( 'plugin_settings', 'wordpress-seo', 'z8', 'plugin_settings', null ),
 			// Theme mods.
 			'theme_mod:nav_menu_locations'   => array( 'theme_mod', 'nav_menu_locations', 'z8', 'menu', null ),
 			'theme_mod:custom_css_post_id'   => array( 'theme_mod', 'custom_css_post_id', 'z8', 'custom_css', null ),
@@ -351,6 +354,13 @@ final class SyncKindsTest extends TestCase {
 			'option:create'                => array( array( 'option' ), 'create', 'Z8d' ),
 			'option:sanitizer'             => array( array( 'option' ), 'sanitizer', 'Z8' ),
 			'option:reference_unmapped'    => array( array( 'option' ), 'reference_unmapped', 'Z8' ),
+			'plugin_settings:stays' => array( array( 'plugin_settings' ), 'stays', 'Z8' ),
+			'plugin_settings:version' => array( array( 'plugin_settings' ), 'version', 'Z8' ),
+			'plugin_settings:off' => array( array( 'plugin_settings' ), 'off', 'Z8' ),
+			'plugin_settings:create' => array( array( 'plugin_settings' ), 'create', 'Z8' ),
+			'plugin_settings:value' => array( array( 'plugin_settings' ), 'value', 'Z8' ),
+			'plugin_settings:reference_unmapped' => array( array( 'plugin_settings' ), 'reference_unmapped', 'Z8' ),
+			'plugin_settings:refresh' => array( array( 'plugin_settings' ), 'refresh', 'Z8' ),
 			'theme_mod:unregistered'       => array( array( 'theme_mod' ), 'unregistered', 'Z8' ),
 			'theme_mod:sanitizer'          => array( array( 'theme_mod' ), 'sanitizer', 'Z8' ),
 			'theme_mod:reference_unmapped' => array( array( 'theme_mod' ), 'reference_unmapped', 'Z8' ),

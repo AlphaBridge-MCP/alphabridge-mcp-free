@@ -85,12 +85,12 @@ return array(
 		),
 		'post_type:wpcf7_contact_form'   => array(
 			'why'  => 'A form of Contact Form 7 6.2.7 is a post of its type with its contents in seven fields (includes/contact-form.php, WPCF7_ContactForm::save()); only a writer registered for the type writes it.',
-			'plugin' => array( array( 'includes/sync/class-sync-kinds.php', 75, "'post_type:wpcf7_contact_form'" ) ),
+			'plugin' => array( array( 'includes/sync/class-sync-kinds.php', 76, "'post_type:wpcf7_contact_form'" ) ),
 			'plan' => 'Formulare von Contact Form 7 (Steuerung, 29.12.2026)',
 		),
 		'post_type:wpforms'              => array(
 			'why'  => 'A form of WPForms Lite 2.0.6 is a post of its type with its contents as JSON in post_content (includes/class-form.php, WPForms_Form_Handler::update()); only a writer registered for the type writes it.',
-			'plugin' => array( array( 'includes/sync/class-sync-kinds.php', 76, "'post_type:wpforms'" ) ),
+			'plugin' => array( array( 'includes/sync/class-sync-kinds.php', 77, "'post_type:wpforms'" ) ),
 			'plan' => 'Formulare von WPForms Lite (Steuerung, 29.12.2026)',
 		),
 		'post_type:wp_font_family'       => array(
@@ -208,6 +208,11 @@ return array(
 			'why'  => 'Any other option goes to the option kind, which takes over core options with a schema only (the rest: option:unclassified).',
 			'core' => array( array( 'wp-admin/includes/schema.php', 362, 'function populate_options(' ) ),
 			'plan' => 'Entscheid 27',
+		),
+		'plugin_settings:*'              => array(
+			'why'  => 'The fields a table names of the rows of Yoast SEO and Rank Math: one object per plugin that goes and one that stays; the rows themselves stay with the option kind.',
+			'plugin' => array( array( 'includes/sync/class-sync-plugin-settings.php', 54, 'const PLUGINS = array(' ) ),
+			'plan' => 'auftrag-bau-seo-einstellungen.md, «Der Weg»',
 		),
 		'theme_mod:nav_menu_locations'   => array(
 			'why'  => 'The menu positions are a field of the theme mods that the menu screen writes: they go with the menu kind.',
@@ -680,6 +685,34 @@ return array(
 		'option:reference_unmapped'    => array(
 			'why'  => 'An option of the schema that names an object (ref, refs) or a text with an address with an id, without a pair here, would name another object.',
 			'plan' => 'Entscheid 12 (Kern-Optionen), Entscheid 27',
+		),
+		'plugin_settings:stays' => array(
+			'why'  => 'A copy is often hidden from search engines, and what hides it or changes its addresses must not reach the live site.',
+			'plan' => 'auftrag-bau-seo-einstellungen.md, Stufe 1 und «Sätze»',
+		),
+		'plugin_settings:version' => array(
+			'why'  => 'The values were checked by the version of the plugin that stored them; another version may read them otherwise.',
+			'plan' => 'auftrag-bau-seo-einstellungen.md, Stufe 1 und «Sätze»',
+		),
+		'plugin_settings:off' => array(
+			'why'  => 'A plugin that does not run neither shows its settings nor renews what it keeps of them.',
+			'plan' => 'auftrag-bau-seo-einstellungen.md, Stufe 1 und «Sätze»',
+		),
+		'plugin_settings:create' => array(
+			'why'  => 'A run changes the rows of a plugin and never makes one: the plugin makes them with its own defaults.',
+			'plan' => 'auftrag-bau-seo-einstellungen.md, Stufe 1 und «Sätze»',
+		),
+		'plugin_settings:value' => array(
+			'why'  => 'Only a plain value of the form the plugin stores here goes, none that belongs to one site.',
+			'plan' => 'auftrag-bau-seo-einstellungen.md, Stufe 1 und «Sätze»',
+		),
+		'plugin_settings:reference_unmapped' => array(
+			'why'  => 'The number of a logo names an image of its site, so its counterpart has to be here.',
+			'plan' => 'auftrag-bau-seo-einstellungen.md, Stufe 1 und «Sätze»',
+		),
+		'plugin_settings:refresh' => array(
+			'why'  => 'Yoast SEO keeps the titles of the home page in a table of its own: without renewing it, visitors read the old ones.',
+			'plan' => 'auftrag-bau-seo-einstellungen.md, Stufe 1 und «Sätze»',
 		),
 		'theme_mod:unregistered'       => array(
 			'why'  => 'A setting the theme of this site did not register for the request has no check of the Customizer, so nothing says that its value fits.',

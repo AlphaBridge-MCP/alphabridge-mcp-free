@@ -1419,6 +1419,39 @@ Seite stehen, und die Liste nennt beide.
 - **HTML in einer Nachricht** wird aus dem JSON gelesen. Was ausserhalb der Liste von WordPress liegt, hält das Formular
   zurück.
 
+## Einstellungen von Yoast SEO und Rank Math (`AB_MCP_Sync_Plugin_Settings`)
+
+- Mit gehen nur die Felder der Liste «goes», alle zusammen als ein Stück je
+  Plugin. Was in keiner Liste steht, liest die Art nicht und nennt es nicht
+  (Person statt Firma, Bilder für soziale Netze, Module von Rank Math,
+  Weiterleitungen, eigene Tabellen, Premium-Fassungen).
+- Haben beide Websites seit der Kopie ein Feld der Liste geändert, bleibt das
+  ganze Stück, auch wenn es zwei verschiedene Felder sind.
+- Ein einziger Wert mit einem HTML-Tag, ein Schlüssel oder ein Ordner des
+  Servers hält das ganze Stück, auch wenn niemand diesen Wert geändert hat.
+- Ein fehlendes Feld ist eine Änderung gegenüber einem leeren. Ausgenommen
+  ist, was Rank Math beim Speichern von sich aus ergänzt (`fills`, gemessen in
+  seinen Bildschirmen «Titles & Meta», «General» und «Sitemap»): Ein solches
+  Feld mit genau diesem Wert, oder leer, gilt wie ein fehlendes. Ergänzt eine
+  andere Version weitere Felder, gelten diese als Änderung.
+- Einen Schalter speichert Rank Math einmal als `on`/`off`, einmal als
+  `true`/`false`; beides gilt als gleich.
+- Gemessen an Yoast SEO 29.1 und Rank Math 1.0.285. Yoast hält die Titel von
+  Startseite, Archiven, Suche und 404 in einer eigenen Tabelle und den der
+  Startseite dazu fünf Minuten im Objektcache. Das Auffrischen leert beides;
+  mit einem dauerhaften Objektcache ist es nicht gemessen, ebenso wenig mit
+  Archiven eigener Inhaltstypen.
+- Rank Math zeigt Besuchern nichts, bis jemand es auf dieser Website verbindet
+  oder den Schritt überspringt; Pro setzt darum mit den Einstellungen den
+  Schalter dafür. Sein Name ist an Rank Math 1.0.285 gemessen; ändert ihn eine
+  spätere Version, sieht der Besucher die Einstellungen erst, wenn jemand Rank
+  Math auf Live verbindet oder den Schritt überspringt.
+- «Undo» lässt diesen Schalter liegen. Lief Rank Math auf Live schon vor dem
+  Klick, war aber nie verbunden und nie übersprungen, gibt es nach «Undo»
+  weiter aus, mit den zurückgelegten Einstellungen.
+- Ein Bild, das nur als Logo in diesen Zeilen steht, gilt beim Aufräumen der
+  Medien weiter als vielleicht verwendet, nicht als sicher verwendet.
+
 ## Nicht als Mutation geführt
 
 - Die Weiche in `AB_MCP_Sync_Kind_Term::export()`, die eine andere Art von

@@ -29,6 +29,7 @@ defined( 'ABSPATH' ) || exit;
 require_once __DIR__ . '/class-sync-kind.php';
 require_once __DIR__ . '/class-sync-exclusions.php';
 require_once __DIR__ . '/class-sync-said.php';
+require_once __DIR__ . '/class-sync-plugin-settings.php';
 
 /**
  * Class AB_MCP_Sync_Kinds
@@ -162,6 +163,9 @@ final class AB_MCP_Sync_Kinds {
 		// Any other option: the option kind takes core options with a
 		// schema only (decision 27), the others are locked (LOCKS option:unclassified).
 		'option:*'                      => array( 'kind' => 'option', 'art' => 'A8' ),
+
+		// The settings of a plugin the table AB_MCP_Sync_Plugin_Settings names: fields of rows the option kind lists as rows of a plugin.
+		'plugin_settings:*'             => array( 'kind' => 'plugin_settings', 'art' => 'A8' ),
 
 		// The keys of theme_mods_<stylesheet> (decisions 24 and 25).
 		'theme_mod:nav_menu_locations'  => array( 'kind' => 'menu', 'art' => 'A5' ),
@@ -626,6 +630,34 @@ final class AB_MCP_Sync_Kinds {
 			'stage'  => 'Z8',
 			'reason' => 'The option names an object (a page, a category, the sticky posts, an address with an id) that has no counterpart on this site: pair or create the target first.',
 		),
+		'plugin_settings:stays'        => array(
+			'stage'  => 'Z8',
+			'reason' => 'Some settings of this plugin stay on the copy: those about search engines and web addresses. A copy is often hidden from search engines, and the live site must stay visible. If you want them on the live site too, set them there yourself, in the same plugin.',
+		),
+		'plugin_settings:version'      => array(
+			'stage'  => 'Z8',
+			'reason' => 'The settings of this plugin stay on the copy, because the plugin has another version there than on the live site.',
+		),
+		'plugin_settings:off'          => array(
+			'stage'  => 'Z8',
+			'reason' => 'The settings of this plugin stay on the copy, because the plugin does not run on the live site.',
+		),
+		'plugin_settings:create'       => array(
+			'stage'  => 'Z8',
+			'reason' => 'This plugin has not stored any settings on the live site yet.',
+		),
+		'plugin_settings:value'        => array(
+			'stage'  => 'Z8',
+			'reason' => 'A value does not have the form in which this plugin stores it on the live site, or it belongs to the copy alone, such as a folder on its server.',
+		),
+		'plugin_settings:reference_unmapped' => array(
+			'stage'  => 'Z8',
+			'reason' => 'The image of the logo is not on the live site, or another one is there.',
+		),
+		'plugin_settings:refresh'      => array(
+			'stage'  => 'Z8',
+			'reason' => 'This plugin could not renew the titles it keeps on the live site.',
+		),
 		'theme_mod:unregistered'       => array(
 			'stage'  => 'Z8',
 			'reason' => 'This setting could not be checked on this site: its theme did not offer it for this request. Set it by hand in the settings of the theme, usually under Appearance → Customize.',
@@ -805,6 +837,14 @@ final class AB_MCP_Sync_Kinds {
 	 */
 	public static function theme_mod( $key ) {
 		return self::answer( 'theme_mod:' . $key, 'theme_mod:*' );
+	}
+
+	/**
+	 * @param string $ref Ref of the settings of a plugin (AB_MCP_Sync_Plugin_Settings).
+	 * @return array The answer of answer().
+	 */
+	public static function plugin_settings( $ref ) {
+		return self::answer( 'plugin_settings:' . $ref, 'plugin_settings:*' );
 	}
 
 	/**

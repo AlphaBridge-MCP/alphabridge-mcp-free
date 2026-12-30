@@ -22,6 +22,7 @@ use AB_MCP_Sync_Inventory;
 use AB_MCP_Sync_Kind_Option;
 use AB_MCP_Sync_Kind_Post;
 use AB_MCP_Sync_Kinds;
+use AB_MCP_Sync_Plugin_Settings;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -47,7 +48,7 @@ final class SyncDbKindsTest extends TestCase {
 			$names[] = $kind->kind();
 			self::assertSame( 5, $kind->phase() );
 		}
-		self::assertSame( array( 'post', 'term', 'menu', 'widget_area', 'custom_css', 'option', 'attachment' ), $names );
+		self::assertSame( array( 'post', 'term', 'menu', 'widget_area', 'custom_css', 'option', 'attachment', 'plugin_settings' ), $names );
 		$claims = array();
 		foreach ( AB_MCP_Sync_Kinds::all() as $kind ) {
 			foreach ( $kind->responsibility() as $key ) {
@@ -389,6 +390,19 @@ final class SyncDbKindsTest extends TestCase {
 			'post_type'             => 'post',
 			'post_mime_type'        => '',
 			'comment_count'         => '0',
+		);
+	}
+
+	/**
+	 * Prüft: of the settings of a plugin a list goes to another website only in
+	 * the field that holds one; a title that is a list stays.
+	 * Sonst: the plugin gets a list where it reads a text, and the page breaks.
+	 */
+	public function testAListGoesOnlyInTheFieldThatHoldsOne(): void {
+		$list = array( 'https://example.com/profil' );
+		self::assertSame(
+			array( true, false, true ),
+			array( AB_MCP_Sync_Plugin_Settings::may_go( 'other_social_urls', $list ), AB_MCP_Sync_Plugin_Settings::may_go( 'homepage_title', $list ), AB_MCP_Sync_Plugin_Settings::may_go( 'homepage_title', $list[0] ) )
 		);
 	}
 }

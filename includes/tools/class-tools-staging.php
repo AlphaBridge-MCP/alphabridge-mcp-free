@@ -339,7 +339,7 @@ class AB_MCP_Tools_Staging extends AB_MCP_Tools_Base {
 						),
 						'kind'        => array(
 							'type'        => 'string',
-							'description' => 'list: only pairs of this kind (post, term, attachment, menu, menu_item, widget_area, custom_css, option, theme_mod, plugin, theme, theme_choice, mu_plugin, language, upload, font).',
+							'description' => 'list: only pairs of this kind (post, term, attachment, menu, menu_item, widget_area, custom_css, option, theme_mod, plugin_settings, plugin, theme, theme_choice, mu_plugin, language, upload, font).',
 						),
 						'state'       => array(
 							'type'        => 'string',

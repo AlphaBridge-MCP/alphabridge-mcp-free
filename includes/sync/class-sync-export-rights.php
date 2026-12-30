@@ -70,6 +70,9 @@ final class AB_MCP_Sync_Export_Rights {
 		if ( in_array( $kind, self::THEME, true ) ) {
 			return current_user_can( 'edit_theme_options' ) ? null : 'edit_theme_options';
 		}
+		if ( 'plugin_settings' === $kind ) {
+			return current_user_can( 'manage_options' ) ? null : 'manage_options';
+		}
 		return 'option' === $kind ? null : 'kind';
 	}
 

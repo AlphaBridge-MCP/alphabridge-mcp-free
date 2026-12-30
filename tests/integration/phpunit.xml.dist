@@ -68,6 +68,7 @@
             <file>PutLiveElementorTest.php</file>
             <file>PutLiveFormsTest.php</file>
             <file>PutLivePopupsTest.php</file>
+            <file>PutLivePluginSettingsTest.php</file>
             <file>ClickCoreReleaseTest.php</file>
         </testsuite>
         <testsuite name="content">

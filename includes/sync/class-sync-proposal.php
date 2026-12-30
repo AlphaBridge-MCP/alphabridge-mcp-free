@@ -1849,6 +1849,9 @@ final class AB_MCP_Sync_Proposal {
 			case 'custom_css':
 				$parts = array( $identity['stylesheet'] ?? null, ! empty( $identity['linked'] ) );
 				break;
+			case 'plugin_settings':
+				$parts = array( $identity['plugin'] ?? null, ! empty( $identity['stays'] ) );
+				break;
 			case 'option':
 				$parts = array( $identity['name'] ?? null );
 				break;

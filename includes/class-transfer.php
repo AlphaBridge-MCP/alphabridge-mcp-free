@@ -1541,6 +1541,16 @@ final class AB_MCP_Transfer {
 		if ( 'language' === ( $entry['subtype'] ?? null ) ) {
 			return 2 === $stays && 'waits' !== $action && self::pro_takes( $entry ) ? 'pro' : 'language';
 		}
+		if ( 'plugin_settings' === $kind ) {
+			if ( AB_MCP_Sync_Plugin_Settings::stays( $entry['staging']['ref'] ?? '' ) ) {
+				return 'plugin_settings';
+			}
+			if ( 'conflict' === $result ) {
+				return 'both';
+			}
+			// Different on the two sites without a pair: nothing says which of them changed them.
+			return ! empty( $entry['locks'] ) || 'pair' !== $action ? ( 2 === $stays && 'waits' !== $action && self::pro_takes( $entry ) ? 'pro' : 'plugin_settings' ) : 'unclear';
+		}
 		if ( 'theme_mod' === $kind && 'deleted_live_changed_staging' === $result ) {
 			return ''; // A setting has no trash to bring it back from: the person sets it here again.
 		}
@@ -1612,6 +1622,9 @@ final class AB_MCP_Transfer {
 	private static function pro_takes( array $entry ) {
 		$kind   = (string) ( $entry['kind'] ?? '' );
 		$action = $entry['action'] ?? null;
+		if ( 'plugin_settings' === $kind ) {
+			return 'take_over' === $action && empty( $entry['locks'] );
+		}
 		if ( 'theme_mod' === $kind && null !== AB_MCP_Put_Live::admitted() && null === AB_MCP_Sync_Engine::writer( $kind, '' ) ) {
 			return false; // The entrance is there, of a version that writes no setting of a theme: none goes with it.
 		}
@@ -1832,7 +1845,7 @@ final class AB_MCP_Transfer {
 	 */
 	private static function pairs_without() {
 		$writers = AB_MCP_Sync_Writers::all();
-		$out     = array_fill_keys( array( 'menu', 'menu_item', 'widget_area', 'custom_css', 'option', 'theme_mod' ), array() );
+		$out     = array_fill_keys( array( 'menu', 'menu_item', 'widget_area', 'custom_css', 'option', 'theme_mod', 'plugin_settings' ), array() );
 		$out    += array(
 			'post' => array_keys( $writers['post'] ?? array() ),
 			'term' => array_merge( AB_MCP_Sync_Pickup::PAIRS_TERMS, array_keys( $writers['term'] ?? array() ) ),
@@ -2011,8 +2024,12 @@ final class AB_MCP_Transfer {
 		}
 		$action = (string) ( $entry['action'] ?? '' );
 		$result = $entry['result'] ?? null;
-		// A setting of a theme the copy has no more: that it is missing never says that a person removed it.
-		if ( 'theme_mod' === ( $entry['kind'] ?? null ) && in_array( $result, self::REMOVED, true ) ) {
+		// A setting of a theme or the settings of a plugin the copy has no more: that they are missing never says that a person removed them.
+		if ( in_array( $entry['kind'] ?? null, array( 'theme_mod', 'plugin_settings' ), true ) && in_array( $result, self::REMOVED, true ) ) {
+			return 0;
+		}
+		// The entrance is here, of a version that writes no settings of a plugin: it says nothing of them, as before.
+		if ( 'plugin_settings' === ( $entry['kind'] ?? null ) && null !== AB_MCP_Put_Live::admitted() && null === AB_MCP_Sync_Engine::writer( 'plugin_settings', '' ) ) {
 			return 0;
 		}
 		// An area the copy has no more is no change of a person only where another theme runs there.

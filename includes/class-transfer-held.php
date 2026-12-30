@@ -486,6 +486,11 @@ final class AB_MCP_Transfer_Held {
 				'facts' => AB_MCP_Sync_Forms::facts( $entry['form'] ) + ( 'conflict' === ( $entry['result'] ?? null ) ? array( 'both' => '1' ) : array() ),
 			);
 		}
+		if ( 'plugin_settings' === ( $entry['kind'] ?? null ) ) {
+			// What they name and wait for is the image of their logo.
+			$lock = $keys[0] ?? ( empty( $entry['waits_for'] ) ? null : 'plugin_settings:reference_unmapped' );
+			return null === $lock ? null : array( 'lock' => $lock, 'facts' => array() );
+		}
 		if ( isset( $entry['silent'] ) && 1 === count( $keys ) ) {
 			return array(
 				'lock'  => $keys[0],

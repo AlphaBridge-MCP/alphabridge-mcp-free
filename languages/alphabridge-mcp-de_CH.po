@@ -13467,8 +13467,8 @@ msgstr "Auch auf der Live-Website geändert: %s. Die Fassung der Kopie ersetzt s
 msgid "Stayed on the copy"
 msgstr "Auf der Kopie geblieben"
 
-msgid "The click does not take over settings of plugins or the data plugins keep for themselves, entries of a form for example. That keeps the data of your live site untouched. What you set in a plugin on the copy, set it in the same plugin on the live site."
-msgstr "Einstellungen von Plugins und ihre eigenen Daten, zum Beispiel Einträge eines Formulars, übernimmt der Klick nicht. Die Daten Ihrer Live-Website bleiben so unberührt. Was Sie auf der Kopie in einem Plugin eingestellt haben, stellen Sie im selben Plugin auf der Live-Website ein."
+msgid "The click takes over only a few settings of plugins, and never the data plugins keep for themselves, entries of a form for example. That keeps the data of your live site untouched. If the question did not name what you set in a plugin on the copy, set it in the same plugin on the live site."
+msgstr "Von den Einstellungen der Plugins übernimmt der Klick nur wenige, ihre eigenen Daten nie, zum Beispiel Einträge eines Formulars. Die Daten Ihrer Live-Website bleiben so unberührt. Hat die Rückfrage nicht genannt, was Sie auf der Kopie in einem Plugin eingestellt haben, stellen Sie es im selben Plugin auf der Live-Website ein."
 
 msgid "This was deleted on the live site, so the click does not bring it back. If you want it there again, restore it from the trash on the live site or create it there anew."
 msgstr "Das wurde auf der Live-Website gelöscht, darum bringt der Klick es nicht zurück. Wollen Sie es dort wieder haben, holen Sie es auf der Live-Website aus dem Papierkorb oder legen Sie es dort neu an."
@@ -13907,8 +13907,8 @@ msgstr "Die Adresse, die diese Seite vor dem Lauf hatte (%s), ist auf dieser Web
 msgid "The page %1$d of this site now has the address %2$s and is otherwise as it was, so that the page written after it can have the address this one had."
 msgstr "Die Seite %1$d dieser Website hat jetzt die Adresse %2$s und ist sonst, wie sie war, damit die Seite nach ihr die Adresse bekommen kann, die diese bisher hatte."
 
-msgid "Users, comments and the settings of plugins stay as they are on the live site. If you changed one of them on the copy, change it there as well."
-msgstr "Benutzer, Kommentare und Einstellungen von Plugins bleiben auf der Live-Website, wie sie sind. Haben Sie auf der Kopie etwas davon geändert, ändern Sie es auch dort."
+msgid "Users, comments and most settings of plugins stay as they are on the live site. If you changed one of them on the copy, change it there as well."
+msgstr "Benutzer, Kommentare und die meisten Einstellungen von Plugins bleiben auf der Live-Website, wie sie sind. Haben Sie auf der Kopie etwas davon geändert, ändern Sie es auch dort."
 
 msgid "This was deleted on the live site, so the click does not bring it back. If you want it there again, install it there yourself."
 msgstr "Das wurde auf der Live-Website gelöscht, darum bringt der Klick es nicht zurück. Möchten Sie es dort wieder haben, installieren Sie es dort selbst."
@@ -14089,3 +14089,40 @@ msgstr "AlphaBridge in Claude öffnen und auf den Knopf neben dem Namen klicken"
 
 msgid "There you see this address again: confirm it. Does an empty address field appear? Then enter this address."
 msgstr "Dort sehen Sie diese Adresse wieder: Bestätigen Sie sie. Erscheint ein leeres Adressfeld? Dann tragen Sie diese Adresse ein."
+
+msgctxt "a change on the copy"
+msgid "settings of %s"
+msgstr "Einstellungen von %s"
+
+msgid "Some settings of %s stay on the copy: those about search engines and web addresses. A copy is often hidden from search engines, and the live site must stay visible. If you want them on the live site too, set them there yourself, in the same plugin."
+msgstr "Einige Einstellungen von %s bleiben auf der Kopie: jene zu Suchmaschinen und Webadressen. Eine Kopie ist oft vor Suchmaschinen verborgen, und die Live-Website soll sichtbar bleiben. Wollen Sie sie auch auf der Live-Website, stellen Sie sie dort selbst ein, im selben Plugin."
+
+msgid "The settings of %s stay on the copy, because the plugin has another version there than on the live site. Bring it to the same version on both sites, then click Put this state live again."
+msgstr "Die Einstellungen von %s bleiben auf der Kopie, weil das Plugin dort eine andere Version hat als auf der Live-Website. Bringen Sie es auf beiden Websites auf dieselbe Version und klicken Sie dann nochmals auf «Diesen Stand live stellen»."
+
+msgid "The settings of %s stay on the copy, because the plugin does not run on the live site. Once it runs there, click Put this state live again."
+msgstr "Die Einstellungen von %s bleiben auf der Kopie, weil das Plugin auf der Live-Website nicht läuft. Sobald es dort läuft, klicken Sie nochmals auf «Diesen Stand live stellen»."
+
+msgid "The settings of %s stay on the copy, because they do not fit the live site as it is. Set them on the live site yourself, in the same plugin."
+msgstr "Die Einstellungen von %s bleiben auf der Kopie, weil sie so nicht zur Live-Website passen. Stellen Sie sie auf der Live-Website selbst ein, im selben Plugin."
+
+msgid "Some settings of this plugin stay on the copy: those about search engines and web addresses. A copy is often hidden from search engines, and the live site must stay visible. If you want them on the live site too, set them there yourself, in the same plugin."
+msgstr "Einige Einstellungen dieses Plugins bleiben auf der Kopie: jene zu Suchmaschinen und Webadressen. Eine Kopie ist oft vor Suchmaschinen verborgen, und die Live-Website soll sichtbar bleiben. Wollen Sie sie auch auf der Live-Website, stellen Sie sie dort selbst ein, im selben Plugin."
+
+msgid "The settings of this plugin stay on the copy, because the plugin has another version there than on the live site."
+msgstr "Die Einstellungen dieses Plugins bleiben auf der Kopie, weil das Plugin dort eine andere Version hat als auf der Live-Website."
+
+msgid "The settings of this plugin stay on the copy, because the plugin does not run on the live site."
+msgstr "Die Einstellungen dieses Plugins bleiben auf der Kopie, weil das Plugin auf der Live-Website nicht läuft."
+
+msgid "A value does not have the form in which this plugin stores it on the live site, or it belongs to the copy alone, such as a folder on its server."
+msgstr "Ein Wert hat nicht die Form, in der dieses Plugin ihn auf der Live-Website speichert, oder er gehört nur zur Kopie, zum Beispiel ein Ordner auf ihrem Server."
+
+msgid "The image of the logo is not on the live site, or another one is there."
+msgstr "Das Bild des Logos gibt es auf der Live-Website nicht, oder dort ist es ein anderes."
+
+msgid "This plugin has not stored any settings on the live site yet."
+msgstr "Dieses Plugin hat auf der Live-Website noch keine Einstellungen gespeichert."
+
+msgid "This plugin could not renew the titles it keeps on the live site."
+msgstr "Dieses Plugin konnte die Titel nicht erneuern, die es auf der Live-Website aufbewahrt."

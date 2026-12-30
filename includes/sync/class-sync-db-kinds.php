@@ -2702,12 +2702,179 @@ class AB_MCP_Sync_Kind_Attachment extends AB_MCP_Sync_Kind_Post {
 }
 
 /**
+ * Class AB_MCP_Sync_Kind_Plugin_Settings: the settings of a plugin
+ * AB_MCP_Sync_Plugin_Settings has a list of. Of each plugin two objects, what
+ * goes and what stays on its site, whose lock says so.
+ */
+class AB_MCP_Sync_Kind_Plugin_Settings extends AB_MCP_Sync_Db_Kind {
+
+	/** @return string */
+	public function kind() {
+		return AB_MCP_Sync_Plugin_Settings::KIND;
+	}
+
+	/** @return string[] */
+	public function responsibility() {
+		return array( 'plugin_settings:*' );
+	}
+
+	/**
+	 * The two objects of each plugin whose rows this site has.
+	 *
+	 * @param mixed      $source AB_MCP_Sync_Inventory::source().
+	 * @param mixed|null $cursor array( 'after' => how many are done ).
+	 * @return array|WP_Error
+	 */
+	public function inventory( $source, $cursor ) {
+		$after   = is_array( $cursor ) && isset( $cursor['after'] ) ? (int) $cursor['after'] : 0;
+		$refs    = array();
+		$objects = array();
+		foreach ( array_keys( AB_MCP_Sync_Plugin_Settings::PLUGINS ) as $plugin ) {
+			array_push( $refs, $plugin, $plugin . AB_MCP_Sync_Plugin_Settings::STAYS );
+		}
+		foreach ( array_slice( $refs, $after ) as $i => $ref ) {
+			if ( $i > 0 && AB_MCP_Sync_Inventory::out_of_time( $source ) ) {
+				return array( 'objects' => $objects, 'cursor' => array( 'after' => $after + $i ) );
+			}
+			$result = $this->read( $ref, $source, $this->kind() );
+			if ( is_array( $result ) ) {
+				$objects[] = AB_MCP_Sync_Inventory::entry( $result );
+			}
+		}
+		return array( 'objects' => $objects, 'cursor' => null );
+	}
+
+	/** {@inheritdoc} */
+	protected function read( $ref, array $source, $pair ) {
+		return $this->object_of( (string) $ref, $source, false );
+	}
+
+	/**
+	 * The objects of a package of objects, with their content: the column value
+	 * holds serialize() of the fields by row, with their types. What stays has
+	 * none, and so does what a lock holds (AB_MCP_Sync_Export::object_line()).
+	 *
+	 * @param array[] $refs Each: kind, ref, source.
+	 * @return array[]|WP_Error
+	 */
+	public function export( array $refs ) {
+		$out = array();
+		foreach ( $refs as $one ) {
+			if ( ! is_array( $one ) || ! isset( $one['ref'], $one['source'] ) || ! is_array( $one['source'] ) ) {
+				return new WP_Error( 'ab_mcp_sync_object_invalid', 'export() takes a list of array( \'kind\' => …, \'ref\' => …, \'source\' => AB_MCP_Sync_Inventory::source() ). Use that form.' );
+			}
+			$result = $this->object_of( (string) $one['ref'], $one['source'], true );
+			if ( is_array( $result ) ) {
+				$out[] = $result + array( 'content' => array() );
+			}
+		}
+		return $out;
+	}
+
+	/** The value of the content is one WordPress packs, as that of an option. */
+	public static function stored_column( $column ) {
+		return 'value' === (string) $column;
+	}
+
+	/**
+	 * One object: null where the table has no such ref or this site none of its
+	 * rows. The form of what goes holds each field as it is compared
+	 * (AB_MCP_Sync_Plugin_Settings::plain()), the number of an image as a
+	 * reference, without its address, which follows the number, and none that
+	 * the plugin adds by itself (filled()); that of what stays only a hash of each field, so a code for a search engine leaves the
+	 * site nowhere.
+	 *
+	 * @param string $ref     Ref.
+	 * @param array  $source  Source.
+	 * @param bool   $content Whether it comes with its content (export()).
+	 * @return array|null
+	 */
+	private function object_of( $ref, array $source, $content ) {
+		$of   = AB_MCP_Sync_Plugin_Settings::of( $ref );
+		$rows = AB_MCP_Sync_Plugin_Settings::rows( $ref );
+		if ( array() === $rows ) {
+			return null;
+		}
+		$acc      = AB_MCP_Sync_Canon::acc();
+		$is       = AB_MCP_Sync_Plugin_Settings::here( $ref );
+		$identity = array( 'plugin' => $of['plugin'], 'stays' => $of['stays'], 'version' => $is['version'], 'runs' => $is['runs'] );
+		if ( null === $rows ) {
+			$acc['unread'][] = 'options';
+			return AB_MCP_Sync_Canon::finish( $this->kind(), $ref, $identity, array(), $acc );
+		}
+		$fields = array();
+		$form   = array();
+		foreach ( $rows as $name => $row ) {
+			$fields[ $name ] = AB_MCP_Sync_Plugin_Settings::fields( $ref, $name, $row['value'] );
+			if ( $of['stays'] ) {
+				foreach ( $fields[ $name ] as $field => $value ) {
+					if ( AB_MCP_Sync_Plugin_Settings::filled( $ref, $name, (string) $field, $value ) ) {
+						continue;
+					}
+					$form[ $name ][ $field ] = hash( 'sha256', AB_MCP_Sync_Canon::encode( AB_MCP_Sync_Canon::structure( AB_MCP_Sync_Plugin_Settings::plain( $value ), $source['ctx'], $acc, $this->kind(), $name ) ) );
+				}
+				continue;
+			}
+			$form[ $name ] = $this->form_of( $of['plugin'], $name, $fields[ $name ], $source, $acc );
+		}
+		if ( $of['stays'] ) {
+			// Whatever reading them found is no lock of its own: nobody takes them.
+			$acc = AB_MCP_Sync_Canon::acc();
+			AB_MCP_Sync_Canon::lock( $acc, $this->kind(), 'stays', $of['plugin'] );
+		}
+		$result = AB_MCP_Sync_Canon::finish( $this->kind(), $ref, $identity, array( 'plugin' => $of['plugin'], 'fields' => $form ), $acc );
+		if ( $content && ! $of['stays'] ) {
+			$result['content'] = array(
+				'meta'  => array(),
+				'row'   => array( 'value' => serialize( $fields ) ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- the values with their types, as WordPress packs a row.
+				'terms' => array(),
+			);
+		}
+		return $result;
+	}
+
+	/**
+	 * The fields of a row that go, as they are compared.
+	 *
+	 * @param string $plugin The folder of the plugin.
+	 * @param string $row    Option name.
+	 * @param array  $fields The fields.
+	 * @param array  $source Source.
+	 * @param array  $acc    Accumulator.
+	 * @return array
+	 */
+	private function form_of( $plugin, $row, array $fields, array $source, array &$acc ) {
+		$out  = array();
+		$logo = AB_MCP_Sync_Plugin_Settings::PLUGINS[ $plugin ]['logo'][ $row ] ?? array( '', '' );
+		$id   = AB_MCP_Sync_Canon::id_spelling( $fields[ $logo[0] ] ?? 0 );
+		$mark = AB_MCP_Sync_Net::mark( $acc );
+		AB_MCP_Sync_Credentials::note( $acc, $this->kind(), $row, AB_MCP_Sync_Credentials::unit( '', $fields ) );
+		foreach ( $fields as $field => $value ) {
+			$at = $row . ':' . $field;
+			if ( $field === $logo[0] ) {
+				$out[ $field ] = 0 === $id ? '' : self::id_ref( 'post', $value, $acc, $at );
+				continue;
+			}
+			if ( ( $field === $logo[1] && 0 !== $id ) || AB_MCP_Sync_Plugin_Settings::filled( $plugin, $row, (string) $field, $value ) ) {
+				continue;
+			}
+			if ( ! AB_MCP_Sync_Plugin_Settings::may_go( (string) $field, $value ) ) {
+				AB_MCP_Sync_Canon::lock( $acc, $this->kind(), 'value', $at );
+			}
+			$out[ $field ] = AB_MCP_Sync_Canon::structure( AB_MCP_Sync_Plugin_Settings::plain( $value ), $source['ctx'], $acc, $this->kind(), $at );
+		}
+		AB_MCP_Sync_Net::check( $acc, $mark, $this->kind(), $row, $fields, $source['ctx'] );
+		return $out;
+	}
+}
+
+/**
  * Class AB_MCP_Sync_Db_Kinds: the kinds of the database, registered once.
  */
 final class AB_MCP_Sync_Db_Kinds {
 
 	/** The kinds in the order of their inventory. */
-	const CLASSES = array( 'AB_MCP_Sync_Kind_Post', 'AB_MCP_Sync_Kind_Term', 'AB_MCP_Sync_Kind_Menu', 'AB_MCP_Sync_Kind_Widget_Area', 'AB_MCP_Sync_Kind_Custom_Css', 'AB_MCP_Sync_Kind_Option', 'AB_MCP_Sync_Kind_Attachment' );
+	const CLASSES = array( 'AB_MCP_Sync_Kind_Post', 'AB_MCP_Sync_Kind_Term', 'AB_MCP_Sync_Kind_Menu', 'AB_MCP_Sync_Kind_Widget_Area', 'AB_MCP_Sync_Kind_Custom_Css', 'AB_MCP_Sync_Kind_Option', 'AB_MCP_Sync_Kind_Attachment', 'AB_MCP_Sync_Kind_Plugin_Settings' );
 
 	/**
 	 * Register each kind with AB_MCP_Sync_Kinds that is not there yet.
