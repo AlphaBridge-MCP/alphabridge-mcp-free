@@ -502,6 +502,9 @@ final class AB_MCP_Put_Live {
 						return self::busy();
 					}
 				}
+				if ( null !== AB_MCP_Sync_Run::open_run() ) {
+					return self::busy(); // Of an assistant, or one that does not read.
+				}
 				$in = self::entrance();
 				if ( ! is_array( $in ) || empty( $in['report']['done'] ) ) {
 					return self::stale();

@@ -683,6 +683,21 @@ verschieden den Anfangsstand. Was bleibt und warum:
   Liste nennt das Plugin mit dem allgemeinen Satz. Schaltet Live seit dem Knopf
   selbst, bleibt es so, genannt. Wer eine Übernahme mit der Nummer des Eintrags
   verlangt (`wp_site_push`, accept), kann bei einem bestätigten Paar ausschalten.
+- Der Knopf beim Hinweis (`AB_MCP_Put_Live_Plugin`) schaltet ein Plugin auf
+  Live sofort aus oder ein, auf Wahl der Person. Er schaltet nur, was der
+  jetzige Vergleich nennt, nie AlphaBridge selbst, und nicht, solange ein
+  Klick, ein «Undo» oder ein Lauf der KI offen ist.
+- Braucht ein laufendes Plugin das genannte («Requires Plugins»), steht dort
+  kein Knopf zum Ausschalten, wie unter «Plugins» auch.
+- Einschalten prüft die Website danach und nimmt es zurück, wenn sie nicht
+  antwortet. Erreicht sich die Website selbst nicht, entfällt diese Prüfung,
+  wie beim Einschalten unter «Plugins». Lässt sich ein abgestürztes Plugin
+  nicht zurücknehmen, steht der Text der Prüfung da.
+- Ein Ordner mit mehreren Hauptdateien gilt als ein Plugin: Der Knopf schaltet
+  alle, die der Vergleich nennt.
+- Steht die Rückfrage offen, während die Person ein Plugin für eine wartende
+  Seite einschaltet, nimmt dieser Klick die Seite noch nicht mit, erst der
+  nächste.
 - Ein solches Paar trägt ein Kennzeichen (`base_extra`, `clone`; `by_copy()`),
   auch nachdem ein Lauf es weitergeführt hat. Es entfernt nie etwas auf Live
   und stellt Dateien, die beide Seiten geändert haben, nie zur Wahl: Sie

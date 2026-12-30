@@ -1298,12 +1298,14 @@ final class AB_MCP_Transfer {
 				$same                = is_array( $entry ) ? $began[ self::key_of( $entry ) ] ?? null : null;
 				$off                 = is_array( $entry ) ? self::off_there( $entry ) : null;
 				$stays               = is_array( $entry ) && ! $silent && ( null === $same || ( 'never' !== $same && ! empty( $entry['pair']['id'] ) ) ) && ( ! $own || $removed || ( 'deleted_live_changed_staging' === $result && empty( $entry['back'] ) ) ) ? self::stayed( $entry ) : 0;
-				$on                  = $stays > 0 && null === $off && 'switch' === self::why_stays( $entry, $stays ) ? self::on_there( $entry ) : null;
-				if ( array() === $on || ( array() === $off && 'switch' === self::why_stays( $entry, $stays ) ) ) {
+				$is                  = $stays > 0 ? self::why_stays( $entry, $stays ) : '';
+				// Without Pro one the copy turned on goes with Pro; turned on here by hand it is as on the copy all the same.
+				$on                  = null === $off && ( 'switch' === $is || ( 'pro' === $is && array( 'activation' ) === array_values( (array) ( $entry['differs'] ?? array() ) ) ) ) ? self::on_there( $entry ) : null;
+				if ( array() === $on || ( array() === $off && 'switch' === $is ) ) {
 					// Turned here as on the copy since the report, and nothing else of it differs: no change any more.
 					$stays = 0;
 					$why   = 'equal';
-				} elseif ( null !== $on ) {
+				} elseif ( null !== $on && 'switch' === $is ) {
 					$out['put']['on'][ (string) $entry['ref'] ] = $on;
 				}
 				$out['put']['stay'] += $stays > 0 ? 1 : 0;

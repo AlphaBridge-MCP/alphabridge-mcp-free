@@ -310,8 +310,8 @@ final class PutLivePluginSwitchTest extends TestCase {
 	/**
 	 * Prüft: nothing is turned without the right for this plugin, with the
 	 * nonce of another plugin or direction, for a plugin the comparison does
-	 * not name, for AlphaBridge itself, and while a click goes on; without the
-	 * right there is no button.
+	 * not name, for AlphaBridge itself, and while a click or a run of an
+	 * assistant goes on; without the right there is no button.
 	 * Sonst: whoever changes the form turns plugins of the live site.
 	 */
 	public function testNothingElseIsTurned(): void {
@@ -337,6 +337,26 @@ final class PutLivePluginSwitchTest extends TestCase {
 		}
 		self::of( 'asked' );
 		( new \ReflectionMethod( PutLiveTest::class, 'keep_click' ) )->invoke( null, array( 'phase' => 'take' ) );
+		self::assertStringContainsString( 'Nothing was written here:', $sent( $admin, 'ab-it-braucht', 'off' ) );
+		delete_option( \AB_MCP_Put_Live::OPTION );
+		$anchor = \AB_MCP_Sync_Anchor::active();
+		$run    = \AB_MCP_Sync_Run::create(
+			array(
+				'type'        => 'push',
+				'source_id'   => (string) $anchor['source_id'],
+				'key_id'      => (string) $anchor['key_id'],
+				'pair_print'  => (string) \AB_MCP_Sync_Anchor::pair_print(),
+				'report_hash' => str_repeat( 'a', 64 ),
+				'plan_hash'   => str_repeat( 'b', 64 ),
+				'user_id'     => $admin,
+				'connection'  => \AB_MCP_Sync_Run::connection(),
+				'expires'     => time() + 3600,
+				'budget'      => array( 'bytes' => 0 ),
+				'plan'        => array( 'objects' => array() ),
+			),
+			array( array( 'op' => 'check', 'phase' => 0, 'depends' => array() ) )
+		);
+		self::assertIsArray( $run, is_wp_error( $run ) ? $run->get_error_message() : '' );
 		self::assertStringContainsString( 'Nothing was written here:', $sent( $admin, 'ab-it-braucht', 'off' ) );
 	}
 
@@ -378,6 +398,9 @@ final class PutLivePluginSwitchTest extends TestCase {
 	 * on saying that it does not run.
 	 */
 	public function testAPageGoesOnceTheButtonTurnedOnThePluginOfItsForm(): void {
+		if ( null !== \AB_MCP_Put_Live::admitted() ) {
+			self::markTestSkipped( 'With AlphaBridge Pro the click turns that plugin on itself.' );
+		}
 		$main = self::STAND_INS[0];
 		$code = "<?php\n/**\n * Plugin Name: Contact Form 7\n * Version: 6.2.7\n */\nadd_action( 'init', static fn() => register_post_type( 'wpcf7_contact_form', array( 'public' => false ) ) );\nadd_shortcode( 'contact-form-7', static fn() => 'Formular' );\n";
 		self::stand_in( 'a', $main, $code );
@@ -396,7 +419,9 @@ final class PutLivePluginSwitchTest extends TestCase {
 		self::assertStringContainsString( $waits, $text );
 		self::assertStringNotContainsString( 'Turn on Contact Form 7', $text );
 		self::stand_in( 'a', $main, $code );
+		$n  = self::left( self::page() );
 		$at = self::press( self::page(), self::LIST, 'Turn on Contact Form 7' );
+		self::assertSame( $n - 1, self::left( $at ), 'The plugin is as on the copy now, and only the page is still there.' );
 		self::assertContains( $main, (array) get_option( 'active_plugins' ) );
 		foreach ( array( $at, self::page() ) as $shows ) {
 			$text = self::text( $shows, self::LIST );

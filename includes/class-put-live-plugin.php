@@ -194,6 +194,9 @@ final class AB_MCP_Put_Live_Plugin {
 		}
 		$name = $waits['name'] ?? AB_MCP_Transfer_View::plugin_names( array( $ref ) )[0];
 		$said = self::runs_text( $name, null !== $waits );
+		if ( ! empty( $waits['runs'] ) ) {
+			return $said; // By now, as this site has it: a button of a page from before.
+		}
 		foreach ( $files as $file ) {
 			$done = $on ? self::turn_on( $file, $name, $said ) : self::turn_off( $file );
 			if ( is_wp_error( $done ) ) {
