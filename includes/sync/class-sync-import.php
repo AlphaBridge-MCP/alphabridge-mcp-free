@@ -159,6 +159,7 @@ final class AB_MCP_Sync_Import {
 		'reason_code'     => 'string',
 		'ref'             => 'name',
 		'refs'            => 'refs',
+		'silent'          => 'names',
 		'size'            => 'size',
 		'status'          => 'status',
 		'struck'          => 'hashes',
@@ -275,7 +276,7 @@ final class AB_MCP_Sync_Import {
 	const POSSIBLE_FIELDS = array( 'at' => 'name' );
 
 	/** The fields of a line besides its identity, status, locks and the time of its last save (modified), which a line a credential holds never carries. */
-	const LINE_OPEN = array( 'b9', 'builder', 'canon', 'complete', 'forms', 'hash', 'instances', 'mapped', 'mapped_possible', 'meta', 'possible', 'post_status', 'refs', 'size', 'struck', 'unread', 'widgets' );
+	const LINE_OPEN = array( 'b9', 'builder', 'canon', 'complete', 'forms', 'hash', 'instances', 'mapped', 'mapped_possible', 'meta', 'possible', 'post_status', 'refs', 'silent', 'size', 'struck', 'unread', 'widgets' );
 
 	/** Seconds one call fetches at most; what is left, the next one does. */
 	const BUDGET = 60;
@@ -1491,8 +1492,9 @@ final class AB_MCP_Sync_Import {
 			}
 			return 'unreadable' === $check['state'] ? 'unreadable_name' : null;
 		};
+		$type = 'post' === $kind ? (string) self::bytes( $content['row']['post_type'] ?? '' ) : '';
 		foreach ( $content['row'] as $column => $value ) {
-			$bytes = (string) self::bytes( $value );
+			$bytes = AB_MCP_Sync_Forms::seen( $type, (string) $column, (string) self::bytes( $value ) );
 			if ( '' !== $bytes && AB_MCP_Sync_Credentials::names_credential( (string) $column, $extra ) ) {
 				return 'credential_field';
 			}
@@ -1508,7 +1510,8 @@ final class AB_MCP_Sync_Import {
 		foreach ( $rows as $row ) {
 			// The tree of a page of Elementor unpacked, where it is one by the
 			// rows of the package, whatever the staging site made of it.
-			$why = $code( AB_MCP_Sync_Credentials::unit( $row[0], 'post' === $kind ? AB_MCP_Sync_Builder_Lock::unpacked( $post, $rows, $row[0], $row[1] ) ?? $row[1] : $row[1], $extra ) );
+			$seen = AB_MCP_Sync_Forms::seen( $type, $row[0], $row[1] );
+			$why  = $code( AB_MCP_Sync_Credentials::unit( $row[0], 'post' === $kind ? AB_MCP_Sync_Builder_Lock::unpacked( $post, $rows, $row[0], $row[1] ) ?? $seen : $seen, $extra ) );
 			if ( null !== $why ) {
 				return $why;
 			}

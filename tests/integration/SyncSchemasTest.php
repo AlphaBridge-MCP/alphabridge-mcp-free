@@ -269,7 +269,7 @@ final class SyncSchemasTest extends TestCase {
 				}
 			}
 		}
-		foreach ( AB_MCP_Sync_Refs::BLOCKS as $block => $paths ) {
+		foreach ( array_diff_key( AB_MCP_Sync_Refs::BLOCKS, array( AB_MCP_Sync_Refs::FORM => true ) ) as $block => $paths ) {
 			foreach ( array_keys( $paths ) as $path ) {
 				self::assertContains( explode( '.', $path )[0], $all[ $block ] ?? array(), "BLOCKS: $block $path is an attribute of the core." );
 			}

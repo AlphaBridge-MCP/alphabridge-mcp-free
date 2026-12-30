@@ -83,6 +83,11 @@ return array(
 			'core' => array( array( 'wp-includes/post.php', 539, "'wp_navigation'," ) ),
 			'plan' => 'Umfang in Z8: A6 wie A1',
 		),
+		'post_type:wpcf7_contact_form'   => array(
+			'why'  => 'A form of Contact Form 7 6.2.7 is a post of its type with its contents in seven fields (includes/contact-form.php, WPCF7_ContactForm::save()); only a writer registered for the type writes it.',
+			'plugin' => array( array( 'includes/sync/class-sync-kinds.php', 75, "'post_type:wpcf7_contact_form'" ) ),
+			'plan' => 'Formulare von Contact Form 7 (Steuerung, 29.12.2026)',
+		),
 		'post_type:wp_font_family'       => array(
 			'why'  => 'A font family (A20) comes with files under uploads/fonts that are no attachments: with the files of Z8b.',
 			'core' => array( array( 'wp-includes/post.php', 597, "'wp_font_family'," ), array( 'wp-includes/fonts.php', 179, "'/fonts'", '_wp_filter_font_directory 1/4' ) ),
@@ -946,6 +951,16 @@ return array(
 			'why'  => 'How often the post was opened on this site, as The Post Grid 7.9.12 counts it (app/Helpers/Fns.php, update_post_views_count(); once a day for a visitor).',
 			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 80, "'tpg-post-view-count'" ) ),
 			'plan' => 'klick-acf (Zähler der Seitenaufrufe, je Site; Steuerung, 23.12.2026)',
+		),
+		'post_meta:_config_validation' => array(
+			'why'  => 'What the check of Contact Form 7 6.2.7 found in the mails of a form on this site (includes/config-validator/validator.php, save()): it runs with each save.',
+			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 101, "'_config_validation'" ) ),
+			'plan' => 'Formulare von Contact Form 7 (Steuerung, 29.12.2026)',
+		),
+		'post_meta:_flamingo' => array(
+			'why'  => 'Under which channel Flamingo files the messages of a form on this site (Contact Form 7 6.2.7, modules/flamingo.php): the number of a term of this site.',
+			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 101, "'_flamingo'" ) ),
+			'plan' => 'Formulare von Contact Form 7 (Steuerung, 29.12.2026)',
 		),
 		'post_meta_views:views' => array(
 			'why'  => 'How often the post was opened on this site, as WP-PostViews 2.0.1 counts it (includes/class-wp-postviews-counter.php, increment()). A field with contents may have the name as well: left out only on a site with an option of the plugin (includes/class-wp-postviews-options.php), which goes with every field views as the plugin is uninstalled (uninstall.php).',

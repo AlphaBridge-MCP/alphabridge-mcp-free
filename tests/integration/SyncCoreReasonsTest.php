@@ -103,7 +103,8 @@ final class SyncCoreReasonsTest extends TestCase {
 		foreach ( $builtin as $prefix => $names ) {
 			$explicit = array();
 			foreach ( array_keys( AB_MCP_Sync_Kinds::OWNERSHIP ) as $key ) {
-				if ( 0 === strpos( $key, $prefix . ':' ) && $prefix . ':*' !== $key ) {
+				// The one of a plugin: a form of Contact Form 7.
+				if ( 0 === strpos( $key, $prefix . ':' ) && $prefix . ':*' !== $key && 'post_type:wpcf7_contact_form' !== $key ) {
 					$explicit[] = substr( $key, strlen( $prefix ) + 1 );
 				}
 			}
@@ -113,7 +114,7 @@ final class SyncCoreReasonsTest extends TestCase {
 			sort( $explicit );
 			$core = array_values( $names );
 			sort( $core );
-			self::assertSame( $core, $explicit, "Every $prefix of the core has an entry of its own, and every entry is one of the core." );
+			self::assertSame( $core, $explicit, "Every $prefix of the core has an entry of its own, and every entry but that of a form is one of the core." );
 		}
 	}
 

@@ -1247,6 +1247,7 @@ final class AB_MCP_Sync_Export {
 			$readers[ $kind ] = null === $found ? 'AB_MCP_Sync_Db_Kind' : get_class( $found );
 		}
 		$reader = $readers[ $kind ];
+		$type   = 'post' === $kind && is_array( $object['content']['row'] ?? null ) ? $object['content']['row']['post_type'] ?? null : null;
 		$acc    = array(
 			'locks'       => isset( $object['locks'] ) && is_array( $object['locks'] ) ? $object['locks'] : array(),
 			'credentials' => isset( $object['credentials'] ) && is_array( $object['credentials'] ) ? $object['credentials'] + array( 'b9' => array(), 'mixed' => array() ) : array( 'b9' => array(), 'mixed' => array() ),
@@ -1263,7 +1264,7 @@ final class AB_MCP_Sync_Export {
 					} else {
 						// A column the kind reads as WordPress unpacks it (the value
 						// of an option), unpacked here as well (branch 11b).
-						self::check_unit( $acc, $kind, (string) $column, (string) $field, null, 'custom_css' === $kind && 'post_content' === $column, $reader::stored_column( (string) $column ) );
+						self::check_unit( $acc, $kind, (string) $column, AB_MCP_Sync_Forms::seen( $type, (string) $column, (string) $field ), null, 'custom_css' === $kind && 'post_content' === $column, $reader::stored_column( (string) $column ) );
 					}
 				}
 			} elseif ( 'meta' === $part && is_array( $value ) ) {
@@ -1285,7 +1286,7 @@ final class AB_MCP_Sync_Export {
 						}
 						// A meta value as WordPress reads it, unpacked, as the
 						// kinds read it (meta_form(); branch 11b).
-						if ( ! self::check_unit( $acc, $kind, 'meta:' . (string) $pair[0], $input, $name, false, true ) ) {
+						if ( ! self::check_unit( $acc, $kind, 'meta:' . (string) $pair[0], AB_MCP_Sync_Forms::seen( $type, (string) $pair[0], $input ), $name, false, true ) ) {
 							continue;
 						}
 					} else {
@@ -1522,7 +1523,8 @@ final class AB_MCP_Sync_Export {
 	 * rows its form holds (meta), the instances of a widget area by their
 	 * ids (instances), the names of the elements of a page of Elementor
 	 * (builder) and the forms of other plugins it shows
-	 * (forms, AB_MCP_Sync_Forms::named()). Of its content
+	 * (forms, AB_MCP_Sync_Forms::named()), and the title of a form that sends
+	 * no messages (silent, AB_MCP_Sync_Forms::quiet()). Of its content
 	 * nothing: a possible reference only by its place, never its value;
 	 * what the inventory adds later is not in it until it stands on this
 	 * list. With $modified (the order announced it, AB_MCP_Sync_Order::
@@ -1572,7 +1574,7 @@ final class AB_MCP_Sync_Export {
 			'refs'            => self::fields( $object['refs'], array( 'at', 'id', 'login', 'space', 'strength' ) ),
 			'possible'        => self::fields( $object['possible'], array( 'at' ) ),
 			'b9'              => array_values( array_map( 'strval', $credentials['b9'] ) ),
-		) + array_intersect_key( $object, array_flip( array( 'builder', 'forms', 'instances', 'meta', 'post_status', ...( true === $widgets ? array( 'struck', 'widgets' ) : array() ) ) ) );
+		) + array_intersect_key( $object, array_flip( array( 'builder', 'forms', 'instances', 'meta', 'post_status', 'silent', ...( true === $widgets ? array( 'struck', 'widgets' ) : array() ) ) ) );
 		return $open + $date;
 	}
 

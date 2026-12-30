@@ -642,7 +642,7 @@ class AB_MCP_Tools_Staging extends AB_MCP_Tools_Base {
 		require_once dirname( __DIR__ ) . '/sync/class-sync-db-kinds.php';
 		// Nobody announced here what the live site takes: rows with a header image stay closed to the menus and the CSS, and no line names a form.
 		$make = static fn() => AB_MCP_Sync_Export::make( isset( $a['purpose'] ) ? $a['purpose'] : null, isset( $a['cursor'] ) ? $a['cursor'] : null, null, array_intersect_key( $a, array( 'report_hash' => true, 'refs' => true ) ) + array( 'attachment_lists' => self::b( $a, 'attachment_lists' ) ) );
-		return AB_MCP_Sync_Db_Kind::for_header_rows( false, static fn() => AB_MCP_Sync_Forms::for_order( false, $make ) );
+		return AB_MCP_Sync_Db_Kind::for_header_rows( false, static fn() => AB_MCP_Sync_Forms::for_order( null, $make ) );
 	}
 
 	/**

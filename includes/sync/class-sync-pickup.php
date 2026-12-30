@@ -228,7 +228,7 @@ final class AB_MCP_Sync_Pickup {
 	 * one. A list of what may.
 	 */
 	const TAKES = array(
-		'post'        => array( 'post', 'page', 'wp_block', 'wp_navigation', 'wp_template', 'wp_template_part', 'wp_global_styles' ),
+		'post'        => array( 'post', 'page', 'wp_block', 'wp_navigation', 'wp_template', 'wp_template_part', 'wp_global_styles', 'wpcf7_contact_form' ),
 		'attachment'  => null,
 		'term'        => array( 'category', 'post_tag', 'wp_pattern_category' ),
 		'menu'        => null,

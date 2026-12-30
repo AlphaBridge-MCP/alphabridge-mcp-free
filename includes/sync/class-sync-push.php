@@ -3114,7 +3114,7 @@ final class AB_MCP_Sync_Push {
 			if ( is_wp_error( $line ) ) {
 				return $line;
 			}
-			$prepared = $w::target_of( $line, $item, $ctx );
+			$prepared = $w::target_of( $line, $item, AB_MCP_Sync_Forms::numbered( $line, (string) $item['kind'], $ctx ) );
 			if ( is_wp_error( $prepared ) ) {
 				// With the entry it refuses, so that its reason is said of no other.
 				return new WP_Error( $prepared->get_error_code(), $prepared->get_error_message(), array( 'n' => (int) ( $item['n'] ?? 0 ) ) + (array) $prepared->get_error_data() );

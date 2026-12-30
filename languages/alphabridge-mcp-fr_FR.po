@@ -11648,6 +11648,10 @@ msgid "“%1$s” stays on the copy: it is built with Elementor, and Elementor i
 msgstr "« %1$s » reste sur la copie : la page est construite avec Elementor, et Elementor n’est pas actif sur le site de production. Installez et activez Elementor là-bas, puis cliquez de nouveau sur Mettre cet état en ligne."
 
 #, php-format
+msgid "The form “%s” stays on the copy, because it is set there to send no messages (demo_mode or skip_mail under Additional Settings). Take that line out on the copy, then click Put this state live again."
+msgstr "Le formulaire « %s » reste sur la copie, car il y est réglé pour n’envoyer aucun message (demo_mode ou skip_mail sous « Réglages additionnels »). Retirez cette ligne sur la copie, puis cliquez de nouveau sur Mettre cet état en ligne."
+
+#, php-format
 msgid "“%1$s” stays on the copy, because it shows a form the click does not take along. Create this form on the live site, in the same plugin, and make the changes to “%1$s” there by hand. The other changes are not affected."
 msgstr "« %1$s » reste sur la copie, car il s’y trouve un formulaire que le clic n’emporte pas. Créez ce formulaire sur le site de production, dans la même extension, et faites-y à la main les modifications de « %1$s ». Les autres modifications ne sont pas concernées."
 
@@ -13389,6 +13393,11 @@ msgstr "composition « %s »"
 
 #, php-format
 msgctxt "a change on the copy"
+msgid "form “%s”"
+msgstr "formulaire « %s »"
+
+#, php-format
+msgctxt "a change on the copy"
 msgid "navigation “%s”"
 msgstr "navigation « %s »"
 
@@ -13414,6 +13423,14 @@ msgstr "%1$s « %2$s »"
 
 msgid "This did not go live completely: on the live site it is a draft your visitors do not see. Open the draft, compare it with the copy and publish it."
 msgstr "Cela n’a pas été entièrement mis en ligne : sur le site de production, c’est un brouillon que vos visiteurs ne voient pas. Ouvrez le brouillon, comparez-le avec la copie et publiez-le."
+
+#, php-format
+msgid "Messages from the form “%1$s” go to %2$s."
+msgstr "Les messages du formulaire « %1$s » sont envoyés à %2$s."
+
+#, php-format
+msgid "The form “%1$s” goes live. Its messages still go to %2$s there. If you want another address, change it in the form on the live site."
+msgstr "Le formulaire « %1$s » est mis en ligne. Ses messages y sont toujours envoyés à %2$s. Si vous voulez une autre adresse, changez-la dans le formulaire du site de production."
 
 #, php-format
 msgid "New on your live site: %s."

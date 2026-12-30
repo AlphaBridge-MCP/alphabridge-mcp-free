@@ -1582,7 +1582,7 @@ final class AB_MCP_Transfer {
 	 * than the one here, or without a version that reads as one, not another unit of the code both sites changed, and
 	 * nothing new of a kind no run makes (AB_MCP_Sync_Kinds::lock(): an area
 	 * of widgets, a setting or the additional CSS this site does not have), and
-	 * no setting of a theme and no logo where the entrance is here without a writer of them.
+	 * no setting of a theme, no logo and no form where the entrance is here without a writer of them.
 	 * Pro asks more, and with it its own list counts, not this. So the number
 	 * beside «Get Pro» can still be too high in three rare cases: widgets added
 	 * or removed on this site, a new menu item this site may have already, and
@@ -1596,6 +1596,9 @@ final class AB_MCP_Transfer {
 		$action = $entry['action'] ?? null;
 		if ( 'theme_mod' === $kind && null !== AB_MCP_Put_Live::admitted() && null === AB_MCP_Sync_Engine::writer( $kind, '' ) ) {
 			return false; // The entrance is there, of a version that writes no setting of a theme: none goes with it.
+		}
+		if ( 'wpcf7_contact_form' === ( $entry['subtype'] ?? null ) && null !== AB_MCP_Put_Live::admitted() && null === AB_MCP_Sync_Engine::writer( $kind, 'wpcf7_contact_form' ) ) {
+			return false;
 		}
 		if ( self::logo_waits( $entry ) ) {
 			return false;
@@ -2190,6 +2193,7 @@ final class AB_MCP_Transfer {
 			'way'      => 'form',
 			'form'     => (string) $plan['form'],
 			'effect'   => $plan['effect'],
+			'forms'    => self::forms_of( $plan ),
 			'live'     => $live instanceof WP_Post ? AB_MCP_Sync_Rows::modified_at( $live->post_modified_gmt ) : 0,
 			'staging'  => (int) ( $plan['staging_at'] ?? 0 ),
 			// A conflict of an active pair, checked above: the copy wins
@@ -2268,8 +2272,22 @@ final class AB_MCP_Transfer {
 				'op'      => (string) ( $object['op'] ?? '' ),
 			);
 		}
-		$out['with'] = array_values( $out['with'] );
+		$out['with']  = array_values( $out['with'] );
+		$out['forms'] = self::forms_of( $plan );
 		return $out;
+	}
+
+	/**
+	 * Where the messages of each form a plan writes go
+	 * (AB_MCP_Sync_Forms::mails()): that of the piece itself, or one that goes
+	 * with it.
+	 *
+	 * @param array $plan AB_MCP_Sync_Push::plan_for_person().
+	 * @return array[]
+	 */
+	private static function forms_of( array $plan ) {
+		$forms = array_filter( (array) ( $plan['objects'] ?? array() ), static fn( $one ): bool => is_array( $one ) && AB_MCP_Sync_Forms::TYPE === ( $one['subtype'] ?? null ) && isset( $one['staging_ref'] ) );
+		return AB_MCP_Sync_Forms::mails( (string) ( $plan['report_hash'] ?? '' ), array_map( 'intval', array_column( $forms, 'live_ref', 'staging_ref' ) + array_fill_keys( array_column( $forms, 'staging_ref' ), 0 ) ) );
 	}
 
 	/**

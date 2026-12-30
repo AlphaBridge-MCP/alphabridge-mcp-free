@@ -411,6 +411,8 @@ final class AB_MCP_Transfer_View {
 			'post:wp_template_part' => _x( 'template part “%s”', 'a change on the copy', 'alphabridge-mcp' ),
 			/* translators: %s: the name of a pattern. */
 			'post:wp_block'         => _x( 'pattern “%s”', 'a change on the copy', 'alphabridge-mcp' ),
+			/* translators: %s: the title of a form, such as a contact form. */
+			'post:wpcf7_contact_form' => _x( 'form “%s”', 'a change on the copy', 'alphabridge-mcp' ),
 			/* translators: %s: the name of a navigation menu of a block theme. */
 			'post:wp_navigation'    => _x( 'navigation “%s”', 'a change on the copy', 'alphabridge-mcp' ),
 			/* translators: %s: the name of a plugin. */
@@ -1427,10 +1429,30 @@ final class AB_MCP_Transfer_View {
 		foreach ( $lines as $one ) {
 			$html .= '<p>' . esc_html( $one ) . '</p>';
 		}
-		$html .= self::put_more( $click, $both ) . '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'ab_mcp_put_live_' . $print, '_wpnonce', true, false );
+		$html .= self::mails_html( (array) ( $click['forms'] ?? array() ) ) . self::put_more( $click, $both ) . '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'ab_mcp_put_live_' . $print, '_wpnonce', true, false );
 		$html .= '<input type="hidden" name="action" value="ab_mcp_put_live"><input type="hidden" name="state" value="' . esc_attr( $print ) . '">';
 		$html .= '<p><button class="ab-btn" name="do" value="go">' . esc_html__( 'Yes, put live', 'alphabridge-mcp' ) . '</button> <button class="ab-btn ab-btn--ghost" name="do" value="cancel">' . esc_html__( 'Cancel', 'alphabridge-mcp' ) . '</button></p></form>';
 		return $html . '</div>';
+	}
+
+	/**
+	 * Where the messages of each form that goes live go
+	 * (AB_MCP_Sync_Forms::mails()), each in a line of its own.
+	 *
+	 * @param array[] $forms Each name, to and stays.
+	 * @return string HTML, escaped.
+	 */
+	private static function mails_html( array $forms ) {
+		$html = '';
+		foreach ( $forms as $one ) {
+			$said  = ! empty( $one['stays'] )
+				/* translators: 1: the title of a form, 2: mail addresses, separated by commas. */
+				? __( 'The form “%1$s” goes live. Its messages still go to %2$s there. If you want another address, change it in the form on the live site.', 'alphabridge-mcp' )
+				/* translators: 1: the title of a form, 2: mail addresses, separated by commas. */
+				: __( 'Messages from the form “%1$s” go to %2$s.', 'alphabridge-mcp' );
+			$html .= '<p>' . esc_html( sprintf( $said, (string) $one['name'], implode( ', ', (array) $one['to'] ) ) ) . '</p>';
+		}
+		return $html;
 	}
 
 	/**
@@ -2532,6 +2554,9 @@ final class AB_MCP_Transfer_View {
 					return '';
 				}
 		}
+		if ( isset( $one['held']['facts']['silent'] ) ) {
+			return AB_MCP_Transfer_Held::text( $one['held'] );
+		}
 		if ( isset( $one['held']['facts']['form'] ) ) {
 			// A widget area, a pattern or a template that shows a form: by the name the list has for it.
 			return AB_MCP_Transfer_Held::text( $one['held'], 'widget_area' === $one['kind'] ? (string) ( $GLOBALS['wp_registered_sidebars'][ (string) $one['ref'] ]['name'] ?? $one['ref'] ) : self::title_here( (int) $one['live'], (string) $one['name'] ) );
@@ -3253,7 +3278,7 @@ final class AB_MCP_Transfer_View {
 		}
 		// Empty where the pair is unclear and the two sites hold the same by now: then no colon without a list.
 		$items = self::effect_html( (array) $decide['effect'], (int) $row['n'] );
-		$html  = '<p>' . esc_html( self::decide_lead( $row, '' !== $items ) ) . '</p>' . $items;
+		$html  = '<p>' . esc_html( self::decide_lead( $row, '' !== $items ) ) . '</p>' . $items . self::mails_html( (array) ( $decide['forms'] ?? array() ) );
 		if ( (int) ( $decide['live'] ?? 0 ) > 0 ) {
 			/* translators: %s: date and time. */
 			$html .= '<p class="ab-note">' . esc_html( sprintf( __( 'Last changed on the live site: %s.', 'alphabridge-mcp' ), self::when( (int) $decide['live'] ) ) ) . '</p>';
@@ -3720,7 +3745,7 @@ final class AB_MCP_Transfer_View {
 		if ( $plan['replaces'] ) {
 			$lines[] = __( 'The image file on the live site is replaced. The old one is kept in the backup.', 'alphabridge-mcp' );
 		}
-		return array() === $lines ? '' : '<p class="ab-note">' . esc_html( implode( ' ', $lines ) ) . '</p>';
+		return ( array() === $lines ? '' : '<p class="ab-note">' . esc_html( implode( ' ', $lines ) ) . '</p>' ) . self::mails_html( (array) ( $plan['forms'] ?? array() ) );
 	}
 
 	/**

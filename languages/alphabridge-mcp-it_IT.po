@@ -11648,6 +11648,10 @@ msgid "“%1$s” stays on the copy: it is built with Elementor, and Elementor i
 msgstr "“%1$s” resta sulla copia: è creata con Elementor, ed Elementor non è attivo sul sito di produzione. Installa e attiva Elementor lì, poi fai di nuovo clic su Metti online questo stato."
 
 #, php-format
+msgid "The form “%s” stays on the copy, because it is set there to send no messages (demo_mode or skip_mail under Additional Settings). Take that line out on the copy, then click Put this state live again."
+msgstr "Il modulo “%s” resta sulla copia, perché lì è impostato per non inviare messaggi (demo_mode o skip_mail in “Impostazioni aggiuntive”). Togli quella riga sulla copia, poi fai di nuovo clic su Metti online questo stato."
+
+#, php-format
 msgid "“%1$s” stays on the copy, because it shows a form the click does not take along. Create this form on the live site, in the same plugin, and make the changes to “%1$s” there by hand. The other changes are not affected."
 msgstr "“%1$s” resta sulla copia, perché mostra un modulo che il clic non porta con sé. Crea questo modulo sul sito di produzione, nello stesso plugin, e fai lì a mano le modifiche di “%1$s”. Le altre modifiche non ne sono interessate."
 
@@ -13389,6 +13393,11 @@ msgstr "pattern “%s”"
 
 #, php-format
 msgctxt "a change on the copy"
+msgid "form “%s”"
+msgstr "modulo “%s”"
+
+#, php-format
+msgctxt "a change on the copy"
 msgid "navigation “%s”"
 msgstr "navigazione “%s”"
 
@@ -13414,6 +13423,14 @@ msgstr "%1$s “%2$s”"
 
 msgid "This did not go live completely: on the live site it is a draft your visitors do not see. Open the draft, compare it with the copy and publish it."
 msgstr "Non è andato online del tutto: sul sito di produzione è una bozza che i tuoi visitatori non vedono. Apri la bozza, confrontala con la copia e pubblicala."
+
+#, php-format
+msgid "Messages from the form “%1$s” go to %2$s."
+msgstr "I messaggi del modulo “%1$s” vanno a %2$s."
+
+#, php-format
+msgid "The form “%1$s” goes live. Its messages still go to %2$s there. If you want another address, change it in the form on the live site."
+msgstr "Il modulo “%1$s” va online. Lì i suoi messaggi continuano ad arrivare a %2$s. Se vuoi un altro indirizzo, cambialo nel modulo sul sito di produzione."
 
 #, php-format
 msgid "New on your live site: %s."

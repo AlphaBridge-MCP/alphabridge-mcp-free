@@ -97,6 +97,12 @@ final class AB_MCP_Sync_Exclusions {
 	/** @var bool|null Whether this site has one of VIEWS_OPTIONS, once asked (views()). */
 	private static $views = null;
 
+	/** What Contact Form 7 notes beside a form by itself: what its check of the mails found, and where Flamingo files its messages. */
+	const FORM_META_KEYS = array( '_config_validation', '_flamingo' );
+
+	/** @var bool Whether a form of Contact Form 7 is read as an object of its own; false only while this site answers a live site of an older version (AB_MCP_Sync_Forms::for_order()). */
+	public static $forms = true;
+
 	/**
 	 * Post meta keys that begin so: the state the trash keeps, oEmbed caches
 	 * kept on the post (B5), this plugin's own records (B6).
@@ -137,7 +143,7 @@ final class AB_MCP_Sync_Exclusions {
 	 */
 	public static function post_meta( $key ) {
 		$key = (string) $key;
-		return in_array( $key, self::POST_META_KEYS, true ) || self::starts( $key, self::POST_META_PREFIXES ) || AB_MCP_Sync_Elementor::generated( $key ) || ( in_array( $key, self::VIEWS, true ) && self::views() );
+		return in_array( $key, self::POST_META_KEYS, true ) || ( self::$forms && in_array( $key, self::FORM_META_KEYS, true ) ) || self::starts( $key, self::POST_META_PREFIXES ) || AB_MCP_Sync_Elementor::generated( $key ) || ( in_array( $key, self::VIEWS, true ) && self::views() );
 	}
 
 	/**

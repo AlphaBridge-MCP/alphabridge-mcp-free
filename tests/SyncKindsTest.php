@@ -113,7 +113,7 @@ final class SyncKindsTest extends TestCase {
 
 	/** What each kind of Z8 owns, as the table must give it. */
 	private const OWNS = array(
-		'post'        => array( 'post_type:page', 'post_type:post', 'post_type:wp_block', 'post_type:wp_font_face', 'post_type:wp_font_family', 'post_type:wp_global_styles', 'post_type:wp_navigation', 'post_type:wp_template', 'post_type:wp_template_part', 'taxonomy:post_format', 'taxonomy:wp_template_part_area', 'taxonomy:wp_theme' ),
+		'post'        => array( 'post_type:page', 'post_type:post', 'post_type:wp_block', 'post_type:wp_font_face', 'post_type:wp_font_family', 'post_type:wp_global_styles', 'post_type:wp_navigation', 'post_type:wp_template', 'post_type:wp_template_part', 'post_type:wpcf7_contact_form', 'taxonomy:post_format', 'taxonomy:wp_template_part_area', 'taxonomy:wp_theme' ),
 		'attachment'  => array( 'files:attachment', 'post_type:attachment' ),
 		'term'        => array( 'taxonomy:category', 'taxonomy:post_tag', 'taxonomy:wp_pattern_category' ),
 		'menu'        => array( 'post_type:nav_menu_item', 'taxonomy:nav_menu', 'theme_mod:nav_menu_locations' ),
@@ -170,6 +170,7 @@ final class SyncKindsTest extends TestCase {
 			'post_type:wp_template_part'     => array( 'post_type', 'wp_template_part', 'z8', 'post', null ),
 			'post_type:wp_global_styles'     => array( 'post_type', 'wp_global_styles', 'z8', 'post', null ),
 			'post_type:wp_navigation'        => array( 'post_type', 'wp_navigation', 'z8', 'post', null ),
+			'post_type:wpcf7_contact_form'   => array( 'post_type', 'wpcf7_contact_form', 'z8', 'post', null ),
 			'post_type:wp_font_family'       => array( 'post_type', 'wp_font_family', 'z8', 'post', null ),
 			'post_type:wp_font_face'         => array( 'post_type', 'wp_font_face', 'z8', 'post', null ),
 			'post_type:*'                    => array( 'post_type', 'product', 'locked', null, 'Z8d' ),
@@ -440,6 +441,8 @@ final class SyncKindsTest extends TestCase {
 			'post_meta:_eael_post_view_count' => array( 'post_meta', '_eael_post_view_count' ),
 			'post_meta:_ultp_post_views_count' => array( 'post_meta', '_ultp_post_views_count' ),
 			'post_meta:tpg-post-view-count' => array( 'post_meta', 'tpg-post-view-count' ),
+			'post_meta:_config_validation' => array( 'post_meta', '_config_validation' ),
+			'post_meta:_flamingo' => array( 'post_meta', '_flamingo' ),
 			'post_meta_views:views'  => array( 'post_meta_views', 'views' ),
 			'post_meta_views:_views' => array( 'post_meta_views', '_views' ),
 			'post_meta_prefix:_wp_trash_meta_' => array( 'post_meta', '_wp_trash_meta_comments_status' ),
@@ -553,7 +556,7 @@ final class SyncKindsTest extends TestCase {
 			'option'           => AB_MCP_Sync_Exclusions::OPTIONS,
 			'option_prefix'    => AB_MCP_Sync_Exclusions::OPTION_PREFIXES,
 			'option_suffix'    => AB_MCP_Sync_Exclusions::OPTION_SUFFIXES,
-			'post_meta'        => AB_MCP_Sync_Exclusions::POST_META_KEYS,
+			'post_meta'        => array_merge( AB_MCP_Sync_Exclusions::POST_META_KEYS, AB_MCP_Sync_Exclusions::FORM_META_KEYS ),
 			'post_meta_views'  => AB_MCP_Sync_Exclusions::VIEWS,
 			'post_meta_prefix' => AB_MCP_Sync_Exclusions::POST_META_PREFIXES,
 		) as $list => $names ) {

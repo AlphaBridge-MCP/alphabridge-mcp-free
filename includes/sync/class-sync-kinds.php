@@ -71,6 +71,8 @@ final class AB_MCP_Sync_Kinds {
 		'post_type:wp_template_part'    => array( 'kind' => 'post', 'art' => 'A10' ),
 		'post_type:wp_global_styles'    => array( 'kind' => 'post', 'art' => 'A10' ),
 		'post_type:wp_navigation'       => array( 'kind' => 'post', 'art' => 'A6' ),
+		// A form of Contact Form 7 (AB_MCP_Sync_Forms::TYPE): as the fonts below, only a writer registered for its type writes it.
+		'post_type:wpcf7_contact_form'  => array( 'kind' => 'post', 'art' => 'A1' ),
 		// The fonts of the font library (Z8b branch 8, E14): posts of the kind
 		// post without a stage, so only a writer registered for their types
 		// writes them (in Pro, after its files came in a run of the code);
