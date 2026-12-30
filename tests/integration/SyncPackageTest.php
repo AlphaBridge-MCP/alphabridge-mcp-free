@@ -3157,7 +3157,7 @@ final class SyncPackageTest extends TestCase {
 		}
 		ksort( $forms );
 		self::assertSame(
-			array( 'a login beyond ASCII', 'a name with backslashes', 'a place in bytes', 'a place over 4 KiB', 'a place with a backslash', 'a place with a quote', 'a place with braces', 'bytes', 'guarded', 'held by a credential', 'kind custom_css', 'kind menu', 'kind menu_item', 'kind option', 'kind post', 'kind term', 'kind theme_mod', 'kind widget_area', 'no identity', 'other locks', 'position -1', 'possible', 'theme mods by a name in bytes', 'theme mods by name', 'units of credentials', 'unreachable', 'unreadable', 'user' ),
+			array( 'a login beyond ASCII', 'a name with backslashes', 'a place in bytes', 'a place over 4 KiB', 'a place with a backslash', 'a place with a quote', 'a place with braces', 'bytes', 'guarded', 'held by a credential', 'kind custom_css', 'kind menu', 'kind menu_item', 'kind option', 'kind plugin_settings', 'kind post', 'kind term', 'kind theme_mod', 'kind widget_area', 'no identity', 'other locks', 'position -1', 'possible', 'theme mods by a name in bytes', 'theme mods by name', 'units of credentials', 'unreachable', 'unreadable', 'user' ),
 			array_keys( $forms ),
 			'Each form was read and went through.'
 		);
