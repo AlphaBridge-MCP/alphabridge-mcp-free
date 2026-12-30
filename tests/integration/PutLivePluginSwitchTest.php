@@ -257,6 +257,11 @@ final class PutLivePluginSwitchTest extends TestCase {
 		$stay = static fn( DOMXPath $page ): int => (int) preg_replace( '/.*?(\d+) changes? will not go live.*/', '$1', self::text( $page, self::CARD ) );
 		$n    = $stay( $page );
 		self::assertGreaterThan( 1, $n );
+		// Beside what an entrance lists, with a plugin an older one turns off itself.
+		$click = AB_MCP_Put_Live::shown( AB_MCP_Transfer::entrance( (string) \AB_MCP_Sync_Anchor::active()['source_id'] ) )['click'];
+		$html  = ( new \ReflectionMethod( \AB_MCP_Transfer_View::class, 'put_question' ) )->invoke( null, array( 'pro' => array( 'groups' => array( 'plugins' => 1 ), 'off' => array( 'Anderes' ) ) ) + $click );
+		self::assertStringContainsString( 'Turned off: Anderes.', $html );
+		self::assertSame( 1, substr_count( $html, '>Turn it off on the live site</button>' ) );
 		$page = self::press( $page, self::CARD, 'Turn it off on the live site' );
 		self::assertFalse( self::runs( 'ab-it-braucht' ) );
 		self::assertStringContainsString( 'AB IT Braucht is off on the live site now.', self::text( $page, self::CARD ) );

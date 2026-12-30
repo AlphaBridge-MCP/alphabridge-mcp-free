@@ -13916,6 +13916,40 @@ msgstr "Das wurde auf der Live-Website gelöscht, darum bringt der Klick es nich
 msgid "This plugin is off on the copy but keeps running on the live site, so the live site can behave differently from the copy. The click does not turn it off, because a tool that copies a site turns some plugins off by itself. If you turned it off yourself and want it off on the live site too, turn it off there under Plugins."
 msgstr "Dieses Plugin ist auf der Kopie ausgeschaltet, läuft auf der Live-Website aber weiter. Die Live-Website kann sich darum anders verhalten als die Kopie. Der Klick schaltet es nicht aus, denn ein Werkzeug, das eine Website kopiert, schaltet manche Plugins von sich aus ab. Hast du es selbst ausgeschaltet und soll es auch auf der Live-Website aus sein, schalte es dort unter „Plugins“ aus."
 
+msgid "Turn it off on the live site"
+msgstr "Auf der Live-Website ausschalten"
+
+#, php-format
+msgid "Turn off %s"
+msgstr "%s ausschalten"
+
+#, php-format
+msgid "%s is off on the live site now."
+msgstr "%s ist auf der Live-Website jetzt ausgeschaltet."
+
+msgid "Turn it back on"
+msgstr "Wieder einschalten"
+
+#, php-format
+msgid "%s runs on the live site now."
+msgstr "%s läuft jetzt auf der Live-Website."
+
+#, php-format
+msgid "Turn on %s"
+msgstr "%s einschalten"
+
+#, php-format
+msgid "%s runs on the live site now. Click Put this state live again."
+msgstr "%s läuft jetzt auf der Live-Website. Klicke nochmals auf „Diesen Stand live stellen“."
+
+#, php-format
+msgid "%s could not be turned on, because the live site stopped answering with it. It is off again. Check under Plugins whether it needs an update or another plugin first, then try again."
+msgstr "%s ließ sich nicht einschalten, weil die Live-Website damit nicht mehr antwortete. Es ist wieder aus. Sieh unter „Plugins“ nach, ob es zuerst ein Update oder ein anderes Plugin braucht, und versuch es dann nochmals."
+
+#, php-format
+msgid "%s could not be turned on, and nothing changed on the live site. Check under Plugins whether it needs an update or another plugin first, then try again."
+msgstr "%s ließ sich nicht einschalten, und auf der Live-Website hat sich nichts geändert. Sieh unter „Plugins“ nach, ob es zuerst ein Update oder ein anderes Plugin braucht, und versuch es dann nochmals."
+
 msgid "This plugin is active on one site and not on the other. The click leaves that as it is, because a tool that copies a site turns some plugins off by itself. If you changed it yourself, do the same on the live site."
 msgstr "Dieses Plugin ist auf der einen Website aktiv und auf der anderen nicht. Der Klick lässt das so, denn ein Werkzeug, das eine Website kopiert, schaltet manche Plugins von sich aus ab. Hast du es selbst geändert, mach dasselbe auf der Live-Website."
 

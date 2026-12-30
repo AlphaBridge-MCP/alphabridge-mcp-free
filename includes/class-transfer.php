@@ -4435,16 +4435,16 @@ final class AB_MCP_Transfer {
 	 * @return void
 	 */
 	public static function keep_outcome( $outcome, $top = false ) {
+		// What stands behind «Technical details» (AB_MCP_Put_Live_Plugin).
+		$cause = is_wp_error( $outcome ) ? (string) ( ( (array) $outcome->get_error_data() )['cause'] ?? '' ) : '';
 		set_transient(
 			self::OUTCOME . ( $top ? 'top_' : '' ) . (int) get_current_user_id(),
 			array(
 				'ok'   => ! is_wp_error( $outcome ),
 				'text' => is_wp_error( $outcome ) ? $outcome->get_error_message() : (string) $outcome,
-				// What stands behind «Technical details» (AB_MCP_Put_Live_Plugin).
-				'cause' => is_wp_error( $outcome ) ? (string) ( ( (array) $outcome->get_error_data() )['cause'] ?? '' ) : '',
 				// The code of a refusal, so the form of the fetching knows its case (H1, the order after R4 (3)).
 				'code' => is_wp_error( $outcome ) ? (string) $outcome->get_error_code() : '',
-			),
+			) + ( '' === $cause ? array() : array( 'cause' => $cause ) ),
 			self::OUTCOME_TTL
 		);
 	}
@@ -4455,7 +4455,7 @@ final class AB_MCP_Transfer {
 	 * itself anew, until its row ends.
 	 *
 	 * @param bool $top See keep_outcome().
-	 * @return array{ok:bool,text:string,cause:string,code:string}|null
+	 * @return array{ok:bool,text:string,code:string,cause?:string}|null
 	 */
 	public static function take_outcome( $top = false ) {
 		$key  = self::OUTCOME . ( $top ? 'top_' : '' ) . (int) get_current_user_id();
@@ -4467,11 +4467,10 @@ final class AB_MCP_Transfer {
 			delete_transient( $key );
 		}
 		return array(
-			'ok'    => ! empty( $kept['ok'] ),
-			'text'  => (string) $kept['text'],
-			'cause' => (string) ( $kept['cause'] ?? '' ),
-			'code'  => (string) ( $kept['code'] ?? '' ),
-		);
+			'ok'   => ! empty( $kept['ok'] ),
+			'text' => (string) $kept['text'],
+			'code' => (string) ( $kept['code'] ?? '' ),
+		) + ( isset( $kept['cause'] ) ? array( 'cause' => (string) $kept['cause'] ) : array() );
 	}
 
 	/* ---------------------------------------------------------- helpers */

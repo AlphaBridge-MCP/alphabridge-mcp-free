@@ -13916,6 +13916,40 @@ msgstr "Cela a été supprimé sur le site de production, le clic ne le rétabli
 msgid "This plugin is off on the copy but keeps running on the live site, so the live site can behave differently from the copy. The click does not turn it off, because a tool that copies a site turns some plugins off by itself. If you turned it off yourself and want it off on the live site too, turn it off there under Plugins."
 msgstr "Cette extension est désactivée sur la copie, mais reste active sur le site de production, qui peut donc se comporter autrement que la copie. Le clic ne la désactive pas, car un outil qui copie un site désactive de lui-même certaines extensions. Si vous l’avez désactivée vous-même et voulez qu’elle le soit aussi sur le site de production, désactivez-la là-bas, sous Extensions."
 
+msgid "Turn it off on the live site"
+msgstr "Désactiver sur le site de production"
+
+#, php-format
+msgid "Turn off %s"
+msgstr "Désactiver %s"
+
+#, php-format
+msgid "%s is off on the live site now."
+msgstr "%s est maintenant désactivée sur le site de production."
+
+msgid "Turn it back on"
+msgstr "Réactiver"
+
+#, php-format
+msgid "%s runs on the live site now."
+msgstr "%s est maintenant active sur le site de production."
+
+#, php-format
+msgid "Turn on %s"
+msgstr "Activer %s"
+
+#, php-format
+msgid "%s runs on the live site now. Click Put this state live again."
+msgstr "%s est maintenant active sur le site de production. Cliquez de nouveau sur Mettre cet état en ligne."
+
+#, php-format
+msgid "%s could not be turned on, because the live site stopped answering with it. It is off again. Check under Plugins whether it needs an update or another plugin first, then try again."
+msgstr "%s n’a pas pu être activée, car le site de production ne répondait plus avec elle. Elle est de nouveau désactivée. Regardez sous Extensions si elle a d’abord besoin d’une mise à jour ou d’une autre extension, puis réessayez."
+
+#, php-format
+msgid "%s could not be turned on, and nothing changed on the live site. Check under Plugins whether it needs an update or another plugin first, then try again."
+msgstr "%s n’a pas pu être activée et rien n’a changé sur le site de production. Regardez sous Extensions si elle a d’abord besoin d’une mise à jour ou d’une autre extension, puis réessayez."
+
 msgid "This plugin is active on one site and not on the other. The click leaves that as it is, because a tool that copies a site turns some plugins off by itself. If you changed it yourself, do the same on the live site."
 msgstr "Cette extension est active sur l’un des sites et pas sur l’autre. Le clic laisse cela tel quel, car un outil qui copie un site désactive de lui-même certaines extensions. Si vous avez fait cette modification vous-même, faites de même sur le site de production."
 

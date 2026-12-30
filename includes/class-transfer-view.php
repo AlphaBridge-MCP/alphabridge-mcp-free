@@ -1523,8 +1523,8 @@ final class AB_MCP_Transfer_View {
 		$stay = (int) ( $click['stay'] ?? 0 );
 		$more = (int) ( $click['more'] ?? 0 );
 		$html = '';
-		$off  = (array) ( $click['switch']['off'] ?? array() );
-		$runs = self::off_text( is_array( $click['switch'] ?? null ) ? self::plugin_names( array_map( 'strval', array_keys( $off ) ) ) : array_map( 'strval', (array) ( $click['off'] ?? array() ) ) );
+		$turn = (array) ( $click['switch']['off'] ?? array() );
+		$runs = self::off_text( is_array( $click['switch'] ?? null ) ? self::plugin_names( array_map( 'strval', array_keys( $turn ) ) ) : array_map( 'strval', (array) ( $click['off'] ?? array() ) ) );
 		if ( null !== $pro ) {
 			$said   = array();
 			$counts = array_map( 'intval', (array) ( $pro['groups'] ?? array() ) );
@@ -1581,8 +1581,8 @@ final class AB_MCP_Transfer_View {
 		} elseif ( '' !== $runs ) {
 			$html .= '<p>' . esc_html( $runs ) . '</p>';
 		}
-		foreach ( $off as $ref => $files ) {
-			$html .= AB_MCP_Put_Live_Plugin::off_button( (string) $ref, $files, count( $off ) > 1, AB_MCP_Put_Live_Plugin::AT_CARD );
+		foreach ( $turn as $ref => $files ) {
+			$html .= AB_MCP_Put_Live_Plugin::off_button( (string) $ref, $files, count( $turn ) > 1, AB_MCP_Put_Live_Plugin::AT_CARD );
 		}
 		$html .= AB_MCP_Put_Live_Plugin::turned_html( (array) ( $click['switch']['turned'] ?? array() ), AB_MCP_Put_Live_Plugin::AT_CARD );
 		$html .= self::put_trash( (array) ( $click['trash'] ?? array() ) );
