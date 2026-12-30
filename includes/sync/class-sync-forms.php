@@ -566,7 +566,7 @@ final class AB_MCP_Sync_Forms {
 	 *
 	 * @param string            $report_hash The report.
 	 * @param array<string,int> $forms       Their numbers on the copy => the form here, 0 for a new one.
-	 * @return array<int,array{name:string,to:string[],stays:bool}> stays: the addresses are those of this site, not of the copy; of one form both can stand.
+	 * @return array<int,array{name:string,to:string[],stays:bool,type?:string,live?:int}> stays: the addresses are those of this site, not of the copy; of one form both can stand. With it its type and its number here, for the way to it (AB_MCP_Put_Live_Way::form()).
 	 */
 	public static function mails( $report_hash, array $forms ) {
 		if ( array() === $forms ) {
@@ -588,7 +588,8 @@ final class AB_MCP_Sync_Forms {
 				$ref  = in_array( $type, $types, true ) ? AB_MCP_Sync_Post_Writer::bytes( $line['ref'] ) : '';
 				if ( isset( $forms[ $ref ] ) ) {
 					$w           = AB_MCP_Sync_Engine::writer( 'post', $type );
-					$out[ $ref ] = (array) $w::mails( $line, $forms[ $ref ] );
+					$here        = array( 'type' => $type, 'live' => (int) $forms[ $ref ] );
+					$out[ $ref ] = array_map( static fn( array $one ): array => empty( $one['stays'] ) ? $one : $one + $here, (array) $w::mails( $line, $forms[ $ref ] ) );
 				}
 			}
 		}

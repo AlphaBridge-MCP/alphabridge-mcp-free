@@ -27,6 +27,7 @@ require_once __DIR__ . '/PutLivePluginSwitchTest.php';
 require_once __DIR__ . '/PutLivePopupsTest.php';
 require_once __DIR__ . '/PutLiveElementorTest.php';
 require_once __DIR__ . '/SyncRemoveTest.php';
+require_once __DIR__ . '/support/wpforms-lite.php';
 
 final class PutLiveWayTest extends TestCase {
 
@@ -62,6 +63,8 @@ final class PutLiveWayTest extends TestCase {
 			remove_filter( ...$hook );
 		}
 		$this->hooks = array();
+		unset( $GLOBALS['_parent_pages'], $GLOBALS['menu'] );
+		\AB_MCP_IT_WPForms::$pro = true;
 		AB_MCP_Sync_Out::admit( null );
 		AB_MCP_Put_Live::admit( null );
 		AB_MCP_Sync_Pickup::cancel();
@@ -485,5 +488,57 @@ final class PutLiveWayTest extends TestCase {
 		self::assertSame( $way, $stays( array( 'lock' => \AB_MCP_Transfer_Held::UNOFFERED, 'facts' => array() ) ) );
 		$this->hook( 'user_has_cap', static fn( array $all ): array => array( 'edit_theme_options' => false ) + $all );
 		self::assertSame( array(), $stays( array() ) );
+	}
+
+	/** The pages a plugin registers in wp-admin, each slug with the right it asks for, as WordPress has them once the menu stands. */
+	private function pages_of_plugins( array $pages ): void {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		foreach ( $pages as $slug => $right ) {
+			add_menu_page( $slug, $slug, $right, $slug, '__return_empty_string' );
+		}
+	}
+
+	/**
+	 * Prüft: settings of Yoast SEO and of Rank Math stay on the copy, and the
+	 * sentence sends the person to them in the same plugin: one link leads to
+	 * the page this plugin has for them here. None where the plugin does not
+	 * run here or this person may not go there, under a sentence that asks for
+	 * something else first, and for a plugin the list does not have.
+	 */
+	public function testTheSettingsOfAPluginHaveTheWayToItsPage(): void {
+		$stays = static fn( string $ref, string $lock = '' ): array => self::ways( '<section>' . AB_MCP_Transfer_View::stays_html( array( 'x' => array( 'kind' => 'plugin_settings', 'subtype' => '', 'live' => $ref, 'ref' => $ref, 'name' => '', 'why' => 'plugin_settings', 'held' => array( 'lock' => $lock, 'facts' => array() ) ) ), array() ) . '</section>' );
+		$all   = static fn(): array => array( $stays( 'wordpress-seo/stays' ), $stays( 'wordpress-seo', 'plugin_settings:x' ), $stays( 'seo-by-rank-math/stays' ), $stays( 'seo-by-rank-math', 'plugin_settings:x' ) );
+		self::assertSame( array( array(), array(), array(), array() ), $all(), 'No plugin runs here.' );
+		$this->pages_of_plugins( array( 'wpseo_page_settings' => 'manage_options', 'rank-math-options-titles' => 'manage_options', 'other-seo' => 'manage_options' ) );
+		$yoast = array( array( 'Open the settings of Yoast SEO', admin_url( 'admin.php?page=wpseo_page_settings' ) ) );
+		$rank  = array( array( 'Open the settings of Rank Math SEO', admin_url( 'admin.php?page=rank-math-options-titles' ) ) );
+		self::assertSame( array( $yoast, $yoast, $rank, $rank ), $all() );
+		self::assertSame( array( array(), array(), array() ), array( $stays( 'wordpress-seo', \AB_MCP_Sync_Plugin_Settings::LOCK_VERSION ), $stays( 'wordpress-seo', \AB_MCP_Sync_Plugin_Settings::LOCK_OFF ), $stays( 'other-seo' ) ) );
+	}
+
+	/**
+	 * Prüft: the question says that the messages of a form still go to the
+	 * address of the live site, and where to change it: the link under it opens
+	 * this very form in its plugin, one of Contact Form 7 as one of WPForms.
+	 * None under the sentence that sends nobody anywhere, for a form that is
+	 * not here or in the trash, without the right to it, and in a question of
+	 * an earlier version.
+	 */
+	public function testAFormWhoseMessagesStayHasTheWayToIt(): void {
+		\AB_MCP_IT_WPForms::$pro = false;
+		$cf7   = (int) wp_insert_post( array( 'post_type' => 'wpcf7_contact_form', 'post_status' => 'publish', 'post_title' => 'Kontakt' ) );
+		$wp    = (int) wp_insert_post( array( 'post_type' => 'wpforms', 'post_status' => 'publish', 'post_title' => 'Anfrage' ) );
+		$asks  = static fn( array $over ): array => self::ways( '<section>' . ( new \ReflectionMethod( AB_MCP_Transfer_View::class, 'mails_html' ) )->invoke( null, array( $over + array( 'name' => 'Kontakt', 'to' => array( 'info@example.org' ), 'stays' => true ) ) ) . '</section>' );
+		$first = array( 'type' => 'wpcf7_contact_form', 'live' => $cf7 );
+		$this->hook( 'user_has_cap', static fn( array $all ): array => $all + array( 'wpcf7_edit_contact_form' => true ) );
+		self::assertSame( array(), $asks( $first ), 'The plugin does not run here.' );
+		$this->pages_of_plugins( array( 'wpcf7' => 'manage_options', 'wpforms-builder' => 'manage_options' ) );
+		self::assertSame( array( array( 'Open this form', admin_url( "admin.php?page=wpcf7&post=$cf7&action=edit" ) ) ), $asks( $first ) );
+		self::assertSame( array( array( 'Open this form', admin_url( "admin.php?page=wpforms-builder&view=settings&form_id=$wp" ) ) ), $asks( array( 'type' => 'wpforms', 'live' => $wp ) ) );
+		self::assertSame( array( array(), array(), array(), array() ), array( $asks( array( 'stays' => false ) + $first ), $asks( array( 'live' => 0 ) + $first ), $asks( array( 'live' => $wp ) + $first ), $asks( array() ) ) );
+		$this->hook( 'user_has_cap', static fn( array $all ): array => array( 'wpcf7_edit_contact_form' => false ) + $all, 20 );
+		self::assertSame( array(), $asks( $first ) );
+		wp_trash_post( $wp );
+		self::assertSame( array(), $asks( array( 'type' => 'wpforms', 'live' => $wp ) ) );
 	}
 }

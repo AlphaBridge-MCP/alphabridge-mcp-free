@@ -727,6 +727,12 @@ verschieden den Anfangsstand. Was bleibt und warum:
   auf der Kopie liegt, ist dann nicht bekannt. Ob das Stück dort noch besteht
   und ob die Person es bearbeiten darf, sagt erst die Kopie; wer dort nicht
   angemeldet ist, meldet sich zuerst an.
+- Zu den Einstellungen eines Plugins führt der Link nur für Yoast SEO und Rank
+  Math, zu einem Formular nur für Contact Form 7 und WPForms. Die Seite ist
+  die, die das Plugin selbst in wp-admin anmeldet: Läuft es hier nicht oder
+  fehlt das Recht dazu, steht keiner. Bei Rank Math ist es «Titles & Meta»;
+  einzelne genannte Einstellungen stehen dort unter «General Settings» oder
+  «Sitemap Settings».
 - Bei Elementor führt der Link in den Element Manager, sobald dort etwas
   ausgeschaltet ist, sonst zu den Funktionen in den Einstellungen. Ist beides
   zugleich der Fall, kann es der andere der zwei Orte sein.

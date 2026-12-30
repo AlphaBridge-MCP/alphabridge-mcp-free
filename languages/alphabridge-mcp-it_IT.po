@@ -13233,6 +13233,13 @@ msgstr "Apri il tuo sito di produzione"
 msgid "Open the Customizer"
 msgstr "Apri il Customizer"
 
+#, php-format
+msgid "Open the settings of %s"
+msgstr "Apri le impostazioni di %s"
+
+msgid "Open this form"
+msgstr "Apri questo modulo"
+
 msgid "Look at the draft"
 msgstr "Guarda la bozza"
 

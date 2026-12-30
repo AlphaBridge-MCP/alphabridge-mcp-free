@@ -45,6 +45,22 @@ final class AB_MCP_Put_Live_Way {
 	/** To a popup, whose number here follows it (popup()). */
 	const POPUP = 'popup:';
 
+	/** To the settings of a plugin, whose folder follows it (settings()), and to a form of one, whose type and number here do (form()). */
+	const SETTINGS = 'settings:';
+	const FORM     = 'form:';
+
+	/** The page each of these plugins has for its settings, by its folder: the name it registers it with in wp-admin. */
+	const SETTINGS_PAGES = array(
+		'wordpress-seo'    => 'wpseo_page_settings',
+		'seo-by-rank-math' => 'rank-math-options-titles',
+	);
+
+	/** The page on which a plugin opens a form, by the type of the form: the name it registers it with, and what its address says beside it, with the number of the form for %d. */
+	const FORM_PAGES = array(
+		AB_MCP_Sync_Forms::TYPE    => array( 'wpcf7', '&post=%d&action=edit' ),
+		AB_MCP_Sync_Forms::WPFORMS => array( 'wpforms-builder', '&view=settings&form_id=%d' ),
+	);
+
 	/** On the copy: to the thing itself the sentence is of, where it is edited there; to the site editor; to the widgets. */
 	const COPY         = 'copy';
 	const COPY_EDITOR  = 'copy_editor';
@@ -72,6 +88,28 @@ final class AB_MCP_Put_Live_Way {
 	 */
 	public static function popup( $id ) {
 		return (int) $id > 0 ? self::POPUP . (int) $id : '';
+	}
+
+	/**
+	 * The way to the settings of a plugin of this site.
+	 *
+	 * @param mixed $ref The ref of its settings (AB_MCP_Sync_Plugin_Settings::of()).
+	 * @return string '' for a plugin whose page is not known.
+	 */
+	public static function settings( $ref ) {
+		$plugin = AB_MCP_Sync_Plugin_Settings::of( $ref )['plugin'];
+		return isset( self::SETTINGS_PAGES[ $plugin ] ) ? self::SETTINGS . $plugin : '';
+	}
+
+	/**
+	 * The way to a form of this site in its plugin.
+	 *
+	 * @param mixed $type Its type.
+	 * @param mixed $id   Its number here; none for one that is not here.
+	 * @return string '' for no way.
+	 */
+	public static function form( $type, $id ) {
+		return is_string( $type ) && isset( self::FORM_PAGES[ $type ] ) && (int) $id > 0 ? self::FORM . $type . ':' . (int) $id : '';
 	}
 
 	/**
@@ -147,6 +185,31 @@ final class AB_MCP_Put_Live_Way {
 	private static function live_staging() {
 		$record = AB_MCP_Staging::record();
 		return null !== $record['pair'] && AB_MCP_Staging::ROLE_STAGING === ( $record['role']['value'] ?? null ) ? AB_MCP_Guidance::page_of_other_site( $record['pair']['partner_url'], 'staging', '', true ) : '';
+	}
+
+	/**
+	 * A page a plugin registered in wp-admin of this site, as WordPress has it:
+	 * only while the plugin runs, and for whom has the right it asks for there.
+	 *
+	 * @param string $name The name it registers it with.
+	 * @return string Its address, not escaped; '' for none, also where the menu of wp-admin does not stand in this request.
+	 */
+	private static function page_of_plugin( $name ) {
+		return function_exists( 'menu_page_url' ) ? str_replace( '&#038;', '&', (string) menu_page_url( $name, false ) ) : '';
+	}
+
+	/**
+	 * Where the plugin of a form opens it.
+	 *
+	 * @param string $type Its type, one of FORM_PAGES.
+	 * @param int    $id   Its number here.
+	 * @return string The address, not escaped; '' where it is not here or in the trash, or this account may not change it.
+	 */
+	private static function form_page( $type, $id ) {
+		$form = get_post( $id );
+		$may  = AB_MCP_Sync_Forms::TYPE === $type ? current_user_can( 'wpcf7_edit_contact_form', $id ) : AB_MCP_Sync_Forms::may( $type, 'edit_form_single', $id );
+		$page = is_object( $form ) && $type === $form->post_type && 'trash' !== $form->post_status && $may ? self::page_of_plugin( self::FORM_PAGES[ $type ][0] ) : '';
+		return '' === $page ? '' : $page . sprintf( self::FORM_PAGES[ $type ][1], $id );
 	}
 
 	/**
@@ -227,6 +290,13 @@ final class AB_MCP_Put_Live_Way {
 		if ( 0 === strpos( $way, self::POPUP ) ) {
 			return self::url( 'post', '', substr( $way, strlen( self::POPUP ) ) );
 		}
+		if ( 0 === strpos( $way, self::SETTINGS ) ) {
+			return self::page_of_plugin( self::SETTINGS_PAGES[ substr( $way, strlen( self::SETTINGS ) ) ] );
+		}
+		if ( 0 === strpos( $way, self::FORM ) ) {
+			list( , $type, $id ) = explode( ':', $way );
+			return self::form_page( $type, (int) $id );
+		}
 		$url = self::of_each( $way ) ? self::url( (string) ( $one['kind'] ?? '' ), (string) ( $one['subtype'] ?? '' ), $one['live'] ?? 0 ) : '';
 		return '' === $url && self::MENUS === $way ? self::menus() : $url;
 	}
@@ -268,6 +338,13 @@ final class AB_MCP_Put_Live_Way {
 				return __( 'Open AlphaBridge on the live site', 'alphabridge-mcp' );
 			case self::SITE:
 				return __( 'Open your live site', 'alphabridge-mcp' );
+		}
+		if ( 0 === strpos( $way, self::SETTINGS ) ) {
+			/* translators: %s: the name of a plugin, e.g. Yoast SEO. */
+			return sprintf( __( 'Open the settings of %s', 'alphabridge-mcp' ), AB_MCP_Sync_Plugin_Settings::name( substr( $way, strlen( self::SETTINGS ) ) ) );
+		}
+		if ( 0 === strpos( $way, self::FORM ) ) {
+			return __( 'Open this form', 'alphabridge-mcp' );
 		}
 		return 0 === strpos( $way, self::POPUP ) ? __( 'Open this popup', 'alphabridge-mcp' ) : __( 'Open it on the live site', 'alphabridge-mcp' );
 	}

@@ -1501,9 +1501,10 @@ final class AB_MCP_Transfer_View {
 
 	/**
 	 * Where the messages of each form that goes live go
-	 * (AB_MCP_Sync_Forms::mails()), each in a line of its own.
+	 * (AB_MCP_Sync_Forms::mails()), each in a line of its own; under one that
+	 * says where to change it the link that opens the form there.
 	 *
-	 * @param array[] $forms Each name, to and stays.
+	 * @param array[] $forms Each name, to and stays; of one that stays its type and live, its number here.
 	 * @return string HTML, escaped.
 	 */
 	private static function mails_html( array $forms ) {
@@ -1515,6 +1516,7 @@ final class AB_MCP_Transfer_View {
 				/* translators: 1: the title of a form, 2: mail addresses, separated by commas. */
 				: __( 'Messages from the form “%1$s” go to %2$s.', 'alphabridge-mcp' );
 			$html .= '<p>' . esc_html( sprintf( $said, (string) $one['name'], implode( ', ', (array) $one['to'] ) ) ) . '</p>';
+			$html .= empty( $one['stays'] ) ? '' : AB_MCP_Put_Live_Way::button( AB_MCP_Put_Live_Way::form( $one['type'] ?? '', $one['live'] ?? 0 ) );
 		}
 		return $html;
 	}
@@ -2721,10 +2723,12 @@ final class AB_MCP_Transfer_View {
 	 *
 	 * @param mixed  $ref  Their ref.
 	 * @param string $lock The lock; '' where nothing says why.
+	 * @param string $way  Set to the way it sends the person (AB_MCP_Put_Live_Way); '' for none.
 	 * @return string Plain text.
 	 */
-	private static function plugin_text( $ref, $lock ) {
+	private static function plugin_text( $ref, $lock, &$way = '' ) {
 		$name = AB_MCP_Sync_Plugin_Settings::name( $ref );
+		$way  = AB_MCP_Sync_Plugin_Settings::stays( $ref ) || ! in_array( $lock, array( AB_MCP_Sync_Plugin_Settings::LOCK_VERSION, AB_MCP_Sync_Plugin_Settings::LOCK_OFF ), true ) ? AB_MCP_Put_Live_Way::settings( $ref ) : '';
 		if ( AB_MCP_Sync_Plugin_Settings::stays( $ref ) ) {
 			/* translators: %s: the name of a plugin, e.g. Yoast SEO. */
 			return sprintf( __( 'Some settings of %s stay on the copy: those about search engines and web addresses. A copy is often hidden from search engines, and the live site must stay visible. If you want them on the live site too, set them there yourself, in the same plugin.', 'alphabridge-mcp' ), $name );
@@ -2828,7 +2832,7 @@ final class AB_MCP_Transfer_View {
 			case 'theme':
 				return self::theme_text( (array) ( $one['held'] ?? array() ), $way );
 			case 'plugin_settings':
-				return self::plugin_text( $one['ref'], (string) ( $one['held']['lock'] ?? '' ) );
+				return self::plugin_text( $one['ref'], (string) ( $one['held']['lock'] ?? '' ), $way );
 			case 'row':
 				foreach ( (array) ( $in['pieces'] ?? array() ) as $piece ) {
 					if ( $key === $piece['kind'] . '|' . $piece['ref'] ) {
