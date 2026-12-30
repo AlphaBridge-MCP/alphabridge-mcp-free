@@ -405,6 +405,22 @@ final class PutLiveWayTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: the row of a page both sites changed knows its number on the copy,
+	 * so that a sentence in it that sends the person there has the link as well.
+	 */
+	public function testAPageBothSitesChangedHasTheWayToItOnTheCopy(): void {
+		$id = self::of( 'page_a', 'zwei' );
+		self::of( 'a_copy' );
+		wp_update_post( array( 'ID' => $id, 'post_content' => 'Neu auf Live.' ) );
+		self::b( array( array( 'op' => 'update_post', 'args' => array( 'ID' => $id, 'post_content' => 'Neu auf der Kopie.' ) ) ) );
+		self::of( 'fetched' );
+		$rows = array_values( array_filter( AB_MCP_Transfer::view()['entrance']['unpaired']['rows'], static fn( array $row ): bool => $id === $row['live'] ) );
+		self::assertCount( 1, $rows );
+		self::assertSame( 'choose', $rows[0]['why'] );
+		self::assertSame( array( self::on_the_copy( $id ) ), self::link( AB_MCP_Put_Live_Way::COPY, $rows[0] ) );
+	}
+
+	/**
 	 * Prüft: the address of the way to the copy is that of the connection
 	 * alone. A page of the copy that names another website as its own (guid)
 	 * has the way to the copy, with its number and nothing else of what the

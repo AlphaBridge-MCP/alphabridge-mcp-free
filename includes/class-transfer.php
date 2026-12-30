@@ -1366,6 +1366,7 @@ final class AB_MCP_Transfer {
 						'kind'     => (string) $entry['kind'],
 						'subtype'  => (string) ( $entry['subtype'] ?? '' ),
 						'live'     => (int) ( $entry['live']['ref'] ?? 0 ),
+						'ref'      => (string) ( $entry['staging']['ref'] ?? '' ),
 						'identity' => self::identity_of( $entry ),
 						'why'      => $why,
 						'sides'    => is_array( $entry['sides'] ?? null ) ? $entry['sides'] : array(),
