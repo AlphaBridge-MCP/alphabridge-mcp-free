@@ -1054,7 +1054,8 @@ final class AB_MCP_Put_Live {
 	 * What the live site holds now of the settings of a plugin it had none of at
 	 * the question: still none, as the question bound them, where they are what
 	 * the plugin made there itself as a run of this click turned it on (the base
-	 * of the pair of that run). Anything a person set there since is another.
+	 * of the pair of that run, the same for both sites). Anything a person set
+	 * there since is another, also where a pair was aligned to it (aligned()).
 	 *
 	 * @param string $key  The key of the list.
 	 * @param array  $was  What the question bound.
@@ -1064,7 +1065,7 @@ final class AB_MCP_Put_Live {
 	 */
 	private static function first_on( $key, array $was, array $now, array $runs ) {
 		$pair = AB_MCP_Sync_Engine::is_ref( $was['ref'] ?? 0 ) || '' === (string) $now['live'] ? null : self::settings_pair( $key, $runs );
-		return null !== $pair && (string) $pair['base_live'] === (string) $now['live'] ? array_intersect_key( $was, array_flip( self::LIVE ) ) + $now : $now;
+		return null !== $pair && $pair['base_live'] === $pair['base_staging'] && (string) $pair['base_live'] === (string) $now['live'] ? array_intersect_key( $was, array_flip( self::LIVE ) ) + $now : $now;
 	}
 
 	/**
