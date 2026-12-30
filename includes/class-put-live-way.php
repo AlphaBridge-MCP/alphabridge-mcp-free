@@ -1,9 +1,10 @@
 <?php
 /**
  * The way to where a sentence of «Takeover» sends the person, in wp-admin of
- * this site (Thomas 30.12.2026 09:02:25 and 09:11:32): a link right under it
- * that looks like a button and leads to the very place, in a new tab, so that
- * the list stays. It changes nothing, and no sentence is another for it.
+ * this site or of the other one of the pair (Thomas 30.12.2026 09:02:25 and
+ * 09:11:32): a link right under it that looks like a button and leads to the
+ * very place, in a new tab, so that the list stays. It changes nothing, and no
+ * sentence is another for it.
  *
  * The one place that makes an address of a kind and a number, and that asks
  * whether this person may go there: without the right, without the thing
@@ -43,6 +44,11 @@ final class AB_MCP_Put_Live_Way {
 	/** To a popup, whose number here follows it (popup()). */
 	const POPUP = 'popup:';
 
+	/** On the copy: to the thing itself the sentence is of, where it is edited there; to the site editor; to the widgets. */
+	const COPY         = 'copy';
+	const COPY_EDITOR  = 'copy_editor';
+	const COPY_WIDGETS = 'copy_widgets';
+
 	/** The screens: their address in wp-admin and the right WordPress asks for there. */
 	const SCREENS = array(
 		self::MEDIA   => array( 'upload.php', 'upload_files' ),
@@ -68,7 +74,7 @@ final class AB_MCP_Put_Live_Way {
 	 * @return bool
 	 */
 	public static function of_each( $way ) {
-		return in_array( $way, array( self::PIECE, self::EDITOR, self::MENUS ), true );
+		return in_array( $way, array( self::PIECE, self::EDITOR, self::MENUS, self::COPY ), true );
 	}
 
 	/**
@@ -100,6 +106,43 @@ final class AB_MCP_Put_Live_Way {
 				return is_object( $post ) && 'trash' !== $post->post_status ? (string) get_edit_post_link( (int) $live, 'raw' ) : '';
 		}
 		return '';
+	}
+
+	/**
+	 * A screen of wp-admin on the copy. Its address is that of the connection:
+	 * the one stored here, for which a person confirmed the key of the copy
+	 * (AB_MCP_Sync_Anchor::active()), never one the copy says; of a thing the
+	 * copy gives its number alone. None where it is sure that this copy is not
+	 * connected any more, and none where WordPress of this site lies elsewhere
+	 * than the site: then it can lie so on the copy as well, and where is not
+	 * known here (AB_MCP_Guidance::page_of_other_site()). What the person may
+	 * do there the copy asks itself.
+	 *
+	 * @param string $path The screen, under wp-admin/.
+	 * @return string Its address, not escaped; '' for none.
+	 */
+	private static function on_copy( $path ) {
+		$pair = class_exists( 'AB_MCP_Sync_Anchor' ) ? AB_MCP_Sync_Anchor::active() : null;
+		if ( null === $pair || ( class_exists( 'AB_MCP_Sync_Pickup' ) && '' !== AB_MCP_Sync_Pickup::lost() ) ) {
+			return '';
+		}
+		$known = AB_MCP_Staging::same_site( (string) get_option( 'siteurl' ), (string) get_option( 'home' ) );
+		return $known ? $pair['partner_url'] . '/wp-admin/' . $path : '';
+	}
+
+	/**
+	 * Where a page, a post or an image is edited on the copy.
+	 *
+	 * @param array $one Kind, subtype and ref, its number there.
+	 * @return string The address, not escaped; '' where it has no such page.
+	 */
+	private static function piece_on_copy( array $one ) {
+		$kind = (string) ( $one['kind'] ?? '' );
+		$type = 'post' === $kind ? (string) ( $one['subtype'] ?? '' ) : $kind;
+		$type = in_array( $kind, array( 'post', 'attachment' ), true ) ? get_post_type_object( $type ) : null;
+		$id   = (int) ( $one['ref'] ?? 0 );
+		// The site editor and a plugin with a page of its own have another one.
+		return $id > 0 && is_object( $type ) && 'post.php?post=%d' === ( $type->_edit_link ?? '' ) ? self::on_copy( "post.php?post=$id&action=edit" ) : '';
 	}
 
 	/**
@@ -137,7 +180,7 @@ final class AB_MCP_Put_Live_Way {
 	 * Where a way leads.
 	 *
 	 * @param string $way The way.
-	 * @param array  $one What the sentence is of: kind, subtype and live, its number here.
+	 * @param array  $one What the sentence is of: kind, subtype and live, its number here; ref, that on the copy.
 	 * @return string The address, not escaped; '' for none.
 	 */
 	private static function to( $way, array $one ) {
@@ -149,6 +192,12 @@ final class AB_MCP_Put_Live_Way {
 		}
 		if ( self::WIDGETS === $way ) {
 			return self::url( 'widget_area', '', 0 );
+		}
+		if ( self::COPY === $way ) {
+			return self::piece_on_copy( $one );
+		}
+		if ( self::COPY_EDITOR === $way || self::COPY_WIDGETS === $way ) {
+			return self::on_copy( self::COPY_EDITOR === $way ? 'site-editor.php' : 'widgets.php' );
 		}
 		if ( 0 === strpos( $way, self::POPUP ) ) {
 			return self::url( 'post', '', substr( $way, strlen( self::POPUP ) ) );
@@ -181,6 +230,12 @@ final class AB_MCP_Put_Live_Way {
 				return __( 'Open Settings → Writing', 'alphabridge-mcp' );
 			case self::ELEMENTOR:
 				return __( 'Open the settings of Elementor', 'alphabridge-mcp' );
+			case self::COPY:
+				return __( 'Open it on the copy', 'alphabridge-mcp' );
+			case self::COPY_EDITOR:
+				return __( 'Open the editor on the copy', 'alphabridge-mcp' );
+			case self::COPY_WIDGETS:
+				return __( 'Open the widgets on the copy', 'alphabridge-mcp' );
 		}
 		return 0 === strpos( $way, self::POPUP ) ? __( 'Open this popup', 'alphabridge-mcp' ) : __( 'Open it on the live site', 'alphabridge-mcp' );
 	}
@@ -197,14 +252,14 @@ final class AB_MCP_Put_Live_Way {
 	}
 
 	/**
-	 * The link of a way to a thing whose address url() gave already.
+	 * The link of a way to a thing whose address here url() gave already.
 	 *
 	 * @param string $way The way of the sentence.
 	 * @param string $url The address.
 	 * @return string HTML, escaped; '' where the way leads elsewhere, or there is no address.
 	 */
 	public static function button_to( $way, $url ) {
-		return self::of_each( $way ) ? self::link( $url, self::label( $way ) ) : '';
+		return self::of_each( $way ) && self::COPY !== $way ? self::link( $url, self::label( $way ) ) : '';
 	}
 
 	/**

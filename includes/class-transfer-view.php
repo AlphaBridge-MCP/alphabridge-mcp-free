@@ -2376,6 +2376,7 @@ final class AB_MCP_Transfer_View {
 			if ( 'struck' === $why ) {
 				foreach ( self::struck_texts( $one ) as $said ) {
 					$groups[ $why ][ $said ][] = $one;
+					$ways[ $why ][ $said ]     = self::struck_waits( $one ) ? AB_MCP_Put_Live_Way::COPY_WIDGETS : '';
 				}
 				if ( null === AB_MCP_Put_Live::admitted() && ! $one['struck']['alone'] ) {
 					// No click of Free takes an area: what else is another in it is made here.
@@ -2452,13 +2453,24 @@ final class AB_MCP_Transfer_View {
 			$name = trim( (string) preg_replace( '/\s+/u', ' ', wp_html_excerpt( self::widget_name( $id ), 60, '…' ) ) );
 			/* translators: 1: the title of a widget, or how its text begins, or its kind, 2: the name of its widget area. */
 			$text = sprintf( __( 'The widget “%1$s” stays in “%2$s” on your live site. WordPress took it out on the copy; that happens when the plugin or theme of a widget is not active there.', 'alphabridge-mcp' ), $name, $area );
-			if ( ! $one['struck']['alone'] && null !== AB_MCP_Put_Live::admitted() ) {
+			if ( self::struck_waits( $one ) ) {
 				/* translators: %1$s: the name of a widget area; it stands twice. “Inactive widgets” and Appearance → Widgets: as WordPress names them in this language. */
 				$text .= ' ' . sprintf( __( 'Your other changes in “%1$s” wait for it. Once its plugin or theme is active on the copy again, open Appearance → Widgets there and move the widget from “Inactive widgets” back into “%1$s”. The next click then takes them along. Or make these changes on your live site yourself.', 'alphabridge-mcp' ), $area );
 			}
 			$out[] = $text;
 		}
 		return $out;
+	}
+
+	/**
+	 * Whether something else of an area waits for a widget WordPress took out
+	 * of it on the copy: then its sentence leads to the widgets there.
+	 *
+	 * @param array $one See struck_texts().
+	 * @return bool
+	 */
+	private static function struck_waits( array $one ) {
+		return ! $one['struck']['alone'] && null !== AB_MCP_Put_Live::admitted();
 	}
 
 	/**
@@ -4229,10 +4241,12 @@ final class AB_MCP_Transfer_View {
 				: self::look_again();
 		}
 		if ( is_array( $refused ) && is_string( $refused['file'] ?? null ) ) {
+			$way = AB_MCP_Put_Live_Way::COPY;
 			/* translators: %s: the name of the image file. */
 			return sprintf( __( 'The file %s of this image did not come along, so the image cannot go live yet. If all its sizes together have more than 48 MB, put a smaller version on the copy; otherwise check there that the image opens. Then click Put this state live again.', 'alphabridge-mcp' ), $refused['file'] );
 		}
 		if ( is_array( $refused ) && ! empty( $refused['image'] ) ) {
+			$way = AB_MCP_Put_Live_Way::COPY;
 			return __( 'An image of this page did not come along, so the page cannot go live yet. If all sizes of the image together have more than 48 MB, put a smaller version on the copy; otherwise check there that it opens. Then click Put this state live again.', 'alphabridge-mcp' );
 		}
 		if ( is_array( $refused ) ) {

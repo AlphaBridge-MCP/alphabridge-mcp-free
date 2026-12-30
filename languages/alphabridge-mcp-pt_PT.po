@@ -13215,6 +13215,15 @@ msgstr "Abrir este popup"
 msgid "Open the settings of Elementor"
 msgstr "Abrir as definições do Elementor"
 
+msgid "Open it on the copy"
+msgstr "Abrir na cópia"
+
+msgid "Open the editor on the copy"
+msgstr "Abrir o editor da cópia"
+
+msgid "Open the widgets on the copy"
+msgstr "Abrir os widgets da cópia"
+
 msgid "Look at the draft"
 msgstr "Ver o rascunho"
 

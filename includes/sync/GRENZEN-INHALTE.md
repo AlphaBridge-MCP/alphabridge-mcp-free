@@ -720,6 +720,13 @@ verschieden den Anfangsstand. Was bleibt und warum:
 - Welches Popup ausgeschaltet ist, weiss nur der Vergleich. Wird es erst nach
   der Rückfrage ausgeschaltet, fehlt der Link bis zum nächsten Klick auf «Put
   this state live». In der Antwort an eine KI steht die Nummer nicht.
+- Zur Kopie führt der Link unter der Adresse der Verbindung, deren Schlüssel
+  hier bestätigt ist; von der Kopie kommt nur die Nummer des Stücks. Keiner
+  steht, wenn sicher ist, dass diese Kopie nicht mehr verbunden ist, und
+  keiner, wenn WordPress dieser Website anderswo liegt als die Website: Wo es
+  auf der Kopie liegt, ist dann nicht bekannt. Ob das Stück dort noch besteht
+  und ob die Person es bearbeiten darf, sagt erst die Kopie; wer dort nicht
+  angemeldet ist, meldet sich zuerst an.
 - Bei Elementor führt der Link in den Element Manager, sobald dort etwas
   ausgeschaltet ist, sonst zu den Funktionen in den Einstellungen. Ist beides
   zugleich der Fall, kann es der andere der zwei Orte sein.

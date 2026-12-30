@@ -37,6 +37,8 @@ final class PutLiveWayTest extends TestCase {
 
 	private const LIVE = 'Open it on the live site';
 
+	private const COPY = 'Open it on the copy';
+
 	/** What the page says of the field of a_protected_page(). */
 	private const PROTECTED = 'A plugin there protects the field "_regel", so everything stayed as it is. Please make this change directly on the live site.';
 
@@ -345,5 +347,114 @@ final class PutLiveWayTest extends TestCase {
 			\Elementor\Plugin::$instance = null;
 			delete_option( 'elementor_disabled_elements' );
 		}
+	}
+
+	/**
+	 * Two pages of the copy whose address an image of the live site has: one of
+	 * both sites that got it on the copy, and a new one. The click left both.
+	 *
+	 * @param array $over What the new one has of its own.
+	 * @return int[] Their numbers on the copy.
+	 */
+	private static function pages_whose_address_is_taken( array $over = array() ): array {
+		$old = self::of( 'page_a', 'alt' );
+		self::of( 'a_copy' );
+		foreach ( array( 'belegt', 'besetzt' ) as $slug ) {
+			self::upload_a( 'bild-' . $slug . '.jpg', 'image/jpeg', self::jpeg( 60, 40, array( 9, 90, 200 ) ), array( 'post_name' => $slug ) );
+		}
+		self::b( array( array( 'op' => 'update_post', 'args' => array( 'ID' => $old, 'post_name' => 'besetzt' ) ) ) );
+		$new = self::on_b( self::args( 'page', 'belegt', 'Neu.', $over ) );
+		self::of( 'first_click' );
+		return array( $old, $new );
+	}
+
+	/** The way to a page of the copy, in wp-admin of the address this site is connected with. */
+	private static function on_the_copy( int $id ): array {
+		return array( self::COPY, PutLiveCopyTest::COPY . "/wp-admin/post.php?post=$id&action=edit" );
+	}
+
+	/** The link of a way by itself. */
+	private static function link( string $way, array $one = array() ): array {
+		return self::ways( '<section>' . AB_MCP_Put_Live_Way::button( $way, $one ) . '</section>' );
+	}
+
+	/**
+	 * Prüft: the address of a page is taken on the live site, and the sentence
+	 * asks for another one on the copy. The link under it leads to the editing
+	 * of this very page there, for a new page as for one of both sites; whoever
+	 * is not signed in on the copy signs in first and comes to it then.
+	 * Sonst: the person looks for the page on the copy herself.
+	 */
+	public function testAPageWhoseAddressIsTakenHasTheWayToItOnTheCopy(): void {
+		list( $old, $new ) = self::pages_whose_address_is_taken();
+		$html              = AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() );
+		$text              = html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES, 'UTF-8' );
+		self::assertStringContainsString( 'Its address "belegt" is not free there', $text );
+		self::assertStringContainsString( 'Its address "besetzt" is not free there', $text );
+		// Each in the list and in its row.
+		$ways = array( self::on_the_copy( $old ), self::on_the_copy( $old ), self::on_the_copy( $new ), self::on_the_copy( $new ) );
+		self::assertEqualsCanonicalizing( $ways, self::ways( $html ) );
+		$path   = substr( self::on_the_copy( $new )[1], strlen( PutLiveCopyTest::COPY ) );
+		$answer = wp_remote_get( AB_MCP_IT_Sites::url( 'b', $path ), array( 'redirection' => 0, 'timeout' => 60, 'headers' => array( 'X-Forwarded-Proto' => 'https' ) ) );
+		self::assertSame( 302, wp_remote_retrieve_response_code( $answer ) );
+		parse_str( (string) wp_parse_url( (string) wp_remote_retrieve_header( $answer, 'location' ), PHP_URL_QUERY ), $asks );
+		self::assertStringEndsWith( $path, $asks['redirect_to'] ?? '' );
+	}
+
+	/**
+	 * Prüft: the address of the way to the copy is that of the connection
+	 * alone. A page of the copy that names another website as its own (guid)
+	 * has the way to the copy, with its number and nothing else of what the
+	 * copy says. No link where the pair names another address than the one
+	 * whose key a person confirmed, where the copy answered with another key,
+	 * and where WordPress of this site lies in a folder of its own, so that
+	 * where it lies on the copy is not known.
+	 * Sonst: a copy sends the person to another website, or the link ends at
+	 * a page that is not there.
+	 */
+	public function testTheWayToTheCopyHasTheAddressOfTheConnectionAlone(): void {
+		list( $old, $new ) = self::pages_whose_address_is_taken( array( 'guid' => 'https://fremd.example/?page_id=9' ) );
+		$html              = AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() );
+		self::assertContains( self::on_the_copy( $new ), self::ways( $html ) );
+		self::assertStringNotContainsString( 'fremd.example', $html );
+		$one = array( 'kind' => 'post', 'subtype' => 'page', 'ref' => (string) $new, 'live' => 0 );
+		$now = static fn( array $over = array() ): array => self::link( AB_MCP_Put_Live_Way::COPY, $over + $one );
+		self::assertSame( array( self::on_the_copy( $new ) ), $now() );
+		self::assertSame( array( self::on_the_copy( $new ) ), $now( array( 'ref' => $new . '@fremd.example/?x=' ) ) );
+		self::assertSame( array( array(), array(), array() ), array( $now( array( 'ref' => 'https://fremd.example' ) ), $now( array( 'kind' => 'option', 'ref' => 'home' ) ), $now( array( 'subtype' => 'wp_template' ) ) ) );
+
+		$apart = static fn(): string => PutLiveCopyTest::COPY . '/wp';
+		add_filter( 'option_siteurl', $apart );
+		self::assertSame( array(), $now() );
+		remove_filter( 'option_siteurl', $apart );
+		self::assertCount( 1, $now() );
+		self::by( AB_MCP_Sync_Pickup::class, 'keep_lost', 'key' );
+		self::assertSame( array( 'key', array() ), array( AB_MCP_Sync_Pickup::lost(), $now() ) );
+		self::by( AB_MCP_Sync_Pickup::class, 'keep_lost', '' );
+		self::assertCount( 1, $now() );
+		self::assertFalse( is_wp_error( \AB_MCP_Staging::save( 'production', 'https://fremd.example', 'staging', get_current_user_id(), 'form' ) ) );
+		wp_cache_flush();
+		self::assertSame( array(), $now() );
+	}
+
+	/**
+	 * Prüft: an image whose file did not come along and a page an image of
+	 * which did not have the way to themselves on the copy; a navigation a
+	 * block without a menu of its own would show the way to the editor there;
+	 * a widget WordPress took out on the copy, that to the widgets there, and
+	 * only where something else of its area waits for it.
+	 */
+	public function testAnImageANavigationAndAWidgetHaveTheirWaysOnTheCopy(): void {
+		self::by( SyncRemoveTest::class, 'a_copy' );
+		self::by( SyncRemoveTest::class, 'with_the_click' );
+		$part  = static fn( string $method, array $of, ...$args ): array => self::ways( '<section>' . ( new \ReflectionMethod( AB_MCP_Transfer_View::class, $method ) )->invoke( null, $of, ...$args ) . '</section>' );
+		$piece = static fn( string $kind, string $subtype, array $refused ): array => $part( 'piece_row', array( 'n' => 4, 'kind' => $kind, 'subtype' => $subtype, 'ref' => '9', 'live' => 0, 'identity' => array( 'post_name' => 'team' ), 'action' => 'create', 'form' => null, 'refused' => $refused, 'result' => null, 'held' => array() ), null, array() );
+		self::assertSame( array( self::on_the_copy( 9 ) ), $piece( 'attachment', '', array( 'code' => 'x', 'text' => '', 'file' => 'team.jpg' ) ) );
+		self::assertSame( array( self::on_the_copy( 9 ) ), $piece( 'post', 'page', array( 'code' => 'x', 'text' => '', 'image' => true ) ) );
+		$stays = static fn( array $one ): array => $part( 'stays_html', array( 'x' => $one + array( 'subtype' => '', 'live' => '0', 'ref' => '12', 'name' => 'x', 'why' => '' ) ), array() );
+		self::assertSame( array( array( 'Open the editor on the copy', PutLiveCopyTest::COPY . '/wp-admin/site-editor.php' ) ), $stays( array( 'kind' => 'post', 'subtype' => 'wp_navigation', 'held' => array( 'lock' => 'post:navigation_fallback', 'facts' => array() ) ) ) );
+		$area = static fn( bool $alone ): array => $stays( array( 'kind' => 'widget_area', 'live' => 'sidebar-1', 'ref' => 'sidebar-1', 'why' => 'struck', 'struck' => array( 'alone' => $alone, 'widgets' => array( 'acme-2' ) ) ) );
+		self::assertSame( array( array( 'Open the widgets on the copy', PutLiveCopyTest::COPY . '/wp-admin/widgets.php' ) ), $area( false ) );
+		self::assertSame( array(), $area( true ) );
 	}
 }

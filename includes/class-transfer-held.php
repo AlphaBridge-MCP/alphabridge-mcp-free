@@ -595,7 +595,7 @@ final class AB_MCP_Transfer_Held {
 	 * @param string $name Its name; '' where it is not known.
 	 * @param bool   $new  Whether nothing of it is on this site.
 	 * @param string $kind Its kind (attachment); a page that waits for a file has the lock of that file.
-	 * @param string $way  Set to the way the sentence sends the person here (AB_MCP_Put_Live_Way); '' for none.
+	 * @param string $way  Set to the way the sentence sends the person (AB_MCP_Put_Live_Way); '' for none.
 	 * @return string
 	 */
 	public static function text( array $why = array(), $name = '', $new = false, $kind = '', &$way = '' ) {
@@ -613,6 +613,7 @@ final class AB_MCP_Transfer_Held {
 			return AB_MCP_Sync_Forms::silent_text( $why['facts']['silent'], $why['facts']['type'] ?? AB_MCP_Sync_Forms::TYPE );
 		}
 		if ( self::NAVIGATION === ( $why['lock'] ?? null ) ) {
+			$way = AB_MCP_Put_Live_Way::COPY_EDITOR;
 			return __( 'This navigation does not go live with the click, because a Navigation block of the site has no menu of its own. It always shows the newest menu, so your visitors would suddenly see a different one there. What needs this navigation waits with it; the other changes go live. On the copy, under Appearance → Editor, click that block (often in the header), choose its menu and save, then click Put this state live again.', 'alphabridge-mcp' );
 		}
 		if ( self::UNPUBLISHED === ( $why['lock'] ?? null ) ) {
@@ -632,7 +633,8 @@ final class AB_MCP_Transfer_Held {
 		$lock  = '' === (string) $name ? '' : (string) ( $why['lock'] ?? '' );
 		$facts = (array) ( $why['facts'] ?? array() );
 		if ( 'post:slug_collision' === $lock && isset( $facts['slug'] ) ) {
-			$at = self::place_with( $facts );
+			$way = AB_MCP_Put_Live_Way::COPY;
+			$at  = self::place_with( $facts );
 			if ( 'front' === $at ) {
 				return sprintf(
 					$new
