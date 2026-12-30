@@ -1297,7 +1297,7 @@ final class AB_MCP_Transfer {
 				// no setting the copy still has as it began (AB_MCP_Sync_Start::as_began()); with a pair the base of that pair says it, but never of one nobody could set here.
 				$same                = is_array( $entry ) ? $began[ self::key_of( $entry ) ] ?? null : null;
 				$off                 = is_array( $entry ) ? self::off_there( $entry ) : null;
-				$stays               = is_array( $entry ) && ! $silent && ( null === $same || ( 'never' !== $same && ! empty( $entry['pair']['id'] ) ) ) && ( ! $own || $removed || ( 'deleted_live_changed_staging' === $result && empty( $entry['back'] ) ) ) ? self::stayed( $entry ) : 0;
+				$stays               = is_array( $entry ) && ! $silent && ( null === $same || ( 'never' !== $same && ! empty( $entry['pair']['id'] ) ) ) && ( ! $own || $removed || ! empty( $entry['apart'] ) || ( 'deleted_live_changed_staging' === $result && empty( $entry['back'] ) ) ) ? self::stayed( $entry ) : 0;
 				$is                  = $stays > 0 ? self::why_stays( $entry, $stays ) : '';
 				// Without Pro one the copy turned on goes with Pro; turned on here by hand it is as on the copy all the same.
 				$on                  = null === $off && ( 'switch' === $is || ( 'pro' === $is && array( 'activation' ) === array_values( (array) ( $entry['differs'] ?? array() ) ) ) ) ? self::on_there( $entry ) : null;
@@ -1365,6 +1365,7 @@ final class AB_MCP_Transfer {
 						'n'        => (int) $entry['n'],
 						'kind'     => (string) $entry['kind'],
 						'subtype'  => (string) ( $entry['subtype'] ?? '' ),
+						'live'     => (int) ( $entry['live']['ref'] ?? 0 ),
 						'identity' => self::identity_of( $entry ),
 						'why'      => $why,
 						'sides'    => is_array( $entry['sides'] ?? null ) ? $entry['sides'] : array(),
@@ -1583,6 +1584,9 @@ final class AB_MCP_Transfer {
 			}
 			// Different on the two sites without a pair: nothing says which of them changed them.
 			return ! empty( $entry['locks'] ) || 'pair' !== $action ? ( 2 === $stays && 'waits' !== $action && self::pro_takes( $entry ) ? 'pro' : 'plugin_settings' ) : 'unclear';
+		}
+		if ( ! empty( $entry['apart'] ) ) {
+			return 'differs';
 		}
 		if ( 'theme_mod' === $kind && 'deleted_live_changed_staging' === $result ) {
 			return ''; // A setting has no trash to bring it back from: the person sets it here again.
@@ -2055,6 +2059,9 @@ final class AB_MCP_Transfer {
 			|| ( 'option' === ( $entry['kind'] ?? null ) && ! AB_MCP_Sync_Option_Schema::everyday( $entry['staging']['ref'] ?? '' ) && ! in_array( (string) ( $entry['staging']['ref'] ?? '' ), AB_MCP_Sync_Option_Schema::FIELDS, true ) ) ) {
 			return 0;
 		}
+		if ( ! empty( $entry['apart'] ) ) {
+			return self::was_draft( $entry ) ? 1 : 0;
+		}
 		$action = (string) ( $entry['action'] ?? '' );
 		$result = $entry['result'] ?? null;
 		// A setting of a theme or the settings of a plugin the copy has no more: that they are missing never says that a person removed them.
@@ -2080,6 +2087,25 @@ final class AB_MCP_Transfer {
 		// A part of a unit that differs and has no base yet, whatever the other part says.
 		$open  = array() !== array_intersect( (array) ( $entry['differs'] ?? array() ), array_keys( (array) ( $entry['parts'] ?? array() ), 'open', true ) );
 		return $kept || $open || ( in_array( $action, array( 'locked', 'choose' ), true ) && $shown ) || 'differs' === $result || ( 'pair' === $action && 'equal' !== ( $entry['proposal'] ?? null ) ) ? 1 : 0;
+	}
+
+	/**
+	 * Whether a rest is a draft a click left here that a person published
+	 * since (AB_MCP_Transfer_Held::draft_public()), by the run that made it.
+	 * Any other rest says nothing here. Reads only.
+	 *
+	 * @param array $entry An entry of a rest.
+	 * @return bool
+	 */
+	private static function was_draft( array $entry ) {
+		$run   = (int) ( $entry['pair']['last_run'] ?? 0 );
+		$steps = $run > 0 ? AB_MCP_Sync_Run::steps( $run ) : null;
+		foreach ( is_array( $steps ) ? (array) AB_MCP_Transfer_Held::drafts( $steps ) : array() as $one ) {
+			if ( AB_MCP_Transfer_Held::draft_public( $one ) === (int) ( $entry['live']['ref'] ?? -1 ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

@@ -1109,12 +1109,15 @@ final class AB_MCP_Transfer_All {
 
 	/**
 	 * Where a chain stands, for the page and the answer. What only came with
-	 * a draft (drafted, arrivals()) is not done: no visitor sees it.
+	 * a draft (drafted, arrivals()) is not done: no visitor sees it. drafts,
+	 * those it left that are one still, by their numbers here; public, those a
+	 * person published since, each with how many changes it stands for, in waits
+	 * and not in done, for the page counts them as live.
 	 *
 	 * @param array $chain   The chain, settled.
 	 * @param int   $me      The person who reads.
 	 * @param bool  $preview Whether its Take all back shows what it takes (back_status()).
-	 * @return array print, report_id, mine, open, done, live (what its closed piece put live all the same, settle()), of, left, waits, said, held, closed, run, begun, moved, back (back_status()).
+	 * @return array print, report_id, mine, open, done, live (what its closed piece put live all the same, settle()), of, left, waits, said, drafts, public, held, closed, run, begun, moved, back (back_status()).
 	 */
 	private static function status( array $chain, $me, $preview = true ) {
 		$out = array(
@@ -1128,6 +1131,8 @@ final class AB_MCP_Transfer_All {
 			'left'      => 0,
 			'waits'     => 0,
 			'said'      => array(),
+			'drafts'    => array(),
+			'public'    => array(),
 			'held'      => (string) $chain['held'],
 			'closed'    => 0,
 			'run'       => 0,
@@ -1153,12 +1158,19 @@ final class AB_MCP_Transfer_All {
 			if ( AB_MCP_Transfer_Held::DRAFT === ( $piece['why']['lock'] ?? null ) ) {
 				// Whether a draft of it is here is asked each time it is shown.
 				$piece['said'] = AB_MCP_Transfer_Held::text( $piece['why'] );
+				$public        = AB_MCP_Transfer_Held::draft_public( $piece['why'] );
+				if ( 'waits' === $is && $public > 0 ) {
+					$out['public'][ $public ] = $one;
+					continue;
+				}
+				$out['drafts'][] = AB_MCP_Transfer_Held::draft_here( $piece['why'] );
 			}
 			if ( 'waits' === $is && '' !== (string) $piece['said'] && ! in_array( (string) $piece['said'], $out['said'], true ) ) {
 				$out['said'][] = (string) $piece['said'];
 			}
 		}
-		$out['back'] = $out['open'] ? null : self::back_status( $chain, $out['mine'], $preview );
+		$out['drafts'] = array_values( array_filter( $out['drafts'] ) );
+		$out['back']   = $out['open'] ? null : self::back_status( $chain, $out['mine'], $preview );
 		return $out;
 	}
 

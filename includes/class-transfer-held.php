@@ -311,6 +311,19 @@ final class AB_MCP_Transfer_Held {
 	}
 
 	/**
+	 * The finding of a draft a click left, by its number here.
+	 *
+	 * @param int $id Its number here.
+	 * @return array lock and facts, as why() has them.
+	 */
+	public static function finding( $id ) {
+		return array(
+			'lock'  => self::DRAFT,
+			'facts' => array( 'live_ref' => (int) $id ),
+		);
+	}
+
+	/**
 	 * The draft a click left of a new post or page (why(), lock DRAFT), only
 	 * where it is one now and the person may edit it: a private post, one
 	 * published or put in the trash since is none. Reads only.
@@ -321,6 +334,19 @@ final class AB_MCP_Transfer_Held {
 	public static function draft_here( $why ) {
 		$id = self::DRAFT === ( $why['lock'] ?? null ) ? (int) ( $why['facts']['live_ref'] ?? 0 ) : 0;
 		return $id > 0 && 'draft' === get_post_status( $id ) && current_user_can( 'edit_post', $id ) ? $id : 0;
+	}
+
+	/**
+	 * Such a draft a person published since, by hand or with the button of the
+	 * page (AB_MCP_Put_Live_Post): what the click brought of it is live then, as
+	 * she wanted it. Reads only.
+	 *
+	 * @param array|null $why why().
+	 * @return int Its number here, 0 for none.
+	 */
+	public static function draft_public( $why ) {
+		$id = self::DRAFT === ( $why['lock'] ?? null ) ? (int) ( $why['facts']['live_ref'] ?? 0 ) : 0;
+		return $id > 0 && 'publish' === get_post_status( $id ) ? $id : 0;
 	}
 
 	/**

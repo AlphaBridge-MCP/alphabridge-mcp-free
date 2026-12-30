@@ -13169,6 +13169,39 @@ msgstr "Ancora sul sito di produzione: %1$s. È ancora in uso qui: %2$s."
 msgid "Undo did not bring this back: %s. It is in the trash of the live site now. If you want it there again, restore it from the trash."
 msgstr "Ripristina non ha riportato indietro questo elemento: %s. Ora è nel cestino del sito di produzione. Se lo vuoi di nuovo lì, ripristinalo dal cestino."
 
+msgid "Restore it from the trash"
+msgstr "Ripristina dal cestino"
+
+#, php-format
+msgid "“%s” is back on the live site."
+msgstr "“%s” è di nuovo sul sito di produzione."
+
+#, php-format
+msgid "“%s” is back on the live site. Click Put this state live again."
+msgstr "“%s” è di nuovo sul sito di produzione. Fai di nuovo clic su Metti online questo stato."
+
+#, php-format
+msgid "Its address is now %s, because the old one is in use."
+msgstr "Il suo indirizzo ora è %s, perché quello precedente è già in uso."
+
+#, php-format
+msgid "“%s” could not be restored. It is still in the trash of the live site. Try again, or restore it there in the trash yourself."
+msgstr "Non è stato possibile ripristinare “%s”. È ancora nel cestino del sito di produzione. Riprova, oppure ripristinalo tu lì, nel cestino."
+
+msgid "Look at the draft"
+msgstr "Guarda la bozza"
+
+msgid "Publish the draft"
+msgstr "Pubblica la bozza"
+
+#, php-format
+msgid "“%s” is published on the live site now."
+msgstr "“%s” ora è pubblicato sul sito di produzione."
+
+#, php-format
+msgid "“%s” could not be published. It is still a draft on the live site. Try again, or open the draft and publish it there."
+msgstr "Non è stato possibile pubblicare “%s”. Sul sito di produzione è ancora una bozza. Riprova, oppure apri la bozza e pubblicala lì."
+
 #, php-format
 msgid "Undo left this on the live site, because AlphaBridge could not be sure that it came from the click: %s. Visitors do not see it, so you can leave it as it is."
 msgstr "Ripristina ha lasciato questo elemento sul sito di produzione, perché AlphaBridge non poteva essere sicuro che venisse dal clic: %s. I visitatori non lo vedono, quindi puoi lasciarlo così com’è."

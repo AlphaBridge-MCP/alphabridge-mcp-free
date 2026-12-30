@@ -322,6 +322,7 @@ class AB_MCP_Admin {
 		add_action( 'admin_post_ab_mcp_put_live', array( $this, 'handle_put_live' ) );
 		add_action( 'admin_post_ab_mcp_put_live_undo', array( $this, 'handle_put_live_undo' ) );
 		add_action( 'admin_post_ab_mcp_put_live_plugin', array( $this, 'handle_put_live_plugin' ) );
+		add_action( 'admin_post_ab_mcp_put_live_post', array( $this, 'handle_put_live_post' ) );
 		// The card «Staging» folded or unfolded: the details element folds
 		// at once, and admin.js keeps the choice for this user over ajax.
 		add_action( 'wp_ajax_ab_mcp_staging_card', array( $this, 'ajax_staging_card' ) );
@@ -2451,6 +2452,33 @@ class AB_MCP_Admin {
 		}
 		// Off, the page says so by itself.
 		wp_safe_redirect( '' === $said ? $url . $to : $told );
+		exit;
+	}
+
+	/**
+	 * The button beside a page or post «Takeover» names (AB_MCP_Put_Live_Post):
+	 * it is taken out of the trash here, or the draft a click left here is
+	 * published, through AB_MCP_Put_Live::post(): only with manage_options and
+	 * the right to do this with exactly this post, as a POST, with the nonce of
+	 * its form, bound to the post and to what it does. Back to «Takeover».
+	 */
+	public function handle_put_live_post() {
+		$this->guard();
+		$this->transfer_post_only();
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- the nonce is bound to them and checked right below.
+		$id   = isset( $_POST['post'] ) ? absint( wp_unslash( $_POST['post'] ) ) : 0;
+		$what = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : '';
+		// phpcs:enable
+		AB_MCP_Transfer::load();
+		if ( ! AB_MCP_Put_Live_Post::may( $what, $id ) ) {
+			wp_die( esc_html__( 'Insufficient permissions.', 'alphabridge-mcp' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( AB_MCP_Put_Live_Post::nonce( $what, $id ) );
+		$said = AB_MCP_Put_Live::post( $what, $id, true );
+		if ( '' !== $said ) {
+			AB_MCP_Transfer::keep_outcome( $said );
+		}
+		wp_safe_redirect( add_query_arg( array( 'ab_notice' => 'transfer' ), AB_MCP_Guidance::settings_url( '', 'staging' ) ) . '#' . AB_MCP_Transfer::ANCHOR );
 		exit;
 	}
 

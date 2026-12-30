@@ -13169,6 +13169,39 @@ msgstr "Todavía en el sitio de producción: %1$s. Se sigue usando aquí: %2$s."
 msgid "Undo did not bring this back: %s. It is in the trash of the live site now. If you want it there again, restore it from the trash."
 msgstr "Deshacer no ha recuperado esto: %s. Ahora está en la papelera del sitio de producción. Si lo quieres de nuevo allí, restáuralo desde la papelera."
 
+msgid "Restore it from the trash"
+msgstr "Restaurar desde la papelera"
+
+#, php-format
+msgid "“%s” is back on the live site."
+msgstr "«%s» vuelve a estar en el sitio de producción."
+
+#, php-format
+msgid "“%s” is back on the live site. Click Put this state live again."
+msgstr "«%s» vuelve a estar en el sitio de producción. Haz clic de nuevo en Publicar este estado."
+
+#, php-format
+msgid "Its address is now %s, because the old one is in use."
+msgstr "Su dirección ahora es %s, porque la anterior ya está en uso."
+
+#, php-format
+msgid "“%s” could not be restored. It is still in the trash of the live site. Try again, or restore it there in the trash yourself."
+msgstr "No se pudo restaurar «%s». Sigue en la papelera del sitio de producción. Inténtalo de nuevo o restáuralo allí, en la papelera, tú mismo."
+
+msgid "Look at the draft"
+msgstr "Ver el borrador"
+
+msgid "Publish the draft"
+msgstr "Publicar el borrador"
+
+#, php-format
+msgid "“%s” is published on the live site now."
+msgstr "«%s» ya está publicado en el sitio de producción."
+
+#, php-format
+msgid "“%s” could not be published. It is still a draft on the live site. Try again, or open the draft and publish it there."
+msgstr "No se pudo publicar «%s». Sigue siendo un borrador en el sitio de producción. Inténtalo de nuevo o abre el borrador y publícalo allí."
+
 #, php-format
 msgid "Undo left this on the live site, because AlphaBridge could not be sure that it came from the click: %s. Visitors do not see it, so you can leave it as it is."
 msgstr "Deshacer ha dejado esto en el sitio de producción, porque AlphaBridge no podía estar seguro de que viniera del clic: %s. Los visitantes no lo ven, así que puedes dejarlo como está."

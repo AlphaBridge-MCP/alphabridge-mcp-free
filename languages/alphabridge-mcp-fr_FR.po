@@ -13169,6 +13169,39 @@ msgstr "Encore sur le site de production : %1$s. Toujours en usage ici : %2$s.
 msgid "Undo did not bring this back: %s. It is in the trash of the live site now. If you want it there again, restore it from the trash."
 msgstr "Revenir en arrière n’a pas rétabli cet élément : %s. Il se trouve maintenant dans la corbeille du site de production. Si vous voulez l’y retrouver, restaurez-le depuis la corbeille."
 
+msgid "Restore it from the trash"
+msgstr "Restaurer depuis la corbeille"
+
+#, php-format
+msgid "“%s” is back on the live site."
+msgstr "« %s » est de nouveau sur le site de production."
+
+#, php-format
+msgid "“%s” is back on the live site. Click Put this state live again."
+msgstr "« %s » est de nouveau sur le site de production. Cliquez de nouveau sur Mettre cet état en ligne."
+
+#, php-format
+msgid "Its address is now %s, because the old one is in use."
+msgstr "Son adresse est maintenant %s, car l’ancienne est déjà utilisée."
+
+#, php-format
+msgid "“%s” could not be restored. It is still in the trash of the live site. Try again, or restore it there in the trash yourself."
+msgstr "« %s » n’a pas pu être restauré. Cet élément est toujours dans la corbeille du site de production. Réessayez, ou restaurez-le vous-même là-bas, dans la corbeille."
+
+msgid "Look at the draft"
+msgstr "Voir le brouillon"
+
+msgid "Publish the draft"
+msgstr "Publier le brouillon"
+
+#, php-format
+msgid "“%s” is published on the live site now."
+msgstr "« %s » est maintenant publié sur le site de production."
+
+#, php-format
+msgid "“%s” could not be published. It is still a draft on the live site. Try again, or open the draft and publish it there."
+msgstr "« %s » n’a pas pu être publié. C’est toujours un brouillon sur le site de production. Réessayez, ou ouvrez le brouillon et publiez-le là-bas."
+
 #, php-format
 msgid "Undo left this on the live site, because AlphaBridge could not be sure that it came from the click: %s. Visitors do not see it, so you can leave it as it is."
 msgstr "Revenir en arrière a laissé cet élément sur le site de production, car AlphaBridge ne pouvait pas être sûr qu’il venait du clic : %s. Les visiteurs ne le voient pas, vous pouvez donc le laisser tel quel."

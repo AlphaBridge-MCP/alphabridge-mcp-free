@@ -13169,6 +13169,39 @@ msgstr "Ainda no site de produção: %1$s. Continua em uso aqui: %2$s."
 msgid "Undo did not bring this back: %s. It is in the trash of the live site now. If you want it there again, restore it from the trash."
 msgstr "Anular não trouxe isto de volta: %s. Está agora no lixo do site de produção. Se o quiser aí de novo, restaure-o a partir do lixo."
 
+msgid "Restore it from the trash"
+msgstr "Restaurar a partir do lixo"
+
+#, php-format
+msgid "“%s” is back on the live site."
+msgstr "«%s» está de novo no site de produção."
+
+#, php-format
+msgid "“%s” is back on the live site. Click Put this state live again."
+msgstr "«%s» está de novo no site de produção. Clique de novo em Publicar este estado."
+
+#, php-format
+msgid "Its address is now %s, because the old one is in use."
+msgstr "O endereço é agora %s, porque o antigo já está em uso."
+
+#, php-format
+msgid "“%s” could not be restored. It is still in the trash of the live site. Try again, or restore it there in the trash yourself."
+msgstr "Não foi possível restaurar «%s». Continua no lixo do site de produção. Tente de novo ou restaure-o aí, no lixo."
+
+msgid "Look at the draft"
+msgstr "Ver o rascunho"
+
+msgid "Publish the draft"
+msgstr "Publicar o rascunho"
+
+#, php-format
+msgid "“%s” is published on the live site now."
+msgstr "«%s» está agora publicado no site de produção."
+
+#, php-format
+msgid "“%s” could not be published. It is still a draft on the live site. Try again, or open the draft and publish it there."
+msgstr "Não foi possível publicar «%s». Continua a ser um rascunho no site de produção. Tente de novo ou abra o rascunho e publique-o aí."
+
 #, php-format
 msgid "Undo left this on the live site, because AlphaBridge could not be sure that it came from the click: %s. Visitors do not see it, so you can leave it as it is."
 msgstr "Anular deixou isto no site de produção, porque o AlphaBridge não podia ter a certeza de que vinha do clique: %s. Os visitantes não o veem, por isso pode deixá-lo como está."

@@ -103,6 +103,7 @@ defined( 'ABSPATH' ) || exit;
 require_once __DIR__ . '/class-put-live-theme.php';
 require_once __DIR__ . '/class-put-live-address.php';
 require_once __DIR__ . '/class-put-live-plugin.php';
+require_once __DIR__ . '/class-put-live-post.php';
 require_once __DIR__ . '/class-transfer-view.php';
 
 /**
@@ -499,13 +500,8 @@ final class AB_MCP_Put_Live {
 		return self::gated(
 			$confirmed,
 			static function () use ( $ref, $on ) {
-				foreach ( self::entries() as $one ) {
-					if ( 'confirm' !== $one['phase'] && self::runs( $one ) ) {
-						return self::busy();
-					}
-				}
-				if ( null !== AB_MCP_Sync_Run::open_run() ) {
-					return self::busy(); // Of an assistant, or one that does not read.
+				if ( self::is_busy() ) {
+					return self::busy();
 				}
 				$in = self::entrance();
 				if ( ! is_array( $in ) || empty( $in['report']['done'] ) ) {
@@ -516,6 +512,51 @@ final class AB_MCP_Put_Live {
 				return AB_MCP_Put_Live_Plugin::turn( (array) ( $in['unpaired']['put'] ?? array() ), $waits, $ref, $on ) ?? self::stale();
 			}
 		);
+	}
+
+	/**
+	 * Take a post the page names out of the trash here, or publish a draft a
+	 * click left here (AB_MCP_Put_Live_Post), behind the same gates, and also
+	 * while this live site is connected to no staging copy, for the page says
+	 * then what «Undo» did not bring back.
+	 *
+	 * @param string $what      What the form asks for (AB_MCP_Put_Live_Post::RESTORE, PUBLISH).
+	 * @param int    $id        The post, as the form names it.
+	 * @param bool   $confirmed True only after the nonce of the form was checked.
+	 * @return string|WP_Error What the page says once ('' for nothing).
+	 */
+	public static function post( $what, $id, $confirmed ) {
+		return self::gated(
+			$confirmed,
+			static function () use ( $what, $id ) {
+				if ( self::is_busy() ) {
+					return self::busy();
+				}
+				$in    = self::entrance();
+				$in    = is_array( $in ) && ! empty( $in['report']['done'] ) ? $in : array();
+				$stays = array() === $in ? array() : (array) ( self::remains( $in, self::entries() )['stays'] ?? array() );
+				// The posts the page names for it now, and no other.
+				$named = AB_MCP_Transfer_View::named_posts( $what, $stays, $in, self::not_back(), AB_MCP_Transfer_All::shown() );
+				return isset( $named[ (int) $id ] ) ? AB_MCP_Put_Live_Post::act( $what, (int) $id, $named[ (int) $id ] ) ?? self::stale() : self::stale();
+			},
+			true
+		);
+	}
+
+	/**
+	 * Whether a click or its Undo goes on, of whoever it is (a question that
+	 * stands is none of them), or a run of an assistant is open, or does not
+	 * read: then no button beside something the page names does anything.
+	 *
+	 * @return bool
+	 */
+	private static function is_busy() {
+		foreach ( self::entries() as $one ) {
+			if ( 'confirm' !== $one['phase'] && self::runs( $one ) ) {
+				return true;
+			}
+		}
+		return null !== AB_MCP_Sync_Run::open_run();
 	}
 
 	/**
@@ -2961,6 +3002,7 @@ final class AB_MCP_Put_Live {
 		$still = array();
 		$ended = false;
 		$waits = false;
+		$live  = array();
 		foreach ( $entries as $e ) {
 			$read = (string) $in['report']['report_id'] === (string) $e['read'][0];
 			if ( 'undone' === $e['phase'] && ( $read || $made < (int) $e['moved'] ) ) {
@@ -2974,6 +3016,7 @@ final class AB_MCP_Put_Live {
 				$still += (array) ( $e['still'] ?? array() );
 				foreach ( array_intersect_key( self::drafts( $e + array( 'refused' => array(), 'drafts' => array() ) ), (array) $e['open'] ) as $key => $why ) {
 					$id     = AB_MCP_Transfer_Held::draft_here( $why );
+					$live  += AB_MCP_Transfer_Held::draft_public( $why ) > 0 ? array( $key => true ) : array();
 					$draft += $id > 0 ? array(
 						$key => array(
 							'kind'    => 'post',
@@ -2989,6 +3032,9 @@ final class AB_MCP_Put_Live {
 				$waits = $waits || ( 'done' === $e['phase'] && self::unswitched( $e ) );
 			}
 		}
+		// A draft a click left that a person published since is live: it counts as what the click took.
+		$gone  += $live;
+		$open   = array_diff_key( $open, $live );
 		$listed = false === $listed ? self::listed( $in ) : $listed;
 		$list   = null === $listed ? array() : $listed['list'];
 		$names  = (array) ( $put['names'] ?? array() );
