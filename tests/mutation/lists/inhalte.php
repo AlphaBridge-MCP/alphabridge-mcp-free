@@ -674,7 +674,7 @@ return array(
 		'id'      => 'inhalte/stays-past-left',
 		'clause'  => 'left_rows(): what has its row on another page has its reason too',
 		'file'    => $tf,
-		'search'  => "\$refused = empty( \$one['goes'] ) ? null : \$said( \$key, 0, true );",
+		'search'  => "\$refused = empty( \$one['goes'] ) && empty( \$one['after'] ) ? null : \$said( \$key, 0, true );",
 		'replace' => "\$refused = null;",
 		'run'     => $unit( 'TransferAllChooseTest', 'testAPageWhoseImageStaysHasNoButtonAndSaysWhy' ),
 		'expect'  => '/whose row stands on another page/',
