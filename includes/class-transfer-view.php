@@ -306,6 +306,7 @@ final class AB_MCP_Transfer_View {
 		'back'         => AB_MCP_Put_Live_Way::PIECE,
 		'site_changed' => AB_MCP_Put_Live_Way::EDITOR,
 		'site_saved'   => AB_MCP_Put_Live_Way::EDITOR,
+		'site'         => AB_MCP_Put_Live_Way::EDITOR,
 		'other'        => AB_MCP_Put_Live_Way::PIECE,
 	);
 
