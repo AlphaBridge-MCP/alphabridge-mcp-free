@@ -1316,13 +1316,13 @@ final class PutLiveCopyTest extends TestCase {
 		return $out;
 	}
 
-	/** The rows under «Different on the copy and on the live site» that say why the click leaves them: by their sentence the names. */
+	/** The rows under «Different on the copy and on the live site» that say why the click leaves them: by their sentence the names. The button their sentence names may stand there, but none that chooses. */
 	private static function in_rows(): array {
 		$doc = new \DOMDocument();
 		$doc->loadHTML( '<!doctype html><meta charset="utf-8"><body>' . \AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() ), LIBXML_NOERROR | LIBXML_NOWARNING );
 		$x   = new \DOMXPath( $doc );
 		$out = array();
-		foreach ( $x->query( '//ul[contains(@class, "list-of-pairs")]/li[not(.//button)]' ) as $li ) {
+		foreach ( $x->query( '//ul[contains(@class, "list-of-pairs")]/li[not(.//form[not(.//input[@name="action"][@value="ab_mcp_put_live" or @value="ab_mcp_transfer_pickup"])])]' ) as $li ) {
 			$out[ trim( (string) $x->query( './p[@class="ab-direct__status"]', $li )->item( 0 )?->textContent ) ][] = trim( (string) $x->query( './p/strong', $li )->item( 0 )?->textContent );
 		}
 		return $out;

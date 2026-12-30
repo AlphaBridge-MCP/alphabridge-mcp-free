@@ -7690,9 +7690,10 @@ final class PutLiveTest extends TestCase {
 		self::assert_stays( array( array( 'widget_area', 'Bereich sidebar-1' ) ), $click );
 	}
 
-	/** What of the list stays for a check of the theme switch, by kind and name, and nothing else of the click waits nor is named. */
+	/** What of the list stays for a check of the theme switch, by kind and name, and nothing else of the click waits nor is named. The number beside them is for its link (PutLiveWayTest). */
 	private static function assert_stays( array $stays, array $click ): void {
-		self::assertSame( array( $stays, array(), array() ), array( $click['behind'] ?? null, $click['named'], $click['open'] ) );
+		$behind = array_map( static fn( array $one ): array => array_slice( $one, 0, 2 ), (array) ( $click['behind'] ?? array( array( 'none' ) ) ) );
+		self::assertSame( array( $stays, array(), array() ), array( $behind, $click['named'], $click['open'] ) );
 	}
 
 	/** The widget areas of the live site as a person leaves them, $areas of them changed. */
