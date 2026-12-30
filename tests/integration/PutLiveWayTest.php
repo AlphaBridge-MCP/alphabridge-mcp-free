@@ -242,6 +242,26 @@ final class PutLiveWayTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: a page «Undo» brought back at another address, a menu something
+	 * was removed from on the copy, and a page that needs an image both sites
+	 * have apart each have the way to this very one; none a menu item that is
+	 * in no menu any more, nor a page that is only on the copy.
+	 */
+	public function testWhatUndoMovedAndWhatWaitsHaveTheirWays(): void {
+		$page  = self::of( 'page_a', 'team' );
+		$menu  = (int) wp_create_nav_menu( 'Haupt' );
+		$to    = array( array( self::LIVE, admin_url( "post.php?post=$page&action=edit" ) ) );
+		$part  = static fn( string $method, array $of, ...$args ): array => self::ways( '<section>' . ( new \ReflectionMethod( AB_MCP_Transfer_View::class, $method ) )->invoke( null, $of, ...$args ) . '</section>' );
+		$back  = static fn( string $at ): array => $part( 'not_back_html', array( array( 'at' => $at, 'kind' => 'post', 'live' => $page ) ) );
+		$piece = static fn( int $live ): array => $part( 'piece_row', array( 'n' => 4, 'kind' => 'post', 'subtype' => 'page', 'ref' => '9', 'live' => $live, 'identity' => array( 'post_name' => 'team' ), 'action' => $live > 0 ? 'take_over' : 'create', 'form' => null, 'refused' => null, 'result' => null, 'held' => array( array( 'case' => 7, 'kind' => 'attachment', 'subtype' => '', 'id' => '8', 'name' => 'team.jpg' ) ) ), null, array() );
+		self::assertSame( array( $to, array() ), array( $back( 'moved' ), $back( 'loose' ) ) );
+		self::assertSame( array( $to, array() ), array( $piece( $page ), $piece( 0 ) ) );
+		add_theme_support( 'menus' );
+		$left = array( 'kind' => 'menu', 'subtype' => '', 'live' => (string) $menu, 'ref' => '7', 'name' => 'x', 'why' => 'part', 'parts' => array( array( 'kind' => 'menu_item', 'subtype' => '', 'live' => '0', 'ref' => '3', 'name' => 'Kontakt' ) ) );
+		self::assertSame( array( array( self::LIVE, admin_url( "nav-menus.php?action=edit&menu=$menu" ) ) ), $part( 'stays_html', array( 'menu|7' => $left ), array() ) );
+	}
+
+	/**
 	 * Prüft: a page of the copy opens a popup that is switched off on the live
 	 * site: the link under its sentence opens this very popup there. In the
 	 * answer to an assistant nothing says its number.
