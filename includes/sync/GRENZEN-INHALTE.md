@@ -669,12 +669,20 @@ bei jedem Holen eine Grundlage (`units_made()`, `set_unit_base()` mit dem Beleg
 `AB_MCP_Sync_Unit_Proof::of_report()`): auf beiden gleich den Stand von jetzt,
 verschieden den Anfangsstand. Was bleibt und warum:
 
-- Welche Hauptdateien eines Plugins laufen, bekommt nie eine Grundlage
-  (`COPY_PARTS`): Kopierwerkzeuge schalten Plugins von sich aus aus, vor allem
-  solche für Anmeldung und Sicherheit. Der Schalter bleibt offen, die Karte
-  nennt das Plugin, auf Live ändert sich nichts. Ist dasselbe Plugin auch
-  aktualisiert, gehen seine Dateien live; den Schalter nennt die Karte erst
-  danach.
+- Welche Hauptdateien eines Plugins laufen, bekommt nur dann eine Grundlage,
+  wenn die Kopie das Plugin eingeschaltet hat (`turns_on()`: jede Hauptdatei,
+  die auf Live läuft, läuft auch dort, und mindestens eine mehr) und Live noch
+  so geschaltet ist wie beim Knopf; auch bei einem Paar von früher. Dann schaltet der
+  Klick es ein, die Rückfrage nennt es, «Undo» schaltet es aus. Ohne Stand vom
+  Knopf (Verbindungscode) bleibt der Schalter offen.
+- Der Klick schaltet nie ein Plugin aus, auch nicht bei einem bestätigten Paar
+  (Pro: `never_off()`): Kopierwerkzeuge schalten Plugins von sich aus aus, vor
+  allem solche für Anmeldung und Sicherheit. Rückfrage und Liste sagen, dass es
+  auf Live weiterläuft; eine neue Fassung seiner Dateien geht live. Läuft auf
+  der Kopie nur eine von zwei Hauptdateien nicht, sagt die Rückfrage nichts, die
+  Liste nennt das Plugin mit dem allgemeinen Satz. Schaltet Live seit dem Knopf
+  selbst, bleibt es so, genannt. Wer eine Übernahme mit der Nummer des Eintrags
+  verlangt (`wp_site_push`, accept), kann bei einem bestätigten Paar ausschalten.
 - Ein solches Paar trägt ein Kennzeichen (`base_extra`, `clone`; `by_copy()`),
   auch nachdem ein Lauf es weitergeführt hat. Es entfernt nie etwas auf Live
   und stellt Dateien, die beide Seiten geändert haben, nie zur Wahl: Sie

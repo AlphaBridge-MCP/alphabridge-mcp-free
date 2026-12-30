@@ -1258,6 +1258,7 @@ final class AB_MCP_Transfer {
 				'stay'   => 0,
 				'names'  => array(),
 				'unseen' => array(),
+				'off'    => array(),
 			),
 		);
 		$chosen = 0;
@@ -1321,12 +1322,16 @@ final class AB_MCP_Transfer {
 					$out['put']['unseen'][ $key ] = true;
 				}
 				$struck = $entry['struck'] ?? null;
+				$off    = self::off_there( $entry );
+				if ( $off ) {
+					$out['put']['off'][] = (string) $entry['ref'];
+				}
 				if ( $piece || $into || $wait || $stays > 0 || null !== $struck ) {
 					$out['put']['names'][ self::name_key( $entry ) ] = self::named_by( $entry ) + array(
 						// Changed on both sites and held for a form: what the person did here stands, and the advice to do it is not said again.
 						'why'  => ! empty( $entry['form'] ) && 'conflict' === $result ? 'both' : ( $piece || $clash ? 'row' : self::why_stays( $entry, $stays ) ),
 						'held' => AB_MCP_Transfer_Held::of_entry( $entry ),
-					) + ( empty( $entry['back'] ) ? array() : array( 'back' => true ) ) + ( null === $struck ? array() : array( 'struck' => $struck ) );
+					) + ( empty( $entry['back'] ) ? array() : array( 'back' => true ) ) + ( null === $struck ? array() : array( 'struck' => $struck ) ) + ( $off ? array( 'off' => true ) : array() );
 				}
 				if ( $stays > 0 && ! empty( $entry['gone'] ) ) {
 					$out['put']['widgets'][ self::name_key( $entry ) ] = $entry['gone'];
@@ -1384,6 +1389,18 @@ final class AB_MCP_Transfer {
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * Whether an entry is a plugin that is off on the copy and runs on this
+	 * site, whatever else of it changed. Never AlphaBridge itself.
+	 *
+	 * @param array $entry The entry.
+	 * @return bool
+	 */
+	private static function off_there( array $entry ) {
+		return 'plugin' === ( $entry['subtype'] ?? null ) && ! in_array( $entry['result'] ?? null, array( 'same_value', 'own_differs' ), true )
+			&& AB_MCP_Sync_Pairs::is_off( (array) ( $entry['staging'] ?? array() ), (array) ( $entry['live'] ?? array() ), true );
 	}
 
 	/**
@@ -1560,7 +1577,7 @@ final class AB_MCP_Transfer {
 		}
 		$differs = (array) ( $entry['differs'] ?? array() );
 		$files   = $entry['parts']['files'] ?? ( in_array( 'files', $differs, true ) ? 'open' : 'equal' );
-		if ( 'plugin' === ( $entry['subtype'] ?? null ) && in_array( 'activation', $differs, true ) && 'open' === ( $entry['parts']['activation'] ?? 'open' ) && empty( $entry['locks'] ) && ! in_array( $files, array( 'open', 'conflict', 'changed_on_staging' ), true ) ) {
+		if ( 'plugin' === ( $entry['subtype'] ?? null ) && in_array( 'activation', $differs, true ) && ( 'switch' === $action || 'open' === ( $entry['parts']['activation'] ?? 'open' ) ) && empty( $entry['locks'] ) && ! in_array( $files, array( 'open', 'conflict', 'changed_on_staging' ), true ) ) {
 			return 'switch';
 		}
 		if ( $unit && ( 'differs' === $result || 'open' === $files ) ) {
@@ -1579,7 +1596,8 @@ final class AB_MCP_Transfer {
 	/**
 	 * Whether AlphaBridge Pro takes a change of the copy with the same click,
 	 * as far as its entry says so: not a plugin or theme in an older version
-	 * than the one here, or without a version that reads as one, not another unit of the code both sites changed, and
+	 * than the one here, or without a version that reads as one, nor one of which
+	 * the copy only turned something off, not another unit of the code both sites changed, and
 	 * nothing new of a kind no run makes (AB_MCP_Sync_Kinds::lock(): an area
 	 * of widgets, a setting or the additional CSS this site does not have), and
 	 * no setting of a theme, no logo and no form where the entrance is here without a writer of them.
@@ -1611,6 +1629,9 @@ final class AB_MCP_Transfer {
 		}
 		$there = AB_MCP_Store_Inputs::read( 'unit.version', $entry['staging']['version'] ?? null );
 		$here  = AB_MCP_Store_Inputs::read( 'unit.version', $entry['live']['version'] ?? null );
+		if ( 'switch' === $action && AB_MCP_Sync_Pairs::is_off( (array) ( $entry['staging'] ?? array() ), (array) ( $entry['live'] ?? array() ) ) ) {
+			return false;
+		}
 		if ( in_array( $action, array( 'take_over', 'choose' ), true ) ) {
 			return null !== $there && null !== $here && version_compare( $there, $here, '>=' );
 		}

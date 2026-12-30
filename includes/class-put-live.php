@@ -4073,7 +4073,8 @@ final class AB_MCP_Put_Live {
 	 * lines (key, kind, line) and goes, with pro its list as well, and trash
 	 * (trash_said()): each page and post removed on the copy with its line and
 	 * why it stays; forms, where the messages of each form that goes go
-	 * (AB_MCP_Sync_Forms::mails()); binds, the
+	 * (AB_MCP_Sync_Forms::mails()); off, the names of the plugins that are off
+	 * on the copy and run on here; binds, the
 	 * same and everything it says without the report (binds()). Null without a done report.
 	 *
 	 * @param array|null $in The entrance of the person.
@@ -4136,6 +4137,8 @@ final class AB_MCP_Put_Live {
 			}
 		}
 		$out['forms'] = AB_MCP_Sync_Forms::mails( (string) ( self::$context[ (string) key( self::$context ) ]['found']['index']['report_hash'] ?? '' ), $forms );
+		// The plugins that run on here though they are off on the copy; not one an entrance of an older version turns off, as its own line says.
+		$out['off']   = array_values( array_diff( AB_MCP_Transfer_View::plugin_names( (array) ( $put['off'] ?? array() ) ), (array) ( $listed['off'] ?? array() ) ) );
 		// What the click leaves on the copy, as the card and the list say it.
 		$left         = (array) self::remains( $in, array(), $listed );
 		$out['stay']  = (int) ( $left['stay'] ?? 0 );
@@ -4166,6 +4169,7 @@ final class AB_MCP_Put_Live {
 		$printed      = array( $out['report_id'], $count['n'], $out['count']['m'], array_map( static fn( array $one ): array => array( (int) $one['pair'], (string) $one['hash'] ), array_values( $set ) ), $latest, $keys, array_keys( $going['goes'] ) );
 		$printed      = array() === $out['trash'] ? $printed : array_merge( $printed, array( $out['trash'] ) );
 		$printed      = array() === $out['forms'] ? $printed : array_merge( $printed, array( $out['forms'] ) );
+		$printed      = array() === $out['off'] ? $printed : array_merge( $printed, array( 'off' => $out['off'] ) );
 		$printed      = null === $out['pro'] ? $printed : array_merge( $printed, array( hash( 'sha256', (string) wp_json_encode( $out['pro']['list'] ) ) ) );
 		$out['print'] = hash( 'sha256', (string) wp_json_encode( $printed ) );
 		return $out;
@@ -4929,6 +4933,7 @@ final class AB_MCP_Put_Live {
 			'lines'     => array(),
 			'trash'     => array(),
 			'forms'     => array(),
+			'off'       => array(),
 			'asks'      => null,
 			'goes'      => null,
 			'binds'     => '',
@@ -5195,6 +5200,7 @@ final class AB_MCP_Put_Live {
 			'lines'  => (array) $e['lines'],
 			'trash'  => (array) $e['trash'],
 			'forms'  => (array) ( $e['forms'] ?? array() ),
+			'off'    => (array) ( $e['off'] ?? array() ),
 			'pro'    => is_array( $e['pro'] ) ? array_intersect_key( $e['pro'], array_flip( array( 'groups', 'new', 'gone', 'on', 'off', 'theme' ) ) ) : null,
 			'taken'  => $taken,
 			'done'   => $done,

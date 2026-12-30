@@ -1485,6 +1485,21 @@ final class AB_MCP_Sync_Pairs {
 	}
 
 	/**
+	 * Whether a plugin, or a main file of it, runs on this site and not on the
+	 * copy: no click turns it off here.
+	 *
+	 * @param array $staging As turns_on().
+	 * @param array $live    As turns_on().
+	 * @param bool  $whole   Only where nothing of it runs there.
+	 * @return bool
+	 */
+	public static function is_off( array $staging, array $live, $whole = false ) {
+		$there = $staging['active'] ?? null;
+		$here  = $live['active'] ?? null;
+		return is_array( $there ) && is_array( $here ) && array() !== array_diff( $here, $there ) && ( ! $whole || array() === $there );
+	}
+
+	/**
 	 * The hash of a part of a unit from its line, where the line holds it
 	 * whole; null where not (set_unit_base()).
 	 *

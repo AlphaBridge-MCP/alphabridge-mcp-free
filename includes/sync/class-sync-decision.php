@@ -2011,8 +2011,9 @@ final class AB_MCP_Sync_Decision {
 	 *
 	 * With a pair no person confirmed (AB_MCP_Sync_Pairs::by_copy(), from a
 	 * fetching) a unit removed on staging is kept here, one whose files
-	 * changed on both sides is locked without a choice, and which main files
-	 * run, which has no base there, is equal or open and hides nothing of its
+	 * changed on both sides is locked without a choice, and of which main files
+	 * run only what the copy turned on (AB_MCP_Sync_Pairs::turns_on()) counts as
+	 * its change: anything else is equal or open and hides nothing of its
 	 * files. Where its files have the base of the state the copy began from,
 	 * and the copy lacks some of the version this site has, or of none that
 	 * reads, they are open; a new version there is told from that base.

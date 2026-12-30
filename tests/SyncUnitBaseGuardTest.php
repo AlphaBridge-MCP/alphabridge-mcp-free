@@ -209,8 +209,9 @@ final class SyncUnitBaseGuardTest extends TestCase {
 		// roll_back_left() writes nothing: it takes back what transaction() left open as its request ended.
 		// renews() only says which kinds renumber() is for: no unit, and it writes nothing.
 		// made_again() moves the pair of a post alone (its kind asked first), gone_again() is its way back, to the state the journal of that step names.
+		// is_switch(), turns_on() and is_off() only compare which main files of a plugin run: they write nothing.
 		self::assertSame(
-			array( 'by_copy', 'canon_outcome', 'change_canon', 'create', 'decode', 'discard', 'discard_row', 'encode_json', 'find_live', 'find_staging', 'forget', 'get', 'gone_again', 'is_unit', 'listed', 'made_again', 'page', 'page_source', 'page_source_shown', 'part_bases', 'realign', 'rebase', 'renews', 'renumber', 'responsible', 'restore', 'roll_back_left', 'set_state', 'set_unit_base', 'shown_row', 'snapshot', 'snapshot_hash', 'transaction', 'transition_allowed', 'unit_part', 'valid_ref' ),
+			array( 'by_copy', 'canon_outcome', 'change_canon', 'create', 'decode', 'discard', 'discard_row', 'encode_json', 'find_live', 'find_staging', 'forget', 'get', 'gone_again', 'is_off', 'is_switch', 'is_unit', 'listed', 'made_again', 'page', 'page_source', 'page_source_shown', 'part_bases', 'realign', 'rebase', 'renews', 'renumber', 'responsible', 'restore', 'roll_back_left', 'set_state', 'set_unit_base', 'shown_row', 'snapshot', 'snapshot_hash', 'transaction', 'transition_allowed', 'turns_on', 'unit_part', 'valid_ref' ),
 			$public,
 			'A new public function of the pairs is reviewed against Z44 here first.'
 		);
