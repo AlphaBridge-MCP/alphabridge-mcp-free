@@ -29,8 +29,8 @@ defined( 'ABSPATH' ) || exit;
  */
 final class AB_MCP_Put_Live_Plugin {
 
-	/** The action of its form (admin-post.php), and the beginning of its nonce. */
-	const ACTION = 'ab_mcp_put_live_plugin';
+	/** The action of its form (admin-post.php) after «ab_mcp_», and the beginning of its nonce; no option. */
+	const ACTION = 'put_live_plugin';
 
 	/** Where a button stands, and so where its click leads back to. */
 	const AT_CARD = 'card';
@@ -376,7 +376,7 @@ final class AB_MCP_Put_Live_Plugin {
 			return '';
 		}
 		$html = '<form method="post" class="ab-turn-plugin" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( self::nonce( $ref, $on ), '_wpnonce', true, false );
-		foreach ( array( 'action' => self::ACTION, 'plugin' => $ref, 'turn' => $on ? 'on' : 'off', 'at' => $at ) as $field => $value ) {
+		foreach ( array( 'action' => 'ab_mcp_' . self::ACTION, 'plugin' => $ref, 'turn' => $on ? 'on' : 'off', 'at' => $at ) as $field => $value ) {
 			$html .= '<input type="hidden" name="' . esc_attr( $field ) . '" value="' . esc_attr( $value ) . '">';
 		}
 		return $html . '<button class="ab-btn ab-btn--ghost ab-btn--sm">' . esc_html( $label ) . '</button></form>';
@@ -390,6 +390,6 @@ final class AB_MCP_Put_Live_Plugin {
 	 * @return string
 	 */
 	public static function nonce( $ref, $on ) {
-		return self::ACTION . ( $on ? '_on_' : '_off_' ) . $ref;
+		return 'ab_mcp_' . self::ACTION . ( $on ? '_on_' : '_off_' ) . $ref;
 	}
 }

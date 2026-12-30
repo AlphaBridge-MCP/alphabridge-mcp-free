@@ -1300,11 +1300,14 @@ final class PutLiveCopyTest extends TestCase {
 	/** The sentence of what goes with AlphaBridge Pro, also a page in the trash of the copy its click takes. */
 	private const PRO = 'AlphaBridge Pro takes these live with the same click. Without Pro, make these changes directly on the live site.';
 
-	/** The list «Stayed on the copy» of the page: by its sentence what it holds for, a line each. */
+	/** The list «Stayed on the copy» of the page: by its sentence what it holds for, a line each; without its buttons. */
 	private static function stayed(): array {
 		$doc = new \DOMDocument();
 		$doc->loadHTML( '<!doctype html><meta charset="utf-8"><body>' . \AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() ), LIBXML_NOERROR | LIBXML_NOWARNING );
 		$x   = new \DOMXPath( $doc );
+		foreach ( iterator_to_array( $x->query( '//form' ) ) as $form ) {
+			$form->parentNode->removeChild( $form );
+		}
 		$out = array();
 		foreach ( $x->query( '//h3[.="Stayed on the copy"]/following-sibling::ul[1]/li' ) as $li ) {
 			$text         = trim( (string) $x->query( './p[@class]', $li )->item( 0 )?->textContent );
