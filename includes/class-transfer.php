@@ -1329,7 +1329,7 @@ final class AB_MCP_Transfer {
 				if ( $piece || $into || $wait || $stays > 0 || null !== $struck ) {
 					$out['put']['names'][ self::name_key( $entry ) ] = self::named_by( $entry ) + array(
 						// Changed on both sites and held for a form: what the person did here stands, and the advice to do it is not said again.
-						'why'  => ! empty( $entry['form'] ) && 'conflict' === $result ? 'both' : ( $piece || $clash ? 'row' : self::why_stays( $entry, $stays ) ),
+						'why'  => ! empty( $entry['form'] ) && AB_MCP_Sync_Forms::NEXT !== $entry['form'] && 'conflict' === $result ? 'both' : ( $piece || $clash ? 'row' : self::why_stays( $entry, $stays ) ),
 						'held' => AB_MCP_Transfer_Held::of_entry( $entry ),
 					) + ( empty( $entry['back'] ) ? array() : array( 'back' => true ) ) + ( null === $struck ? array() : array( 'struck' => $struck ) ) + ( $off ? array( 'off' => true ) : array() );
 				}
@@ -1791,7 +1791,7 @@ final class AB_MCP_Transfer {
 		}
 		foreach ( array_diff_key( (array) ( $put['goal'] ?? array() ) + array_column( (array) ( $put['set'] ?? array() ), null, 'key' ), $shown + array_column( (array) ( $put['rows'] ?? array() ), null, 'key' ) ) as $key => $one ) {
 			// Its row stands on another page: what the list «Stayed on the copy» says of it; null where the reason is none any more.
-			$refused = empty( $one['goes'] ) ? null : $said( $key, 0, true );
+			$refused = empty( $one['goes'] ) && empty( $one['after'] ) ? null : $said( $key, 0, true );
 			if ( null !== $refused || isset( $left[ $key ] ) ) {
 				$out['unpaired']['put']['left'][ $key ] = $refused;
 			}
@@ -2065,7 +2065,8 @@ final class AB_MCP_Transfer {
 	 * take it (goes: can_go()), and where it cannot yet, the keys of the new
 	 * objects it waits for alone (after: case 0 of AB_MCP_Sync_Single, the
 	 * new parent of a new page; and case 9 for a new form that waits itself,
-	 * for the page it leads to), none where anything else holds it;
+	 * for the page it leads to) and the plugins that run here only with this
+	 * click (plugins of the entry), none where anything else holds it;
 	 * AB_MCP_Put_Live adds the versions (AB_MCP_Put_Live::parts()).
 	 *
 	 * @param array $entry The entry.
@@ -2086,8 +2087,8 @@ final class AB_MCP_Transfer {
 			'live'    => AB_MCP_Sync_Out::DELETED === ( $entry['back'] ?? null ) ? 0 : (int) ( $entry['live']['ref'] ?? 0 ),
 			'slug'    => (string) ( $entry['staging']['identity']['post_name'] ?? '' ),
 			'with'    => $with,
-			'goes'    => self::can_go( $entry ),
-			'after'   => count( $new ) === count( $held ) && empty( $entry['locks'] ) ? array_values( array_map( static fn( array $site ): string => (string) ( $site['kind'] ?? '' ) . '|' . (string) $site['id'], $new ) ) : array(),
+			'goes'    => self::can_go( $entry ) && empty( $entry['plugins'] ),
+			'after'   => count( $new ) === count( $held ) && empty( $entry['locks'] ) ? array_merge( array_values( array_map( static fn( array $site ): string => (string) ( $site['kind'] ?? '' ) . '|' . (string) $site['id'], $new ) ), (array) ( $entry['plugins'] ?? array() ) ) : array(),
 		);
 	}
 

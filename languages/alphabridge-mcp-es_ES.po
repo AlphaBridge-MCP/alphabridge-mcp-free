@@ -11668,6 +11668,10 @@ msgid "“%1$s” stays on the copy, because it opens a popup that is switched o
 msgstr "«%1$s» se queda en la copia, porque abre un popup que está desactivado en el sitio de producción. Revisa ese popup allí y actívalo. Después haz clic de nuevo en Publicar este estado."
 
 #, php-format
+msgid "“%1$s” stays on the copy, because it needs the plugin %2$s, which does not run on the live site. Turn it on there, or install it first, then click Put this state live again. The other changes are not affected."
+msgstr "«%1$s» se queda en la copia, porque necesita el plugin %2$s, que no está activo en el sitio de producción. Actívalo allí o instálalo primero y después haz clic de nuevo en Publicar este estado. Los demás cambios no se ven afectados."
+
+#, php-format
 msgid "“%1$s” stays on the copy: Elementor on the live site does not have one of its elements. Update Elementor there to the version of the copy, then click Put this state live again."
 msgstr "«%1$s» se queda en la copia: Elementor en el sitio de producción no tiene uno de sus elementos. Actualiza Elementor allí a la versión de la copia y después haz clic de nuevo en Publicar este estado."
 

@@ -31,6 +31,12 @@
  * and switched on (opens()). Popups that open by themselves hold nothing: no
  * page names them.
  *
+ * Before any of that: the plugin of a call has to run here (runs()), or
+ * visitors read the shortcode as text and the button opens nothing. Where it
+ * does not, that alone is the reason, by the name of the plugin. A click that
+ * turns it on brings the object after it (coming()); before the write each run
+ * asks what runs then.
+ *
  * An object of the copy goes where the object it is written over on this site
  * makes the very same call already, where the call leads to the same form
  * here, or where the form it names by its hash, or by a number that is a
@@ -74,6 +80,9 @@ final class AB_MCP_Sync_Forms {
 	/** Why a page stays for a popup: it is not here as the same one; it is, but does not open. Any other reason is a form. */
 	const POPUP     = 'popup';
 	const POPUP_OFF = 'popup_off';
+
+	/** Why it stays for a form the next click brings, once this one turned its plugin on. Where the plugin of a call does not run here and no click turns it on, the reason is its name in PLUGINS. */
+	const NEXT = 'next';
 
 	/**
 	 * The fields of a form of it the two sites are compared by, with its title:
@@ -120,7 +129,9 @@ final class AB_MCP_Sync_Forms {
 	const CF7_OLD = 'contact-form';
 
 	/**
-	 * The plugins, the one list: their shortcodes, their block with the
+	 * The plugins, the one list: their name, their main files (runs(); the paid
+	 * version of WPForms has its own), their shortcodes, the first one by the
+	 * name no other plugin gives one, their block with the
 	 * attribute that names the form, what else a content that calls one holds
 	 * (marks), and where an entry is: a type of post
 	 * (its time is post_date_gmt), or a table with the column of its time and,
@@ -128,36 +139,52 @@ final class AB_MCP_Sync_Forms {
 	 */
 	const PLUGINS = array(
 		self::CF7      => array(
+			'name'       => 'Contact Form 7',
+			'files'      => array( 'contact-form-7/wp-contact-form-7.php' ),
 			'shortcodes' => array( self::CF7, self::CF7_OLD ),
 			'block'      => array( AB_MCP_Sync_Refs::FORM, 'id' ),
 			'type'       => self::TYPE,
 		),
 		self::WPFORMS  => array(
+			'name'       => 'WPForms',
+			'files'      => array( 'wpforms-lite/wpforms.php', 'wpforms/wpforms.php' ),
 			'shortcodes' => array( 'wpforms' ),
 			'block'      => array( 'wpforms/form-selector', 'formId' ),
 			'type'       => self::WPFORMS,
 		),
 		'forminator'   => array(
+			'name'       => 'Forminator',
+			'files'      => array( 'forminator/forminator.php' ),
 			'shortcodes' => array( 'forminator_form' ),
 			'type'       => 'forminator_forms',
 		),
 		'ninja-forms'  => array(
+			'name'       => 'Ninja Forms',
+			'files'      => array( 'ninja-forms/ninja-forms.php' ),
 			'shortcodes' => array( 'ninja_form' ),
 			'table'      => array( 'nf3_forms', 'created_at' ),
 		),
 		'fluentform'   => array(
+			'name'       => 'Fluent Forms',
+			'files'      => array( 'fluentform/fluentform.php' ),
 			'shortcodes' => array( 'fluentform' ),
 			'table'      => array( 'fluentform_forms', 'created_at' ),
 		),
 		'formidable'   => array(
+			'name'       => 'Formidable Forms',
+			'files'      => array( 'formidable/formidable.php' ),
 			'shortcodes' => array( 'formidable' ),
 			'table'      => array( 'frm_forms', 'created_at', 'status', 'trash' ),
 		),
 		'gravityforms' => array(
+			'name'       => 'Gravity Forms',
+			'files'      => array( 'gravityforms/gravityforms.php' ),
 			'shortcodes' => array( 'gravityform' ),
 			'table'      => array( 'gf_form', 'date_created', 'is_trash', '1' ),
 		),
 		self::POPUPS   => array(
+			'name'       => 'Popup Maker',
+			'files'      => array( 'popup-maker/popup-maker.php' ),
 			'shortcodes' => array( 'popup_trigger' ),
 			'marks'      => array( 'popmake-', 'openPopupId' ),
 			'type'       => 'popup',
@@ -644,13 +671,16 @@ final class AB_MCP_Sync_Forms {
 	 * @param string[]          $here  That of the object it would be written over on this site; none for a new one.
 	 * @param array<int,int>    $pairs The numbers of the forms of TYPES on the copy that have an active pair => their number here.
 	 * @param array<int,string> $made  The numbers of those the same run creates before it => their hash, '' for none.
-	 * @return array{held:array[],free:int[],why?:string|true} held: the calls that hold it, each as read() gives it, without a plugin where it does not read; free: the numbers there of the forms of TYPES it waits for no more; why: what holds it, where something does, a form (true) before a popup that is missing (POPUP) before one that does not open (POPUP_OFF).
+	 * @param array<string,string> $on   The plugins that do not run here and that the click turns on before it (coming()); none for a run, which asks what runs now.
+	 * @param array<int,string> $soon  As $made, of those the next click creates, once their plugin runs here.
+	 * @return array{held:array[],free:int[],plugins?:array<string,string>,why?:string|true} held: the calls that hold it, each as read() gives it, without a plugin where it does not read; free: the numbers there of the forms of TYPES it waits for no more; plugins: those of $on it goes after; why: what holds it, where something does, a plugin that does not run here (its name in PLUGINS) before a form (true) before a popup that is missing (POPUP) before one that does not open (POPUP_OFF) before a form the next click brings (NEXT).
 	 */
-	public static function judged( array $there, array $here, array $pairs, array $made ) {
+	public static function judged( array $there, array $here, array $pairs, array $made, array $on = array(), array $soon = array() ) {
 		$out  = array(
 			'held' => array(),
 			'free' => array(),
 		);
+		$why  = array();
 		$same = array();
 		foreach ( $here as $text ) {
 			$call = self::read( $text );
@@ -660,20 +690,81 @@ final class AB_MCP_Sync_Forms {
 		}
 		foreach ( $there as $text ) {
 			$call = self::read( $text );
+			// [contact-form] without a number is the shortcode of another plugin.
+			$off = null !== $call && '~0' !== $call[1] && ! isset( $same[ self::key( $call ) ] ) && ! self::runs( $call[0] );
+			if ( $off && isset( $on[ $call[0] ] ) ) {
+				$out['plugins'][ $call[0] ] = $on[ $call[0] ];
+			}
 			if ( null === $call ) {
 				$out['held'][] = array( '?', '', '', 0, 0 );
+				$why[]         = true;
+			} elseif ( $off && ! isset( $on[ $call[0] ] ) ) {
+				$out['held'][] = $call;
+				$why[]         = $call[0];
 			} elseif ( isset( $same[ self::key( $call ) ] ) || self::same( $call, $pairs ) ) {
 				// The number of a post: that of a form of another plugin can be one of a table of its own.
 				$out['free'] = array_merge( $out['free'], isset( self::TYPES[ self::PLUGINS[ $call[0] ]['type'] ?? '' ] ) && $call[3] > 0 ? array( $call[3] ) : array() );
 			} elseif ( ! self::before( $call, $made ) ) {
 				$out['held'][] = $call;
+				$why[]         = $off && self::before( $call, $soon ) ? self::NEXT : self::why( $call );
 			}
 		}
-		if ( array() !== $out['held'] ) {
-			$why        = array_map( array( self::class, 'why' ), $out['held'] );
-			$out['why'] = in_array( true, $why, true ) ? true : ( in_array( self::POPUP, $why, true ) ? self::POPUP : self::POPUP_OFF );
+		if ( array() !== $why ) {
+			$first      = array_filter( array_merge( array_keys( self::PLUGINS ), array( true, self::POPUP, self::POPUP_OFF, self::NEXT ) ), static fn( $one ): bool => in_array( $one, $why, true ) );
+			$out['why'] = reset( $first );
 		}
 		return $out;
+	}
+
+	/**
+	 * Whether a plugin of PLUGINS runs on this site: its shortcode is there, or
+	 * its type of post, whatever its folder is called; or WordPress loads one
+	 * of its main files from the next request on, as after a run that turned it
+	 * on in this one. The type of Popup Maker has a name any plugin can give one.
+	 *
+	 * @param string $plugin Its name in PLUGINS.
+	 * @return bool
+	 */
+	public static function runs( $plugin ) {
+		$of = self::PLUGINS[ $plugin ];
+		return shortcode_exists( $of['shortcodes'][0] ) || ( self::POPUPS !== $plugin && post_type_exists( $of['type'] ?? '' ) )
+			|| array() !== array_intersect( array_map( static fn( string $main ): string => WP_PLUGIN_DIR . '/' . $main, $of['files'] ), wp_get_active_and_valid_plugins() );
+	}
+
+	/**
+	 * The plugins of PLUGINS a click of this site turns on or brings running,
+	 * as the report says it (pro of AB_MCP_Transfer::why_stays()): its part code
+	 * goes before what shows their forms. None without an entrance.
+	 *
+	 * @param array[] $entries The entries of the environment.
+	 * @return array<string,string> Their names there => the key of the entry in the list of a click.
+	 */
+	public static function coming( array $entries ) {
+		$out = array();
+		foreach ( class_exists( 'AB_MCP_Put_Live', false ) && null !== AB_MCP_Put_Live::admitted() ? $entries : array() as $entry ) {
+			$on = 'plugin' === ( $entry['subtype'] ?? null ) && ( 'create' === $entry['action'] || 'changed_on_staging' === ( $entry['parts']['activation'] ?? null ) );
+			if ( ! $on || 'pro' !== AB_MCP_Transfer::why_stays( $entry, AB_MCP_Transfer::stayed( $entry ) ) ) {
+				continue;
+			}
+			$mains = array_map( static fn( $main ): string => $entry['ref'] . '/' . $main, (array) ( $entry['staging']['active'] ?? array() ) );
+			foreach ( self::PLUGINS as $plugin => $of ) {
+				if ( array() !== array_intersect( $of['files'], $mains ) ) {
+					$out[ $plugin ] = 'plugin|' . $entry['ref'];
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Whether a form of TYPES is one of a plugin a click turns on (coming()).
+	 *
+	 * @param string               $type Its type.
+	 * @param array<string,string> $on   coming().
+	 * @return bool
+	 */
+	public static function waits_for_plugin( $type, array $on ) {
+		return array() !== array_filter( array_intersect_key( self::PLUGINS, $on ), static fn( array $of ): bool => ( $of['type'] ?? null ) === $type );
 	}
 
 	/**
@@ -829,8 +920,25 @@ final class AB_MCP_Sync_Forms {
 		if ( array() === $read['held'] ) {
 			return null;
 		}
+		if ( isset( self::PLUGINS[ $read['why'] ] ) ) {
+			$title = AB_MCP_Sync_Post_Writer::bytes( $line['content']['row']['post_title'] ?? $line['ref'] ?? '' );
+			return AB_MCP_Sync_Post_Writer::locked( self::LOCK, self::plugin_text( $title, $read['why'] ), self::facts( $read['why'] ) );
+		}
 		$missing = array_map( static fn( array $call ): array => array( 'space' => $call[0], 'id' => $call[3] > 0 ? $call[3] : (int) $call[1] ), $read['held'] );
 		return AB_MCP_Sync_Post_Writer::locked( self::LOCK, AB_MCP_Sync_Post_Writer::missing_text( $missing ), self::facts( $read['why'] ) );
+	}
+
+	/**
+	 * Why an object stays on the copy whose form or popup needs a plugin that
+	 * does not run on this site.
+	 *
+	 * @param string $name   The name of the page, pattern, template or widget area.
+	 * @param string $plugin The plugin, by its name in PLUGINS.
+	 * @return string
+	 */
+	public static function plugin_text( $name, $plugin ) {
+		/* translators: 1: the name of the page, pattern, template or widget area, 2: the name of a plugin, e.g. Contact Form 7. «Put this state live» is the button of this page. */
+		return sprintf( __( '“%1$s” stays on the copy, because it needs the plugin %2$s, which does not run on the live site. Turn it on there, or install it first, then click Put this state live again. The other changes are not affected.', 'alphabridge-mcp' ), $name, self::PLUGINS[ $plugin ]['name'] );
 	}
 
 	/**

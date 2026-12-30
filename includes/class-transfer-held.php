@@ -382,7 +382,7 @@ final class AB_MCP_Transfer_Held {
 	 * A reason as it stands when it is shown: an address that is free by now
 	 * is none any more; where that does not read, it names nothing, so that
 	 * text() gives the general sentence. Nor is a page that was the home page
-	 * and is no more. Reads only.
+	 * and is no more, nor a plugin that runs here by now. Reads only.
 	 *
 	 * @param array|null $why why().
 	 * @return array{lock:string,facts:array}|null
@@ -391,6 +391,9 @@ final class AB_MCP_Transfer_Held {
 		if ( self::HOME === ( $why['lock'] ?? null ) && isset( $why['facts']['id'] ) ) {
 			$places = AB_MCP_Sync_Out::places( true );
 			return null === $places || isset( $places[ (int) $why['facts']['id'] ] ) ? $why : null;
+		}
+		if ( isset( AB_MCP_Sync_Forms::PLUGINS[ $why['facts']['form'] ?? '' ] ) ) {
+			return AB_MCP_Sync_Forms::runs( $why['facts']['form'] ) ? null : $why;
 		}
 		if ( ! isset( $why['facts']['slug'] ) ) {
 			return $why;
@@ -463,7 +466,8 @@ final class AB_MCP_Transfer_Held {
 
 	/**
 	 * Why an entry the report holds back stays, as why(), where its page is one
-	 * of a page builder, shows a form that does not go along or opens a popup that does not
+	 * of a page builder, shows a form that does not go along or opens a popup that does not,
+	 * or needs a plugin for either that does not run here
 	 * (form, AB_MCP_Sync_Forms), is a form
 	 * that sends no messages on the copy (silent), or is an
 	 * image whose files lie where code decides
@@ -622,9 +626,15 @@ final class AB_MCP_Transfer_Held {
 				$facts['slug']
 			);
 		}
+		if ( AB_MCP_Sync_Forms::NEXT === ( $facts['form'] ?? null ) ) {
+			return AB_MCP_Transfer_View::look_again();
+		}
 		if ( '' !== $lock && isset( $facts['form'], $facts['both'] ) ) {
 			// What the person did on this site stands, and the advice to do it is not said again.
 			return __( 'Both sites changed this since you made the copy, so the click keeps the version of the live site. If you still want your change from the copy, make it on the live site as well.', 'alphabridge-mcp' );
+		}
+		if ( '' !== $lock && isset( AB_MCP_Sync_Forms::PLUGINS[ $facts['form'] ?? '' ] ) ) {
+			return AB_MCP_Sync_Forms::plugin_text( $name, $facts['form'] );
 		}
 		if ( '' !== $lock && AB_MCP_Sync_Forms::POPUP_OFF === ( $facts['form'] ?? null ) ) {
 			/* translators: %1$s: the name of the page, pattern, template or widget area. A popup of the plugin Popup Maker. «Put this state live» is the button of this page. */

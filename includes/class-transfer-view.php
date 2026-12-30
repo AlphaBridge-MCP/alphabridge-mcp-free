@@ -2301,7 +2301,8 @@ final class AB_MCP_Transfer_View {
 		$groups = array_fill_keys( self::REASONS, array() );
 		$out    = self::trash_rows( array_filter( $stays, static fn( array $one ): bool => 'out' === ( $one['why'] ?? null ) ) );
 		foreach ( $stays as $key => $one ) {
-			$why  = (string) ( $one['why'] ?? '' );
+			// A form the next click takes stands with the page that shows it, under one sentence.
+			$why  = AB_MCP_Sync_Forms::NEXT === ( $one['held']['facts']['form'] ?? null ) ? 'row' : (string) ( $one['why'] ?? '' );
 			$text = self::stays_text( (string) $key, 'struck' === $why ? array( 'why' => '' ) + $one : $one, $in );
 			if ( '' === $why && ( AB_MCP_Transfer_Held::UNPUBLISHED === ( $one['held']['lock'] ?? null ) || isset( $one['held']['name'] ) ) ) {
 				// The settings of the home page have one name: one line for them.

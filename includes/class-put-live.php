@@ -3296,7 +3296,8 @@ final class AB_MCP_Put_Live {
 
 	/**
 	 * The entry of a click that would end, so that it tries once more what
-	 * it left for a lock of AGAIN, over a fresh fetching: since then it can
+	 * it left for a lock of AGAIN, or for a plugin that runs here by now (one it
+	 * brought new runs only with the round after), over a fresh fetching: since then it can
 	 * have lifted it itself. Once a click, and only where it wrote something;
 	 * the guard against a loop (A4) counts the rounds from here. Else null.
 	 *
@@ -3304,7 +3305,7 @@ final class AB_MCP_Put_Live {
 	 * @return array|null
 	 */
 	private static function retry( array $e ) {
-		$left = array_filter( (array) $e['refused'], static fn( array $one ): bool => ! in_array( $one['lock'], self::AGAIN, true ) );
+		$left = array_filter( (array) $e['refused'], static fn( array $one ): bool => ! in_array( $one['lock'], self::AGAIN, true ) && ( ! isset( AB_MCP_Sync_Forms::PLUGINS[ $one['facts']['form'] ?? '' ] ) || null !== AB_MCP_Transfer_Held::now( $one ) ) );
 		if ( (int) $e['retried'] > 0 || count( $left ) === count( (array) $e['refused'] ) || array() === (array) $e['took'] + (array) ( $e['pro']['took'] ?? array() ) ) {
 			return null;
 		}
@@ -3338,14 +3339,16 @@ final class AB_MCP_Put_Live {
 	 * refused and what hangs on that. Not what only waits for another order
 	 * (order): the next round takes it. Nor what waits for a target the click
 	 * may still bring (waits), such as a new page that waits for its own new
-	 * template: the next round asks for it again. Reads only.
+	 * template, or for a plugin that does not run here yet (one the click brought
+	 * new runs with the next round): the next round asks for it again. Reads only.
 	 *
 	 * @param int $run_id The run.
 	 * @return array<string,true>
 	 */
 	private static function fell_of( $run_id ) {
 		$run  = AB_MCP_Sync_Run::get( (int) $run_id );
-		$fell = array_diff( self::fell_in( $run_id ), array( 'order', 'waits' ) );
+		$off  = array_filter( (array) ( self::check_in( $run_id )['findings'] ?? array() ), static fn( array $one ): bool => isset( AB_MCP_Sync_Forms::PLUGINS[ $one['facts']['form'] ?? '' ] ) );
+		$fell = array_diff_key( array_diff( self::fell_in( $run_id ), array( 'order', 'waits' ) ), array_flip( array_column( $off, 'seq' ) ) );
 		return is_array( $run ) && array() !== $fell ? array_fill_keys( array_values( array_intersect_key( self::keys_of( $run, false ), $fell ) ), true ) : array();
 	}
 
@@ -3425,7 +3428,8 @@ final class AB_MCP_Put_Live {
 	/**
 	 * What the check before the first write of a run of the entrance refused
 	 * for a reason the list «Stayed on the copy» has a sentence of its own for
-	 * (AB_MCP_Transfer_Held::NAVIGATION, UNPUBLISHED, VERSION and UNOFFERED), by key, as why()
+	 * (AB_MCP_Transfer_Held::NAVIGATION, UNPUBLISHED, VERSION and UNOFFERED; a plugin of a form or a
+	 * popup that does not run here, AB_MCP_Sync_Forms::PLUGINS), by key, as why()
 	 * there. The settings of the home page go together or not at all, so what
 	 * holds one of them holds the three. Reads only.
 	 *
@@ -3444,10 +3448,11 @@ final class AB_MCP_Put_Live {
 				AB_MCP_Transfer_Held::VERSION     => array( (string) ( $one['staging_ref'] ?? '' ) ),
 				AB_MCP_Transfer_Held::UNOFFERED   => array( (string) ( $one['staging_ref'] ?? '' ) ),
 			);
-			foreach ( $refs[ $lock ] ?? array() as $ref ) {
+			$refs[ $lock ] = isset( AB_MCP_Sync_Forms::PLUGINS[ $one['facts']['form'] ?? '' ] ) ? array( (string) ( $one['staging_ref'] ?? '' ) ) : $refs[ $lock ] ?? array();
+			foreach ( $refs[ $lock ] as $ref ) {
 				$out[ self::key( (string) $one['kind'], $ref ) ] = array(
 					'lock'  => $lock,
-					'facts' => array_intersect_key( (array) ( $one['facts'] ?? array() ), array( 'theme' => true ) ),
+					'facts' => array_intersect_key( (array) ( $one['facts'] ?? array() ), array( 'theme' => true, 'form' => true ) ),
 				);
 			}
 		}

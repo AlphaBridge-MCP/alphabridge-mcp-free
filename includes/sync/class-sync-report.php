@@ -692,7 +692,8 @@ final class AB_MCP_Sync_Report {
 			array( 'AB_MCP_Sync_Proposal', 'given' ),
 			AB_MCP_Sync_Start::settings_removed( $head['source_id'], $staging['lines'], $live['lines'], $pairs ),
 			array_map( 'strval', array_keys( (array) ( $GLOBALS['wp_registered_widgets'] ?? array() ) ) ),
-			array( 'AB_MCP_Sync_Forms', 'judged' )
+			array( 'AB_MCP_Sync_Forms', 'judged' ),
+			AB_MCP_Sync_Forms::coming( $environment['entries'] )
 		);
 		$removed = AB_MCP_Sync_Start::removed( AB_MCP_Sync_Start::had( $head['source_id'], $pairs ), $staging, $live['lines'] );
 		$locked  = AB_MCP_Sync_Start::locked_now( $head['source_id'], $staging['lines'], $live['lines'], $pairs );

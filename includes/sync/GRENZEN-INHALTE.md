@@ -1301,6 +1301,17 @@ sicher als dasselbe hat. Die Tabelle der sieben Plugins steht an einer Stelle: `
 von Contact Form 7 oder WPForms Lite ist selbst ein Stück (nächste Abschnitte); von den anderen Plugins nimmt der Klick
 keines mit.
 
+- **Zuerst muss das Plugin auf Live laufen** (`runs()`; gilt auch für Popup Maker). Läuft es dort nicht, bleibt das Stück
+  mit dem Namen des Plugins, auch wenn das Formular noch in der Datenbank liegt; dieser Grund geht allen anderen vor. Als
+  laufend gilt es, wenn sein Shortcode oder sein Inhaltstyp angemeldet ist (auch bei umbenanntem Ordner) oder WordPress
+  eine seiner Hauptdateien lädt. Der Typ `popup` zählt nicht: So kann ihn jedes Plugin nennen.
+- **Schaltet derselbe Klick das Plugin ein oder bringt er es neu** (`coming()`, nur mit Pro), zählt die Rückfrage das Stück
+  mit, und es geht nach dem Plugin. Jeder Lauf fragt vor dem Schreiben, was dann läuft: Bricht das Einschalten ab, bleibt
+  das Stück mit dem Satz. Ein neues Plugin läuft erst eine Runde nach seinen Dateien; das Stück wird dann nochmals versucht.
+- **Ist auch das Formular neu**, nimmt der Klick nur das Plugin mit; Formular und Seite nimmt der nächste, und die Liste sagt
+  das vorher und nachher (`NEXT`). Den Schreiber für Formulare gibt es auf Live erst, wenn das Plugin läuft.
+- `[contact-form]` ohne Nummer gehört einem anderen Plugin (Jetpack) und bekommt den Namen Contact Form 7 nie; die Seite
+  bleibt wie bisher mit dem Satz zum Formular.
 - **Dasselbe Formular** heisst: gleiche Nummer und gleiche Erstellzeit. Gesucht wird der Eintrag wie im Plugin selbst;
   Contact Form 7 nimmt zuerst den Hash, dann die Nummer, dann den Titel. Der alte Shortcode `[contact-form 1 "…"]`
   geht wie dort über die frühere Nummer (`_old_cf7_unit_id`).
