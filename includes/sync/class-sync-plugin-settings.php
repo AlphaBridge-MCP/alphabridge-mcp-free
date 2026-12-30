@@ -39,6 +39,9 @@ final class AB_MCP_Sync_Plugin_Settings {
 	/** In fills: the address of the website itself. */
 	const HOME = '~home';
 
+	/** The fields that hold a list; every other one holds one value. */
+	const LISTED = array( 'other_social_urls' );
+
 	/**
 	 * By the folder of the plugin: name, as the plugin calls itself; goes and
 	 * stays, by the row of the options its fields, * for the rest of a name;
@@ -215,9 +218,10 @@ final class AB_MCP_Sync_Plugin_Settings {
 	}
 
 	/**
-	 * Whether a value may go to another website: a text without a tag, a number,
-	 * a switch, or a flat list of them; none that looks like a key or names a
-	 * folder of this server.
+	 * Whether a value may go to another website: a text without a tag, a number
+	 * or a switch, and of LISTED a flat list of them, as a plugin that reads a
+	 * text breaks on a list; none that looks like a key or names a folder of
+	 * this server.
 	 *
 	 * @param string $field Its field.
 	 * @param mixed  $value Value.
@@ -229,7 +233,7 @@ final class AB_MCP_Sync_Plugin_Settings {
 				return false;
 			}
 		}
-		return ( ! is_array( $value ) || array_is_list( $value ) ) && ! AB_MCP_Sync_Credentials::looks_like_key( (string) $field, $value ) && ! AB_MCP_Sync_Refs::names_folder( $value );
+		return ( ! is_array( $value ) || ( in_array( (string) $field, self::LISTED, true ) && array_is_list( $value ) ) ) && ! AB_MCP_Sync_Credentials::looks_like_key( (string) $field, $value ) && ! AB_MCP_Sync_Refs::names_folder( $value );
 	}
 
 	/**
