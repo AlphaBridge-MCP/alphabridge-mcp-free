@@ -24,6 +24,7 @@ use AB_MCP_Sync_Start;
 use AB_MCP_Transfer;
 use DOMDocument;
 use DOMXPath;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/support/trait-sync-media-helpers.php';
@@ -70,14 +71,18 @@ final class PutLivePluginSwitchTest extends TestCase {
 		wp_cache_flush();
 	}
 
+	/** @var array<int,string> The cookie of each person signed in (asks()). */
+	private static $logged_in = array();
+
 	/** One request of the browser of an administrator of A, signed in: status, where it leads, the page. */
 	private static function asks( string $path, ?array $form = null, int $user = 0 ): array {
 		static $cookies = array();
 		$user = $user > 0 ? $user : (int) AB_MCP_IT_Sites::site( 'a' )['admin']['user_id'];
 		if ( ! isset( $cookies[ $user ] ) || null === $form ) {
-			$until            = time() + HOUR_IN_SECONDS;
-			$token            = \WP_Session_Tokens::get_instance( $user )->create( $until );
-			$cookies[ $user ] = AUTH_COOKIE . '=' . rawurlencode( wp_generate_auth_cookie( $user, $until, 'auth', $token ) ) . '; ' . LOGGED_IN_COOKIE . '=' . rawurlencode( wp_generate_auth_cookie( $user, $until, 'logged_in', $token ) );
+			$until = time() + HOUR_IN_SECONDS;
+			$token = \WP_Session_Tokens::get_instance( $user )->create( $until );
+			self::$logged_in[ $user ] = wp_generate_auth_cookie( $user, $until, 'logged_in', $token );
+			$cookies[ $user ]         = AUTH_COOKIE . '=' . rawurlencode( wp_generate_auth_cookie( $user, $until, 'auth', $token ) ) . '; ' . LOGGED_IN_COOKIE . '=' . rawurlencode( self::$logged_in[ $user ] );
 		}
 		$answer = wp_remote_request(
 			AB_MCP_IT_Sites::url( 'a', $path ),
@@ -107,6 +112,8 @@ final class PutLivePluginSwitchTest extends TestCase {
 	private const CARD = '//div[contains(@class,"ab-ready__ask")]';
 	private const LIST = '//section[@id="ab-staging-transfer"]';
 
+	private const CARD_WHOLE = '//section[contains(@class,"ab-ready")]';
+
 	/** Its text, one space between words; '' where it is not there. */
 	private static function text( DOMXPath $page, string $part ): string {
 		$at = $page->query( $part )->item( 0 );
@@ -133,6 +140,28 @@ final class PutLivePluginSwitchTest extends TestCase {
 		self::assertSame( 302, $status, $button );
 		self::assertStringStartsWith( AB_MCP_IT_Sites::url( 'a', '/wp-admin/admin.php?page=alphabridge-staging' ), $to );
 		return self::page( substr( strtok( $to, '#' ), strlen( AB_MCP_IT_Sites::url( 'a' ) ) ) );
+	}
+
+	/** The nonce of an action, as a page shows it to a person signed in (asks()). */
+	private static function nonce( int $user, string $action ): string {
+		$was     = array( get_current_user_id(), $_COOKIE );
+		$_COOKIE = array( LOGGED_IN_COOKIE => self::$logged_in[ $user ] );
+		wp_set_current_user( $user );
+		try {
+			return wp_create_nonce( $action );
+		} finally {
+			$_COOKIE = $was[1];
+			wp_set_current_user( $was[0] );
+		}
+	}
+
+	/** After «Yes»: the steps the page sends until the click ends. */
+	private static function goes_on(): void {
+		for ( $i = 0; $i < 120 && 'take' === ( self::of( 'click' )['phase'] ?? null ); $i++ ) {
+			$said = AB_MCP_Put_Live::step( '', '', true, new PutLiveCopyFetcher() );
+			self::assertIsString( $said, is_wp_error( $said ) ? $said->get_error_message() : '' );
+		}
+		self::assertSame( 'done', self::of( 'click' )['phase'] ?? null );
 	}
 
 	/** Whether a test plugin runs on A. */
@@ -183,5 +212,120 @@ final class PutLivePluginSwitchTest extends TestCase {
 		self::assertStringContainsString( 'AB IT Braucht runs on the live site now.', self::text( $page, self::LIST ) );
 		self::assertStringContainsString( self::OFF, self::text( $page, self::LIST ) );
 		self::assertSame( $n, self::left( $page ) );
+	}
+
+	/**
+	 * Prüft: the same button in the question that stands. The question stays,
+	 * without the hint and with one change less that stays behind, and «Yes,
+	 * put live» goes on from it: the page is live, the plugin stays off.
+	 * Sonst: whoever follows the hint has to begin the click anew.
+	 */
+	public function testTheQuestionStandsAfterTheButtonAndGoesOn(): void {
+		$id = self::copy_without( 'ab-it-braucht' );
+		self::of( 'asked' );
+		$page = self::page();
+		$hint = 'AB IT Braucht is off on the copy but keeps running on the live site';
+		self::assertStringContainsString( $hint, self::text( $page, self::CARD ) );
+		$stay = static fn( DOMXPath $page ): int => (int) preg_replace( '/.*?(\d+) changes? will not go live.*/', '$1', self::text( $page, self::CARD ) );
+		$n    = $stay( $page );
+		self::assertGreaterThan( 1, $n );
+		$page = self::press( $page, self::CARD, 'Turn it off on the live site' );
+		self::assertFalse( self::runs( 'ab-it-braucht' ) );
+		self::assertStringContainsString( 'AB IT Braucht is off on the live site now.', self::text( $page, self::CARD ) );
+		self::assertStringNotContainsString( $hint, self::text( $page, self::CARD ) );
+		self::assertSame( $n - 1, $stay( $page ) );
+		$page = self::press( $page, self::CARD, 'Turn it back on' );
+		self::assertStringContainsString( 'AB IT Braucht runs on the live site now.', self::text( $page, self::CARD_WHOLE ) );
+		self::assertStringContainsString( $hint, self::text( $page, self::CARD ) );
+		$page = self::press( $page, self::CARD, 'Turn it off on the live site' );
+		self::press( $page, self::CARD, 'Yes, put live' );
+		self::goes_on();
+		self::assertSame( 'Neu.', self::of( 'text_a', $id ) );
+		self::assertFalse( self::runs( 'ab-it-braucht' ) );
+	}
+
+	/**
+	 * Prüft: with several plugins each has a button with its name, and only the
+	 * one clicked is turned off; none for one a plugin that runs here needs,
+	 * until that one is off. One turned off under Plugins while the question
+	 * stands is named as off, and «Yes, put live» goes on.
+	 * Sonst: one click turns off more than it says, or the live site loses a
+	 * plugin another one cannot do without.
+	 */
+	public function testOnlyThePluginOfTheButtonIsTurnedOff(): void {
+		$id = self::copy_without( 'ab-it-braucht', 'ab-it-basis', 'ab-it-allein' );
+		self::of( 'asked' );
+		$page = self::page();
+		foreach ( array( self::CARD, self::LIST ) as $part ) {
+			$text = self::text( $page, $part );
+			self::assertStringContainsString( 'Turn off AB IT Braucht', $text );
+			self::assertStringContainsString( 'Turn off AB IT Allein', $text );
+			self::assertStringNotContainsString( 'Turn off AB IT Basis', $text, 'AB IT Braucht needs it.' );
+		}
+		$page = self::press( $page, self::LIST, 'Turn off AB IT Braucht' );
+		self::assertSame( array( false, true, true ), array( self::runs( 'ab-it-braucht' ), self::runs( 'ab-it-basis' ), self::runs( 'ab-it-allein' ) ) );
+		$page = self::press( $page, self::CARD, 'Turn off AB IT Basis' );
+		self::assertSame( array( false, false, true ), array( self::runs( 'ab-it-braucht' ), self::runs( 'ab-it-basis' ), self::runs( 'ab-it-allein' ) ) );
+		self::on( 'a', 'deactivate_plugins', array( 'ab-it-allein/ab-it-allein.php' ) );
+		$page = self::page();
+		self::assertStringContainsString( 'AB IT Allein is off on the live site now.', self::text( $page, self::CARD ) );
+		self::press( $page, self::CARD, 'Yes, put live' );
+		self::goes_on();
+		self::assertSame( 'Neu.', self::of( 'text_a', $id ) );
+	}
+
+	/**
+	 * Prüft: nothing is turned without the right for this plugin, with the
+	 * nonce of another plugin or direction, for a plugin the comparison does
+	 * not name, for AlphaBridge itself, and while a click goes on; without the
+	 * right there is no button.
+	 * Sonst: whoever changes the form turns plugins of the live site.
+	 */
+	public function testNothingElseIsTurned(): void {
+		self::copy_without( 'ab-it-braucht' );
+		self::on( 'b', 'activate_plugin', 'ab-it-inaktiv/ab-it-inaktiv.php' );
+		$admin = (int) AB_MCP_IT_Sites::site( 'a' )['admin']['user_id'];
+		$other = wp_insert_user( array( 'user_login' => 'ohne-plugins', 'user_pass' => wp_generate_password(), 'role' => 'administrator' ) );
+		get_user_by( 'id', $other )->add_cap( 'activate_plugins', false );
+		$was  = (array) get_option( 'active_plugins' );
+		$sent = static function ( int $user, string $plugin, string $turn, ?string $nonce = null ) use ( $was ): string {
+			self::asks( '/wp-admin/admin.php?page=alphabridge-staging', null, $user );
+			list( $status, $to, $html ) = self::asks( '/wp-admin/admin-post.php', array( 'action' => 'ab_mcp_put_live_plugin', 'plugin' => $plugin, 'turn' => $turn, 'at' => 'list', '_wpnonce' => self::nonce( $user, $nonce ?? "ab_mcp_put_live_plugin_{$turn}_$plugin" ) ), $user );
+			self::assertSame( $was, (array) get_option( 'active_plugins' ), "$plugin $turn" );
+			return 302 === $status ? self::text( self::page( substr( strtok( $to, '#' ), strlen( AB_MCP_IT_Sites::url( 'a' ) ) ) ), self::LIST ) : $status . ' ' . wp_strip_all_tags( $html );
+		};
+		self::assertStringContainsString( 'Insufficient permissions.', $sent( $other, 'ab-it-braucht', 'off' ) );
+		self::assertStringNotContainsString( 'Turn it off on the live site', self::asks( '/wp-admin/admin.php?page=alphabridge-staging', null, $other )[2] );
+		self::assertStringStartsWith( '403', $sent( $admin, 'ab-it-braucht', 'off', 'ab_mcp_put_live_plugin_off_ab-it-aktiv' ) );
+		self::assertStringStartsWith( '403', $sent( $admin, 'ab-it-braucht', 'off', 'ab_mcp_put_live_plugin_on_ab-it-braucht' ) );
+		$stale = 'This page was out of date. Nothing was changed.';
+		foreach ( array( array( 'ab-it-aktiv', 'off' ), array( 'ab-it-braucht', 'on' ), array( 'ab-it-inaktiv', 'on' ), array( 'ab-it-aktiv/ab-it-aktiv.php', 'off' ), array( 'alphabridge-mcp', 'off' ), array( 'gibt-es-nicht', 'on' ) ) as list( $plugin, $turn ) ) {
+			self::assertStringContainsString( $stale, $sent( $admin, $plugin, $turn ), "$plugin $turn" );
+		}
+		self::of( 'asked' );
+		( new \ReflectionMethod( PutLiveTest::class, 'keep_click' ) )->invoke( null, array( 'phase' => 'take' ) );
+		self::assertStringContainsString( 'Nothing was written here:', $sent( $admin, 'ab-it-braucht', 'off' ) );
+	}
+
+	/**
+	 * Prüft: a plugin with which the live site stops answering is off again,
+	 * the site answers, and the page says so, with what the check found
+	 * folded: one that breaks each page, and one whose code ends the request
+	 * that turns it on.
+	 * Sonst: one click, and the live site is down.
+	 */
+	#[TestWith( array( "add_action( 'init', static function () { throw new Error( 'kaputt' ); } );", 'kaputt' ) )]
+	#[TestWith( array( 'class WP_Post {}', '' ) )]
+	public function testAPluginThatBreaksTheSiteIsOffAgain( string $code, string $cause ): void {
+		self::copy_without( 'ab-it-braucht' );
+		$page = self::press( self::page(), self::LIST, 'Turn it off on the live site' );
+		file_put_contents( AB_MCP_IT_Sites::docroot( 'a' ) . '/wp-content/plugins/ab-it-braucht/ab-it-braucht.php', "\n$code\n", FILE_APPEND );
+		$page = self::press( $page, self::LIST, 'Turn it back on' );
+		self::assertFalse( self::runs( 'ab-it-braucht' ) );
+		self::assertSame( 200, self::asks( '/' )[0] );
+		$text = self::text( $page, self::LIST );
+		self::assertStringContainsString( 'AB IT Braucht could not be turned on, because the live site stopped answering with it. It is off again. Check under Plugins whether it needs an update or another plugin first, then try again.', $text );
+		self::assertStringContainsString( 'AB IT Braucht is off on the live site now.', $text );
+		self::assertSame( '' === $cause ? 0 : 1, $page->query( self::LIST . '//div[contains(@class,"notice-error")]/details[not(@open)][contains(.,"' . $cause . '")]' )->length, $text );
 	}
 }
