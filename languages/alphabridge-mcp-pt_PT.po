@@ -13172,6 +13172,18 @@ msgstr "Anular não trouxe isto de volta: %s. Está agora no lixo do site de pro
 msgid "Restore it from the trash"
 msgstr "Restaurar a partir do lixo"
 
+msgid "Put it in the trash on the live site"
+msgstr "Pôr no lixo do site de produção"
+
+msgid "“%s” is in the trash of the live site now."
+msgstr "«%s» está agora no lixo do site de produção."
+
+msgid "Your visitors do not see it any more."
+msgstr "Os seus visitantes já não o veem."
+
+msgid "“%s” could not be put in the trash. It is still on the live site. Try again, or put it in the trash there yourself."
+msgstr "Não foi possível pôr «%s» no lixo. Continua no site de produção. Tente de novo ou ponha-o aí no lixo."
+
 #, php-format
 msgid "“%s” is back on the live site."
 msgstr "«%s» está de novo no site de produção."

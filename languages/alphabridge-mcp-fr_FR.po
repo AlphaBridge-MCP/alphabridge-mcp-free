@@ -13172,6 +13172,18 @@ msgstr "Revenir en arrière n’a pas rétabli cet élément : %s. Il se trouve 
 msgid "Restore it from the trash"
 msgstr "Restaurer depuis la corbeille"
 
+msgid "Put it in the trash on the live site"
+msgstr "Mettre dans la corbeille du site de production"
+
+msgid "“%s” is in the trash of the live site now."
+msgstr "« %s » est maintenant dans la corbeille du site de production."
+
+msgid "Your visitors do not see it any more."
+msgstr "Vos visiteurs ne le voient plus."
+
+msgid "“%s” could not be put in the trash. It is still on the live site. Try again, or put it in the trash there yourself."
+msgstr "« %s » n’a pas pu être mis dans la corbeille. Cet élément est toujours sur le site de production. Réessayez, ou mettez-le vous-même dans la corbeille là-bas."
+
 #, php-format
 msgid "“%s” is back on the live site."
 msgstr "« %s » est de nouveau sur le site de production."

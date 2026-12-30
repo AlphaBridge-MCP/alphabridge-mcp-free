@@ -15,6 +15,12 @@
  * beside a link that shows it: as it is by now, with whatever the person
  * changed on it since.
  *
+ * TRASH, into the trash of this site, under a sentence that says to put there
+ * what was deleted on the copy and stays here (AB_MCP_Transfer_View::
+ * OUT_TRASH, and what a click left as it was changed after «Yes»). Never for
+ * good: on a site without a trash there is no button, and an old one does
+ * nothing (movable()). Beside the answer stands RESTORE.
+ *
  * Nothing else is touched this way: the form names a number and what it does,
  * and AB_MCP_Put_Live::post() takes only what the page names for that now
  * (AB_MCP_Transfer_View::named_posts()).
@@ -37,6 +43,7 @@ final class AB_MCP_Put_Live_Post {
 	/** What a button does. */
 	const RESTORE = 'restore';
 	const PUBLISH = 'publish';
+	const TRASH   = 'trash';
 
 	/* --------------------------------------------------------- what is here */
 
@@ -65,11 +72,11 @@ final class AB_MCP_Put_Live_Post {
 	/**
 	 * Whether the person may do this with exactly this post: take it out of
 	 * the trash as WordPress asks for it (delete_post), and where that makes it
-	 * visible the right to publish its type; or publish it (publish_post). One
-	 * that is not here any more is nobody's: the click then says that the page
-	 * was out of date.
+	 * visible the right to publish its type; publish it (publish_post); or put
+	 * it in the trash (delete_post). One that is not here any more is nobody's:
+	 * the click then says that the page was out of date.
 	 *
-	 * @param string $what RESTORE or PUBLISH.
+	 * @param string $what RESTORE, PUBLISH or TRASH.
 	 * @param int    $id   Its number here.
 	 * @return bool
 	 */
@@ -80,6 +87,9 @@ final class AB_MCP_Put_Live_Post {
 		if ( self::PUBLISH === $what ) {
 			return current_user_can( 'publish_post', (int) $id );
 		}
+		if ( self::TRASH === $what ) {
+			return current_user_can( 'delete_post', (int) $id );
+		}
 		$status = self::before( $id );
 		return self::RESTORE === $what && current_user_can( 'delete_post', (int) $id )
 			&& ( AB_MCP_Post_Status::may_publish( (int) $id ) || ( ! AB_MCP_Post_Status::status_goes_live( $status ) && ! AB_MCP_Post_Status::newly_inherits( (int) $id, $status ) ) );
@@ -89,12 +99,32 @@ final class AB_MCP_Put_Live_Post {
 	 * Whether the button stands: the post is where it takes it from now, the
 	 * person may, and the save keeps all of it (whole()).
 	 *
-	 * @param string $what RESTORE or PUBLISH.
+	 * @param string $what RESTORE, PUBLISH or TRASH.
 	 * @param int    $id   Its number here.
 	 * @return bool
 	 */
 	private static function can( $what, $id ) {
-		return ( self::PUBLISH === $what ? 'draft' : 'trash' ) === self::status( $id ) && self::may( $what, $id ) && self::whole( $id );
+		$at = self::TRASH === $what ? self::movable( $id ) : ( self::PUBLISH === $what ? 'draft' : 'trash' ) === self::status( $id );
+		return $at && self::may( $what, $id ) && self::whole( $id );
+	}
+
+	/**
+	 * Whether a page or post outside the trash can go there and come back as it
+	 * was, and nothing else changes with it: this site keeps a trash (without
+	 * one WordPress deletes it for good), it is neither the home page nor the
+	 * posts page, whose place WordPress would empty, and no page is under it,
+	 * whose address would be another. What does not read counts as held.
+	 *
+	 * @param int $id Its number here.
+	 * @return bool
+	 */
+	private static function movable( $id ) {
+		$row = (int) $id > 0 ? AB_MCP_Sync_Rows::post( (int) $id ) : false;
+		if ( ! is_array( $row ) || in_array( $row['post_status'], array( '', 'trash', 'auto-draft' ), true ) || ! AB_MCP_Sync_Post_Writer::trashes( array( 'kind' => 'post', 'identity' => array( 'post_type' => $row['post_type'] ) ) ) ) {
+			return false;
+		}
+		$places = AB_MCP_Sync_Out::places();
+		return is_array( $places ) && ! isset( $places[ (int) $id ] ) && array() === AB_MCP_Sync_Rows::children( array( (int) $id ) );
 	}
 
 	/**
@@ -139,7 +169,7 @@ final class AB_MCP_Put_Live_Post {
 	/**
 	 * Do what a button says, for AB_MCP_Put_Live::post(), under its lock.
 	 *
-	 * @param string $what  RESTORE or PUBLISH.
+	 * @param string $what  RESTORE, PUBLISH or TRASH.
 	 * @param int    $id    A post the page names for it.
 	 * @param bool   $again Whether the next click then takes what the copy changed of it (RESTORE).
 	 * @return string|WP_Error|null What the page says once, '' for nothing; null where it is not as the button had it.
@@ -152,10 +182,16 @@ final class AB_MCP_Put_Live_Post {
 		}
 		$name   = AB_MCP_Transfer_View::post_name( $id );
 		$slug   = (string) get_post_meta( $id, '_wp_desired_post_slug', true );
+		$from   = self::status( $id );
 		$errors = count( (array) ( $GLOBALS['EZSQL_ERROR'] ?? array() ) );
-		$said   = self::PUBLISH === $what ? self::publish( $id ) : AB_MCP_Post_Status::untrash_as( $id, self::before( $id ) );
-		$now    = self::status( $id );
-		if ( ( self::PUBLISH === $what ? 'draft' : 'trash' ) === $now || null === $now ) {
+		if ( self::TRASH === $what ) {
+			$said = self::trash( $id );
+		} else {
+			$said = self::PUBLISH === $what ? self::publish( $id ) : AB_MCP_Post_Status::untrash_as( $id, self::before( $id ) );
+		}
+		$now  = self::status( $id );
+		$done = self::TRASH === $what ? in_array( $now, array( 'trash', '' ), true ) : ( self::PUBLISH === $what ? 'draft' : 'trash' ) !== $now;
+		if ( ! $done || null === $now ) {
 			// What WordPress says, or the database, whose errors wpdb notes there also where it shows none.
 			$noted = array_slice( (array) ( $GLOBALS['EZSQL_ERROR'] ?? array() ), $errors );
 			$cause = array() === $noted ? ( is_wp_error( $said ) ? $said->get_error_message() : '' ) : (string) ( $noted[0]['error_str'] ?? '' );
@@ -164,6 +200,9 @@ final class AB_MCP_Put_Live_Post {
 		if ( self::PUBLISH === $what ) {
 			/* translators: %s: the title of a page or post. */
 			return 'publish' === $now ? sprintf( __( '“%s” is published on the live site now.', 'alphabridge-mcp' ), $name ) : '';
+		}
+		if ( self::TRASH === $what ) {
+			return 'trash' === $now ? self::trashed_text( $name, $from ) : '';
 		}
 		if ( '' === $now ) {
 			return null;
@@ -213,6 +252,43 @@ final class AB_MCP_Put_Live_Post {
 	}
 
 	/**
+	 * Put a post in the trash. WordPress notes its address and gives it that of
+	 * the trash BEFORE it saves that it is there; where that save fails, the
+	 * post would stay public at another address. So where it is not in the
+	 * trash after, it gets the noted address back, and then the notes go.
+	 *
+	 * @param int $id The post.
+	 * @return mixed What wp_trash_post() answers.
+	 */
+	private static function trash( $id ) {
+		global $wpdb;
+		$said = AB_MCP_Post_Status::trash_post( $id );
+		$row  = AB_MCP_Sync_Rows::post( $id );
+		$was  = is_array( $row ) && 'trash' !== $row['post_status'] ? AB_MCP_Sync_Out::address_noted( $id, $row ) : null;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- As WordPress wrote it; the cache is cleaned right below.
+		if ( is_string( $was ) && ( $was === $row['post_name'] || false !== $wpdb->update( $wpdb->posts, array( 'post_name' => $was ), array( 'ID' => $id ) ) ) ) {
+			foreach ( AB_MCP_Sync_Out::NOTES as $note ) {
+				delete_post_meta( $id, $note );
+			}
+			clean_post_cache( $id );
+		}
+		return $said;
+	}
+
+	/**
+	 * @param string $name The title of the post.
+	 * @param string $from The status it had: only of a public one visitors saw something.
+	 * @return string Plain text.
+	 */
+	private static function trashed_text( $name, $from ) {
+		$status = get_post_status_object( (string) $from );
+		/* translators: %s: the title of a page or post. */
+		$text = sprintf( __( '“%s” is in the trash of the live site now.', 'alphabridge-mcp' ), $name );
+		/* translators: It follows «“Team” is in the trash of the live site now.». */
+		return is_object( $status ) && ! empty( $status->public ) ? $text . ' ' . __( 'Your visitors do not see it any more.', 'alphabridge-mcp' ) : $text;
+	}
+
+	/**
 	 * @param string $name  The title of the post.
 	 * @param bool   $again Whether the next click takes what the copy changed of it.
 	 * @return string Plain text.
@@ -241,24 +317,26 @@ final class AB_MCP_Put_Live_Post {
 	}
 
 	/**
-	 * @param string $what  RESTORE or PUBLISH.
+	 * @param string $what  RESTORE, PUBLISH or TRASH.
 	 * @param string $name  The title of the post.
 	 * @param string $cause What WordPress or the database says of it, '' for nothing.
 	 * @return WP_Error With the cause as its data.
 	 */
 	private static function failed( $what, $name, $cause ) {
-		return new WP_Error(
-			'ab_mcp_put_live_post_failed',
-			sprintf(
-				self::PUBLISH === $what
-					/* translators: %s: the title of a page or post. */
-					? __( '“%s” could not be published. It is still a draft on the live site. Try again, or open the draft and publish it there.', 'alphabridge-mcp' )
-					/* translators: %s: the title of a page or post. */
-					: __( '“%s” could not be restored. It is still in the trash of the live site. Try again, or restore it there in the trash yourself.', 'alphabridge-mcp' ),
-				$name
-			),
-			array( 'cause' => $cause )
-		);
+		switch ( $what ) {
+			case self::PUBLISH:
+				/* translators: %s: the title of a page or post. */
+				$text = __( '“%s” could not be published. It is still a draft on the live site. Try again, or open the draft and publish it there.', 'alphabridge-mcp' );
+				break;
+			case self::TRASH:
+				/* translators: %s: the title of a page or post. */
+				$text = __( '“%s” could not be put in the trash. It is still on the live site. Try again, or put it in the trash there yourself.', 'alphabridge-mcp' );
+				break;
+			default:
+				/* translators: %s: the title of a page or post. */
+				$text = __( '“%s” could not be restored. It is still in the trash of the live site. Try again, or restore it there in the trash yourself.', 'alphabridge-mcp' );
+		}
+		return new WP_Error( 'ab_mcp_put_live_post_failed', sprintf( $text, $name ), array( 'cause' => $cause ) );
 	}
 
 	/* ------------------------------------------------------------- the page */
@@ -271,6 +349,16 @@ final class AB_MCP_Put_Live_Post {
 	 */
 	public static function restore_button( $id ) {
 		return self::button( self::RESTORE, $id, __( 'Restore it from the trash', 'alphabridge-mcp' ) );
+	}
+
+	/**
+	 * The button that puts a page or post in the trash of this site.
+	 *
+	 * @param int $id Its number here, 0 for none.
+	 * @return string HTML, escaped; '' where it cannot go there (movable()), or the person may not.
+	 */
+	public static function trash_button( $id ) {
+		return self::button( self::TRASH, $id, __( 'Put it in the trash on the live site', 'alphabridge-mcp' ) );
 	}
 
 	/**
@@ -292,7 +380,7 @@ final class AB_MCP_Put_Live_Post {
 	/**
 	 * The form of a button: its nonce is bound to the post and to what it does.
 	 *
-	 * @param string $what  RESTORE or PUBLISH.
+	 * @param string $what  RESTORE, PUBLISH or TRASH.
 	 * @param int    $id    The post.
 	 * @param string $label What it says.
 	 * @return string HTML, escaped; '' where it cannot.
@@ -311,7 +399,7 @@ final class AB_MCP_Put_Live_Post {
 	/**
 	 * The action the nonce of a form is made for.
 	 *
-	 * @param string $what RESTORE or PUBLISH.
+	 * @param string $what RESTORE, PUBLISH or TRASH.
 	 * @param int    $id   The post.
 	 * @return string
 	 */

@@ -13172,6 +13172,18 @@ msgstr "Ripristina non ha riportato indietro questo elemento: %s. Ora è nel ces
 msgid "Restore it from the trash"
 msgstr "Ripristina dal cestino"
 
+msgid "Put it in the trash on the live site"
+msgstr "Metti nel cestino del sito di produzione"
+
+msgid "“%s” is in the trash of the live site now."
+msgstr "“%s” ora è nel cestino del sito di produzione."
+
+msgid "Your visitors do not see it any more."
+msgstr "I tuoi visitatori non lo vedono più."
+
+msgid "“%s” could not be put in the trash. It is still on the live site. Try again, or put it in the trash there yourself."
+msgstr "Non è stato possibile mettere “%s” nel cestino. È ancora sul sito di produzione. Riprova, oppure mettilo tu lì nel cestino."
+
 #, php-format
 msgid "“%s” is back on the live site."
 msgstr "“%s” è di nuovo sul sito di produzione."

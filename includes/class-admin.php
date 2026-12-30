@@ -2457,8 +2457,8 @@ class AB_MCP_Admin {
 
 	/**
 	 * The button beside a page or post «Takeover» names (AB_MCP_Put_Live_Post):
-	 * it is taken out of the trash here, or the draft a click left here is
-	 * published, through AB_MCP_Put_Live::post(): only with manage_options and
+	 * it is taken out of the trash here, put there, or the draft a click left
+	 * here is published, through AB_MCP_Put_Live::post(): only with manage_options and
 	 * the right to do this with exactly this post, as a POST, with the nonce of
 	 * its form, bound to the post and to what it does. Back to «Takeover».
 	 */
@@ -2476,7 +2476,7 @@ class AB_MCP_Admin {
 		check_admin_referer( AB_MCP_Put_Live_Post::nonce( $what, $id ) );
 		$said = AB_MCP_Put_Live::post( $what, $id, true );
 		if ( '' !== $said ) {
-			AB_MCP_Transfer::keep_outcome( $said );
+			AB_MCP_Transfer::keep_outcome( $said, false, AB_MCP_Put_Live_Post::TRASH === $what && ! is_wp_error( $said ) ? $id : 0 );
 		}
 		wp_safe_redirect( add_query_arg( array( 'ab_notice' => 'transfer' ), AB_MCP_Guidance::settings_url( '', 'staging' ) ) . '#' . AB_MCP_Transfer::ANCHOR );
 		exit;

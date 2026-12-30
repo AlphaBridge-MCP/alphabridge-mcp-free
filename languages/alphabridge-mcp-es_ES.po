@@ -13172,6 +13172,18 @@ msgstr "Deshacer no ha recuperado esto: %s. Ahora está en la papelera del sitio
 msgid "Restore it from the trash"
 msgstr "Restaurar desde la papelera"
 
+msgid "Put it in the trash on the live site"
+msgstr "Poner en la papelera del sitio de producción"
+
+msgid "“%s” is in the trash of the live site now."
+msgstr "«%s» ya está en la papelera del sitio de producción."
+
+msgid "Your visitors do not see it any more."
+msgstr "Tus visitantes ya no lo ven."
+
+msgid "“%s” could not be put in the trash. It is still on the live site. Try again, or put it in the trash there yourself."
+msgstr "No se pudo poner «%s» en la papelera. Sigue en el sitio de producción. Inténtalo de nuevo o ponlo allí en la papelera tú mismo."
+
 #, php-format
 msgid "“%s” is back on the live site."
 msgstr "«%s» vuelve a estar en el sitio de producción."

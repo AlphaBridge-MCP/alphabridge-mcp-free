@@ -704,6 +704,17 @@ verschieden den Anfangsstand. Was bleibt und warum:
   nicht, solange ein Klick, ein «Undo» oder ein Lauf der KI offen ist.
 - Zurück kommt es mit dem Status von vorher. Kennt WordPress diesen Status
   nicht mehr, kommt es als Entwurf.
+- Der dritte Knopf (`TRASH`) legt eine Seite oder einen Beitrag, die auf der
+  Kopie gelöscht wurden und hier stehen blieben, in den Papierkorb von Live.
+  Er löscht nie endgültig: Ohne Papierkorb gibt es ihn nicht. Es gibt ihn auch
+  nicht für die Startseite, die Beitragsseite und eine Seite mit Unterseiten.
+- Der Knopf zum Zurückholen steht nur einmal neben der Antwort. Nach dem
+  Neuladen holt die Person die Seite im Papierkorb von wp-admin zurück, wo
+  WordPress sie als Entwurf zurückgibt.
+- «Undo» eines früheren Klicks holt eine so weggelegte Seite nicht zurück: Es
+  gilt dem Klick, das Weglegen war eine eigene Tat danach. Die Karte sagt
+  trotzdem «Your live site is as it was before.» Für diese Seite stimmt das
+  nicht. So ist es auch, wenn jemand sie in wp-admin weglegt.
 - «Undo» nimmt einen Entwurf nicht zurück, auch nicht, wenn ihn die Person
   inzwischen veröffentlicht hat. Er zählt dann als live.
 - Das Paar einer solchen Seite bleibt ein Rest: Kein Klick nimmt spätere

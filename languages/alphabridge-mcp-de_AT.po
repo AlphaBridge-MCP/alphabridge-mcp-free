@@ -13172,6 +13172,18 @@ msgstr "Rückgängig hat das nicht zurückgeholt: %s. Es liegt jetzt im Papierko
 msgid "Restore it from the trash"
 msgstr "Aus dem Papierkorb zurückholen"
 
+msgid "Put it in the trash on the live site"
+msgstr "Auf der Live-Website in den Papierkorb legen"
+
+msgid "“%s” is in the trash of the live site now."
+msgstr "„%s“ liegt jetzt im Papierkorb der Live-Website."
+
+msgid "Your visitors do not see it any more."
+msgstr "Deine Besucher sehen es nicht mehr."
+
+msgid "“%s” could not be put in the trash. It is still on the live site. Try again, or put it in the trash there yourself."
+msgstr "„%s“ ließ sich nicht in den Papierkorb legen. Es steht weiterhin auf der Live-Website. Versuch es nochmals, oder leg es dort selbst in den Papierkorb."
+
 #, php-format
 msgid "“%s” is back on the live site."
 msgstr "„%s“ ist wieder auf der Live-Website."

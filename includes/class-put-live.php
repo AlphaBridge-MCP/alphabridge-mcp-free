@@ -516,12 +516,12 @@ final class AB_MCP_Put_Live {
 	}
 
 	/**
-	 * Take a post the page names out of the trash here, or publish a draft a
-	 * click left here (AB_MCP_Put_Live_Post), behind the same gates, and also
-	 * while this live site is connected to no staging copy, for the page says
-	 * then what «Undo» did not bring back.
+	 * Take a post the page names out of the trash here, put it there, or publish
+	 * a draft a click left here (AB_MCP_Put_Live_Post), behind the same gates,
+	 * and also while this live site is connected to no staging copy, for the
+	 * page says then what «Undo» did not bring back.
 	 *
-	 * @param string $what      What the form asks for (AB_MCP_Put_Live_Post::RESTORE, PUBLISH).
+	 * @param string $what      What the form asks for (AB_MCP_Put_Live_Post::RESTORE, PUBLISH, TRASH).
 	 * @param int    $id        The post, as the form names it.
 	 * @param bool   $confirmed True only after the nonce of the form was checked.
 	 * @return string|WP_Error What the page says once ('' for nothing).
@@ -533,11 +533,11 @@ final class AB_MCP_Put_Live {
 				if ( self::is_busy() ) {
 					return self::busy();
 				}
-				$in    = self::entrance();
-				$in    = is_array( $in ) && ! empty( $in['report']['done'] ) ? $in : array();
-				$stays = array() === $in ? array() : (array) ( self::remains( $in, self::entries() )['stays'] ?? array() );
+				$in  = self::entrance();
+				$in  = is_array( $in ) && ! empty( $in['report']['done'] ) ? $in : array();
+				$put = self::shown( array() === $in ? null : $in );
 				// The posts the page names for it now, and no other.
-				$named = AB_MCP_Transfer_View::named_posts( $what, $stays, $in, self::not_back(), AB_MCP_Transfer_All::shown() );
+				$named = AB_MCP_Transfer_View::named_posts( $what, $put['stays'], $in, self::not_back(), AB_MCP_Transfer_All::shown(), array_filter( array( $put['line'], $put['past'], $put['back'] ) ) );
 				return isset( $named[ (int) $id ] ) ? AB_MCP_Put_Live_Post::act( $what, (int) $id, $named[ (int) $id ] ) ?? self::stale() : self::stale();
 			},
 			true
@@ -2845,7 +2845,9 @@ final class AB_MCP_Put_Live {
 		};
 		$e['named']  = array_map( static fn( $live ): string => $title( (int) $live ), array_values( $kept ) );
 		$e['stayed'] = array();
-		$e['still']  = array();
+		// The number here of each of these, for its button (AB_MCP_Put_Live_Post::TRASH).
+		$e['posts'] = array();
+		$e['still'] = array();
 		// Where each of them is here, for the way to it (AB_MCP_Put_Live_Way).
 		$e['where'] = array();
 		if ( is_array( $e['pro'] ) ) {
@@ -2872,6 +2874,7 @@ final class AB_MCP_Put_Live {
 					}
 					if ( $here ) {
 						$e['stayed'][] = $title( (int) $one['live']['ref'] );
+						$e['posts'][]  = (int) $one['live']['ref'];
 						continue;
 					}
 				}
@@ -5373,6 +5376,7 @@ final class AB_MCP_Put_Live {
 			'done'   => $done,
 			'named'  => array_values( (array) $e['named'] ),
 			'stayed' => array_values( (array) $e['stayed'] ),
+			'posts'  => array_values( (array) ( $e['posts'] ?? array() ) ),
 			'still'  => array_values( (array) $e['still'] ),
 			'where'  => array_values( (array) ( $e['where'] ?? array() ) ),
 			'behind' => array_values( (array) ( $e['behind'] ?? array() ) ),

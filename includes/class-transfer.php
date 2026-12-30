@@ -1457,7 +1457,9 @@ final class AB_MCP_Transfer {
 	 * (AB_MCP_Sync_Out::each()), by key; its name has why out, and in out that
 	 * reason (rest, site or other for one that goes: so it stands in the list where a click
 	 * tried it and could not). One that is there no more, or in the
-	 * trash there since the report, counts and stands nowhere.
+	 * trash there since the report, counts and stands nowhere but in binned, by
+	 * its number here: the button that put it there has one beside its answer
+	 * that brings it back (AB_MCP_Transfer_View::named_posts()).
 	 *
 	 * @param array                         $put     put of unpaired(), its names with why.
 	 * @param array<string,array>           $removed The entries of these, by name_key().
@@ -1470,6 +1472,7 @@ final class AB_MCP_Transfer {
 		$none         = array_intersect_key( array_diff_key( $removed, $put['trash'] ), $put['names'] );
 		$put['names'] = array_diff_key( $put['names'], $none );
 		$put['stay'] -= count( $none );
+		$put['binned'] = array_values( array_map( static fn( array $entry ): int => 'post' === $entry['kind'] ? (int) ( $entry['live']['ref'] ?? 0 ) : 0, $none ) );
 		// One the copy has no note of keeps the reason it has without a click that takes such things out.
 		foreach ( array_diff( array_intersect_key( $put['trash'], $put['names'] ), array( 'removed' ) ) as $key => $why ) {
 			$put['names'][ $key ] = array(
@@ -4477,9 +4480,10 @@ final class AB_MCP_Transfer {
 	 *
 	 * @param string|WP_Error $outcome Outcome.
 	 * @param bool            $top     Whether it stands on top of the page (AB_MCP_Admin::handle_staging_code()), in a row of its own.
+	 * @param int             $restore A post it says is in the trash now, whose button to bring it back stands beside it; 0 for none.
 	 * @return void
 	 */
-	public static function keep_outcome( $outcome, $top = false ) {
+	public static function keep_outcome( $outcome, $top = false, $restore = 0 ) {
 		// What stands behind «Technical details» (AB_MCP_Put_Live_Plugin).
 		$cause = is_wp_error( $outcome ) ? (string) ( ( (array) $outcome->get_error_data() )['cause'] ?? '' ) : '';
 		set_transient(
@@ -4489,7 +4493,7 @@ final class AB_MCP_Transfer {
 				'text' => is_wp_error( $outcome ) ? $outcome->get_error_message() : (string) $outcome,
 				// The code of a refusal, so the form of the fetching knows its case (H1, the order after R4 (3)).
 				'code' => is_wp_error( $outcome ) ? (string) $outcome->get_error_code() : '',
-			) + ( '' === $cause ? array() : array( 'cause' => $cause ) ),
+			) + ( '' === $cause ? array() : array( 'cause' => $cause ) ) + ( (int) $restore > 0 ? array( 'restore' => (int) $restore ) : array() ),
 			self::OUTCOME_TTL
 		);
 	}
@@ -4500,7 +4504,7 @@ final class AB_MCP_Transfer {
 	 * itself anew, until its row ends.
 	 *
 	 * @param bool $top See keep_outcome().
-	 * @return array{ok:bool,text:string,code:string,cause?:string}|null
+	 * @return array{ok:bool,text:string,code:string,cause?:string,restore?:int}|null
 	 */
 	public static function take_outcome( $top = false ) {
 		$key  = self::OUTCOME . ( $top ? 'top_' : '' ) . (int) get_current_user_id();
@@ -4515,7 +4519,7 @@ final class AB_MCP_Transfer {
 			'ok'   => ! empty( $kept['ok'] ),
 			'text' => (string) $kept['text'],
 			'code' => (string) ( $kept['code'] ?? '' ),
-		) + ( isset( $kept['cause'] ) ? array( 'cause' => (string) $kept['cause'] ) : array() );
+		) + ( isset( $kept['cause'] ) ? array( 'cause' => (string) $kept['cause'] ) : array() ) + ( isset( $kept['restore'] ) ? array( 'restore' => (int) $kept['restore'] ) : array() );
 	}
 
 	/* ---------------------------------------------------------- helpers */
