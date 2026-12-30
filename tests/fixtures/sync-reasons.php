@@ -211,7 +211,7 @@ return array(
 		),
 		'plugin_settings:*'              => array(
 			'why'  => 'The fields a table names of the rows of Yoast SEO and Rank Math: one object per plugin that goes and one that stays; the rows themselves stay with the option kind.',
-			'plugin' => array( array( 'includes/sync/class-sync-plugin-settings.php', 51, 'const PLUGINS = array(' ) ),
+			'plugin' => array( array( 'includes/sync/class-sync-plugin-settings.php', 54, 'const PLUGINS = array(' ) ),
 			'plan' => 'auftrag-bau-seo-einstellungen.md, «Der Weg»',
 		),
 		'theme_mod:nav_menu_locations'   => array(
