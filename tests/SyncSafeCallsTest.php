@@ -499,8 +499,14 @@ final class SyncSafeCallsTest extends TestCase {
 			'wp_get_current_user'       => array( 1, 'admit(): the account the types it may upload are asked for.' ),
 		),
 		'class-sync-forms.php' => array(
-			'__' => array( 2, 'why a form that sends no messages on the copy stays there, one of Contact Form 7 and one of WPForms, for the person and the refusal of its write, in the language of the site as it is made; no value the takeover compares or hashes.' ),
+			'__' => array( 3, 'why a form that sends no messages on the copy stays there, one of Contact Form 7 and one of WPForms, and what needs a plugin that does not run here, for the person and the refusal of its write, in the language of the site as it is made; no value the takeover compares or hashes.' ),
 			'wpforms_current_user_can' => array( 1, 'may(): the right of this account to a form of WPForms, whose posts give nobody one (map_meta_cap); a refusal keeps the form, never a value the takeover compares or hashes.' ),
+			'AB_MCP_Put_Live::admitted' => array( 1, 'coming(): whether an entrance is here, whose click turns a plugin on; a class name of this plugin, no value of a site.' ),
+			'AB_MCP_Transfer::stayed' => array( 1, 'coming(): how an entry of the report counts, for why_stays(); reads that entry alone.' ),
+			'AB_MCP_Transfer::why_stays' => array( 1, 'coming(): whether a click takes a plugin, the one rule the list has for it; reads that entry alone.' ),
+			'post_type_exists' => array( 1, 'runs(): whether the plugin of a form runs in this request, by its type of post; no value the takeover compares.' ),
+			'shortcode_exists' => array( 1, 'runs(): the same, by its shortcode; no value the takeover compares.' ),
+			'wp_get_active_and_valid_plugins' => array( 1, 'runs(): the main files WordPress loads, as it reads them itself; only whether one of PLUGINS is among them comes of it, no value the takeover compares.' ),
 		),
 		'class-sync-grant.php' => array(
 			'__' => array( 1, 'the refusals and errors the tools wp_site_* pass on, in the language of the site as they are made; the locale of the site and its bundled translation are read, no value the takeover compares or hashes; checked_before() alone reads a placeholder of a value not shown, and a credential it finds there hides that value in the answer, never a write (branch 13 text/z8, Codex rounds 1 and 2).' ),
