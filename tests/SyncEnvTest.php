@@ -1791,6 +1791,28 @@ final class SyncEnvTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: the pair of a fetching of which a person confirmed the switch
+	 * alone. That part is judged by its base, also where the copy turned the
+	 * plugin off since; a switch a fetching or a run gave its base is not.
+	 * Sonst: the confirmation of a person counts for nothing.
+	 */
+	public function testAConfirmedSwitchOfThePairOfAFetchingCountsBothWays(): void {
+		$said = static function ( string $mode ): array {
+			$pair                                      = self::shop_pair();
+			$pair['base_extra']['clone']               = true;
+			$pair['base_extra']['modes']['activation'] = $mode;
+			$e = self::paired( self::plugin( '2.0', false ), self::plugin( '2.0', true ), $pair );
+			return array( $e['parts']['activation'], $e['action'] );
+		};
+		foreach ( array( 'equal', 'live_base' ) as $mode ) {
+			self::assertSame( array( 'changed_on_staging', 'switch' ), $said( $mode ), $mode );
+		}
+		foreach ( array( 'alike', 'began', 'written', 'live_after_write' ) as $mode ) {
+			self::assertSame( array( 'open', 'none' ), $said( $mode ), $mode );
+		}
+	}
+
+	/**
 	 * Prüft: T6-F2-2 (Z8b branch 6, F2). The theme that runs, changed on
 	 * staging since the base of its pair and unchanged here, is offered
 	 * (switch_theme, no lock); changed on both sides differently it is a

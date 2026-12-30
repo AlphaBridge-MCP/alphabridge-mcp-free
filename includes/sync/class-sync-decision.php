@@ -2029,7 +2029,7 @@ final class AB_MCP_Sync_Decision {
 	 * fetching) a unit removed on staging is kept here, one whose files
 	 * changed on both sides is locked without a choice, and of which main files
 	 * run only what the copy turned on (AB_MCP_Sync_Pairs::turns_on()) counts as
-	 * its change: anything else is equal or open and hides nothing of its
+	 * its change, unless a person confirmed that part: anything else is equal or open and hides nothing of its
 	 * files. Where its files have the base of the state the copy began from,
 	 * and the copy lacks some of the version this site has, or of none that
 	 * reads, they are open; a new version there is told from that base.
@@ -2218,8 +2218,9 @@ final class AB_MCP_Sync_Decision {
 				// The copy lacks files of the version this site has: the tool that made it may have left them out, whatever a person changed beside them, and with the swap they would go here.
 				$states['files'] = 'open';
 			}
-			if ( $copy && isset( $states['activation'] ) && AB_MCP_Sync_Pairs::is_switch( $kind, 'activation' ) && ( 'changed_on_staging' !== $states['activation'] || ! AB_MCP_Sync_Pairs::turns_on( $s, $l ) ) ) {
-				// Such a pair turns a plugin on, never off: a tool that copies a site turns some off by itself, also one a click turned on here.
+			$asked = 'proposal' === ( AB_MCP_Sync_Pairs::UNIT_MODES[ $pair['base_extra']['modes']['activation'] ?? '' ] ?? null );
+			if ( $copy && ! $asked && isset( $states['activation'] ) && AB_MCP_Sync_Pairs::is_switch( $kind, 'activation' ) && ( 'changed_on_staging' !== $states['activation'] || ! AB_MCP_Sync_Pairs::turns_on( $s, $l ) ) ) {
+				// Such a pair turns a plugin on, never off, unless a person confirmed this very part: a tool that copies a site turns some off by itself, also one a click turned on here.
 				$states['activation'] = in_array( 'activation', $differs, true ) ? 'open' : 'equal';
 			}
 			$entry['parts'] = $states;
