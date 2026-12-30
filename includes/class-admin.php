@@ -321,6 +321,7 @@ class AB_MCP_Admin {
 		// «Put this state live» in the card «Your staging copy is ready» (P).
 		add_action( 'admin_post_ab_mcp_put_live', array( $this, 'handle_put_live' ) );
 		add_action( 'admin_post_ab_mcp_put_live_undo', array( $this, 'handle_put_live_undo' ) );
+		add_action( 'admin_post_ab_mcp_put_live_plugin', array( $this, 'handle_put_live_plugin' ) );
 		// The card «Staging» folded or unfolded: the details element folds
 		// at once, and admin.js keeps the choice for this user over ajax.
 		add_action( 'wp_ajax_ab_mcp_staging_card', array( $this, 'ajax_staging_card' ) );
@@ -2419,6 +2420,41 @@ class AB_MCP_Admin {
 	}
 
 	/**
+	 * The button beside a plugin the page names (AB_MCP_Put_Live_Plugin): it
+	 * is turned off or on here, through AB_MCP_Put_Live::turn_plugin(): only
+	 * with manage_options and the right to turn exactly this plugin, as a
+	 * POST, with the nonce of its form, bound to the plugin and the direction.
+	 * Back to where the button stood. Where the plugin ends the request as it
+	 * is turned on, the way back is sent before, as the page Plugins of
+	 * WordPress does.
+	 */
+	public function handle_put_live_plugin() {
+		$this->guard();
+		$this->transfer_post_only();
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- the nonce is bound to them and checked right below.
+		$ref = isset( $_POST['plugin'] ) ? sanitize_text_field( wp_unslash( $_POST['plugin'] ) ) : '';
+		$on  = isset( $_POST['turn'] ) && 'on' === sanitize_key( wp_unslash( $_POST['turn'] ) );
+		// phpcs:enable
+		AB_MCP_Transfer::load();
+		if ( ! AB_MCP_Put_Live_Plugin::may_all( $ref, $on ) ) {
+			wp_die( esc_html__( 'Insufficient permissions.', 'alphabridge-mcp' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( AB_MCP_Put_Live_Plugin::nonce( $ref, $on ) );
+		$card = isset( $_POST['at'] ) && AB_MCP_Put_Live_Plugin::AT_CARD === sanitize_key( wp_unslash( $_POST['at'] ) );
+		$url  = AB_MCP_Guidance::settings_url( '', 'staging' );
+		$to   = $card ? '#ab-ready-title' : '#' . AB_MCP_Transfer::ANCHOR;
+		$told = add_query_arg( array( 'ab_notice' => $card ? 'put_live' : 'transfer' ), $url ) . $to;
+		wp_safe_redirect( $told );
+		$said = AB_MCP_Put_Live::turn_plugin( $ref, $on, true );
+		if ( '' !== $said ) {
+			AB_MCP_Transfer::keep_outcome( $said );
+		}
+		// Off, the page says so by itself.
+		wp_safe_redirect( '' === $said ? $url . $to : $told );
+		exit;
+	}
+
+	/**
 	 * «Undo» of the newest click of «Put this state live» of the person (P,
 	 * D), and each step the page sends while it goes on, through
 	 * AB_MCP_Put_Live::undo(): only with manage_options, as a POST, with the
@@ -4327,6 +4363,9 @@ class AB_MCP_Admin {
 		$put = isset( $_GET['ab_notice'] ) && 'put_live' === sanitize_key( wp_unslash( $_GET['ab_notice'] ) ) && is_array( $transfer['outcome'] ?? null ) ? $transfer['outcome'] : null;
 		if ( null !== $put ) {
 			$transfer['outcome'] = null;
+			if ( is_array( $transfer['put'] ?? null ) ) {
+				$transfer['put']['cause'] = (string) ( $put['cause'] ?? '' );
+			}
 		}
 		return $put;
 	}

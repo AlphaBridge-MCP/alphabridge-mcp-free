@@ -1259,6 +1259,7 @@ final class AB_MCP_Transfer {
 				'names'  => array(),
 				'unseen' => array(),
 				'off'    => array(),
+				'turned' => array(),
 			),
 		);
 		$chosen = 0;
@@ -1294,7 +1295,13 @@ final class AB_MCP_Transfer {
 				// of the pages, posts and images those deleted here, which no click brings back, and those removed there, which none deletes;
 				// no setting the copy still has as it began (AB_MCP_Sync_Start::as_began()); with a pair the base of that pair says it, but never of one nobody could set here.
 				$same                = is_array( $entry ) ? $began[ self::key_of( $entry ) ] ?? null : null;
+				$off                 = is_array( $entry ) ? self::off_there( $entry ) : null;
 				$stays               = is_array( $entry ) && ! $silent && ( null === $same || ( 'never' !== $same && ! empty( $entry['pair']['id'] ) ) ) && ( ! $own || $removed || ( 'deleted_live_changed_staging' === $result && empty( $entry['back'] ) ) ) ? self::stayed( $entry ) : 0;
+				if ( array() === $off && 'switch' === self::why_stays( $entry, $stays ) ) {
+					// Turned off here as well since the report, and nothing else of it differs: no change any more.
+					$stays = 0;
+					$why   = 'equal';
+				}
 				$out['put']['stay'] += $stays > 0 ? 1 : 0;
 				// Every piece of the whole report, as pieces() lists it.
 				$key    = $own ? self::key_of( $entry ) : '';
@@ -1322,16 +1329,15 @@ final class AB_MCP_Transfer {
 					$out['put']['unseen'][ $key ] = true;
 				}
 				$struck = $entry['struck'] ?? null;
-				$off    = self::off_there( $entry );
-				if ( $off ) {
-					$out['put']['off'][] = (string) $entry['ref'];
+				if ( null !== $off ) {
+					$out['put'][ array() === $off ? 'turned' : 'off' ][ (string) $entry['ref'] ] = array() === $off ? AB_MCP_Put_Live_Plugin::files( (string) $entry['ref'], $entry['live']['active'] ) : $off;
 				}
 				if ( $piece || $into || $wait || $stays > 0 || null !== $struck ) {
 					$out['put']['names'][ self::name_key( $entry ) ] = self::named_by( $entry ) + array(
 						// Changed on both sites and held for a form: what the person did here stands, and the advice to do it is not said again.
 						'why'  => ! empty( $entry['form'] ) && AB_MCP_Sync_Forms::NEXT !== $entry['form'] && 'conflict' === $result ? 'both' : ( $piece || $clash ? 'row' : self::why_stays( $entry, $stays ) ),
 						'held' => AB_MCP_Transfer_Held::of_entry( $entry ),
-					) + ( empty( $entry['back'] ) ? array() : array( 'back' => true ) ) + ( null === $struck ? array() : array( 'struck' => $struck ) ) + ( $off ? array( 'off' => true ) : array() );
+					) + ( empty( $entry['back'] ) ? array() : array( 'back' => true ) ) + ( null === $struck ? array() : array( 'struck' => $struck ) ) + ( empty( $off ) ? array() : array( 'off' => $off ) );
 				}
 				if ( $stays > 0 && ! empty( $entry['gone'] ) ) {
 					$out['put']['widgets'][ self::name_key( $entry ) ] = $entry['gone'];
@@ -1392,15 +1398,18 @@ final class AB_MCP_Transfer {
 	}
 
 	/**
-	 * Whether an entry is a plugin that is off on the copy and runs on this
-	 * site, whatever else of it changed. Never AlphaBridge itself.
+	 * Of a plugin that is off on the copy and ran on this site as the report
+	 * was made, whatever else of it changed, the main files that run here now:
+	 * none where it was turned off here since (AB_MCP_Put_Live_Plugin). Null for
+	 * every other entry, and for AlphaBridge itself.
 	 *
 	 * @param array $entry The entry.
-	 * @return bool
+	 * @return string[]|null
 	 */
 	private static function off_there( array $entry ) {
-		return 'plugin' === ( $entry['subtype'] ?? null ) && ! in_array( $entry['result'] ?? null, array( 'same_value', 'own_differs' ), true )
+		$off = 'plugin' === ( $entry['subtype'] ?? null ) && ! in_array( $entry['result'] ?? null, array( 'same_value', 'own_differs' ), true )
 			&& AB_MCP_Sync_Pairs::is_off( (array) ( $entry['staging'] ?? array() ), (array) ( $entry['live'] ?? array() ), true );
+		return $off ? AB_MCP_Put_Live_Plugin::running( (string) $entry['ref'] ) : null;
 	}
 
 	/**
@@ -4409,6 +4418,8 @@ final class AB_MCP_Transfer {
 			array(
 				'ok'   => ! is_wp_error( $outcome ),
 				'text' => is_wp_error( $outcome ) ? $outcome->get_error_message() : (string) $outcome,
+				// What stands behind «Technical details» (AB_MCP_Put_Live_Plugin).
+				'cause' => is_wp_error( $outcome ) ? (string) ( ( (array) $outcome->get_error_data() )['cause'] ?? '' ) : '',
 				// The code of a refusal, so the form of the fetching knows its case (H1, the order after R4 (3)).
 				'code' => is_wp_error( $outcome ) ? (string) $outcome->get_error_code() : '',
 			),
@@ -4422,7 +4433,7 @@ final class AB_MCP_Transfer {
 	 * itself anew, until its row ends.
 	 *
 	 * @param bool $top See keep_outcome().
-	 * @return array{ok:bool,text:string,code:string}|null
+	 * @return array{ok:bool,text:string,cause:string,code:string}|null
 	 */
 	public static function take_outcome( $top = false ) {
 		$key  = self::OUTCOME . ( $top ? 'top_' : '' ) . (int) get_current_user_id();
@@ -4434,9 +4445,10 @@ final class AB_MCP_Transfer {
 			delete_transient( $key );
 		}
 		return array(
-			'ok'   => ! empty( $kept['ok'] ),
-			'text' => (string) $kept['text'],
-			'code' => (string) ( $kept['code'] ?? '' ),
+			'ok'    => ! empty( $kept['ok'] ),
+			'text'  => (string) $kept['text'],
+			'cause' => (string) ( $kept['cause'] ?? '' ),
+			'code'  => (string) ( $kept['code'] ?? '' ),
 		);
 	}
 

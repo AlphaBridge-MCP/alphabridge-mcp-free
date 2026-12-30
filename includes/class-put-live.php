@@ -102,6 +102,7 @@ defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/class-put-live-theme.php';
 require_once __DIR__ . '/class-put-live-address.php';
+require_once __DIR__ . '/class-put-live-plugin.php';
 require_once __DIR__ . '/class-transfer-view.php';
 
 /**
@@ -479,6 +480,33 @@ final class AB_MCP_Put_Live {
 	 */
 	public static function undo( $print, $confirmed, $ended = '', $alone = '' ) {
 		return self::gated( $confirmed, static fn() => hash_equals( self::alone(), (string) $alone ) ? self::undo_locked( (string) $print, (string) $ended ) : self::stale(), true );
+	}
+
+	/**
+	 * Turn one plugin the page names off or on here (AB_MCP_Put_Live_Plugin),
+	 * behind the gates of step(): not while a click or its Undo goes on, of
+	 * whoever it is; a question that stands is none of them, and «Yes» goes on
+	 * from it as before, for its print binds what the report says.
+	 *
+	 * @param string $ref       The plugin, as the form names it.
+	 * @param bool   $on        On, else off.
+	 * @param bool   $confirmed True only after the nonce of the form was checked.
+	 * @return string|WP_Error What the page says once ('' where it says it by itself).
+	 */
+	public static function turn_plugin( $ref, $on, $confirmed ) {
+		return self::gated(
+			$confirmed,
+			static function () use ( $ref, $on ) {
+				foreach ( self::entries() as $one ) {
+					if ( 'confirm' !== $one['phase'] && self::runs( $one ) ) {
+						return self::busy();
+					}
+				}
+				$in   = self::entrance();
+				$said = is_array( $in ) && ! empty( $in['report']['done'] ) ? AB_MCP_Put_Live_Plugin::turn( (array) ( $in['unpaired']['put'] ?? array() ), $ref, $on ) : null;
+				return $said ?? self::stale();
+			}
+		);
 	}
 
 	/**
@@ -4207,8 +4235,10 @@ final class AB_MCP_Put_Live {
 			}
 		}
 		$out['forms'] = AB_MCP_Sync_Forms::mails( (string) ( self::$context[ (string) key( self::$context ) ]['found']['index']['report_hash'] ?? '' ), $forms );
-		// The plugins that run on here though they are off on the copy; not one an entrance of an older version turns off, as its own line says.
-		$out['off']   = array_values( array_diff( AB_MCP_Transfer_View::plugin_names( (array) ( $put['off'] ?? array() ) ), (array) ( $listed['off'] ?? array() ) ) );
+		// The plugins that ran on here though they are off on the copy, as the report says it, so that none turned off here since makes it another question (switched());
+		// not one an entrance of an older version turns off, as its own line says.
+		$off          = array_map( 'strval', array_keys( (array) ( $put['off'] ?? array() ) + (array) ( $put['turned'] ?? array() ) ) );
+		$out['off']   = array_values( array_diff( AB_MCP_Transfer_View::plugin_names( $off ), (array) ( $listed['off'] ?? array() ) ) );
 		// What the click leaves on the copy, as the card and the list say it.
 		$left         = (array) self::remains( $in, array(), $listed );
 		$out['stay']  = (int) ( $left['stay'] ?? 0 );
@@ -5178,6 +5208,10 @@ final class AB_MCP_Put_Live {
 			if ( null === $out['click'] && $me === (int) $one['user'] ) {
 				$begun        = (int) $one['begun'];
 				$out['click'] = self::status( $one, $in );
+				if ( null !== $is && null !== $out['click']['switch'] ) {
+					// As the list right below counts them: one turned off here since is none.
+					$out['click']['stay'] = $is['stay'];
+				}
 				$out['marks'] = self::runs( $one ) && in_array( $one['phase'], array( 'check', 'take', 'undone' ), true );
 				$undo         = $undo === $i ? null : $undo;
 				if ( null !== $undo && is_array( $out['click']['undo'] ) ) {
@@ -5273,6 +5307,7 @@ final class AB_MCP_Put_Live {
 			'trash'  => (array) $e['trash'],
 			'forms'  => (array) ( $e['forms'] ?? array() ),
 			'off'    => (array) ( $e['off'] ?? array() ),
+			'switch' => self::switched( $e, $in ),
 			'pro'    => is_array( $e['pro'] ) ? array_intersect_key( $e['pro'], array_flip( array( 'groups', 'new', 'gone', 'on', 'off', 'theme', 'of' ) ) ) : null,
 			'taken'  => $taken,
 			'done'   => $done,
@@ -5290,6 +5325,24 @@ final class AB_MCP_Put_Live {
 			'stand'  => 'put' . substr( (string) $e['id'], 0, 8 ) . ':' . $e['phase'] . ':' . count( (array) $e['rounds'] ) . ':' . $taken . ':' . $done . ':' . (int) $e['moved'] . ( $fetch ? ':' . AB_MCP_Sync_Pickup::footprint() : '' ),
 			'undo'   => self::undo_status( $e ),
 		);
+	}
+
+	/**
+	 * The plugins a question that stands names as off on the copy, as they are
+	 * here now: off, those that run, and turned, those turned off here since,
+	 * each with its main files. Null for no question, and where the page no
+	 * longer has its report.
+	 *
+	 * @param array      $e  The entry.
+	 * @param array|null $in The entrance of the person.
+	 * @return array{off:array<string,string[]>,turned:array<string,string[]>}|null
+	 */
+	private static function switched( array $e, $in ) {
+		if ( 'confirm' !== $e['phase'] || (string) ( $e['report_id'] ?? '' ) !== (string) ( $in['report']['report_id'] ?? '' ) || ! is_array( $in['unpaired']['put'] ?? null ) ) {
+			return null;
+		}
+		$named = static fn( $ref ): bool => in_array( AB_MCP_Transfer_View::plugin_names( array( (string) $ref ) )[0], (array) ( $e['off'] ?? array() ), true );
+		return array_map( static fn( $of ): array => array_filter( (array) $of, $named, ARRAY_FILTER_USE_KEY ), array( 'off' => $in['unpaired']['put']['off'] ?? array(), 'turned' => $in['unpaired']['put']['turned'] ?? array() ) );
 	}
 
 	/**

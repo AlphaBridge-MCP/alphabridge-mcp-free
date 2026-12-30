@@ -855,7 +855,7 @@ final class AB_MCP_Transfer_View {
 		if ( null === $view['outcome'] ) {
 			return '';
 		}
-		return '<div class="notice inline notice-' . ( $view['outcome']['ok'] ? 'success' : 'error' ) . ' ab-staging-transfer__outcome"><p>' . esc_html( $view['outcome']['text'] ) . '</p></div>';
+		return '<div class="notice inline notice-' . ( $view['outcome']['ok'] ? 'success' : 'error' ) . ' ab-staging-transfer__outcome"><p>' . esc_html( $view['outcome']['text'] ) . '</p>' . self::said_cause( (string) ( $view['outcome']['cause'] ?? '' ) ) . '</div>';
 	}
 
 	/**
@@ -1250,7 +1250,7 @@ final class AB_MCP_Transfer_View {
 		}
 		$click = is_array( $put['click'] ) ? $put['click'] : null;
 		$said  = AB_MCP_Put_Live::plain( (string) $said );
-		$html  = self::put_answer( $said );
+		$html  = self::put_answer( $said ) . self::said_cause( (string) ( $put['cause'] ?? '' ) );
 		if ( self::put_asks( $click ) ) {
 			return $html . self::put_question( $click );
 		}
@@ -1287,6 +1287,16 @@ final class AB_MCP_Transfer_View {
 	 */
 	private static function put_answer( $said ) {
 		return '' === $said ? '' : '<p class="ab-direct__status ab-ready__said">' . implode( '</p><p class="ab-direct__status ab-ready__said">', array_map( array( self::class, 'put_said' ), explode( "\n", $said ) ) ) . '</p>';
+	}
+
+	/**
+	 * The technical cause behind the answer of a form, folded.
+	 *
+	 * @param string $cause Plain text, '' for none.
+	 * @return string HTML, escaped.
+	 */
+	private static function said_cause( $cause ) {
+		return '' === $cause ? '' : '<details><summary>' . esc_html__( 'Technical details', 'alphabridge-mcp' ) . '</summary><p class="ab-note">' . esc_html( $cause ) . '</p></details>';
 	}
 
 	/**
@@ -1335,7 +1345,7 @@ final class AB_MCP_Transfer_View {
 	 */
 	public static function put_undo_html( array $view, $ok = true, $stepped = false, $said = '' ) {
 		$put  = is_array( $view['put'] ?? null ) ? $view['put'] : array();
-		$html = '' === (string) $said ? '' : self::put_answer( AB_MCP_Put_Live::plain( (string) $said ) );
+		$html = '' === (string) $said ? '' : self::put_answer( AB_MCP_Put_Live::plain( (string) $said ) ) . self::said_cause( (string) ( $put['cause'] ?? '' ) );
 		foreach ( array( $put['line'] ?? null, $put['past'] ?? null, $put['back'] ?? null ) as $line ) {
 			$undo = is_array( $line ) && ! empty( $line['mine'] ) ? $line['undo'] ?? null : null;
 			$half = is_array( $undo ) && 'take' === $line['phase'] && '' !== (string) ( $line['alone'] ?? '' ) ? array( 'phase' => 'done' ) : array();
@@ -1495,7 +1505,8 @@ final class AB_MCP_Transfer_View {
 	 * and themes that go live in a new version and those removed into a
 	 * backup, the plugins turned on and off and the new theme, by name; with
 	 * one or without, the plugins that run on though they are off on the copy
-	 * (off_text());
+	 * (off_text()), under it for each the button that turns it off here, and
+	 * that one is off by now (AB_MCP_Put_Live_Plugin);
 	 * then what it says of the pages and posts deleted on the copy
 	 * (put_trash()), and how many changes stay as they are on the live site
 	 * (stay), as a link to «More settings» → «Takeover»; right after it,
@@ -1512,7 +1523,8 @@ final class AB_MCP_Transfer_View {
 		$stay = (int) ( $click['stay'] ?? 0 );
 		$more = (int) ( $click['more'] ?? 0 );
 		$html = '';
-		$runs = self::off_text( array_map( 'strval', (array) ( $click['off'] ?? array() ) ) );
+		$off  = (array) ( $click['switch']['off'] ?? array() );
+		$runs = self::off_text( is_array( $click['switch'] ?? null ) ? self::plugin_names( array_map( 'strval', array_keys( $off ) ) ) : array_map( 'strval', (array) ( $click['off'] ?? array() ) ) );
 		if ( null !== $pro ) {
 			$said   = array();
 			$counts = array_map( 'intval', (array) ( $pro['groups'] ?? array() ) );
@@ -1569,6 +1581,10 @@ final class AB_MCP_Transfer_View {
 		} elseif ( '' !== $runs ) {
 			$html .= '<p>' . esc_html( $runs ) . '</p>';
 		}
+		foreach ( $off as $ref => $files ) {
+			$html .= AB_MCP_Put_Live_Plugin::off_button( (string) $ref, $files, count( $off ) > 1, AB_MCP_Put_Live_Plugin::AT_CARD );
+		}
+		$html .= AB_MCP_Put_Live_Plugin::turned_html( (array) ( $click['switch']['turned'] ?? array() ), AB_MCP_Put_Live_Plugin::AT_CARD );
 		$html .= self::put_trash( (array) ( $click['trash'] ?? array() ) );
 		if ( $stay > 0 ) {
 			// Sentence 4 in the wording of Thomas (20.12.2026 13:34:08), its link kept.
@@ -2279,7 +2295,7 @@ final class AB_MCP_Transfer_View {
 		foreach ( is_array( $pickup ) ? $pickup['notes'] : array() as $note ) {
 			$html .= '<p class="ab-note">' . esc_html( $note ) . '</p>';
 		}
-		return self::stays_html( (array) ( $view['put']['stays'] ?? array() ), $in, self::put_button( $view ) ) . $both . $html . '</div>';
+		return AB_MCP_Put_Live_Plugin::turned_html( (array) ( $in['unpaired']['put']['turned'] ?? array() ), AB_MCP_Put_Live_Plugin::AT_LIST ) . self::stays_html( (array) ( $view['put']['stays'] ?? array() ), $in, self::put_button( $view ) ) . $both . $html . '</div>';
 	}
 
 	/**
@@ -2460,7 +2476,8 @@ final class AB_MCP_Transfer_View {
 				wp_cache_delete( $id, 'posts' );
 			}
 			if ( '' !== $word ) {
-				$out[] = $word;
+				// Under the sentence that a plugin is off on the copy and runs here: the button that turns it off.
+				$out[] = $word . ( 'switch' === ( $one['why'] ?? null ) && ! empty( $one['off'] ) ? AB_MCP_Put_Live_Plugin::off_button( (string) $one['ref'], $one['off'], count( $all ) > 1, AB_MCP_Put_Live_Plugin::AT_LIST ) : '' );
 			}
 		}
 		return $out;
