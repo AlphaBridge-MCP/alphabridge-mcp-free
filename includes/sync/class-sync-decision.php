@@ -2201,6 +2201,10 @@ final class AB_MCP_Sync_Decision {
 				// The copy lacks files of the version this site has: the tool that made it may have left them out, whatever a person changed beside them, and with the swap they would go here.
 				$states['files'] = 'open';
 			}
+			if ( $copy && isset( $states['activation'] ) && AB_MCP_Sync_Pairs::is_switch( $kind, 'activation' ) && ( 'changed_on_staging' !== $states['activation'] || ! AB_MCP_Sync_Pairs::turns_on( $s, $l ) ) ) {
+				// Such a pair turns a plugin on, never off: a tool that copies a site turns some off by itself, also one a click turned on here.
+				$states['activation'] = in_array( 'activation', $differs, true ) ? 'open' : 'equal';
+			}
 			$entry['parts'] = $states;
 			foreach ( array( 'conflict', 'changed_on_staging', 'changed_live', 'changed_alike', 'open', 'kept_apart', 'equal' ) as $result ) {
 				if ( in_array( $result, $states, true ) ) {

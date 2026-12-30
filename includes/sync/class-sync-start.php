@@ -715,10 +715,11 @@ final class AB_MCP_Sync_Start {
 	 * they were not noted.
 	 *
 	 * @param string $source_id The source of the confirmed key.
+	 * @param bool   $used      Also of a state used up (noted()): how the plugins were switched as the copy was made.
 	 * @return array<string,array<string,string>>|WP_Error
 	 */
-	public static function units( $source_id ) {
-		$gid   = self::group( $source_id );
+	public static function units( $source_id, $used = false ) {
+		$gid   = $used ? self::noted( $source_id ) : self::group( $source_id );
 		$lines = is_wp_error( $gid ) || '' === $gid ? $gid : self::decoded( $gid );
 		if ( is_wp_error( $lines ) ) {
 			return $lines;

@@ -1755,6 +1755,42 @@ final class SyncEnvTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: the pair of a fetching, which no person confirmed. A plugin the
+	 * copy turned on, this site as it was, is switched, with new files taken
+	 * over. One it turned off, one this site switched itself, one both did, and
+	 * one of two main files of which the copy runs another one stays open, as
+	 * without a base; where a main file that runs here is gone from its files
+	 * there, nothing of it goes.
+	 * Sonst: a click turns off here what a tool that copies a site turned off
+	 * there, or stops a plugin.
+	 */
+	public function testThePairOfAFetchingTurnsAPluginOnAndNeverOff(): void {
+		$copy  = static fn( array $pair ): array => array( 'base_extra' => array( 'clone' => true ) + $pair['base_extra'] ) + $pair;
+		$said  = static function ( array $s, array $l, array $pair ) use ( $copy ): array {
+			$e = self::paired( $s, $l, $copy( $pair ) );
+			return array( $e['parts']['files'], $e['parts']['activation'], $e['action'] );
+		};
+		$mains = static fn( array $active, string $hash = 'a', array $mains = array( 'main.php', 'two.php' ) ): array => array( 'active' => $active, 'mains' => $mains ) + self::plugin( '2.0', true, $hash );
+		$both  = self::shop_pair();
+		$both['base_extra']['parts']['activation'] = array( 'live' => str_repeat( 'e', 64 ), 'staging' => str_repeat( 'e', 64 ) );
+		$cases = array(
+			'turned on'              => array( self::plugin( '2.0', true ), self::plugin( '2.0', false ), self::shop_off(), array( 'equal', 'changed_on_staging', 'switch' ) ),
+			'and updated'            => array( self::plugin( '2.1', true, 'b' ), self::plugin( '2.0', false ), self::shop_off(), array( 'changed_on_staging', 'changed_on_staging', 'take_over' ) ),
+			'the second main file'   => array( $mains( array( 'main.php', 'two.php' ) ), $mains( array( 'main.php' ) ), self::shop_pair(), array( 'equal', 'changed_on_staging', 'switch' ) ),
+			'turned off'             => array( self::plugin( '2.0', false ), self::plugin( '2.0', true ), self::shop_pair(), array( 'equal', 'open', 'none' ) ),
+			'turned off and updated' => array( self::plugin( '2.1', false, 'b' ), self::plugin( '2.0', true ), self::shop_pair(), array( 'changed_on_staging', 'open', 'take_over' ) ),
+			'another main file'      => array( $mains( array( 'two.php' ) ), $mains( array( 'main.php' ) ), self::shop_pair(), array( 'equal', 'open', 'none' ) ),
+			'turned off here'        => array( self::plugin( '2.0', true ), self::plugin( '2.0', false ), self::shop_pair(), array( 'equal', 'open', 'none' ) ),
+			'changed on both'        => array( self::plugin( '2.0', true ), self::plugin( '2.0', false ), $both, array( 'equal', 'open', 'none' ) ),
+			'its main file renamed'  => array( $mains( array( 'neu.php' ), 'b', array( 'neu.php' ) ), $mains( array( 'main.php' ), 'a', array( 'main.php' ) ), self::shop_pair(), array( 'changed_on_staging', 'open', 'locked' ) ),
+			'the same again'         => array( self::plugin( '2.0', true ), self::plugin( '2.0', true ), self::shop_off(), array( 'equal', 'equal', 'none' ) ),
+		);
+		foreach ( $cases as $case => list( $s, $l, $pair, $want ) ) {
+			self::assertSame( $want, $said( $s, $l, $pair ), $case );
+		}
+	}
+
+	/**
 	 * Prüft: T6-F2-2 (Z8b branch 6, F2). The theme that runs, changed on
 	 * staging since the base of its pair and unchanged here, is offered
 	 * (switch_theme, no lock); changed on both sides differently it is a

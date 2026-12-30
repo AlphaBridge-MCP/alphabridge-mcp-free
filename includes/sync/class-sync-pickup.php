@@ -1332,7 +1332,8 @@ final class AB_MCP_Sync_Pickup {
 	 * that are the same on both sites after the others: one both sites have, read whole and
 	 * without a lock, that has no pair; or one of an earlier fetching
 	 * (AB_MCP_Sync_Pairs::by_copy()) that changed alike on both sites since, or
-	 * is the same there after an «Undo» made its pair unclear.
+	 * is the same there after an «Undo» made its pair unclear, or of a plugin
+	 * the copy turned on since.
 	 * What each gets says AB_MCP_Sync_Unit_Proof::base(): not one that differs
 	 * and the state the copy began from does not know. And one that
 	 * state knows and one site deleted since: this one, or the copy, which says
@@ -1373,7 +1374,8 @@ final class AB_MCP_Sync_Pickup {
 				} elseif ( empty( $entry['pair'] ) ) {
 					$does = in_array( $entry['result'], array( 'equal', 'differs' ), true ) && array() === array_diff( array_intersect( $parts, (array) ( $entry['differs'] ?? array() ) ), array_keys( $began[ $entry['subtype'] . "\0" . $entry['ref'] ] ?? array() ) );
 				} else {
-					$does = ( 'active' !== $entry['pair']['state'] && 'equal' === $entry['result'] ) || array() !== array_intersect( $parts, array_keys( (array) ( $entry['parts'] ?? array() ), 'changed_alike', true ) );
+					$does = ( 'active' !== $entry['pair']['state'] && 'equal' === $entry['result'] ) || array() !== array_intersect( $parts, array_keys( (array) ( $entry['parts'] ?? array() ), 'changed_alike', true ) )
+						|| ( 'open' === ( $entry['parts']['activation'] ?? null ) && AB_MCP_Sync_Pairs::turns_on( (array) ( $entry['staging'] ?? array() ), (array) ( $entry['live'] ?? array() ) ) );
 					$pair = $does ? AB_MCP_Sync_Pairs::get( (int) $entry['pair']['id'] ) : null;
 					$does = is_array( $pair ) && AB_MCP_Sync_Pairs::by_copy( $pair );
 				}
@@ -1390,8 +1392,11 @@ final class AB_MCP_Sync_Pickup {
 	 * each by set_unit_base() with what that report proves: a new one for a
 	 * unit without a pair, and the base of one of an earlier fetching moved on
 	 * to now where its part is the same on both sites, for what each site did
-	 * to it by itself is no change of the copy. A pair a person confirmed or a
-	 * run made is never written. The numbers of the page count none of them.
+	 * to it by itself is no change of the copy. Which main files of a plugin run
+	 * goes beside its files, and only where the pair has no base of that yet:
+	 * one a click turned on here, and a person off again, stays off. A pair a
+	 * person confirmed or a run made is never written. The numbers of the page
+	 * count none of them.
 	 *
 	 * @param array[]                $entries units_wait().
 	 * @param AB_MCP_Sync_Unit_Proof $proof   of_report().
@@ -1410,16 +1415,20 @@ final class AB_MCP_Sync_Pickup {
 			$ref   = (string) $entry['ref'];
 			$parts = array();
 			$bases = array();
-			foreach ( AB_MCP_Sync_Pairs::COPY_PARTS[ $kind ] as $part ) {
+			$pair  = AB_MCP_Sync_Pairs::find_live( $source, $kind, $ref );
+			if ( is_wp_error( $pair ) ) {
+				return $pair;
+			}
+			foreach ( AB_MCP_Sync_Pairs::PARTS[ $kind ] as $part ) {
 				$one = $proof->base( $source, $kind, $ref, $part );
+				if ( null !== $one && null !== $pair && ( AB_MCP_Sync_Pairs::is_switch( $kind, $part ) ? null !== AB_MCP_Sync_Pairs::part_bases( $pair, $part ) : 'alike' !== $one['mode'] ) ) {
+					// The pair keeps its own.
+					$one = null;
+				}
 				if ( null !== $one ) {
 					$bases[ $part ] = array( 'live' => $one['base_live'], 'staging' => $one['base_staging'] );
 					$parts[ $part ] = $one;
 				}
-			}
-			$pair = AB_MCP_Sync_Pairs::find_live( $source, $kind, $ref );
-			if ( is_wp_error( $pair ) ) {
-				return $pair;
 			}
 			if ( array() === $parts || ( null === $pair ? isset( $apart[ self::apart_key( $source, $kind, $ref, $ref ) ] ) : ! AB_MCP_Sync_Pairs::by_copy( $pair ) ) ) {
 				continue;

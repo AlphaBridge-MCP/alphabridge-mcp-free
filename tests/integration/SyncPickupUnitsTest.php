@@ -454,6 +454,51 @@ final class SyncPickupUnitsTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: a plugin off on this site and turned on on the copy, before the
+	 * first fetching and after one, is changed on the copy and goes live, and
+	 * so does the second main file of one that runs. One turned off there, and
+	 * one turned off here since the copy was made, stay, named; so does one
+	 * whose copy runs another main file. A fetching with nothing new writes no
+	 * pair. One a click turned on here, and a person off again, stays off.
+	 * Sonst: red at ffa65038, the person turns it on here by hand; or a click
+	 * undoes what somebody switched on the live site.
+	 */
+	#[TestWith( array( false ) )]
+	#[TestWith( array( true ) )]
+	public function testAPluginTurnedOnOnTheCopyGoesLive( bool $fetched ): void {
+		self::of( 'a_copy' );
+		if ( $fetched ) {
+			self::of( 'fetched' );
+		}
+		$names = array( 'plugin ab-it-inaktiv', 'plugin ab-it-zwei', 'plugin ab-it-braucht', 'plugin ab-it-routinen' );
+		self::on( 'b', 'activate_plugin', 'ab-it-inaktiv/ab-it-inaktiv.php' );
+		self::on( 'b', 'activate_plugin', 'ab-it-zwei/ab-it-zwei-zwei.php' );
+		self::off( 'b', 'ab-it-braucht' );
+		self::off( 'a', 'ab-it-routinen' );
+		self::of( 'fetched' );
+		$want = array(
+			'plugin ab-it-inaktiv'  => array( 'changed_on_staging', 'switch', 2 ),
+			'plugin ab-it-zwei'     => array( 'changed_on_staging', 'switch', 2 ),
+			'plugin ab-it-braucht'  => array( 'open', 'none', 1 ),
+			'plugin ab-it-routinen' => array( 'open', 'none', 1 ),
+		);
+		self::assertSame( $want, self::said( $names ) );
+		self::assertSame( array( 'began', null ), array( self::pair_of( 'plugin', 'ab-it-inaktiv' )['base_extra']['modes']['activation'] ?? null, self::pair_of( 'plugin', 'ab-it-braucht' )['base_extra']['modes']['activation'] ?? null ) );
+		$rows = self::rows();
+		self::of( 'fetched' );
+		self::assertSame( $rows, self::rows(), 'Nothing new, nothing written.' );
+		// As a click that turned it on leaves its pair; then a person turns it off here.
+		self::on( 'b', 'deactivate_plugins', array( 'ab-it-zwei/ab-it-zwei-eins.php' ) );
+		$pair = self::pair_of( 'plugin', 'ab-it-inaktiv' );
+		$runs = \AB_MCP_Sync_Decision::part_hash( 'plugin', 'activation', array( 'active' => array( 'ab-it-inaktiv.php' ) ) );
+		$pair['base_extra']['parts']['activation'] = array( 'live' => $runs, 'staging' => $runs );
+		global $wpdb;
+		$wpdb->update( \AB_MCP_Sync_Schema::table( 'pairs' ), array( 'base_extra' => wp_json_encode( $pair['base_extra'] ) ), array( 'id' => (int) $pair['id'] ) ); // phpcs:ignore WordPress.DB
+		self::of( 'fetched' );
+		self::assertSame( array( 'plugin ab-it-inaktiv' => array( 'open', 'none', 1 ), 'plugin ab-it-zwei' => array( 'open', 'none', 1 ) ) + $want, self::said( $names ) );
+	}
+
+	/**
 	 * Prüft: a plugin whose folder has a name no pair can hold gets none, and
 	 * every other one gets its pair all the same.
 	 * Sonst: one long name, and no plugin or theme of the copy goes live.
