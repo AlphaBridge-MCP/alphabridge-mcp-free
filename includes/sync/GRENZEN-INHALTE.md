@@ -1429,8 +1429,13 @@ Seite stehen, und die Liste nennt beide.
   ganze Stück, auch wenn es zwei verschiedene Felder sind.
 - Ein einziger Wert mit einem HTML-Tag, ein Schlüssel oder ein Ordner des
   Servers hält das ganze Stück, auch wenn niemand diesen Wert geändert hat.
-- Ein fehlendes Feld ist eine Änderung gegenüber einem leeren. Ergänzt ein
-  Plugin beim Speichern Felder, die vorher fehlten, gilt das als Änderung.
+- Ein fehlendes Feld ist eine Änderung gegenüber einem leeren. Ausgenommen
+  ist, was Rank Math beim Speichern von sich aus ergänzt (`fills`, gemessen in
+  seinen Bildschirmen «Titles & Meta», «General» und «Sitemap»): Ein solches
+  Feld mit genau diesem Wert, oder leer, gilt wie ein fehlendes. Ergänzt eine
+  andere Version weitere Felder, gelten diese als Änderung.
+- Einen Schalter speichert Rank Math einmal als `on`/`off`, einmal als
+  `true`/`false`; beides gilt als gleich.
 - Gemessen an Yoast SEO 29.1 und Rank Math 1.0.285. Yoast hält die Titel von
   Startseite, Archiven, Suche und 404 in einer eigenen Tabelle und den der
   Startseite dazu fünf Minuten im Objektcache. Das Auffrischen leert beides;

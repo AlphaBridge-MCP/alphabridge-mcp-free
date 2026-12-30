@@ -102,6 +102,38 @@ final class PutLivePluginSettingsTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: what the screens of Rank Math 1.0.285 add to its rows, or write
+	 * another way, at a save where the person changed nothing of it (measured):
+	 * a field with its value of the start, a switch as true or as the word on,
+	 * an empty one for off. Neither of the two objects changes, whatever of it a
+	 * website has; a switch turned over and a page hidden by hand do change them.
+	 * Sonst: whoever sets one title on the copy reads that settings about search
+	 * engines stay there, though nobody touched any.
+	 */
+	public function testWhatRankMathAddsAtASaveIsNoChange(): void {
+		$with = static function ( array $titles, array $general ): array {
+			update_option( 'rank-math-options-titles', $titles );
+			update_option( 'rank-math-options-general', $general );
+			return array( self::read( 'seo-by-rank-math' )['hash'], self::read( 'seo-by-rank-math/stays' )['hash'] );
+		};
+		$none    = array( 'max-snippet' => '-1', 'max-video-preview' => '-1', 'max-image-preview' => 'large' );
+		$titles  = array( 'homepage_title' => '%sitename%', 'capitalize_titles' => 'off', 'disable_author_archives' => 'off', 'author_robots' => array( 'noindex' ), 'pt_attachment_custom_robots' => 'on' );
+		$general = array( 'breadcrumbs_blog_page' => 'off', 'redirections_debug' => 'off' );
+		$saved   = array( 'disable_author_archives' => '', 'pt_attachment_custom_robots' => true, 'robots_global' => array( 'index' ), 'homepage_robots' => array( 'index' ), 'advanced_robots_global' => $none, 'pt_post_advanced_robots' => $none, 'noindex_paginated_pages' => 'off', 'pt_neu_custom_robots' => false ) + $titles;
+		$more    = array( 'breadcrumbs_blog_page' => false, 'redirections_debug' => false, 'breadcrumbs_hide_taxonomy_name' => 'off', 'breadcrumbs_home_link' => home_url() );
+		$start   = $with( $titles, $general );
+		self::assertSame( $start, $with( $saved, $more ) );
+		foreach ( array( 'robots_global' => array( 'noindex' ), 'noindex_paginated_pages' => 'on', 'disable_author_archives' => 'on', 'author_robots' => array( 'index' ) ) as $field => $value ) {
+			$is = $with( array( $field => $value ) + $saved, $more );
+			self::assertSame( array( true, false ), array( $start[0] === $is[0], $start[1] === $is[1] ), $field );
+		}
+		foreach ( array( array( array( 'capitalize_titles' => true ) + $saved, $more ), array( $saved, array( 'breadcrumbs_hide_taxonomy_name' => 'on' ) + $more ) ) as $rows ) {
+			$is = $with( ...$rows );
+			self::assertSame( array( false, true ), array( $start[0] === $is[0], $start[1] === $is[1] ) );
+		}
+	}
+
+	/**
 	 * Prüft: the version of the plugin and whether it runs stand with its
 	 * settings; what stays has its lock; a value with a tag or a folder of the
 	 * server holds what goes, and the number of a logo is a reference to its

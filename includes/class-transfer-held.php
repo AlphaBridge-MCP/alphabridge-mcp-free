@@ -487,7 +487,9 @@ final class AB_MCP_Transfer_Held {
 			);
 		}
 		if ( 'plugin_settings' === ( $entry['kind'] ?? null ) ) {
-			return array() === $keys ? null : array( 'lock' => $keys[0], 'facts' => array() );
+			// What they name and wait for is the image of their logo.
+			$lock = $keys[0] ?? ( empty( $entry['waits_for'] ) ? null : 'plugin_settings:reference_unmapped' );
+			return null === $lock ? null : array( 'lock' => $lock, 'facts' => array() );
 		}
 		if ( isset( $entry['silent'] ) && 1 === count( $keys ) ) {
 			return array(

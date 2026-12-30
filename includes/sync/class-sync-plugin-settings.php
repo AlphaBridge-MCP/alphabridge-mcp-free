@@ -36,11 +36,17 @@ final class AB_MCP_Sync_Plugin_Settings {
 	/** The lock of settings whose plugin does not run on this site. */
 	const LOCK_OFF = 'plugin_settings:off';
 
+	/** In fills: the address of the website itself. */
+	const HOME = '~home';
+
 	/**
 	 * By the folder of the plugin: name, as the plugin calls itself; goes and
 	 * stays, by the row of the options its fields, * for the rest of a name;
 	 * logo, by the row the field with the number of an image and the one with
-	 * its address, which follows the number.
+	 * its address, which follows the number; fills, by the row what the screen
+	 * of the plugin adds to it at any save where it is missing or empty (the
+	 * first name that fits a field says its value; HOME for the address of the
+	 * website): such a field says no more than one that is not there.
 	 */
 	const PLUGINS = array(
 		'wordpress-seo'    => array(
@@ -68,6 +74,11 @@ final class AB_MCP_Sync_Plugin_Settings {
 				'rank-math-options-sitemap' => array( '*' ),
 			),
 			'logo'  => array( 'rank-math-options-titles' => array( 'knowledgegraph_logo_id', 'knowledgegraph_logo' ) ),
+			'fills' => array(
+				'rank-math-options-titles'  => array( 'disable_author_archives' => 'off', 'noindex_paginated_pages' => 'off', '*_custom_robots' => 'off', '*advanced_robots*' => array( 'max-snippet' => -1, 'max-video-preview' => -1, 'max-image-preview' => 'large' ), '*robots*' => array( 'index' ) ),
+				'rank-math-options-general' => array( 'breadcrumbs_hide_taxonomy_name' => 'off', 'breadcrumbs_remove_post_title' => 'off', 'breadcrumbs_home_link' => self::HOME ),
+				'rank-math-options-sitemap' => array( 'html_sitemap_shortcode' => '[rank_math_html_sitemap]', 'html_sitemap_show_dates' => 'on', '*_include_empty' => 'off', 'pt_attachment_html_sitemap' => 'off', 'pt_*_html_sitemap' => 'on', 'tax_category_html_sitemap' => 'on', 'tax_*_html_sitemap' => 'off' ),
+			),
 		),
 	);
 
@@ -168,9 +179,30 @@ final class AB_MCP_Sync_Plugin_Settings {
 	}
 
 	/**
+	 * Whether a field says no more than one that is not there: empty, or the
+	 * value the screen of the plugin adds by itself (fills). Of any other field
+	 * an empty one says something.
+	 *
+	 * @param string $ref   Ref.
+	 * @param string $row   Option name.
+	 * @param string $field Its field.
+	 * @param mixed  $value Its value.
+	 * @return bool
+	 */
+	public static function filled( $ref, $row, $field, $value ) {
+		foreach ( self::PLUGINS[ self::of( $ref )['plugin'] ]['fills'][ $row ] ?? array() as $name => $adds ) {
+			if ( self::has( array( $name ), (string) $field ) ) {
+				$is = self::plain( $value );
+				return '' === $is || ( self::HOME === $adds ? is_string( $is ) && untrailingslashit( $is ) === untrailingslashit( (string) home_url() ) : $is === self::plain( $adds ) );
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * A value as it is compared: a number is its text and null is empty, as a
-	 * plugin writes one for the other when its settings are saved; a switch
-	 * stays one.
+	 * plugin writes one for the other when its settings are saved; a switch is
+	 * the word on or off, as Rank Math stores the same one now so, now so.
 	 *
 	 * @param mixed $value Value.
 	 * @return mixed
@@ -179,7 +211,7 @@ final class AB_MCP_Sync_Plugin_Settings {
 		if ( is_array( $value ) ) {
 			return array_map( array( __CLASS__, 'plain' ), $value );
 		}
-		return is_bool( $value ) ? $value : ( is_scalar( $value ) ? (string) $value : '' );
+		return is_bool( $value ) ? ( $value ? 'on' : 'off' ) : ( is_scalar( $value ) ? (string) $value : '' );
 	}
 
 	/**
@@ -202,16 +234,20 @@ final class AB_MCP_Sync_Plugin_Settings {
 
 	/**
 	 * Whether a value has the form of the one that stands on this site: a switch
-	 * for a switch, also one of the words on and off, a list for a list, else a
-	 * text or a number. Where none stands, every form is right.
+	 * for a switch, also as one of the words on and off, a list for a list, else
+	 * a text or a number. An empty one fits all but a list, and such a word also
+	 * a text; where none stands, every form is right.
 	 *
 	 * @param mixed $value The new one.
 	 * @param mixed $here  The one here; null for none.
 	 * @return bool
 	 */
 	public static function fits( $value, $here ) {
-		$form = static fn( $is ): string => is_bool( $is ) ? 'switch' : ( is_array( $is ) ? 'list' : ( in_array( $is, array( 'on', 'off' ), true ) ? 'word' : 'text' ) );
-		return null === $here || $form( $value ) === $form( $here ) || ( 'word' === $form( $value ) && is_string( $here ) );
+		$form = static fn( $is ): string => is_array( $is ) ? 'list' : ( is_bool( $is ) || in_array( $is, array( 'on', 'off' ), true ) ? 'switch' : 'text' );
+		if ( null === $here || $form( $value ) === $form( $here ) ) {
+			return true;
+		}
+		return ! is_array( $value ) && ! is_array( $here ) && ( in_array( '', array( $value, $here ), true ) || ( is_string( $value ) && is_string( $here ) ) );
 	}
 
 	/**

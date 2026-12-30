@@ -2780,8 +2780,8 @@ class AB_MCP_Sync_Kind_Plugin_Settings extends AB_MCP_Sync_Db_Kind {
 	 * One object: null where the table has no such ref or this site none of its
 	 * rows. The form of what goes holds each field as it is compared
 	 * (AB_MCP_Sync_Plugin_Settings::plain()), the number of an image as a
-	 * reference, without its address, which follows the number; that of what
-	 * stays only a hash of each field, so a code for a search engine leaves the
+	 * reference, without its address, which follows the number, and none that
+	 * the plugin adds by itself (filled()); that of what stays only a hash of each field, so a code for a search engine leaves the
 	 * site nowhere.
 	 *
 	 * @param string $ref     Ref.
@@ -2808,6 +2808,9 @@ class AB_MCP_Sync_Kind_Plugin_Settings extends AB_MCP_Sync_Db_Kind {
 			$fields[ $name ] = AB_MCP_Sync_Plugin_Settings::fields( $ref, $name, $row['value'] );
 			if ( $of['stays'] ) {
 				foreach ( $fields[ $name ] as $field => $value ) {
+					if ( AB_MCP_Sync_Plugin_Settings::filled( $ref, $name, (string) $field, $value ) ) {
+						continue;
+					}
 					$form[ $name ][ $field ] = hash( 'sha256', AB_MCP_Sync_Canon::encode( AB_MCP_Sync_Canon::structure( AB_MCP_Sync_Plugin_Settings::plain( $value ), $source['ctx'], $acc, $this->kind(), $name ) ) );
 				}
 				continue;
@@ -2852,7 +2855,7 @@ class AB_MCP_Sync_Kind_Plugin_Settings extends AB_MCP_Sync_Db_Kind {
 				$out[ $field ] = 0 === $id ? '' : self::id_ref( 'post', $value, $acc, $at );
 				continue;
 			}
-			if ( $field === $logo[1] && 0 !== $id ) {
+			if ( ( $field === $logo[1] && 0 !== $id ) || AB_MCP_Sync_Plugin_Settings::filled( $plugin, $row, (string) $field, $value ) ) {
 				continue;
 			}
 			if ( ! AB_MCP_Sync_Plugin_Settings::may_go( (string) $field, $value ) ) {
