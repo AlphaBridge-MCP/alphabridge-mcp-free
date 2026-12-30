@@ -2335,6 +2335,8 @@ final class AB_MCP_Transfer_View {
 			// A form the next click takes stands with the page that shows it, under one sentence.
 			$why  = AB_MCP_Sync_Forms::NEXT === ( $one['held']['facts']['form'] ?? null ) ? 'row' : (string) ( $one['why'] ?? '' );
 			$text = self::stays_text( (string) $key, 'struck' === $why ? array( 'why' => '' ) + $one : $one, $in );
+			$one += array( 'awaits' => self::awaited_by( (string) $key, $one, $in ) );
+			$text = self::awaited_text( $one['awaits'], $text );
 			if ( '' === $why && ( AB_MCP_Transfer_Held::UNPUBLISHED === ( $one['held']['lock'] ?? null ) || isset( $one['held']['name'] ) ) ) {
 				// The settings of the home page have one name: one line for them.
 				$groups[ $why ][ $text ] = array( $one );
@@ -2387,6 +2389,7 @@ final class AB_MCP_Transfer_View {
 					$text .= '<ul>' . ( array() === $words ? '<li>' . esc_html( sprintf( _n( '%d other item', '%d other items', $n, 'alphabridge-mcp' ), $n ) ) . '</li>' : self::stays_rows( $words, array(), $n ) ) . '</ul>';
 				}
 				$text  .= 'plugin_settings' === $why ? self::cause_html( (string) ( $all[0]['held']['lock'] ?? '' ) ) : '';
+				$text  .= self::awaited_button( $all[0]['awaits'] ?? null );
 				$room  -= max( 0, count( $words ) - 1 );
 				$rows[] = $text;
 				$ns[]   = $n;
@@ -2476,11 +2479,114 @@ final class AB_MCP_Transfer_View {
 				wp_cache_delete( $id, 'posts' );
 			}
 			if ( '' !== $word ) {
-				// Under the sentence that a plugin is off on the copy and runs here: the button that turns it off.
-				$out[] = $word . ( 'switch' === ( $one['why'] ?? null ) && ! empty( $one['off'] ) ? AB_MCP_Put_Live_Plugin::off_button( (string) $one['ref'], $one['off'], count( $all ) > 1, AB_MCP_Put_Live_Plugin::AT_LIST ) : '' );
+				$turns = '';
+				if ( 'switch' === ( $one['why'] ?? null ) && ! empty( $one['off'] ) ) {
+					$turns = AB_MCP_Put_Live_Plugin::off_button( (string) $one['ref'], $one['off'], count( $all ) > 1, AB_MCP_Put_Live_Plugin::AT_LIST );
+				} elseif ( 'switch' === ( $one['why'] ?? null ) && ! empty( $one['on'] ) ) {
+					$turns = AB_MCP_Put_Live_Plugin::on_button( (string) $one['ref'], self::plugin_names( array( (string) $one['ref'] ) )[0], $one['on'], AB_MCP_Put_Live_Plugin::AT_LIST );
+				}
+				$out[] = $word . $turns;
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * The plugin a thing of the list waits for (AB_MCP_Put_Live_Plugin::
+	 * awaited()), where its sentence there says so (stays_text()).
+	 *
+	 * @param string $key Its key.
+	 * @param array  $one What it is, with why and held.
+	 * @param array  $in  The entrance.
+	 * @return array|null
+	 */
+	private static function awaited_by( $key, array $one, array $in ) {
+		$why  = (string) ( $one['why'] ?? '' );
+		$held = is_array( $one['held'] ?? null ) ? $one['held'] : null;
+		if ( 'row' === $why ) {
+			foreach ( (array) ( $in['pieces'] ?? array() ) as $piece ) {
+				if ( $key === $piece['kind'] . '|' . $piece['ref'] ) {
+					return self::awaited_piece( $piece );
+				}
+			}
+			$held = self::decided_in_row( $key, $in ) ? null : $held ?? $in['unpaired']['put']['left'][ $key ]['why'] ?? null;
+		} elseif ( 'plugin_settings' !== $why && ( '' !== $why || ! isset( $held['facts']['form'] ) ) ) {
+			return null;
+		}
+		return AB_MCP_Put_Live_Plugin::awaited( $held, (string) ( $one['ref'] ?? '' ) );
+	}
+
+	/**
+	 * The plugin a piece waits for whose row says why it has no button.
+	 *
+	 * @param array $piece The piece.
+	 * @return array|null
+	 */
+	private static function awaited_piece( array $piece ) {
+		return null === $piece['form'] ? AB_MCP_Put_Live_Plugin::awaited( $piece['refused']['why'] ?? null ) : null;
+	}
+
+	/**
+	 * The same of a piece changed on both sites, whose row says why it has no
+	 * button (decide_refused()).
+	 *
+	 * @param array|null $decide decide of its row.
+	 * @return array|null
+	 */
+	private static function awaited_row( $decide ) {
+		return 'refused' === ( $decide['way'] ?? null ) && empty( $decide['gone'] ) ? AB_MCP_Put_Live_Plugin::awaited( $decide['refused']['why'] ?? null ) : null;
+	}
+
+	/**
+	 * Every plugin the page says something waits for: the list of what stayed
+	 * on the copy, and the rows of the pieces and of what both sites changed.
+	 *
+	 * @param array[] $stays The list (stays of AB_MCP_Put_Live::shown()), by key.
+	 * @param array   $in    The entrance.
+	 * @return array[]
+	 */
+	public static function awaited( array $stays, array $in ) {
+		$out = array_map( static fn( array $piece ) => self::awaited_piece( $piece ), (array) ( $in['pieces'] ?? array() ) );
+		foreach ( (array) ( $in['unpaired']['rows'] ?? array() ) as $row ) {
+			$out[] = self::awaited_row( $row['decide'] ?? null );
+		}
+		foreach ( $stays as $key => $one ) {
+			$out[] = self::awaited_by( (string) $key, $one, $in );
+		}
+		return array_values( array_filter( $out ) );
+	}
+
+	/**
+	 * Why something has no button or stays, unless it waits for a plugin that
+	 * runs here by now: then that it does.
+	 *
+	 * @param array|null $plugin awaited_by().
+	 * @param string     $text   Why, as the report or a click found it.
+	 * @return string Plain text.
+	 */
+	private static function awaited_text( $plugin, $text ) {
+		return empty( $plugin['runs'] ) ? $text : AB_MCP_Put_Live_Plugin::runs_text( $plugin['name'], true );
+	}
+
+	/**
+	 * awaited_text() in the row of a piece, with its button.
+	 *
+	 * @param array|null $plugin awaited_piece() or awaited_row().
+	 * @param string     $text   See awaited_text().
+	 * @return string HTML, escaped.
+	 */
+	private static function awaited_html( $plugin, $text ) {
+		return '<p class="ab-direct__status">' . esc_html( self::awaited_text( $plugin, $text ) ) . '</p>' . self::awaited_button( $plugin );
+	}
+
+	/**
+	 * The button under a sentence that says something waits for a plugin.
+	 *
+	 * @param array|null $plugin awaited_by().
+	 * @return string HTML, escaped; '' where it waits for none, or the plugin runs or is not installed here.
+	 */
+	private static function awaited_button( $plugin ) {
+		return null === $plugin || $plugin['runs'] ? '' : AB_MCP_Put_Live_Plugin::on_button( $plugin['ref'], $plugin['name'], $plugin['files'], AB_MCP_Put_Live_Plugin::AT_LIST );
 	}
 
 	/**
@@ -3396,7 +3502,7 @@ final class AB_MCP_Transfer_View {
 			return self::result_html( (array) $decide['result'] );
 		}
 		if ( in_array( $decide['way'], array( 'again', 'refused' ), true ) ) {
-			return '<p class="ab-direct__status">' . esc_html( self::decide_refused( $row, $decide ) ) . '</p>';
+			return self::awaited_html( self::awaited_row( $decide ), self::decide_refused( $row, $decide ) );
 		}
 		// Empty where the pair is unclear and the two sites hold the same by now: then no colon without a list.
 		$items = self::effect_html( (array) $decide['effect'], (int) $row['n'] );
@@ -3610,7 +3716,7 @@ final class AB_MCP_Transfer_View {
 			return $html . self::result_html( $piece['result'] ) . '</li>';
 		}
 		if ( null === $piece['form'] ) {
-			return $html . '<p class="ab-direct__status">' . esc_html( self::refused_text( $piece ) ) . '</p></li>';
+			return $html . self::awaited_html( self::awaited_piece( $piece ), self::refused_text( $piece ) ) . '</li>';
 		}
 		$html .= self::goes_html( $piece, $notes );
 		if ( is_array( $run ) ) {

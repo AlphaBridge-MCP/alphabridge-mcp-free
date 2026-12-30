@@ -1260,6 +1260,7 @@ final class AB_MCP_Transfer {
 				'unseen' => array(),
 				'off'    => array(),
 				'turned' => array(),
+				'on'     => array(),
 			),
 		);
 		$chosen = 0;
@@ -1297,10 +1298,13 @@ final class AB_MCP_Transfer {
 				$same                = is_array( $entry ) ? $began[ self::key_of( $entry ) ] ?? null : null;
 				$off                 = is_array( $entry ) ? self::off_there( $entry ) : null;
 				$stays               = is_array( $entry ) && ! $silent && ( null === $same || ( 'never' !== $same && ! empty( $entry['pair']['id'] ) ) ) && ( ! $own || $removed || ( 'deleted_live_changed_staging' === $result && empty( $entry['back'] ) ) ) ? self::stayed( $entry ) : 0;
-				if ( array() === $off && 'switch' === self::why_stays( $entry, $stays ) ) {
-					// Turned off here as well since the report, and nothing else of it differs: no change any more.
+				$on                  = $stays > 0 && null === $off && 'switch' === self::why_stays( $entry, $stays ) ? self::on_there( $entry ) : null;
+				if ( array() === $on || ( array() === $off && 'switch' === self::why_stays( $entry, $stays ) ) ) {
+					// Turned here as on the copy since the report, and nothing else of it differs: no change any more.
 					$stays = 0;
 					$why   = 'equal';
+				} elseif ( null !== $on ) {
+					$out['put']['on'][ (string) $entry['ref'] ] = $on;
 				}
 				$out['put']['stay'] += $stays > 0 ? 1 : 0;
 				// Every piece of the whole report, as pieces() lists it.
@@ -1337,7 +1341,7 @@ final class AB_MCP_Transfer {
 						// Changed on both sites and held for a form: what the person did here stands, and the advice to do it is not said again.
 						'why'  => ! empty( $entry['form'] ) && AB_MCP_Sync_Forms::NEXT !== $entry['form'] && 'conflict' === $result ? 'both' : ( $piece || $clash ? 'row' : self::why_stays( $entry, $stays ) ),
 						'held' => AB_MCP_Transfer_Held::of_entry( $entry ),
-					) + ( empty( $entry['back'] ) ? array() : array( 'back' => true ) ) + ( null === $struck ? array() : array( 'struck' => $struck ) ) + ( empty( $off ) ? array() : array( 'off' => $off ) );
+					) + ( empty( $entry['back'] ) ? array() : array( 'back' => true ) ) + ( null === $struck ? array() : array( 'struck' => $struck ) ) + ( empty( $off ) ? array() : array( 'off' => $off ) ) + ( empty( $on ) ? array() : array( 'on' => $on ) );
 				}
 				if ( $stays > 0 && ! empty( $entry['gone'] ) ) {
 					$out['put']['widgets'][ self::name_key( $entry ) ] = $entry['gone'];
@@ -1410,6 +1414,24 @@ final class AB_MCP_Transfer {
 		$off = 'plugin' === ( $entry['subtype'] ?? null ) && ! in_array( $entry['result'] ?? null, array( 'same_value', 'own_differs' ), true )
 			&& AB_MCP_Sync_Pairs::is_off( (array) ( $entry['staging'] ?? array() ), (array) ( $entry['live'] ?? array() ), true );
 		return $off ? AB_MCP_Put_Live_Plugin::running( (string) $entry['ref'] ) : null;
+	}
+
+	/**
+	 * Of a plugin that runs on the copy and was off here as the report was made,
+	 * its main files that do not run here yet: none once it was turned on here
+	 * since (AB_MCP_Put_Live_Plugin). Null for every other entry, and where one
+	 * of them is not installed here.
+	 *
+	 * @param array $entry The entry.
+	 * @return string[]|null
+	 */
+	private static function on_there( array $entry ) {
+		$there = (array) ( $entry['staging']['active'] ?? array() );
+		if ( 'plugin' !== ( $entry['subtype'] ?? null ) || array() === $there || array() !== ( $entry['live']['active'] ?? null ) || in_array( $entry['result'] ?? null, array( 'same_value', 'own_differs' ), true ) ) {
+			return null;
+		}
+		$files = AB_MCP_Put_Live_Plugin::files( (string) $entry['ref'], $there );
+		return count( $files ) === count( $there ) ? array_values( array_diff( $files, AB_MCP_Put_Live_Plugin::running( (string) $entry['ref'] ) ) ) : null;
 	}
 
 	/**

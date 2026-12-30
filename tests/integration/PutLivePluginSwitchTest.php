@@ -29,6 +29,8 @@ use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/support/trait-sync-media-helpers.php';
 require_once __DIR__ . '/PutLiveCopyTest.php';
+require_once __DIR__ . '/PutLiveFormsTest.php';
+require_once __DIR__ . '/PutLiveElementorTest.php';
 
 final class PutLivePluginSwitchTest extends TestCase {
 
@@ -36,6 +38,13 @@ final class PutLivePluginSwitchTest extends TestCase {
 		setUp as private media_set_up;
 		tearDown as private media_tear_down;
 	}
+
+	/** What the page says where a plugin could not be turned on: the live site did not answer with it; or it never ran. */
+	private const BROKE   = 'AB IT Braucht could not be turned on, because the live site stopped answering with it. It is off again. Check under Plugins whether it needs an update or another plugin first, then try again.';
+	private const REFUSED = 'AB IT Braucht could not be turned on, and nothing changed on the live site. Check under Plugins whether it needs an update or another plugin first, then try again.';
+
+	/** The main files of the stand-ins of plugins a page can wait for (stand_in()). */
+	private const STAND_INS = array( 'contact-form-7/wp-contact-form-7.php', 'elementor/elementor.php' );
 
 	/** The sentence of the list about a plugin that is off on the copy and runs here. */
 	private const OFF = 'This plugin is off on the copy but keeps running on the live site, so the live site can behave differently from the copy.';
@@ -56,6 +65,12 @@ final class PutLivePluginSwitchTest extends TestCase {
 			unlink( $loader );
 		}
 		AB_MCP_IT_Code::clear();
+		foreach ( array( 'a', 'b' ) as $site ) {
+			foreach ( self::STAND_INS as $main ) {
+				self::stand_in( $site, $main, null );
+			}
+		}
+		\Elementor\Plugin::$instance = null;
 		$this->media_tear_down();
 		AB_MCP_IT_Sites::reset( 'a' );
 		AB_MCP_IT_Sites::reset( 'b' );
@@ -120,10 +135,10 @@ final class PutLivePluginSwitchTest extends TestCase {
 		return null === $at ? '' : trim( (string) preg_replace( '/\s+/u', ' ', $at->textContent ) );
 	}
 
-	/** What the button with this name of a part sends. */
+	/** What the first button with this name of a part sends. */
 	private static function fields( DOMXPath $page, string $part, string $button ): array {
 		$found = $page->query( $part . '//button[normalize-space(.)="' . $button . '"]' );
-		self::assertSame( 1, $found->length, $button . ' on: ' . self::text( $page, $part ) );
+		self::assertGreaterThan( 0, $found->length, $button . ' on: ' . self::text( $page, $part ) );
 		$form = $page->query( 'ancestor::form', $found->item( 0 ) )->item( 0 );
 		self::assertSame( AB_MCP_IT_Sites::url( 'a', '/wp-admin/admin-post.php' ), $form->getAttribute( 'action' ) );
 		$name = $found->item( 0 )->getAttribute( 'name' );
@@ -140,6 +155,19 @@ final class PutLivePluginSwitchTest extends TestCase {
 		self::assertSame( 302, $status, $button );
 		self::assertStringStartsWith( AB_MCP_IT_Sites::url( 'a', '/wp-admin/admin.php?page=alphabridge-staging' ), $to );
 		return self::page( substr( strtok( $to, '#' ), strlen( AB_MCP_IT_Sites::url( 'a' ) ) ) );
+	}
+
+	/** A stand-in of a plugin on a site, installed and off: its code, or null to take it away. */
+	private static function stand_in( string $site, string $main, ?string $code ): void {
+		$file = AB_MCP_IT_Sites::docroot( $site ) . '/wp-content/plugins/' . $main;
+		if ( null !== $code ) {
+			wp_mkdir_p( dirname( $file ) );
+			file_put_contents( $file, $code );
+		} elseif ( is_file( $file ) ) {
+			unlink( $file );
+			rmdir( dirname( $file ) );
+		}
+		wp_cache_flush();
 	}
 
 	/** The nonce of an action, as a page shows it to a person signed in (asks()). */
@@ -309,23 +337,108 @@ final class PutLivePluginSwitchTest extends TestCase {
 
 	/**
 	 * Prüft: a plugin with which the live site stops answering is off again,
-	 * the site answers, and the page says so, with what the check found
-	 * folded: one that breaks each page, and one whose code ends the request
-	 * that turns it on.
+	 * the site answers, and the page says so, with the error the check found
+	 * folded and nothing else of its answer. One that cannot be turned on at
+	 * all, as its code ends the request or throws, or as WordPress refuses it,
+	 * says that nothing changed, folded only what WordPress says.
 	 * Sonst: one click, and the live site is down.
 	 */
-	#[TestWith( array( "add_action( 'init', static function () { throw new Error( 'kaputt' ); } );", 'kaputt' ) )]
-	#[TestWith( array( 'class WP_Post {}', '' ) )]
-	public function testAPluginThatBreaksTheSiteIsOffAgain( string $code, string $cause ): void {
+	#[TestWith( array( "add_action( 'init', static function () { throw new Error( 'kaputt' ); } );", self::BROKE, '/^Technical details[^"]*: fatal error "[^"]*kaputt[^"]*" in \S+ab-it-braucht\.php on line \d+$/' ) )]
+	#[TestWith( array( 'class WP_Post {}', self::REFUSED, '' ) )]
+	#[TestWith( array( "throw new Error( 'kaputt' );", self::REFUSED, '' ) )]
+	#[TestWith( array( ' * Requires PHP: 99.0', self::REFUSED, '/^Technical details.* 99\.0\.$/' ) )]
+	public function testAPluginThatBreaksTheSiteIsOffAgain( string $code, string $said, string $cause ): void {
 		self::copy_without( 'ab-it-braucht' );
 		$page = self::press( self::page(), self::LIST, 'Turn it off on the live site' );
-		file_put_contents( AB_MCP_IT_Sites::docroot( 'a' ) . '/wp-content/plugins/ab-it-braucht/ab-it-braucht.php', "\n$code\n", FILE_APPEND );
+		$file = AB_MCP_IT_Sites::docroot( 'a' ) . '/wp-content/plugins/ab-it-braucht/ab-it-braucht.php';
+		$is   = (string) file_get_contents( $file );
+		file_put_contents( $file, 0 === strpos( $code, ' * ' ) ? str_replace( ' * Requires PHP: 7.4', $code, $is ) : "$is\n$code\n" );
 		$page = self::press( $page, self::LIST, 'Turn it back on' );
 		self::assertFalse( self::runs( 'ab-it-braucht' ) );
 		self::assertSame( 200, self::asks( '/' )[0] );
 		$text = self::text( $page, self::LIST );
-		self::assertStringContainsString( 'AB IT Braucht could not be turned on, because the live site stopped answering with it. It is off again. Check under Plugins whether it needs an update or another plugin first, then try again.', $text );
+		self::assertStringContainsString( $said, $text );
 		self::assertStringContainsString( 'AB IT Braucht is off on the live site now.', $text );
-		self::assertSame( '' === $cause ? 0 : 1, $page->query( self::LIST . '//div[contains(@class,"notice-error")]/details[not(@open)][contains(.,"' . $cause . '")]' )->length, $text );
+		$folded = self::LIST . '//div[contains(@class,"notice-error")]/details[not(@open)]';
+		self::assertSame( '' === $cause ? 0 : 1, $page->query( $folded )->length, $text );
+		'' === $cause || self::assertMatchesRegularExpression( $cause, self::text( $page, $folded ) );
+	}
+
+	/**
+	 * Prüft, without AlphaBridge Pro: a page waits for Contact Form 7, which is
+	 * off on the live site. Where it is not installed there is no button; where
+	 * it is, the button turns it on, the page says so in place of the reason,
+	 * and the next click brings the page.
+	 * Sonst: the person looks for it under Plugins herself, and the list goes
+	 * on saying that it does not run.
+	 */
+	public function testAPageGoesOnceTheButtonTurnedOnThePluginOfItsForm(): void {
+		$main = self::STAND_INS[0];
+		$code = "<?php\n/**\n * Plugin Name: Contact Form 7\n * Version: 6.2.7\n */\nadd_action( 'init', static fn() => register_post_type( 'wpcf7_contact_form', array( 'public' => false ) ) );\nadd_shortcode( 'contact-form-7', static fn() => 'Formular' );\n";
+		self::stand_in( 'a', $main, $code );
+		self::stand_in( 'b', $main, $code );
+		$form = static fn( string $helper, ...$args ) => ( new \ReflectionMethod( PutLiveFormsTest::class, $helper ) )->invoke( null, ...$args );
+		$id   = $form( 'form', 'a', 'cf7', 'Kontakt', '2026-11-02 08:00:00', '1111111' );
+		$call = $form( 'shown', 'cf7', $id, 'Kontakt', '1111111', false );
+		$page = self::of( 'page_a', 'anfrage' );
+		self::of( 'a_copy' );
+		self::on( 'b', 'activate_plugin', $main );
+		self::of( 'edited', array( $page => $call ) );
+		self::of( 'fetched' );
+		$waits = '“Anfrage” stays on the copy, because it needs the plugin Contact Form 7, which does not run on the live site. Turn it on there, or install it first, then click Put this state live again.';
+		self::stand_in( 'a', $main, null );
+		$text = self::text( self::page(), self::LIST );
+		self::assertStringContainsString( $waits, $text );
+		self::assertStringNotContainsString( 'Turn on Contact Form 7', $text );
+		self::stand_in( 'a', $main, $code );
+		$at = self::press( self::page(), self::LIST, 'Turn on Contact Form 7' );
+		self::assertContains( $main, (array) get_option( 'active_plugins' ) );
+		foreach ( array( $at, self::page() ) as $shows ) {
+			$text = self::text( $shows, self::LIST );
+			self::assertStringContainsString( 'Contact Form 7 runs on the live site now. Click Put this state live again.', $text );
+			self::assertStringNotContainsString( 'which does not run on the live site', $text );
+		}
+		self::of( 'first_click' );
+		self::assertSame( $call, self::of( 'text_a', $page ) );
+	}
+
+	/**
+	 * Prüft: a plugin that runs on the copy and was turned off here since it was
+	 * made has the button that turns it on; then the list names it no more and
+	 * the number is one less.
+	 */
+	public function testTheButtonTurnsOnWhatRunsOnTheCopyAlone(): void {
+		self::of( 'a_copy' );
+		self::on( 'a', 'deactivate_plugins', array( 'ab-it-routinen/ab-it-routinen.php' ) );
+		self::of( 'fetched' );
+		$page = self::page();
+		$n    = self::left( $page );
+		$said = 'This plugin is active on one site and not on the other.';
+		self::assertStringContainsString( $said, self::text( $page, self::LIST ) );
+		$page = self::press( $page, self::LIST, 'Turn on AB IT Routinen' );
+		self::assertTrue( self::runs( 'ab-it-routinen' ) );
+		self::assertStringContainsString( 'AB IT Routinen runs on the live site now.', self::text( $page, self::LIST ) );
+		self::assertStringNotContainsString( $said, self::text( $page, self::LIST ) );
+		self::assertSame( $n - 1, self::left( $page ) );
+	}
+
+	/**
+	 * Prüft: a page built with Elementor, which is off on the live site, has the
+	 * button that turns it on, and then the sentence that it runs.
+	 */
+	public function testAPageOfElementorHasTheButtonForIt(): void {
+		self::stand_in( 'a', self::STAND_INS[1], "<?php\n/**\n * Plugin Name: Elementor\n * Version: 4.4.4\n */\n" );
+		$with = static fn( string $helper, ...$args ) => ( new \ReflectionMethod( PutLiveElementorTest::class, $helper ) )->invoke( null, ...$args );
+		$id   = $with( 'page', 'team', $with( 'tree', 'Alt' ) );
+		$with( 'copy', 'a_copy' );
+		$with( 'saved', $id, array( '_elementor_data' => $with( 'tree', 'Neu' ) ) );
+		self::of( 'fetched' );
+		$page = self::page();
+		self::assertStringContainsString( 'Elementor is not active on the live site. Install and activate Elementor there', self::text( $page, self::LIST ) );
+		$page = self::press( $page, self::LIST, 'Turn on Elementor' );
+		self::assertContains( self::STAND_INS[1], (array) get_option( 'active_plugins' ) );
+		$text = self::text( $page, self::LIST );
+		self::assertStringContainsString( 'Elementor runs on the live site now. Click Put this state live again.', $text );
+		self::assertStringNotContainsString( 'Elementor is not active', $text );
 	}
 }

@@ -8,11 +8,14 @@
  * (AB_MCP_Transfer::off_there()): the question of the card (AT_CARD) and the
  * list of what stayed on the copy (AT_LIST), each with the button that turns
  * it off. From then on, as long as the report stands, both say that it is off
- * here, with the button that turns it back on.
+ * here, with the button that turns it back on. It also names one that is
+ * installed here and off: one that runs on the copy (AB_MCP_Transfer::
+ * on_there()), and one a page or the settings of a plugin wait for (awaited()).
+ * There the button turns it on.
  *
  * Nothing else is turned over this way: the form names a plugin and a
  * direction, and turn() takes only what the comparison names now for that
- * direction (named()). Off goes as the tool wp_deactivate_plugin does it, on
+ * direction. Off goes as the tool wp_deactivate_plugin does it, on
  * through AB_MCP_Activation_Guard, which turns it off again where the site does
  * not answer with it. Never AlphaBridge itself.
  *
@@ -57,21 +60,57 @@ final class AB_MCP_Put_Live_Plugin {
 	 * @return string[]
 	 */
 	public static function files( $ref, array $mains ) {
-		require_once ABSPATH . 'wp-admin/includes/plugin.php';
-		$files = array_map( static fn( $main ): string => (string) $main === (string) $ref && ! is_dir( WP_PLUGIN_DIR . '/' . $ref ) ? (string) $main : $ref . '/' . $main, $mains );
-		return array_values( array_intersect( $files, array_map( 'strval', array_keys( get_plugins() ) ) ) );
+		return self::installed( array_map( static fn( $main ): string => (string) $main === (string) $ref && ! is_dir( WP_PLUGIN_DIR . '/' . $ref ) ? (string) $main : $ref . '/' . $main, $mains ) );
 	}
 
 	/**
-	 * The plugins the page names with a button for one direction, each with
-	 * the main files it turns.
+	 * The plugin something that stays on the copy waits for, as its reason
+	 * says (AB_MCP_Transfer_Held): that of its form or popup, that of the
+	 * settings, or Elementor.
 	 *
-	 * @param array $put put of AB_MCP_Transfer::unpaired().
-	 * @param bool  $on  Turned on, else off.
-	 * @return array<string,string[]>
+	 * @param array|null $why Its reason: lock and facts.
+	 * @param string     $ref Its ref, for settings of a plugin.
+	 * @return array{ref:string,name:string,files:string[],runs:bool}|null Its folder, its name, the main file the button turns on (none where it is not installed here), and whether it runs by now; null where it waits for none.
 	 */
-	private static function named( array $put, $on ) {
-		return (array) ( $put[ $on ? 'turned' : 'off' ] ?? array() );
+	public static function awaited( $why, $ref = '' ) {
+		$form = (string) ( $why['facts']['form'] ?? '' );
+		$lock = (string) ( $why['lock'] ?? '' );
+		if ( isset( AB_MCP_Sync_Forms::PLUGINS[ $form ] ) && ! isset( $why['facts']['both'] ) ) {
+			$name  = AB_MCP_Sync_Forms::PLUGINS[ $form ]['name'];
+			$files = self::installed( AB_MCP_Sync_Forms::PLUGINS[ $form ]['files'] );
+			$runs  = AB_MCP_Sync_Forms::runs( $form );
+		} elseif ( AB_MCP_Sync_Plugin_Settings::LOCK_OFF === $lock ) {
+			$name  = AB_MCP_Sync_Plugin_Settings::name( $ref );
+			$files = self::installed( null, AB_MCP_Sync_Plugin_Settings::of( $ref )['plugin'] );
+			$runs  = AB_MCP_Sync_Plugin_Settings::here( $ref )['runs'];
+		} elseif ( 'post:builder_inactive' === $lock ) {
+			$name  = 'Elementor';
+			$files = self::installed( array( 'elementor/elementor.php' ) );
+			$runs  = array() !== self::running( 'elementor' );
+		} else {
+			return null;
+		}
+		// With both versions of WPForms here the paid one, which has all of the other.
+		$file = (string) end( $files );
+		return array(
+			'ref'   => false === strpos( $file, '/' ) ? $file : dirname( $file ),
+			'name'  => $name,
+			'files' => '' === $file ? array() : array( $file ),
+			'runs'  => $runs,
+		);
+	}
+
+	/**
+	 * Main files that are installed here: of these, or all of a plugin.
+	 *
+	 * @param string[]|null $files Main files, as active_plugins holds them; null for all of $ref.
+	 * @param string        $ref   As running().
+	 * @return string[]
+	 */
+	private static function installed( $files, $ref = '' ) {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		$all = array_map( 'strval', array_keys( get_plugins() ) );
+		return array_values( null === $files ? array_filter( $all, static fn( string $file ): bool => $file === (string) $ref || 0 === strpos( $file, $ref . '/' ) ) : array_intersect( $files, $all ) );
 	}
 
 	/**
@@ -125,8 +164,7 @@ final class AB_MCP_Put_Live_Plugin {
 	 * @return bool
 	 */
 	public static function may_all( $ref, $on ) {
-		require_once ABSPATH . 'wp-admin/includes/plugin.php';
-		$files = array_filter( array_map( 'strval', array_keys( get_plugins() ) ), static fn( string $file ): bool => $file === (string) $ref || 0 === strpos( $file, $ref . '/' ) );
+		$files = self::installed( null, $ref );
 		foreach ( array() === $files ? array( (string) $ref ) : $files as $file ) {
 			if ( ! self::may( $file, $on ) ) {
 				return false;
@@ -141,24 +179,28 @@ final class AB_MCP_Put_Live_Plugin {
 	 * Turn a plugin the page names, for AB_MCP_Put_Live::turn_plugin(), under
 	 * its lock.
 	 *
-	 * @param array  $put As named().
-	 * @param string $ref The plugin, as the form names it.
-	 * @param bool   $on  On, else off.
+	 * @param array   $put     put of AB_MCP_Transfer::unpaired().
+	 * @param array[] $awaited What the page says something waits for (awaited()).
+	 * @param string  $ref     The plugin, as the form names it.
+	 * @param bool    $on      On, else off.
 	 * @return string|WP_Error|null What the page says once, '' where it says it by itself; null where nothing here names it.
 	 */
-	public static function turn( array $put, $ref, $on ) {
-		$files = self::named( $put, $on )[ (string) $ref ] ?? array();
+	public static function turn( array $put, array $awaited, $ref, $on ) {
+		$ref   = (string) $ref;
+		$waits = $on ? array_column( $awaited, null, 'ref' )[ $ref ] ?? null : null;
+		$files = $on ? $waits['files'] ?? $put['turned'][ $ref ] ?? $put['on'][ $ref ] ?? array() : $put['off'][ $ref ] ?? array();
 		if ( ! self::can( $files, $on ) ) {
 			return null;
 		}
-		$name = AB_MCP_Transfer_View::plugin_names( array( (string) $ref ) )[0];
+		$name = $waits['name'] ?? AB_MCP_Transfer_View::plugin_names( array( $ref ) )[0];
+		$said = self::runs_text( $name, null !== $waits );
 		foreach ( $files as $file ) {
-			$said = $on ? self::turn_on( $file, $name ) : self::turn_off( $file );
-			if ( is_wp_error( $said ) ) {
-				return $said;
+			$done = $on ? self::turn_on( $file, $name, $said ) : self::turn_off( $file );
+			if ( is_wp_error( $done ) ) {
+				return $on ? $done : null;
 			}
 		}
-		return $on ? self::runs_text( $name ) : '';
+		return $on ? $said : '';
 	}
 
 	/**
@@ -180,46 +222,89 @@ final class AB_MCP_Put_Live_Plugin {
 	 *
 	 * @param string $file Main file.
 	 * @param string $name The name of the plugin.
+	 * @param string $runs What the page says once it runs.
 	 * @return array|WP_Error
 	 */
-	private static function turn_on( $file, $name ) {
+	private static function turn_on( $file, $name, $runs ) {
 		require_once __DIR__ . '/lifecycle/class-activation-guard.php';
-		$back = false;
+		$ended = true;
+		$was   = false;
+		$sees  = static function ( $old, $new ) use ( &$was, $file ) {
+			$was = $was || in_array( $file, (array) $new, true );
+		};
+		add_action( 'update_option_active_plugins', $sees, 10, 2 );
 		register_shutdown_function(
-			static function () use ( &$back, $file, $name ) {
-				if ( ! $back ) {
-					AB_MCP_Transfer::keep_outcome( in_array( $file, self::running( $file ), true ) ? self::runs_text( $name ) : self::failed( $name ) );
+			static function () use ( &$ended, &$was, $file, $name, $runs ) {
+				if ( $ended ) {
+					AB_MCP_Transfer::keep_outcome( in_array( $file, self::running( $file ), true ) ? $runs : self::failed( $name, $was ) );
 				}
 			}
 		);
-		$said = AB_MCP_Activation_Guard::plugin( $file );
-		$back = true;
-		if ( is_wp_error( $said ) && in_array( $said->get_error_code(), array( 'ab_mcp_activation_rolled_back', 'ab_mcp_activation_threw' ), true ) ) {
-			return self::failed( $name, $said->get_error_message() );
+		$said  = AB_MCP_Activation_Guard::plugin( $file );
+		$ended = false;
+		remove_action( 'update_option_active_plugins', $sees, 10 );
+		if ( ! is_wp_error( $said ) || 'ab_mcp_activation_rollback_failed' === $said->get_error_code() ) {
+			// It runs; or it could not be turned off again, and the check says what to do.
+			return $said;
 		}
-		// Any other refusal says itself why, and that nothing changed.
-		return is_wp_error( $said ) ? new WP_Error( $said->get_error_code(), trim( wp_strip_all_tags( $said->get_error_message() ) ) ) : $said;
+		if ( 'ab_mcp_activation_rolled_back' === $said->get_error_code() ) {
+			return self::failed( $name, true, self::fatal_of( $said ) );
+		}
+		// What WordPress says, its first paragraph: the one after it is a link. A refusal of the check is written for an assistant.
+		$own = 0 === strpos( (string) $said->get_error_code(), 'ab_mcp_' );
+		return self::failed( $name, false, $own ? '' : trim( wp_strip_all_tags( explode( '</p>', $said->get_error_message(), 2 )[0] ) ) );
 	}
 
 	/**
-	 * @param string $name The name of the plugin.
-	 * @return string Plain text.
+	 * The fatal error the check found on the live site with a plugin, with its
+	 * file and line; nothing else of what the check says, which is written for
+	 * an assistant.
+	 *
+	 * @param WP_Error $said The answer of AB_MCP_Activation_Guard.
+	 * @return string '' where it found none.
 	 */
-	private static function runs_text( $name ) {
-		/* translators: %s: the name of a plugin. */
-		return sprintf( __( '%s runs on the live site now.', 'alphabridge-mcp' ), $name );
+	private static function fatal_of( WP_Error $said ) {
+		foreach ( (array) ( ( (array) $said->get_error_data() )['probe']['after']['targets'] ?? array() ) as $row ) {
+			if ( 'fatal' === ( $row['result'] ?? null ) && '' !== (string) ( $row['error']['file'] ?? '' ) ) {
+				return AB_MCP_Own_Files::summary( array( array( 'logged' => false ) + $row ) );
+			}
+		}
+		return '';
 	}
 
 	/**
 	 * @param string $name  The name of the plugin.
-	 * @param string $cause What the check says, '' for nothing.
+	 * @param bool   $waits Whether something on the copy waits for it, which the next click takes.
+	 * @return string Plain text.
+	 */
+	public static function runs_text( $name, $waits = false ) {
+		return sprintf(
+			$waits
+				/* translators: %s: the name of a plugin. «Put this state live» is the button of this page. */
+				? __( '%s runs on the live site now. Click Put this state live again.', 'alphabridge-mcp' )
+				/* translators: %s: the name of a plugin. */
+				: __( '%s runs on the live site now.', 'alphabridge-mcp' ),
+			$name
+		);
+	}
+
+	/**
+	 * @param string $name  The name of the plugin.
+	 * @param bool   $back  Whether it ran and is off again, as the site did not answer with it; else nothing was turned.
+	 * @param string $cause What WordPress or the check says of it, '' for nothing.
 	 * @return WP_Error With the cause as its data.
 	 */
-	private static function failed( $name, $cause = '' ) {
+	private static function failed( $name, $back, $cause = '' ) {
 		return new WP_Error(
 			'ab_mcp_put_live_plugin_failed',
-			/* translators: %s: the name of a plugin. «Plugins» is the page of wp-admin. */
-			sprintf( __( '%s could not be turned on, because the live site stopped answering with it. It is off again. Check under Plugins whether it needs an update or another plugin first, then try again.', 'alphabridge-mcp' ), $name ),
+			sprintf(
+				$back
+					/* translators: %s: the name of a plugin. «Plugins» is the page of wp-admin. */
+					? __( '%s could not be turned on, because the live site stopped answering with it. It is off again. Check under Plugins whether it needs an update or another plugin first, then try again.', 'alphabridge-mcp' )
+					/* translators: %s: the name of a plugin. «Plugins» is the page of wp-admin. */
+					: __( '%s could not be turned on, and nothing changed on the live site. Check under Plugins whether it needs an update or another plugin first, then try again.', 'alphabridge-mcp' ),
+				$name
+			),
 			array( 'cause' => $cause )
 		);
 	}
@@ -239,6 +324,20 @@ final class AB_MCP_Put_Live_Plugin {
 		$name = $named ? AB_MCP_Transfer_View::plugin_names( array( (string) $ref ) )[0] : '';
 		/* translators: %s: the name of a plugin. */
 		return self::button( $ref, $files, false, $named ? sprintf( __( 'Turn off %s', 'alphabridge-mcp' ), $name ) : __( 'Turn it off on the live site', 'alphabridge-mcp' ), $at );
+	}
+
+	/**
+	 * The button that turns on a plugin that is off here.
+	 *
+	 * @param string   $ref   The plugin.
+	 * @param string   $name  Its name.
+	 * @param string[] $files The main files it turns on; none where it is not installed here.
+	 * @param string   $at    AT_CARD or AT_LIST.
+	 * @return string HTML, escaped; '' where the person cannot.
+	 */
+	public static function on_button( $ref, $name, array $files, $at ) {
+		/* translators: %s: the name of a plugin. */
+		return self::button( $ref, $files, true, sprintf( __( 'Turn on %s', 'alphabridge-mcp' ), $name ), $at );
 	}
 
 	/**

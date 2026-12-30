@@ -502,9 +502,13 @@ final class AB_MCP_Put_Live {
 						return self::busy();
 					}
 				}
-				$in   = self::entrance();
-				$said = is_array( $in ) && ! empty( $in['report']['done'] ) ? AB_MCP_Put_Live_Plugin::turn( (array) ( $in['unpaired']['put'] ?? array() ), $ref, $on ) : null;
-				return $said ?? self::stale();
+				$in = self::entrance();
+				if ( ! is_array( $in ) || empty( $in['report']['done'] ) ) {
+					return self::stale();
+				}
+				// What waits for a plugin, as the list of this page says it now.
+				$waits = $on ? AB_MCP_Transfer_View::awaited( (array) ( self::remains( $in, self::entries() )['stays'] ?? array() ), $in ) : array();
+				return AB_MCP_Put_Live_Plugin::turn( (array) ( $in['unpaired']['put'] ?? array() ), $waits, $ref, $on ) ?? self::stale();
 			}
 		);
 	}
