@@ -1662,7 +1662,10 @@ final class AB_MCP_Transfer_View {
 	 */
 	private static function put_trash( array $all ) {
 		list( $rows, $urls ) = self::trash_rows( $all );
-		$list = static fn( array $of ): string => '<ul class="ab-staging-transfer__list-of-stays">' . self::stays_rows( array_values( array_intersect_key( $rows, $of ) ), array(), count( $of ) ) . '</ul>';
+		// By reference: the rows get their buttons below.
+		$list = static function ( array $of ) use ( &$rows ): string {
+			return '<ul class="ab-staging-transfer__list-of-stays">' . self::stays_rows( array_values( array_intersect_key( $rows, $of ) ), array(), count( $of ) ) . '</ul>';
+		};
 		$goes = array_filter( $all, static fn( array $one ): bool => AB_MCP_Put_Live::TRASH === $one['line'] );
 		$left = array_diff_key( $all, $goes );
 		$html = '';

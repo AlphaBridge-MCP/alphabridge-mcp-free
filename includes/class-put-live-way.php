@@ -123,7 +123,12 @@ final class AB_MCP_Put_Live_Way {
 		if ( null === $used ) {
 			return '';
 		}
-		$own = ! $used && is_callable( array( '\Elementor\Settings', 'get_settings_tab_url' ) ) ? \Elementor\Settings::get_settings_tab_url( 'experiments' ) : '';
+		$own = '';
+		try {
+			$own = ! $used && is_callable( array( '\Elementor\Settings', 'get_settings_tab_url' ) ) ? \Elementor\Settings::get_settings_tab_url( 'experiments' ) : '';
+		} catch ( \Throwable $e ) {
+			unset( $e ); // Another version of Elementor.
+		}
 		$own = is_string( $own ) && 0 === strpos( $own, admin_url() ) ? $own : admin_url( 'admin.php?page=elementor#tab-experiments' );
 		return $used ? admin_url( 'admin.php?page=elementor-element-manager' ) : $own;
 	}
