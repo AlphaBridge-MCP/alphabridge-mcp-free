@@ -342,13 +342,15 @@ final class OwnCopyCheckTest extends TestCase {
 
 	#[TestWith( array( 'users' ) )]
 	#[TestWith( array( 'usermeta' ) )]
-	public function testTheUsersOfAnotherSiteAreNotCopied( string $table ): void {
+	#[TestWith( array( 'users', 'another_db.wp_users' ) )]
+	#[TestWith( array( 'usermeta', 'another_db.wp_usermeta' ) )]
+	public function testTheUsersOfAnotherSiteAreNotCopied( string $table, string $is = '' ): void {
 		global $wpdb;
 		$own          = $wpdb->$table;
 		$this->undo[] = static function () use ( $table, $own ): void {
 			$GLOBALS['wpdb']->$table = $own;
 		};
-		$wpdb->$table = AB_MCP_IT_Sites::table( 'b', $table );
+		$wpdb->$table = '' === $is ? AB_MCP_IT_Sites::table( 'b', $table ) : $is;
 		self::assertSame( array( 'shared_users', array() ), self::stop() );
 	}
 

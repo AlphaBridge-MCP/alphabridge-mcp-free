@@ -19,7 +19,8 @@
  *  - unread: the tables do not read, or the folder of WordPress does not;
  *  - engine: a table of this site is neither InnoDB nor MyISAM nor Aria (at
  *    names it: table);
- *  - shared_users: the accounts are in the tables of another installation;
+ *  - shared_users: the accounts are in the tables of another installation, or
+ *    in another database;
  *  - disk: less free space than the files and the tables take and a reserve
  *    (at says need and free);
  *  - self: this site does not reach its own front page the way its copy will
@@ -244,15 +245,22 @@ final class AB_MCP_Own_Copy_Check {
 
 	/**
 	 * Whether the accounts of this site are in the tables of another
-	 * installation (CUSTOM_USER_TABLE, CUSTOM_USER_META_TABLE).
+	 * installation or not in this database at all (CUSTOM_USER_TABLE,
+	 * CUSTOM_USER_META_TABLE).
 	 *
 	 * @param array[] $all all_tables().
 	 * @return bool
 	 */
 	private static function shared_users( array $all ) {
 		global $wpdb;
-		$others = self::other_installations( array_column( $all, 'name' ), $wpdb->prefix );
-		return '' !== self::installation_of( $wpdb->users, $others, $wpdb->prefix ) || '' !== self::installation_of( $wpdb->usermeta, $others, $wpdb->prefix );
+		$names  = array_column( $all, 'name' );
+		$others = self::other_installations( $names, $wpdb->prefix );
+		foreach ( array( $wpdb->users, $wpdb->usermeta ) as $table ) {
+			if ( ! in_array( strtolower( $table ), array_map( 'strtolower', $names ), true ) || '' !== self::installation_of( $table, $others, $wpdb->prefix ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -268,7 +276,7 @@ final class AB_MCP_Own_Copy_Check {
 			return self::stop( 'unread' );
 		}
 		$takes = $at['walk']['bytes'] + $at['tables'];
-		$need  = $takes + max( self::RESERVE_MIN, (int) ceil( $takes * self::RESERVE ) );
+		$need  = $takes + self::reserve( $takes );
 		$free  = self::disk()->free( ABSPATH );
 		if ( null !== $free && $free < $need ) {
 			return self::stop(
@@ -286,6 +294,27 @@ final class AB_MCP_Own_Copy_Check {
 		$at['free']  = $free;
 		$at['asked'] = 0;
 		return self::goes_on( $at );
+	}
+
+	/**
+	 * The bytes that stay free beside a copy.
+	 *
+	 * @param int $takes The bytes it takes.
+	 * @return int
+	 */
+	private static function reserve( $takes ) {
+		return max( self::RESERVE_MIN, (int) ceil( $takes * self::RESERVE ) );
+	}
+
+	/**
+	 * Whether less is free by now than that reserve, where the server says.
+	 *
+	 * @param array $figures What this check counted (bytes, tables).
+	 * @return bool
+	 */
+	public static function low( array $figures ) {
+		$free = self::disk()->free( ABSPATH );
+		return null !== $free && $free < self::reserve( (int) ( $figures['bytes'] ?? 0 ) + (int) ( $figures['tables'] ?? 0 ) );
 	}
 
 	/**
