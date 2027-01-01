@@ -24,11 +24,12 @@
  * AN INTERRUPTED RUN (decision 18, way (b)), the same for both types of a
  * run (interrupted_plan()): where its way back had begun (a run of the type
  * revert, or the way back of the same run, of the type push), exactly that
- * way back is led on: the step the interruption left begun becomes unclear
- * and stays (nothing of it is put back again, its pair unclear), the steps
- * of the way back still planned go back one by one with next, each on a
- * fresh read (decision A), no step is added; where it had not (a forward
- * run), its way back begins as for an open run.
+ * way back is led on: the step the interruption left begun is tried once
+ * more where it takes back a plugin, a theme or a file; any other one
+ * becomes unclear and stays (nothing of it is put back again, its pair
+ * unclear); the steps of the way back still planned go back one by one with
+ * next, each on a fresh read (decision A), no step is added; where it had
+ * not (a forward run), its way back begins as for an open run.
  *
  * ONE LOCK PER CALL: plan with the token (begin(): the way back begun, led
  * on, or a run of the way back made) and next run under the lock of the
@@ -1658,7 +1659,7 @@ final class AB_MCP_Sync_Revert {
 		$shown['limits']   = self::limits();
 		$shown['next']     = array() === $steps && $plan['same_run']
 			/* translators: 1: run number, 2: steps of the way back still to go. */
-			? sprintf( _n( 'The way back of run %1$d goes on: the step the interruption left begun stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d step of the way back is still to go, none added.', 'The way back of run %1$d goes on: the step the interruption left begun stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d steps of the way back are still to go, none added.', (int) $shown['counts']['planned'], 'alphabridge-mcp' ), (int) $now['run_id'], (int) $shown['counts']['planned'] )
+			? sprintf( _n( 'The way back of run %1$d goes on: the step the interruption left begun is tried once more where it takes back a plugin, a theme or a file; any other one stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d step of the way back is still to go, none added.', 'The way back of run %1$d goes on: the step the interruption left begun is tried once more where it takes back a plugin, a theme or a file; any other one stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d steps of the way back are still to go, none added.', (int) $shown['counts']['planned'], 'alphabridge-mcp' ), (int) $now['run_id'], (int) $shown['counts']['planned'] )
 				. sprintf( ' Call wp_site_revert action=next with run_id %d: each call takes one pair back under the lock (pairs of language, font and upload files several in one call where the run of the code here allows it, each a step of its own; the answer shows the last of them), byte for byte where the part is still what the run wrote; the call that finds none left closes the run with the findings.', (int) $now['run_id'] )
 			/* translators: %d: steps of the way back. */
 			: sprintf( _n( 'The way back has %d step and nothing is written yet.', 'The way back has %d steps and nothing is written yet.', count( $steps ), 'alphabridge-mcp' ), count( $steps ) )

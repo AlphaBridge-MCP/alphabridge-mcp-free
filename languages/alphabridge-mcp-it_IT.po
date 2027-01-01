@@ -9522,10 +9522,10 @@ msgstr[0] "Gli oggetti di questo sito sono letti; il suo ambiente (plugin, temi,
 msgstr[1] "Gli oggetti di questo sito sono letti; il suo ambiente (plugin, temi, file, tabelle, l'hosting) è letto fin dove arriva una chiamata (finora %d parti)."
 
 #, php-format
-msgid "The way back of run %1$d goes on: the step the interruption left begun stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d step of the way back is still to go, none added."
-msgid_plural "The way back of run %1$d goes on: the step the interruption left begun stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d steps of the way back are still to go, none added."
-msgstr[0] "La via del ritorno dell'esecuzione %1$d prosegue: il passaggio che l'interruzione ha lasciato iniziato resta com'è (incerto, la sua coppia incerta; nulla di esso viene ripristinato di nuovo), e manca ancora %2$d passaggio della via del ritorno, nessuno aggiunto."
-msgstr[1] "La via del ritorno dell'esecuzione %1$d prosegue: il passaggio che l'interruzione ha lasciato iniziato resta com'è (incerto, la sua coppia incerta; nulla di esso viene ripristinato di nuovo), e mancano ancora %2$d passaggi della via del ritorno, nessuno aggiunto."
+msgid "The way back of run %1$d goes on: the step the interruption left begun is tried once more where it takes back a plugin, a theme or a file; any other one stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d step of the way back is still to go, none added."
+msgid_plural "The way back of run %1$d goes on: the step the interruption left begun is tried once more where it takes back a plugin, a theme or a file; any other one stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d steps of the way back are still to go, none added."
+msgstr[0] "La via del ritorno dell'esecuzione %1$d prosegue: il passaggio che l'interruzione ha lasciato iniziato viene tentato ancora una volta quando ripristina un plugin, un tema o un file; qualsiasi altro resta com'è (incerto, la sua coppia incerta; nulla di esso viene ripristinato di nuovo), e manca ancora %2$d passaggio della via del ritorno, nessuno aggiunto."
+msgstr[1] "La via del ritorno dell'esecuzione %1$d prosegue: il passaggio che l'interruzione ha lasciato iniziato viene tentato ancora una volta quando ripristina un plugin, un tema o un file; qualsiasi altro resta com'è (incerto, la sua coppia incerta; nulla di esso viene ripristinato di nuovo), e mancano ancora %2$d passaggi della via del ritorno, nessuno aggiunto."
 
 #, php-format
 msgid "The way back has %d step and nothing is written yet."
