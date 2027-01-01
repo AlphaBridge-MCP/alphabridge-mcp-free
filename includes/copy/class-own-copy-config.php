@@ -64,13 +64,13 @@ final class AB_MCP_Own_Copy_Config {
 
 	/** Constants that never go along, by what they would do in the copy. */
 	const NEVER = array(
-		// Set above, or nothing of this site's business there.
+		// What the file sets itself, and the database and the folder it sets with it.
 		'/^(?:DB_|MYSQL_CLIENT_FLAGS$|WP_ENVIRONMENT_TYPE$|AB_MCP_OWN_COPY$|ABSPATH$)/i',
 		// Places and addresses: they would lead back to this site.
 		'/^(?:WP_HOME$|WP_SITEURL$|RELOCATE$|WP_CONTENT_|WP_PLUGIN_|WPMU_PLUGIN_|PLUGINDIR$|MUPLUGINDIR$|UPLOADS$|WP_TEMP_DIR$|WP_LANG_DIR$|LANGDIR$)/i',
 		// Accounts in tables of this site.
 		'/^CUSTOM_USER_(?:META_)?TABLE$/i',
-		// Cookies of this site: who logs in to the copy would be logged out here.
+		// Cookies: by these names and places the browser would take those of the copy for those of this site.
 		'/COOKIE/i',
 		// Caches of this site: the copy would write to them or empty them.
 		'/CACHE|REDIS|MEMCACHE/i',

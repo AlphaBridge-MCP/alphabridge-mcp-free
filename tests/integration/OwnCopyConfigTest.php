@@ -329,6 +329,26 @@ final class OwnCopyConfigTest extends TestCase {
 
 	/* ------------------------------------------------- where it breaks off */
 
+	public function testWhereTheServerLetsNothingBeWrittenTheOrderStopsAndNothingIsLeft(): void {
+		if ( 0 === posix_geteuid() ) {
+			self::markTestSkipped( 'This account may write everywhere.' );
+		}
+		self::at_config();
+		$closed = function ( string $path, string $code ): void {
+			$mode         = fileperms( $path ) & 0777;
+			$this->undo[] = $open = static fn() => is_dir( $path ) && chmod( $path, $mode );
+			chmod( $path, 0555 );
+			self::assertSame( $code, self::config() );
+			$open();
+		};
+		$closed( ABSPATH, 'folder' );
+		self::assertFalse( file_exists( self::folder() ) );
+		mkdir( self::folder() );
+		$closed( self::folder(), 'file' );
+		self::assertSame( array( '.', '..' ), scandir( self::folder() ) );
+		self::made();
+	}
+
 	public function testARequestThatEndsAfterTheFolderIsMadeIsNoReasonToStop(): void {
 		$id = self::at_config()['id'];
 		self::config( static fn( array $order ): array => array( 'code' => 'ended' ) + Config::run( $order ) );
@@ -377,6 +397,8 @@ final class OwnCopyConfigTest extends TestCase {
 		self::assertSame( 'private, no-store', $says['cache'] );
 		$front = self::ask( '/index.php', self::key() );
 		self::assertSame( array( 200, 'private, no-store' ), array( $front['status'], $front['headers']['cache-control'] ) );
+		// WordPress says it in other words here, and what the guard says stays.
+		self::assertSame( 'private, no-store', self::ask( '/wp-login.php', self::key() )['headers']['cache-control'] );
 	}
 
 	public function testOnceItIsOpenItAnswersEverybodyAndRunsNoTask(): void {
@@ -470,15 +492,28 @@ final class OwnCopyConfigTest extends TestCase {
 		self::assertGreaterThanOrEqual( count( $went ), $said['figures']['constants'] );
 	}
 
-	public function testTheFolderOfTheContentHasItsNameThereToo(): void {
+	public function testTheFoldersOfTheContentHaveTheirNamesThereToo(): void {
 		self::at_config_with_rows();
-		symlink( ABSPATH . 'wp-content', ABSPATH . 'it content' );
-		$this->undo[] = static fn() => unlink( ABSPATH . 'it content' );
-		$this->own_config( self::with_lines( array( 'WP_CONTENT_URL' => self::address() . '/it%20content', 'UPLOADS' => 'it content/files' ), "define( 'WP_CONTENT_DIR', __DIR__ . '/it content' );\n" ) );
+		foreach ( array( 'it content' => WP_CONTENT_DIR, 'it-plugins' => WP_PLUGIN_DIR ) as $name => $is ) {
+			symlink( $is, ABSPATH . $name );
+			$this->undo[] = static fn() => unlink( ABSPATH . $name );
+		}
+		$this->own_config( self::with_lines( array( 'WP_CONTENT_URL' => self::address() . '/it%20content', 'WP_PLUGIN_URL' => self::address() . '/it-plugins', 'UPLOADS' => 'it content/files' ), "define( 'WP_CONTENT_DIR', __DIR__ . '/it content' );\ndefine( 'WP_PLUGIN_DIR', __DIR__ . '/it-plugins' );\n" ) );
 		self::assertSame( 'files', self::in_process()['step'] );
 		self::core( 'it content' );
-		$says = self::probe( self::key(), 'UPLOADS' );
-		self::assertSame( array( 'it content', self::address() . '/staging/it%20content', 'it content/mu-plugins', array( 'UPLOADS' => 'it content/files' ) ), array( $says['content'], $says['content_url'], $says['mu_plugins'], $says['constants'] ) );
+		$says = self::probe( self::key(), 'UPLOADS,WP_CONTENT_DIR,WP_CONTENT_URL,WP_PLUGIN_DIR,WP_PLUGIN_URL,WPMU_PLUGIN_DIR' )['constants'];
+		$its  = self::address() . '/staging';
+		self::assertSame(
+			array(
+				'UPLOADS'         => 'it content/files',
+				'WP_CONTENT_DIR'  => self::folder( '/it content' ),
+				'WP_CONTENT_URL'  => $its . '/it%20content',
+				'WP_PLUGIN_DIR'   => self::folder( '/it-plugins' ),
+				'WP_PLUGIN_URL'   => $its . '/it-plugins',
+				'WPMU_PLUGIN_DIR' => self::folder( '/it content/mu-plugins' ),
+			),
+			$says
+		);
 	}
 
 	public function testItIsMadeToWhereThisSiteHasItsSettingsInTheFolderAbove(): void {
