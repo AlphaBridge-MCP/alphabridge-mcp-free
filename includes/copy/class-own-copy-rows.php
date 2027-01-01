@@ -157,8 +157,7 @@ final class AB_MCP_Own_Copy_Rows {
 			do {
 				$code = $this->window( $table['name'], $copy );
 				if ( '' !== $code ) {
-					$more = array_diff_key( $this->db->refused(), array( 'table' => true ) );
-					return in_array( $code, array( 'write', 'row_big' ), true ) ? $this->ends( $code, $more ) : $this->said( $code, in_array( $code, array( 'create', 'drop' ), true ) ? $more : array() );
+					return $this->stops( $code );
 				}
 				$goes_on = isset( $this->at['table'] );
 				if ( isset( $this->at['here']['again'] ) || $this->at['bytes'] >= $full || microtime( true ) >= $until ) {
@@ -166,10 +165,9 @@ final class AB_MCP_Own_Copy_Rows {
 				}
 			} while ( $goes_on );
 		}
-		$done = array_diff_key( $this->at, array_flip( array( 'after', 'table', 'here' ) ) );
 		return array(
 			'done' => true,
-			'at'   => $done,
+			'at'   => array_diff_key( $this->at, array_flip( array( 'after', 'table', 'here' ) ) ),
 			'code' => '',
 		);
 	}
@@ -185,6 +183,19 @@ final class AB_MCP_Own_Copy_Rows {
 			'at'   => $more + $this->at,
 			'code' => $code,
 		);
+	}
+
+	/**
+	 * @param string $code What stopped a window.
+	 * @return array{done:bool,at:array,code:string}
+	 */
+	private function stops( $code ) {
+		// The table is the one the order stands in, by its name on this site.
+		$more = array_diff_key( $this->db->refused(), array( 'table' => true ) );
+		if ( in_array( $code, array( 'write', 'row_big' ), true ) ) {
+			return $this->ends( $code, $more );
+		}
+		return $this->said( $code, in_array( $code, array( 'create', 'drop' ), true ) ? $more : array() );
 	}
 
 	/**
