@@ -490,6 +490,113 @@ final class ProtectedStoreTest extends TestCase {
 		self::assertSame( 'of site A', AB_MCP_Protected_Store::get( 'reports', $gid, 'report', $put['sha256'] ) );
 	}
 
+	/** What makes the manifest of the store unreadable for one request. */
+	public static function unread_manifests(): array {
+		return array(
+			'the file gives nothing'      => array( 'empty' ),
+			'the file may not be read'    => array( 'file' ),
+			'the folder may not be read'  => array( 'folder' ),
+			'the address of this site'    => array( 'address' ),
+		);
+	}
+
+	/**
+	 * Prüft: a request that cannot read the manifest of the store, or the
+	 * address of this site, has no store and says so; it changes neither the id
+	 * nor the place recorded nor the folder, and makes no folder in the
+	 * uploads. The next request finds the store and what lies in it.
+	 * Sonst: one failed reading gives the site a new id, and its backups are
+	 * never found again.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'unread_manifests' )]
+	public function testAManifestThatDoesNotReadOnceLeavesTheStoreThisInstallations( string $case ): void {
+		if ( in_array( $case, array( 'file', 'folder' ), true ) && function_exists( 'posix_geteuid' ) && 0 === posix_geteuid() ) {
+			self::markTestSkipped( 'Root reads every file.' );
+		}
+		self::apache( 'a', true );
+		$id   = AB_MCP_Protected_Store::install_id();
+		$gid  = AB_MCP_Protected_Store::open( 'reports' );
+		$put  = AB_MCP_Protected_Store::put( 'reports', $gid, 'report', 'before' );
+		$tree = self::tree( self::outside( $id ) );
+		$rec  = AB_MCP_IT_Sites::option_row( 'a', AB_MCP_Protected_Store::OPTION_PROOF );
+		$file = self::outside( $id ) . '/owner.json';
+		$text = (string) file_get_contents( $file );
+		$none = static fn() => '';
+		if ( 'empty' === $case ) {
+			file_put_contents( $file, '' );
+		} elseif ( 'address' === $case ) {
+			add_filter( 'option_home', $none, 99 );
+			add_filter( 'home_url', $none, 99 );
+		} else {
+			chmod( 'file' === $case ? $file : dirname( $file ), 0 );
+		}
+		clearstatcache();
+		AB_MCP_Protected_Store::forget();
+		try {
+			$proof = AB_MCP_Protected_Store::proof();
+			$said  = AB_MCP_Protected_Store::get( 'reports', $gid, 'report', $put['sha256'] );
+		} finally {
+			remove_filter( 'option_home', $none, 99 );
+			remove_filter( 'home_url', $none, 99 );
+			chmod( dirname( $file ), 0700 );
+			chmod( $file, 0600 );
+			file_put_contents( $file, $text );
+			clearstatcache();
+		}
+		self::assertSame( array( false, 'none', array( 'outside' => 'unread' ) ), array( $proof['available'], $proof['reason'], $proof['findings'] ) );
+		self::assertStringContainsString( 'Beside WordPress: the folder cannot be used.', (string) $proof['message'] );
+		self::assertInstanceOf( \WP_Error::class, $said );
+		self::assertSame( $id, self::stored_id( 'a' ), 'The id stays.' );
+		self::assertSame( $rec, AB_MCP_IT_Sites::option_row( 'a', AB_MCP_Protected_Store::OPTION_PROOF ), 'The record stays.' );
+		self::assertSame( array(), (array) glob( self::uploads( 'a' ) . '/ab-mcp-store-*' ), 'Nothing in the uploads.' );
+		AB_MCP_Protected_Store::forget();
+		self::assertSame( 'before', AB_MCP_Protected_Store::get( 'reports', $gid, 'report', $put['sha256'] ), 'The next request reads it.' );
+		self::assertSame( $tree, self::tree( self::outside( $id ) ) );
+	}
+
+	/**
+	 * Prüft: a plugin that gives each language its own address (a filter of
+	 * home_url()): the store made without it, under one language (a), or by a
+	 * version that wrote the address of a language into its manifest (b), is
+	 * this installation's under every other language and without the filter;
+	 * the address of another site makes the folder another installation's (c).
+	 * Sonst: the store changes its id with the language of a request.
+	 */
+	public function testTheStoreIsThisInstallationsWhateverLanguageARequestHas(): void {
+		$language = '';
+		$filter   = static function ( $url ) use ( &$language ) {
+			return '' === $language ? $url : AB_MCP_IT_Sites::url( 'a' ) . '/' . $language;
+		};
+		add_filter( 'home_url', $filter, 99 );
+		$this->filters[] = array( 'home_url', $filter );
+		try {
+			$language = 'de';
+			$id       = AB_MCP_Protected_Store::install_id();
+			self::assertSame( self::outside( $id ), AB_MCP_Protected_Store::root() );
+			$file  = self::outside( $id ) . '/owner.json';
+			$owner = json_decode( (string) file_get_contents( $file ), true );
+			self::assertSame( AB_MCP_IT_Sites::url( 'a' ), $owner['address'], 'The address of the site, not that of a language.' );
+			foreach ( array( AB_MCP_IT_Sites::url( 'a' ), AB_MCP_IT_Sites::url( 'a' ) . '/de' ) as $address ) {
+				file_put_contents( $file, json_encode( array( 'address' => $address ) + $owner ) );
+				foreach ( array( '', 'de', 'fr' ) as $language ) {
+					AB_MCP_Protected_Store::forget();
+					self::assertTrue( AB_MCP_Protected_Store::proof()['available'], "$address, $language" );
+					self::assertSame( array( $id, true ), array( self::stored_id( 'a' ), AB_MCP_Protected_Store::owns( dirname( $file ), $id ) ), "$address, $language" );
+				}
+			}
+			$language = '';
+			foreach ( array( 'https://another.test', 'https://another.test/de', AB_MCP_IT_Sites::url( 'a' ) . '0' ) as $address ) {
+				file_put_contents( $file, json_encode( array( 'address' => $address ) + $owner ) );
+				self::assertFalse( AB_MCP_Protected_Store::owns( dirname( $file ), $id ), $address );
+			}
+			AB_MCP_Protected_Store::forget();
+			self::assertTrue( AB_MCP_Protected_Store::proof()['available'] );
+			self::assertNotSame( $id, self::stored_id( 'a' ), 'Beside the folder of another installation: an id of its own.' );
+		} finally {
+			remove_filter( 'home_url', $filter, 99 );
+		}
+	}
+
 	public function testACopyThatKeptTheIdGetsItsOwnAndLeavesTheOtherFolder(): void {
 		$id_a = AB_MCP_Protected_Store::install_id();
 		$gid  = AB_MCP_Protected_Store::open( 'reports' );

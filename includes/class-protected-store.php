@@ -716,7 +716,9 @@ final class AB_MCP_Protected_Store {
 	}
 
 	/**
-	 * What the ownership manifest of this installation holds for an id.
+	 * What the ownership manifest of this installation holds for an id. The
+	 * address is the one of the option home, which no filter of home_url()
+	 * changes (a plugin that gives each language its own address).
 	 *
 	 * @param string $id Id.
 	 * @return array<string,string>
@@ -724,12 +726,13 @@ final class AB_MCP_Protected_Store {
 	public static function identity( $id ) {
 		global $wpdb;
 		$abspath = realpath( ABSPATH );
+		$home    = AB_MCP_Staging::normalize_url( get_option( 'home' ) );
 		return array(
 			'format'     => self::FORMAT,
 			'install_id' => (string) $id,
 			'abspath'    => false === $abspath ? untrailingslashit( ABSPATH ) : $abspath,
 			'database'   => hash( 'sha256', ( defined( 'DB_NAME' ) ? (string) DB_NAME : '' ) . '|' . ( isset( $wpdb->prefix ) ? (string) $wpdb->prefix : '' ) ),
-			'address'    => AB_MCP_Staging::normalize_url( home_url() ),
+			'address'    => '' === $home ? AB_MCP_Staging::normalize_url( home_url() ) : $home,
 		);
 	}
 
@@ -742,20 +745,66 @@ final class AB_MCP_Protected_Store {
 	 * @return bool
 	 */
 	public static function owns( $dir, $id ) {
+		return 'own' === self::owner_of( $dir, $id );
+	}
+
+	/**
+	 * Whose folder it is: own (owns()); foreign, where its manifest is there and
+	 * read and is not this installation's, or is surely not there; unread, where
+	 * that could not be read now: such a folder is never taken for another
+	 * installation's, which would give this one a new id and leave its backups
+	 * behind (decide()).
+	 *
+	 * @param string $dir Folder.
+	 * @param string $id  Id of this installation.
+	 * @return string own, foreign or unread.
+	 */
+	private static function owner_of( $dir, $id ) {
 		$file = $dir . '/' . self::OWNER;
-		if ( '' === (string) $id || is_link( $dir ) || ! is_dir( $dir ) || is_link( $file ) || ! is_file( $file ) || @filesize( $file ) > 4096 ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-			return false;
+		if ( '' === (string) $id || is_link( $dir ) || is_link( $file ) ) {
+			return 'foreign';
 		}
-		$found = json_decode( (string) @file_get_contents( $file ), true ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		if ( ! is_file( $file ) ) {
+			return is_file( $dir ) || file_exists( $file ) || self::absent( $file ) ? 'foreign' : 'unread';
+		}
+		$size = @filesize( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		if ( $size > 4096 ) {
+			return 'foreign';
+		}
+		$text = @file_get_contents( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		if ( false === $text || '' === $text ) {
+			return 'unread';
+		}
+		$found = json_decode( $text, true );
 		if ( ! is_array( $found ) ) {
-			return false;
+			return 'foreign';
 		}
 		foreach ( self::identity( $id ) as $key => $value ) {
 			if ( ! isset( $found[ $key ] ) || ! is_string( $found[ $key ] ) || ! hash_equals( self::comparable( $key, $value ), self::comparable( $key, $found[ $key ] ) ) ) {
-				return false;
+				if ( 'address' === $key && isset( $found[ $key ] ) && is_string( $found[ $key ] ) && self::address_of_before( $value, $found[ $key ] ) ) {
+					continue;
+				}
+				// The address or the folder of WordPress not read now says nothing.
+				return '' === $value || ( 'abspath' === $key && false === realpath( ABSPATH ) ) ? 'unread' : 'foreign';
 			}
 		}
-		return true;
+		return 'own';
+	}
+
+	/**
+	 * Whether the address of a manifest is the one home_url() gave this
+	 * installation when its store was made, by a filter: what it gives now, or
+	 * a path below the address of the option home (one language of it). Every
+	 * other field of the manifest is this installation's (owner_of()).
+	 *
+	 * @param string $home  The address now (identity()).
+	 * @param string $found The address of the manifest.
+	 * @return bool
+	 */
+	private static function address_of_before( $home, $found ) {
+		$found = self::comparable( 'address', $found );
+		$below = self::comparable( 'address', $home ) . '/';
+		return '/' !== $below && ( 0 === strpos( $found, $below ) || $found === self::comparable( 'address', AB_MCP_Staging::normalize_url( home_url() ) ) );
 	}
 
 	/**
@@ -3989,6 +4038,11 @@ final class AB_MCP_Protected_Store {
 				if ( 'foreign' === $own[ $where ]['state'] && $may_renew ) {
 					break;
 				}
+				// The folder at this id's place not read: this request decides
+				// nothing, neither a new id nor another place. The next one asks anew.
+				if ( 'unread' === $own[ $where ]['state'] ) {
+					return self::verdict( null, 'none', $found + array( $where => 'unread' ) );
+				}
 				if ( self::usable( $seen[ $where ], microtime( true ) ) ) {
 					$chosen = $where;
 					break;
@@ -4224,7 +4278,8 @@ final class AB_MCP_Protected_Store {
 
 	/**
 	 * An observation: a success from $start to now, or a failure ending now.
-	 * A foreign folder is no finding of the place (decide() renews the id).
+	 * A foreign folder is no finding of the place (decide() renews the id), nor
+	 * is one not read.
 	 *
 	 * @param string $state  'ok' or the finding.
 	 * @param float  $start  When the observation began.
@@ -4243,8 +4298,8 @@ final class AB_MCP_Protected_Store {
 				),
 			);
 		}
-		if ( 'foreign' === $state ) {
-			return array( 'state' => 'foreign' );
+		if ( in_array( $state, array( 'foreign', 'unread' ), true ) ) {
+			return array( 'state' => $state );
 		}
 		return array(
 			'state' => $state,
@@ -4257,7 +4312,7 @@ final class AB_MCP_Protected_Store {
 	}
 
 	/**
-	 * The place beside WordPress: 'ok', or 'docroot', 'not_writable', 'foreign'.
+	 * The place beside WordPress: 'ok', or 'docroot', 'not_writable', 'foreign', 'unread'.
 	 *
 	 * @param string $path    The folder for this id.
 	 * @param string $docroot Resolved document root.
@@ -4396,7 +4451,7 @@ final class AB_MCP_Protected_Store {
 	/**
 	 * Make the folder for an id with its manifest, guards and areas in one
 	 * step, or check the one there: 'ok', 'foreign' (another installation's,
-	 * or no manifest) or 'not_writable'. The first making (Z37): a building
+	 * or no manifest), 'unread' (owner_of()) or 'not_writable'. The first making (Z37): a building
 	 * folder beside the future folder (the same parent, so one file system
 	 * for the last rename), named with TMP_PREFIX; in it first the area tmp/,
 	 * then the other areas, the guard files and last the ownership manifest,
@@ -4410,8 +4465,9 @@ final class AB_MCP_Protected_Store {
 	 */
 	private static function ensure( $path, $id ) {
 		if ( file_exists( $path ) || is_link( $path ) ) {
-			if ( ! self::owns( $path, $id ) ) {
-				return 'foreign';
+			$whose = self::owner_of( $path, $id );
+			if ( 'own' !== $whose ) {
+				return $whose;
 			}
 			return self::complete( $path ) ? 'ok' : 'not_writable';
 		}
@@ -4443,7 +4499,8 @@ final class AB_MCP_Protected_Store {
 		self::delete_path( $tmp, $tmp, array( 'all_tmp' => true ) );
 		// Another request of this installation may have put it there first.
 		if ( is_dir( $path ) ) {
-			return self::owns( $path, $id ) ? ( self::complete( $path ) ? 'ok' : 'not_writable' ) : 'foreign';
+			$whose = self::owner_of( $path, $id );
+			return 'own' !== $whose ? $whose : ( self::complete( $path ) ? 'ok' : 'not_writable' );
 		}
 		return 'not_writable';
 	}
