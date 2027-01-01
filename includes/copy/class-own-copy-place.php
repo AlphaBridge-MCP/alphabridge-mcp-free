@@ -37,10 +37,11 @@ final class AB_MCP_Own_Copy_Place {
 	/**
 	 * The first free name: staging, staging-2, … staging-99.
 	 *
+	 * @param string $after Only those after this name; '' for all.
 	 * @return string The name, UNREAD or NO_PLACE.
 	 */
-	public static function name() {
-		for ( $n = 1; $n <= self::LAST; $n++ ) {
+	public static function name( $after = '' ) {
+		for ( $n = '' === $after ? 1 : max( 1, (int) substr( $after, strlen( 'staging-' ) ) ) + 1; $n <= self::LAST; $n++ ) {
 			$name = 1 === $n ? 'staging' : 'staging-' . $n;
 			$free = self::free_name( $name );
 			if ( null === $free ) {

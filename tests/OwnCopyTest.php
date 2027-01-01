@@ -297,6 +297,24 @@ namespace AlphaBridge\Tests {
 			self::assertSame( array( 'tables', $at ), $this->calls[0] );
 		}
 
+		public function testTheWorkerOfTheCheckMayGiveAnotherName(): void {
+			$this->begun();
+			$other = static fn( array $at ): array => array( 'done' => array() !== $at, 'at' => array( 'n' => 1 ), 'code' => '' ) + ( array() === $at ? array( 'name' => 'staging-7' ) : array() );
+			$stop  = static fn(): array => array( 'done' => false, 'at' => array(), 'code' => 'enough' );
+			self::assertSame( 'enough', $this->go( $this->workers( array( 'check' => $other, 'prepare' => $stop ) ) )['code'] );
+			self::assertSame( array( 'prepare', 'staging-7', 'https://example.test/staging-7' ), array( Copy::state()['step'], Copy::state()['name'], Copy::state()['url'] ) );
+		}
+
+		#[TestWith( array( 'check', 'live' ) )]
+		#[TestWith( array( 'check', 7 ) )]
+		#[TestWith( array( 'prepare', 'staging-7' ) )]
+		public function testNoOtherStepGivesANameAndNoneThatIsNone( string $step, $name ): void {
+			$this->begun();
+			$names = static fn(): array => array( 'done' => true, 'at' => array(), 'code' => '', 'name' => $name );
+			self::assertSame( 'error', $this->go( $this->workers( array( $step => $names ) ) )['code'] );
+			self::assertSame( array( $step, 'staging' ), array( Copy::state()['step'], Copy::state()['name'] ) );
+		}
+
 		public function testARequestEndsAfterThePieceThatUsesItsTimeUp(): void {
 			$this->begun();
 			$slow = static function ( array $at, float $until ): array {

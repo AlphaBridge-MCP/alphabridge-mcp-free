@@ -16,7 +16,9 @@
  * the step is at its end), at (array) and code (string: '' goes on, anything
  * else stops the order with it). It does one piece of its step and returns;
  * $until is the time (microtime( true )) the request has for its work.
- * What it returns is stored before the next piece begins.
+ * What it returns is stored before the next piece begins. The worker of check
+ * may return name as well, another one for the copy (AB_MCP_Own_Copy_Place);
+ * the order then has that name and its address.
  *
  * THE RULE FOR EVERY WORKER: each piece can be repeated. A request can end
  * after a piece is done and before that is stored (the process dies, the
@@ -233,6 +235,13 @@ final class AB_MCP_Own_Copy {
 			'state' => 'running',
 			'code'  => '',
 		);
+		if ( isset( $said['name'] ) ) {
+			if ( self::STEPS[0] !== $order['step'] || ! is_string( $said['name'] ) || 1 !== preg_match( AB_MCP_Own_Copy_Place::NAME, $said['name'] ) ) {
+				return self::stopped( 'error' );
+			}
+			$new['name'] = $said['name'];
+			$new['url']  = AB_MCP_Own_Copy_Place::url( $said['name'] );
+		}
 		if ( $said['done'] ) {
 			$next = (int) array_search( $order['step'], self::STEPS, true ) + 1;
 			if ( isset( self::STEPS[ $next ] ) ) {
