@@ -66,6 +66,7 @@ require_once AB_MCP_DIR . 'includes/class-page-cache.php';
 // The guard on option names, which the restore of option rows asks again (4.10.0).
 require_once AB_MCP_DIR . 'includes/class-option-guard.php';
 require_once AB_MCP_DIR . 'includes/class-post-status.php';
+require_once AB_MCP_DIR . 'includes/class-code-posts.php';
 require_once AB_MCP_DIR . 'includes/undo/class-undo.php';
 require_once AB_MCP_DIR . 'includes/undo/class-undo-restore.php';
 // The undo part of a tool's answer and its read-back, and the undo of meta (4.13.0).
