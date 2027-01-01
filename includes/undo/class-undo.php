@@ -1535,6 +1535,66 @@ class AB_MCP_Undo {
 	}
 
 	/**
+	 * An option as its row holds it, not as a filter on reading shows it.
+	 *
+	 * @param string $name Option name.
+	 * @return array|false|null { value (as stored), autoload }; false: no row, null: not read.
+	 */
+	public static function stored_option( $name ) {
+		global $wpdb;
+		$row = self::option_row( $name );
+		if ( ! is_array( $row ) ) {
+			return $row;
+		}
+		$ran = $wpdb->query( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", $name ) ); // phpcs:ignore WordPress.DB
+		if ( ! $ran || '' !== (string) $wpdb->last_error || ! isset( $wpdb->last_result[0] ) ) {
+			return null;
+		}
+		return array(
+			'value'    => (string) ( $wpdb->last_result[0]->option_value ?? '' ),
+			'autoload' => $row['autoload'],
+		);
+	}
+
+	/**
+	 * Write an option, and say whether its row holds the value now. Before
+	 * and after, the row counts, not what a filter on reading shows, such as
+	 * the translated title of a site in several languages: update_option()
+	 * writes nothing where that one already is the new value.
+	 *
+	 * @param string $name  Option name.
+	 * @param mixed  $value Value.
+	 * @return bool
+	 */
+	public static function write_option( $name, $value ) {
+		$row = self::stored_option( $name );
+		// Once, for the comparison of update_option() itself: its hooks read
+		// the option as everybody does.
+		$raw = static function () use ( &$raw, $name, $row ) {
+			remove_filter( 'pre_option_' . $name, $raw, PHP_INT_MAX );
+			return maybe_unserialize( $row['value'] );
+		};
+		if ( is_array( $row ) ) {
+			add_filter( 'pre_option_' . $name, $raw, PHP_INT_MAX );
+		}
+		update_option( $name, $value );
+		remove_filter( 'pre_option_' . $name, $raw, PHP_INT_MAX );
+		return self::option_holds( $name, $value );
+	}
+
+	/**
+	 * Does the row of an option hold this value?
+	 *
+	 * @param string $name  Option name.
+	 * @param mixed  $value Value.
+	 * @return bool
+	 */
+	public static function option_holds( $name, $value ) {
+		$row = self::stored_option( $name );
+		return is_array( $row ) && (string) maybe_serialize( $value ) === $row['value'];
+	}
+
+	/**
 	 * The fingerprint of one stored value, as "after" keeps it: the SHA-256 of
 	 * the text as it is stored. What is not there (no row, no file) has one of
 	 * its own, which no stored text gives.

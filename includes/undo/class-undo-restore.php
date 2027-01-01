@@ -838,7 +838,7 @@ class AB_MCP_Undo_Restore {
 			case 'option_rows':
 				foreach ( $items as $item ) {
 					$name = (string) $item['ref'];
-					$row  = self::stored_option( $name );
+					$row  = AB_MCP_Undo::stored_option( $name );
 					if ( null === $row ) {
 						return null;
 					}
@@ -873,28 +873,6 @@ class AB_MCP_Undo_Restore {
 				break;
 		}
 		return array() === $data ? array() : compact( 'data', 'now', 'left' );
-	}
-
-	/**
-	 * An option as its row holds it, not as a filter on reading shows it.
-	 *
-	 * @param string $name Option name.
-	 * @return array|false|null { value (as stored), autoload }; false: no row, null: not read.
-	 */
-	private static function stored_option( $name ) {
-		global $wpdb;
-		$row = AB_MCP_Undo::option_row( $name );
-		if ( ! is_array( $row ) ) {
-			return $row;
-		}
-		$ran = $wpdb->query( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", $name ) ); // phpcs:ignore WordPress.DB
-		if ( ! $ran || '' !== (string) $wpdb->last_error || ! isset( $wpdb->last_result[0] ) ) {
-			return null;
-		}
-		return array(
-			'value'    => (string) ( $wpdb->last_result[0]->option_value ?? '' ),
-			'autoload' => $row['autoload'],
-		);
 	}
 
 	/* ------------------------------------------------------- the comparison */
@@ -1915,10 +1893,40 @@ class AB_MCP_Undo_Restore {
 	}
 
 	/**
+	 * Put columns of one post back, and only those: WordPress stores the
+	 * title and the texts anew with every save, through what the account may
+	 * store, and would take from a text that is not restored what another
+	 * account was allowed to put there.
+	 *
 	 * @param array $item Item.
 	 * @return true|WP_Error
 	 */
 	protected static function restore_post_fields( array $item ) {
+		$id   = (int) $item['ref'];
+		$cols = array_diff( array( 'post_title', 'post_excerpt', 'post_content' ), array_keys( (array) ( $item['fields'] ?? array() ) ) );
+		if ( in_array( 'post_content', $cols, true ) ) {
+			$cols[] = 'post_content_filtered';
+		}
+		$keep = static function ( $data, $post ) use ( $id, $cols ) {
+			global $wpdb;
+			$row = (int) ( $post['ID'] ?? 0 ) === $id && array() !== $cols
+				? $wpdb->get_row( $wpdb->prepare( 'SELECT ' . implode( ', ', $cols ) . " FROM {$wpdb->posts} WHERE ID = %d", $id ), ARRAY_A ) // phpcs:ignore WordPress.DB -- the row as it is now, right before the save; column names from above.
+				: null;
+			return is_array( $row ) ? array_merge( $data, wp_slash( $row ) ) : $data;
+		};
+		add_filter( 'wp_insert_post_data', $keep, PHP_INT_MAX, 2 );
+		try {
+			return self::write_post_fields( $item );
+		} finally {
+			remove_filter( 'wp_insert_post_data', $keep, PHP_INT_MAX );
+		}
+	}
+
+	/**
+	 * @param array $item Item.
+	 * @return true|WP_Error
+	 */
+	private static function write_post_fields( array $item ) {
 		$id     = (int) $item['ref'];
 		$fields = isset( $item['fields'] ) && is_array( $item['fields'] ) ? $item['fields'] : array();
 		if ( empty( $fields ) ) {
@@ -2379,8 +2387,7 @@ class AB_MCP_Undo_Restore {
 	 * @return bool True when the option really holds the snapshot value.
 	 */
 	protected static function write_option_back( $name, $value ) {
-		update_option( $name, $value );
-		return self::option_value_matches( $name, $value );
+		return AB_MCP_Undo::write_option( $name, $value );
 	}
 
 	/**
@@ -2394,10 +2401,9 @@ class AB_MCP_Undo_Restore {
 	 * @return bool
 	 */
 	protected static function option_value_matches( $name, $value ) {
-		// The comparison rules moved to the options class when the write tools
-		// started proving their own writes — one set of rules, shared, so the
-		// tool's idea of "stored" and the restore's cannot drift apart.
-		return AB_MCP_Tools_Options_Settings::option_value_matches( $name, $value );
+		// One rule, shared with the tool that writes the settings, so its idea
+		// of "stored" and the restore's cannot drift apart.
+		return AB_MCP_Undo::option_holds( $name, $value );
 	}
 
 }

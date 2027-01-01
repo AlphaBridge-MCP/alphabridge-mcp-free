@@ -705,10 +705,10 @@ ok( ! is_wp_error( $it ) && true === $it['updated'] && array( 'title', 'tagline'
 ok( ! isset( $it['adjusted'] ) && ! isset( $it['failed'] ), 'IT1 nothing adjusted, nothing failed' );
 ok( 'Titel neu' === get_option( 'blogname' ) && '' === get_option( 'blogdescription' ) && 7 === get_option( 'posts_per_page' ) && 'alt@example.test' === get_option( 'admin_email' ), 'IT1 the site holds the new values; admin_email is untouched' );
 $ct = AB_MCP_Undo::claim( (string) $it['undo'] );
-ok( ! is_wp_error( $ct ) && array( 'blogname' => 'Titel alt', 'blogdescription' => 'Tag alt', 'posts_per_page' => 10 ) === $ct['data'], 'IT2 the undo point keeps the old values of exactly the fields written' );
+ok( ! is_wp_error( $ct ) && array( 'blogname' => 'Titel alt', 'blogdescription' => 'Tag alt', 'posts_per_page' => '10' ) === $ct['data'], 'IT2 the undo point keeps the old values of exactly the fields written, as their rows hold them' );
 ok( ! is_wp_error( $ct ) && 'wp_update_site_settings' === $ct['entry']['tool'] && 'site_settings' === $ct['entry']['kind'] && 'manage_options' === $ct['entry']['cap'] && 3 === (int) $ct['entry']['items'], 'IT2 recorded for the tool, its kind and capability' );
 $ut = AB_MCP_Tools_Undo_Core::undo( array( 'token' => (string) $it['undo'] ) );
-ok( ! is_wp_error( $ut ) && 3 === $ut['undone'] && true === $ut['consumed'] && 'Titel alt' === get_option( 'blogname' ) && 'Tag alt' === get_option( 'blogdescription' ) && 10 === get_option( 'posts_per_page' ), 'IT3 wp_undo puts the three back and consumes the token' );
+ok( ! is_wp_error( $ut ) && 3 === $ut['undone'] && true === $ut['consumed'] && 'Titel alt' === get_option( 'blogname' ) && 'Tag alt' === get_option( 'blogdescription' ) && '10' === get_option( 'posts_per_page' ), 'IT3 wp_undo puts the three back and consumes the token' );
 ok( ! is_wp_error( $ut ) && array() === $ut['page_cache_purged'] && in_array( 'ab_mcp_after_restore', $GLOBALS['ab_actions_fired'], true ), 'IT3 and asks the page caches (none here) and announces the restore' );
 ok( 'ab_mcp_undo_not_found' === ab_code( AB_MCP_Undo::claim( (string) $it['undo'] ) ), 'IT3 the token is used up' );
 // adjusted: a filter stores another value; failed: one rejects the write.

@@ -438,6 +438,27 @@ final class UndoPointKeptTest extends TestCase {
 		self::assertSame( 'T1, worked on since', self::stored( $id, 'post_content' ) );
 	}
 
+	public function testAnAccountWithoutTheRightTakesNothingFromTheTextItDoesNotRestore(): void {
+		$id   = self::page( 'P0', 'T0', 'draft' );
+		$r    = AB_MCP_Tools_Content::update_post( array( 'id' => $id, 'title' => 'P1' ) );
+		$s    = AB_MCP_Tools_Search_Bulk::bulk_update_status( array( 'ids' => array( $id ), 'status' => 'pending' ) );
+		$form = '<form action="/go"><input name="a\\b"></form><p>"Text"</p>';
+		wp_update_post( array( 'ID' => $id, 'post_content' => wp_slash( $form ) ) );
+		self::assertSame( $form, self::stored( $id, 'post_content' ) );
+		$may = static fn( $caps, $cap ) => 'unfiltered_html' === $cap ? array( 'do_not_allow' ) : $caps;
+		add_filter( 'map_meta_cap', $may, 10, 2 );
+		kses_init();
+		try {
+			self::assertTrue( self::undo( $s['undo'] )['consumed'] );
+			self::assertSame( array( 'draft', $form ), array( self::stored( $id, 'post_status' ), self::stored( $id, 'post_content' ) ) );
+			self::assertTrue( self::undo( $r['undo'] )['consumed'] );
+			self::assertSame( array( 'P0', $form ), array( self::stored( $id, 'post_title' ), self::stored( $id, 'post_content' ) ) );
+		} finally {
+			remove_filter( 'map_meta_cap', $may );
+			kses_remove_filters();
+		}
+	}
+
 	/* --------------------------------------------- the formatted description */
 
 	private const TEXT = '<h2 class="x">Schuhe &amp; mehr</h2><p>Alle "Modelle" \\ 50%.<br/></p><ul><li>Leder</li></ul><img src="/a.jpg" alt="a">';
@@ -564,6 +585,29 @@ final class UndoPointKeptTest extends TestCase {
 		self::assertSame( 'written', $r );
 		self::assertInstanceOf( \WP_Error::class, $s );
 		self::assertSame( array( 'First', self::TEXT ), array( get_term( $id )->name, self::description( $id ) ) );
+	}
+
+	public function testASettingTranslatedOnReadingComesBackAsItWasStored(): void {
+		update_option( 'blogname', 'Schuhe' );
+		$stored    = static fn() => AB_MCP_IT_Sites::option_row( 'a', 'blogname' )['option_value'];
+		$translate = static fn() => 'Shoes';
+		add_filter( 'option_blogname', $translate );
+		try {
+			$r = AB_MCP_Tools_Options_Settings::update_site_settings( array( 'title' => 'Stiefel' ) );
+			self::assertSame( 'Stiefel', $stored() );
+			$u = self::undo( $r['undo'] );
+			self::assertSame( array( array(), array(), true, 'Schuhe' ), array( $u['blocked'], $u['failed'], $u['consumed'], $stored() ) );
+
+			// The value shown is the one of before, the row is not.
+			$r = AB_MCP_Tools_Options_Settings::update_site_settings( array( 'title' => 'Stiefel' ) );
+			remove_filter( 'option_blogname', $translate );
+			$translate = static fn() => 'Schuhe';
+			add_filter( 'option_blogname', $translate );
+			self::undo( $r['undo'] );
+			self::assertSame( 'Schuhe', $stored() );
+		} finally {
+			remove_filter( 'option_blogname', $translate );
+		}
 	}
 
 	/* ------------------------------------------- what an undo with force keeps */

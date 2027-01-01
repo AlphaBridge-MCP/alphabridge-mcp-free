@@ -75,6 +75,7 @@ function do_action( $tag, ...$args ) {
 	}
 }
 function add_filter( $tag, $cb, $prio = 10, $args = 1 ) { $GLOBALS['ab_filters'][ $tag ][] = $cb; return true; }
+function remove_filter( $tag, $cb, $prio = 10 ) { $GLOBALS['ab_filters'][ $tag ] = array_filter( $GLOBALS['ab_filters'][ $tag ] ?? array(), static function ( $f ) use ( $cb ) { return $f !== $cb; } ); return true; }
 function remove_all_filters( $tag ) { unset( $GLOBALS['ab_filters'][ $tag ] ); return true; }
 function apply_filters( $tag, $value, ...$args ) {
 	foreach ( $GLOBALS['ab_filters'][ $tag ] ?? array() as $cb ) {
@@ -290,6 +291,8 @@ class AB_MCP_Undo {
 	public static function field_state( $fields ) { $out = array(); foreach ( $fields as $k => $v ) { $out[ 'field:' . $k ] = self::fingerprint( $v ); } return $out; }
 	public static function option_loc( $name ) { return 'option:' . $name; }
 	public static function option_state( $names ) { $out = array(); foreach ( $names as $n ) { $out[ self::option_loc( $n ) ] = self::fingerprint( $GLOBALS['ab_opts'][ $n ] ?? null ); } return $out; }
+	public static function write_option( $name, $value ) { update_option( $name, $value ); return self::option_holds( $name, $value ); }
+	public static function option_holds( $name, $value ) { return ( $GLOBALS['ab_opts'][ $name ] ?? null ) === $value; }
 	// The row of a WordPress option is there (the settings of the tool always are).
 	public static function option_autoload( $name ) { return array_key_exists( $name, $GLOBALS['ab_opts'] ) ? 'yes' : null; }
 }
