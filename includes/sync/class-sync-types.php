@@ -91,6 +91,9 @@ final class AB_MCP_Sync_Types {
 	/** @var array<string,array<string,true>> The names a person made, once read: by 'type' or 'taxonomy' and the plugin. */
 	private static $made = array();
 
+	/** @var string The function that says who calls (caller()); a host can switch it off, and then nobody knows. */
+	private static $trace = 'debug_backtrace';
+
 	/** @var bool Whether this site answers the other one of its pair (AB_MCP_Sync_Forms::for_order()): it says what it has, and the other site whether it goes. */
 	public static $answers = false;
 
@@ -266,13 +269,14 @@ final class AB_MCP_Sync_Types {
 
 	/**
 	 * The folder of the plugin whose file calls a function of WordPress, '' for
-	 * anything but a plugin (a theme, WordPress itself).
+	 * anything but a plugin (a theme, WordPress itself), and where the host
+	 * switched off what says it: every request of a site comes past here.
 	 *
 	 * @param string $name The function.
 	 * @return string
 	 */
 	private static function caller( $name ) {
-		foreach ( debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 12 ) as $frame ) { // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace -- the one way to know which plugin registers.
+		foreach ( function_exists( self::$trace ) ? ( self::$trace )( DEBUG_BACKTRACE_IGNORE_ARGS, 12 ) : array() as $frame ) { // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace -- the one way to know which plugin registers.
 			if ( $name === $frame['function'] && ! isset( $frame['class'] ) ) {
 				$file = plugin_basename( (string) ( $frame['file'] ?? '' ) );
 				return is_file( WP_PLUGIN_DIR . '/' . $file ) ? (string) strstr( $file, '/', true ) : '';

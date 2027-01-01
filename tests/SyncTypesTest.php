@@ -149,4 +149,24 @@ final class SyncTypesTest extends TestCase {
 			AB_MCP_Sync_Exclusions::$forms = true;
 		}
 	}
+
+	/**
+	 * Prüft: on a host without the function that says who calls, a plugin
+	 * registers its type and its taxonomy as on any other, and the type stays,
+	 * as its plugin is not known.
+	 * Sonst: every page of the site ends with a fatal error.
+	 */
+	public function testAHostWithoutTheFunctionThatSaysWhoCallsKnowsNoPlugin(): void {
+		$trace = new ReflectionProperty( AB_MCP_Sync_Types::class, 'trace' );
+		$trace->setValue( null, 'ab_nicht_auf_diesem_server' );
+		try {
+			AB_MCP_Sync_Types::type_registered( 'portfolio', (object) array() );
+			AB_MCP_Sync_Types::taxonomy_registered( 'portfolio_category', 'portfolio', array() );
+		} finally {
+			$trace->setValue( null, 'debug_backtrace' );
+		}
+		$GLOBALS['ab_test_viewable'] = array( 'portfolio' );
+		self::assertSame( array( 'type' => array( 'portfolio' => array( '' ) ), 'taxonomy' => array( 'portfolio_category' => array( '' ) ) ), ( new ReflectionProperty( AB_MCP_Sync_Types::class, 'seen' ) )->getValue() );
+		self::assertSame( array( '', array() ), array( AB_MCP_Sync_Types::of( 'portfolio' ), AB_MCP_Sync_Types::all() ) );
+	}
 }
