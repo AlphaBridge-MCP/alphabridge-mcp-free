@@ -488,7 +488,8 @@ class AB_MCP_Undo_Restore {
 						'ref'    => $item['ref'],
 						'reason' => $res->get_error_message(),
 					);
-					if ( in_array( $res->get_error_code(), array( 'ab_mcp_undo_changed_since', 'ab_mcp_undo_post_changed' ), true ) ) {
+					// Refused before it was written, or only after it came out of the trash.
+					if ( in_array( $res->get_error_code(), array( 'ab_mcp_undo_changed_since', 'ab_mcp_undo_post_changed' ), true ) && empty( ( (array) $res->get_error_data() )['moved'] ) ) {
 						$meanwhile[] = $item['ref'];
 					} else {
 						$begun = $begun || self::write_begun( $plan['kind'], $item );
@@ -2079,7 +2080,8 @@ class AB_MCP_Undo_Restore {
 							__( 'The post was taken out of the trash as "%1$s", but WordPress would not store the rest of the restore as planned (%2$s); nothing else was written. Check the post with wp_get_post and set the rest with wp_update_post.', 'alphabridge-mcp' ),
 							$now,
 							$why
-						)
+						),
+						array( 'moved' => true )
 					);
 				}
 			}

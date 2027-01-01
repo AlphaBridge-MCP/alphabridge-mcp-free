@@ -924,6 +924,29 @@ final class UndoPointKeptTest extends TestCase {
 		self::assertSame( array( 'pending', 'private', 'pending' ), array_map( static fn( $id ) => self::stored( $id, 'post_status' ), $ids ) );
 	}
 
+	public function testAPostTakenOutOfTheTrashAndThenRefusedGoesBackIntoItWithTheWayBack(): void {
+		foreach ( array( 1, 2 ) as $many ) {
+			$ids = array_slice( array( self::page( 'A' ), self::page( 'B' ) ), 0, $many );
+			$r   = AB_MCP_Tools_Search_Bulk::bulk_update_status( array( 'ids' => $ids, 'status' => 'draft' ) );
+			array_map( 'wp_trash_post', $ids );
+			// As the first leaves the trash, a plugin gives it a date WordPress would not publish it with.
+			$later = static function ( $id ) use ( $ids ) {
+				if ( $ids[0] === (int) $id ) {
+					$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_date' => '2099-01-01 00:00:00', 'post_date_gmt' => '2099-01-01 00:00:00' ), array( 'ID' => $id ) );
+					clean_post_cache( $id );
+				}
+			};
+			add_action( 'untrashed_post', $later );
+			$u = self::undo( $r['undo'], array( 'force' => true ) );
+			remove_action( 'untrashed_post', $later );
+			self::assertSame( array( array_slice( $ids, 1 ), $ids[0] ), array( $u['restored'], $u['failed'][0]['ref'] ), wp_json_encode( $u ) );
+			self::assertNotSame( 'trash', self::stored( $ids[0], 'post_status' ), 'It is out of the trash already.' );
+			self::assertIsString( $u['overwritten_token'] ?? null, 'So there is a way back.' );
+			self::undo( $u['overwritten_token'] );
+			self::assertSame( array_fill( 0, $many, 'trash' ), array_map( static fn( $id ) => self::stored( $id, 'post_status' ), $ids ) );
+		}
+	}
+
 	public function testAnUndoRefusedBeforeItWritesLeavesNoPointAndDoesNotCountAsBegun(): void {
 		$id = self::page( 'P0' );
 		$r  = AB_MCP_Tools_Content::update_post( array( 'id' => $id, 'content' => 'T1' ) );
