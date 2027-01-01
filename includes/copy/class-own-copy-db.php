@@ -21,6 +21,10 @@
  * statement again, the lock went with the old connection, and the server
  * knows nothing it could run.
  *
+ * A ROW comes as the bytes its columns hold and goes as ASCII (literal()), so
+ * the character set of the connection has no part in it, and under the
+ * settings of as_stored().
+ *
  * This site never waits: no LOCK TABLES, no transaction, no reading of its
  * rows here. A table of its own that something else has locked is waited
  * for WAIT seconds, no longer.
@@ -31,8 +35,10 @@
  *  - unread: the database does not say what is there;
  *  - not_ours: the badge is missing or another one;
  *  - taken (take()): the prefix is somebody else's;
- *  - create, drop: the database refused; refused() says which table, and the
- *    number of its error.
+ *  - create, drop, write: the database refused; refused() says which table,
+ *    and the number of its error;
+ *  - row_big: a row is larger than what the database takes at once (size in
+ *    refused(): the bytes of its values).
  *
  * @package AlphaBridge_MCP
  */
@@ -56,13 +62,22 @@ final class AB_MCP_Own_Copy_Db {
 	/** The prepared statement. */
 	const STATEMENT = 'ab_mcp_own_copy';
 
+	/** Bytes of a statement with rows; one row alone may take more. */
+	const FILL = 1048576;
+
+	/** Bytes that stay free in what the database takes at once: the words around a statement. */
+	const AROUND = 256;
+
+	/** The error of a text that is none in its character set. */
+	const NO_TEXT = 1300;
+
 	/** @var string The id of the order. */
 	private $id;
 
 	/** @var string The prefix of its copy. */
 	private $prefix;
 
-	/** @var array{table:string,error:int} */
+	/** @var array{table:string,error:int,size?:int} */
 	private $refused = array(
 		'table' => '',
 		'error' => 0,
@@ -176,13 +191,142 @@ final class AB_MCP_Own_Copy_Db {
 	}
 
 	/**
+	 * Put rows into a table of the copy, in as many statements as they take;
+	 * one that is there with the same key goes for it, so this can be
+	 * repeated where the table has a key.
+	 *
+	 * @param string  $table   Table.
+	 * @param array[] $columns Its columns: name, and what literal() asks.
+	 * @param array[] $rows    Each row by the places of the columns, the bytes
+	 *                         of a value or null; those written leave it.
+	 * @return string Code.
+	 */
+	public function fill( $table, array $columns, array &$rows ) {
+		if ( $this->is_badge( $table ) || ! $this->inside( $table ) ) {
+			return 'outside';
+		}
+		$said = self::as_stored(
+			function () use ( $table, $columns, &$rows ) {
+				$head = 'REPLACE INTO ' . self::quoted( $table ) . ' ( ' . implode( ', ', array_map( array( self::class, 'quoted' ), array_column( $columns, 'name' ) ) ) . ' ) VALUES ';
+				$room = self::room();
+				if ( null === $room ) {
+					return 'unread';
+				}
+				$room -= strlen( addslashes( $head ) );
+				while ( array() !== $rows ) {
+					$sql  = '';
+					$size = 0;
+					$some = 0;
+					foreach ( $rows as $row ) {
+						$one = ( 0 === $some ? '( ' : ', ( ' ) . implode( ', ', array_map( array( self::class, 'literal' ), $columns, $row ) ) . ' )';
+						// Each quote is sent with a stroke before it, inside PREPARE.
+						$takes = strlen( $one ) + substr_count( $one, "'" );
+						if ( $takes > $room ) {
+							return $this->row_big( $table, strlen( implode( '', $row ) ) );
+						}
+						if ( $some > 0 && $size + $takes > min( $room, self::FILL ) ) {
+							break;
+						}
+						$sql  .= $one;
+						$size += $takes;
+						++$some;
+					}
+					$code = $this->write( $head . $sql, $table, 'write', $this->id );
+					if ( '' !== $code ) {
+						return $code;
+					}
+					$rows = array_slice( $rows, $some );
+				}
+				return '';
+			}
+		);
+		return $said ?? 'unread';
+	}
+
+	/**
+	 * Say that a row is too large, here or by who has read its size only.
+	 *
+	 * @param string $table Table.
+	 * @param int    $size  The bytes of its values.
+	 * @return string Code.
+	 */
+	public function row_big( $table, $size ) {
+		$this->refused = array(
+			'table' => $table,
+			'error' => 0,
+			'size'  => $size,
+		);
+		return 'row_big';
+	}
+
+	/**
 	 * What the database refused last.
 	 *
-	 * @return array{table:string,error:int} The table, and the number of the
-	 *                                       error, 0 where there is none.
+	 * @return array{table:string,error:int,size?:int} The table, and the
+	 *         number of the error, 0 where there is none.
 	 */
 	public function refused() {
 		return $this->refused;
+	}
+
+	/* ------------------------------------------------------------ values */
+
+	/**
+	 * Run with a connection that gives and takes values as they are stored,
+	 * and that is as before afterwards, whatever happened: an id of 0 is no
+	 * next number, a date of an old site no calendar knows stays, and a
+	 * TIMESTAMP is the same in the hour that comes twice in autumn. What a
+	 * strict server refuses, as an ENUM without a value, is taken.
+	 *
+	 * @param callable $run What is run.
+	 * @return mixed What it gives; null where the database does not answer.
+	 */
+	public static function as_stored( callable $run ) {
+		global $wpdb;
+		$quiet = $wpdb->suppress_errors( true );
+		$was   = $wpdb->get_row( 'SELECT @@SESSION.sql_mode AS mode, @@SESSION.time_zone AS zone' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- settings of this connection.
+		try {
+			if ( null === $was || false === $wpdb->query( "SET SESSION sql_mode = 'NO_AUTO_VALUE_ON_ZERO,ALLOW_INVALID_DATES', time_zone = '+00:00'" ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- settings of this connection.
+				return null;
+			}
+			return $run();
+		} finally {
+			if ( null !== $was ) {
+				$wpdb->query( $wpdb->prepare( 'SET SESSION sql_mode = %s, time_zone = %s', $was->mode, $was->zone ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- as they were.
+			}
+			$wpdb->suppress_errors( $quiet );
+		}
+	}
+
+	/**
+	 * A value as it stands in a statement: a number as it is, everything else
+	 * as hex, with the character set of its column before it.
+	 *
+	 * @param array{charset:string,number:bool} $column Its column; no
+	 *                                                  charset for bytes.
+	 * @param string|null                       $value  Its bytes.
+	 * @return string
+	 */
+	public static function literal( array $column, $value ) {
+		if ( null === $value ) {
+			return 'NULL';
+		}
+		if ( $column['number'] && 1 === preg_match( '/^-?[0-9]+(?:\.[0-9]+)?\z/', $value ) ) {
+			return $value;
+		}
+		return ( '' === $column['charset'] ? '' : '_' . $column['charset'] . ' ' ) . "X'" . bin2hex( $value ) . "'";
+	}
+
+	/**
+	 * The bytes the database takes at once, without the words around them. A
+	 * value that is longer than this does not come out of it either.
+	 *
+	 * @return int|null Null where it does not say.
+	 */
+	public static function room() {
+		global $wpdb;
+		$takes = $wpdb->get_var( 'SELECT @@SESSION.max_allowed_packet' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- a setting of this connection.
+		return null === $takes ? null : (int) $takes - self::AROUND;
 	}
 
 	/* -------------------------------------------- what is there, read only */
@@ -334,7 +478,7 @@ final class AB_MCP_Own_Copy_Db {
 	 * @param string $name Name of a table.
 	 * @return string As it stands in a statement.
 	 */
-	private static function quoted( $name ) {
+	public static function quoted( $name ) {
 		return '`' . str_replace( '`', '``', $name ) . '`';
 	}
 }

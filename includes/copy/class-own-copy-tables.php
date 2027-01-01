@@ -133,7 +133,7 @@ final class AB_MCP_Own_Copy_Tables {
 	 * @return array<string,array> Each as own_tables() gives it, with twice
 	 *                             where another one has this name too.
 	 */
-	private static function names( array $own, $prefix ) {
+	public static function names( array $own, $prefix ) {
 		global $wpdb;
 		$accounts = array(
 			strtolower( $wpdb->users )    => 'users',

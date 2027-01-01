@@ -1,8 +1,9 @@
 <?php
 /**
  * The one place that writes to the tables of a staging copy this site makes
- * of itself (AB_MCP_Own_Copy_Db): nothing else in includes/copy/ does, and
- * what is not under the prefix of a copy is refused before anything is sent.
+ * of itself (AB_MCP_Own_Copy_Db): nothing else in includes/copy/ does, nor
+ * locks a row it reads, and what is not under the prefix of a copy is refused
+ * before anything is sent.
  * On a real database: tests/integration/OwnCopyTablesTest.php.
  *
  * @package AlphaBridge_MCP
@@ -44,7 +45,7 @@ final class OwnCopyTablesTest extends TestCase {
 				continue;
 			}
 			if ( in_array( $token[0], array( T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE ), true )
-				&& 1 === preg_match( '/\b(?:(?:CREATE|DROP|ALTER|TRUNCATE|RENAME|LOCK|OPTIMIZE|REPAIR)\s+TABLES?|(?:CREATE|DROP)\s+(?:VIEW|TRIGGER|DATABASE)|INSERT\s+(?:IGNORE\s+)?INTO|REPLACE\s+INTO|DELETE\s+FROM|UPDATE\s|LOAD\s+DATA|START\s+TRANSACTION|(?<!DEALLOCATE )PREPARE\s|EXECUTE\s)/i', $token[1], $is ) ) {
+				&& 1 === preg_match( '/\b(?:(?:CREATE|DROP|ALTER|TRUNCATE|RENAME|LOCK|OPTIMIZE|REPAIR)\s+TABLES?|(?:CREATE|DROP)\s+(?:VIEW|TRIGGER|DATABASE)|INSERT\s+(?:IGNORE\s+)?INTO|REPLACE\s+INTO|DELETE\s+FROM|UPDATE\s|LOAD\s+DATA|START\s+TRANSACTION|FOR\s+(?:UPDATE|SHARE)|LOCK\s+IN\s+SHARE\s+MODE|(?<!DEALLOCATE )PREPARE\s|EXECUTE\s)/i', $token[1], $is ) ) {
 				$found[] = strtoupper( (string) preg_replace( '/\s+/', ' ', trim( $is[0] ) ) );
 			}
 			if ( T_STRING === $token[0] && 1 === preg_match( '/^(?:mysqli_\w+|dbDelta|insert|update|delete|replace|db_connect|_do_query)\z/i', $token[1] ) ) {
@@ -66,7 +67,7 @@ final class OwnCopyTablesTest extends TestCase {
 		self::assertSame( array( 'INSERT IGNORE INTO', 'UPDATE' ), $all['class-own-copy.php'], 'the row of the order, and nothing else' );
 		$sent = array_count_values( $all['class-own-copy-db.php'] );
 		ksort( $sent );
-		self::assertSame( array( 'CREATE TABLE' => 2, 'DROP TABLE' => 1, 'EXECUTE' => 1, 'PREPARE' => 1, 'mysqli_errno' => 1 ), $sent, 'every statement is sent from one place' );
+		self::assertSame( array( 'CREATE TABLE' => 2, 'DROP TABLE' => 1, 'EXECUTE' => 1, 'PREPARE' => 1, 'REPLACE INTO' => 1, 'mysqli_errno' => 1 ), $sent, 'every statement is sent from one place' );
 	}
 
 	#[TestWith( array( 'abs1_', self::ID, 'wp_posts' ) )]
@@ -104,6 +105,8 @@ final class OwnCopyTablesTest extends TestCase {
 		$db = new Db( array( 'id' => $id, 'prefix' => $prefix ) );
 		self::assertSame( 'outside', $db->create( $table, 'wp_posts' ) );
 		self::assertSame( 'outside', $db->drop( $table ) );
+		$rows = array( array( '1' ) );
+		self::assertSame( 'outside', $db->fill( $table, array( array( 'name' => 'id', 'charset' => '', 'number' => true ) ), $rows ) );
 	}
 
 	/** On a server that tells upper from lower case, the prefix of this site may stand there in both. */

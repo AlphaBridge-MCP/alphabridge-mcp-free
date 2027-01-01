@@ -60,6 +60,7 @@
             <file>OwnCopyPlaceTest.php</file>
             <file>OwnCopyCheckTest.php</file>
             <file>OwnCopyTablesTest.php</file>
+            <file>OwnCopyRowsTest.php</file>
         </testsuite>
         <testsuite name="click">
             <file>PutLiveTest.php</file>
