@@ -877,10 +877,11 @@ stehen wortgleich in `includes/sync/GRENZEN-CODE.md` von Pro; die übrigen bleib
 - **Was:**
   - Der Rückweg eines gelungenen Tauschs schreibt keine eigene Marke. Ein harter Abbruch zwischen seinen zwei
     Umbenennungen lässt das Ziel leer; die neue Fassung liegt dann in der Gruppe `back-<lauf>-<schritt>` der
-    Sicherungen des Rückweglaufs, die alte in der Sicherung. Der Rückweg-Schritt wird bei der Fortsetzung `unclear`
-    (`begin_same_run()`, deren Satz von «object» spricht), und einen Handweg gibt es nur, solange die Marke des Tauschs
+    Sicherungen des Rückweglaufs, die alte in der Sicherung. Seit dem 01.01.2027 plant die Fortsetzung, und im Klick der
+    nächste Klick auf «Undo», den Schritt neu (`again()` in Pro) und legt die alte Fassung ans Ziel; bis dahin fehlt die
+    Einheit. Einen Handweg gibt es nur, solange die Marke des Tauschs
     offen ist (nach einem gelungenen Tausch ist sie zu). Ein harter Abbruch eines Rückweg-Schritts ist nicht getestet
-    (F58 bricht nur den Tausch ab).
+    (F58 bricht nur den Tausch ab; seit dem 01.01.2027 `ProKlickRueckwegTest` in Pro).
   - Der Platz des Eingangs ist öffentlich wie jeder Aufruf in PHP: Code im selben Prozess könnte ihn belegen oder
     leeren. Free belegt ihn nur aus der Datei von `AB_MCP_Sync_Code_Ops`; leer lehnen Vorschau, Schritt und
     Fortsetzung eines Laufs mit Code-Schritten ab (`ab_mcp_sync_revert_code`).
@@ -1615,15 +1616,34 @@ stehen wortgleich in `includes/sync/GRENZEN-CODE.md` von Pro; die übrigen bleib
 - **Trifft Normalfall:** nein, wo WordPress die Grenze heben darf. Wo der Hoster 128 MB festhält, ja, ab einem Plugin
   dieser Grösse.
 
+### G-A-1 Die Ablage gehört dieser Installation: nicht lesbar ist nie fremd
+
+- **Fundstelle:** `AB_MCP_Protected_Store::owner_of()`, `decide()`, `address_of_before()`.
+- **Quelle:** Fehlerweg-Prüfung «Austausch», U6 (01.01.2027).
+- **Was:** Liest `owner.json` einmal nicht, hat diese Anfrage keine Ablage, und nichts ändert sich; die nächste findet sie. Die
+  Adresse ist die der Option `home`, ohne Filter von `home_url()`; eine Ablage, die eine frühere Version mit der Adresse
+  einer Sprache anlegte, bleibt die eigene.
+  - Bleibt `owner.json` unlesbar (Rechte), gibt es keine Ablage, bis sie wieder liest: Export, Übernahme und «Undo» sagen
+    es. Früher vergab AlphaBridge dann eine neue Kennung, und die Sicherungen waren nicht mehr zu finden.
+  - Wechselt die Adresse der Website selbst (anderer Host, mit oder ohne www) oder der Ordner von WordPress, ist die Ablage
+    wie bisher die einer anderen Installation: eine neue Kennung, die alten Sicherungen bleiben liegen und werden nicht
+    mehr gefunden. So behält eine Kopie nie die Ablage ihres Originals.
+  - Ist der Ort neben WordPress einmal nicht benutzbar (nicht nur nicht lesbar), bindet sich die Ablage wie bisher an die
+    Uploads und bleibt dort.
+- **Trifft Normalfall:** nein.
+
 ## Übernommen aus Zweig 2 (`bericht-zweig-2.md`, Abschnitt Grenzkandidaten; G-M9 aus «Behebung 2»)
 
 ### G-M1 Ein Lesen über Teile ist kein Augenblick
 
 - **Fundstelle:** `AB_MCP_Sync_Env` (Lesen der Einheiten über mehrere Aufrufe, `read_unit()`,
   `includes/sync/class-sync-env.php:1417`).
-- **Was:** Eine Einheit ist in sich ein Stand, die Serie nicht; entsteht eine Datei in einer schon gelesenen Einheit,
-  zeigt der Bericht den älteren Stand.
-- **Trifft Normalfall:** nein (der Tausch hasht die Live-Einheit unmittelbar vor der Mutation neu, Z3 in Zweig 5).
+- **Was:** Die Dateien einer Einheit sind zusammen mit ihrem Hash ein Stand, die Serie nicht; entsteht eine Datei in einer
+  schon gelesenen Einheit, zeigt der Bericht den älteren Stand. Berichtigt am 01.01.2027: Hauptdateien, Fassung und was
+  aktiv ist, liest `unit_context()` vor den Dateien der Einheiten. Wird ein Plugin dazwischen aktualisiert, nennt seine
+  Zeile die alte Hauptdatei und die alte Fassung zum Hash des neuen Ordners.
+- **Trifft Normalfall:** nein (der Tausch hasht die Live-Einheit unmittelbar vor der Mutation neu, Z3 in Zweig 5; Pro tauscht
+  ein Plugin nicht, dessen neue Fassung eine hier aktive Hauptdatei nicht hat, `code:main_gone`).
 
 ### G-M2 Speicher beim Abschluss des Berichts
 
