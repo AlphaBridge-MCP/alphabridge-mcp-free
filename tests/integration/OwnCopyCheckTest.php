@@ -140,9 +140,11 @@ final class OwnCopyCheckTest extends TestCase {
 
 	/* ------------------------------------------------------------ helpers */
 
-	/** The address in the row home; the served site has its own from its wp-config.php. */
-	private static function home_row( string $address ): void {
-		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->options, array( 'option_value' => $address ), array( 'option_name' => 'home' ) );
+	/** The address in the rows home and siteurl, or another one in the second; the served site has its own from its wp-config.php. */
+	private static function home_row( string $address, ?string $wordpress = null ): void {
+		foreach ( array( 'home' => $address, 'siteurl' => $wordpress ?? $address ) as $name => $value ) {
+			$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->options, array( 'option_value' => $value ), array( 'option_name' => $name ) );
+		}
 		wp_cache_flush();
 	}
 
@@ -297,10 +299,30 @@ final class OwnCopyCheckTest extends TestCase {
 		self::assertSame( array( 'is_copy', array() ), self::stop() );
 	}
 
+	public function testASiteWithTwoAddressesGetsNoCopy(): void {
+		$live = self::LIVE;
+		foreach ( array( "$live/wp", 'https://www.ab-it-live.example', "$live:8443", "$live.au", '' ) as $wordpress ) {
+			self::home_row( $live, $wordpress );
+			self::assertSame( array( 'two_addresses', array() ), self::stop(), $wordpress );
+		}
+		foreach ( array( "$live/", 'http://ab-it-live.example', 'https://AB-IT-live.example' ) as $wordpress ) {
+			self::home_row( $live, $wordpress );
+			self::assertTrue( self::check()['done'], $wordpress );
+		}
+		self::home_row( $live );
+		// As WP_SITEURL in wp-config.php.
+		$this->filter( 'option_siteurl', static fn(): string => "$live/wp" );
+		self::assertSame( array( 'two_addresses', array() ), self::stop() );
+	}
+
 	public function testWithoutHttpsThereIsNoCopyEvenOnALocalSite(): void {
 		$http = AB_MCP_IT_Sites::url( 'a' );
-		$this->filter( 'option_siteurl', static fn(): string => $http );
+		$own  = str_replace( 'https:', 'http:', self::LIVE );
+		$this->filter( 'option_siteurl', static function () use ( &$own ): string {
+			return $own;
+		} );
 		self::assertSame( array( 'no_https', array() ), self::stop() );
+		$own           = $http;
 		self::$address = $http;
 		self::home_row( $http );
 		self::assertSame( array( 'no_https', array() ), self::stop() );

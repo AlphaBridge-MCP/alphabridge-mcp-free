@@ -12,6 +12,8 @@
  *  - is_copy: this site is a staging copy itself;
  *  - same_db: its address is not the one its database has
  *    (AB_MCP_Sync_Copy::own());
+ *  - two_addresses: its rows home and siteurl name two, and a copy has one
+ *    (address());
  *  - no_https: its address is not https; a local one is no exception;
  *  - content_outside: wp-content, the plugins, the must-use plugins or the
  *    uploads lie outside the folder of WordPress, by a link too;
@@ -44,6 +46,7 @@ require_once dirname( __DIR__ ) . '/class-protected-store.php';
 require_once dirname( __DIR__ ) . '/sync/class-sync-copy.php';
 require_once dirname( __DIR__ ) . '/sync/class-sync-env.php';
 require_once __DIR__ . '/class-own-copy-place.php';
+require_once __DIR__ . '/class-own-copy-values.php';
 
 /**
  * What the check asks of the disk; a test gives another one.
@@ -173,6 +176,14 @@ final class AB_MCP_Own_Copy_Check {
 		if ( '' === $own ) {
 			return self::stop( 'same_db' );
 		}
+		$address = self::address();
+		if ( null === $address ) {
+			return self::stop( 'unread' );
+		}
+		// The copy gets its address from the siteurl WordPress uses, which wp-config.php can name too.
+		if ( '' === $address || AB_MCP_Own_Copy_Values::address( (string) get_option( 'siteurl' ) ) !== $address ) {
+			return self::stop( 'two_addresses' );
+		}
 		// The copy is prepared for the address of the site and lies below that of WordPress.
 		if ( 0 !== strpos( $own, 'https://' ) || 0 !== stripos( (string) get_option( 'siteurl' ), 'https://' ) ) {
 			return self::stop( 'no_https' );
@@ -219,6 +230,23 @@ final class AB_MCP_Own_Copy_Check {
 	 */
 	private static function is_copy() {
 		return AB_MCP_Staging::ROLE_STAGING === AB_MCP_Staging::role() || '' !== AB_MCP_Sync_Copy::copy_line();
+	}
+
+	/**
+	 * The one address the rows home and siteurl name, past every cache and
+	 * filter; the scheme and a slash at the end make no other one.
+	 *
+	 * @return string|null As AB_MCP_Own_Copy_Values::address() gives it; ''
+	 *                     where they name two or none, null where they do not
+	 *                     read.
+	 */
+	public static function address() {
+		$rows = array_map( array( 'AB_MCP_Sync_Order', 'row_read' ), array( 'home', 'siteurl' ) );
+		if ( in_array( false, $rows, true ) ) {
+			return null;
+		}
+		$rows = array_unique( array_map( array( 'AB_MCP_Own_Copy_Values', 'address' ), array_map( 'strval', $rows ) ) );
+		return 1 === count( $rows ) ? $rows[0] : '';
 	}
 
 	/**
