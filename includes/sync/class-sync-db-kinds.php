@@ -575,7 +575,9 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 		// The address it had before a request ended with it on its way into the trash (AB_MCP_Sync_Engine::take_out()).
 		$row = ( isset( $source['address'] ) ? array( 'post_name' => (string) $source['address'] ) : array() ) + $row;
 		$of_form = AB_MCP_Sync_Forms::is( $row['post_type'] );
-		self::type_lock( $acc, AB_MCP_Sync_Kinds::post_type( $row['post_type'] ) );
+		// An entry a visitor sent in stays, whatever its type.
+		$sent = AB_MCP_Sync_Types::sent_in( $row['post_type'], $meta );
+		self::type_lock( $acc, AB_MCP_Sync_Kinds::post_type( $sent ? '*' : $row['post_type'] ) );
 		foreach ( $of_form ? $meta : array() as $i => $one ) {
 			$meta[ $i ]['seen'] = AB_MCP_Sync_Forms::seen( $row['post_type'], $one['key'], $one['value'] );
 			if ( ! in_array( $one['key'], AB_MCP_Sync_Forms::TYPES[ $row['post_type'] ]['fields'], true ) && ! AB_MCP_Sync_Exclusions::post_meta( $one['key'] ) ) {
@@ -610,6 +612,8 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 		}
 		// One of the same title made on the other site is another form.
 		$theme = $of_form ? AB_MCP_Sync_Forms::name( $id, $row, $meta ) : $theme;
+		// The type of another plugin is another one, whatever its name.
+		$theme = ! $sent && AB_MCP_Sync_Types::goes( $row['post_type'] ) ? AB_MCP_Sync_Types::of( $row['post_type'] ) : $theme;
 		$identity = array(
 			'post_type' => $row['post_type'],
 			'post_name' => $row['post_name'],

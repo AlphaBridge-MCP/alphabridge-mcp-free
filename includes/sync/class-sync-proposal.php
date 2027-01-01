@@ -689,7 +689,7 @@ final class AB_MCP_Sync_Proposal {
 					$line = self::reduced( $line, $codes[ $kind . "\0" . $sha ] );
 					++$held;
 				}
-				$lines[] = $line;
+				$lines[] = AB_MCP_Sync_Types::received( $line );
 			}
 		}
 		$complete = array();

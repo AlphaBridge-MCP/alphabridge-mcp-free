@@ -4045,7 +4045,7 @@ final class AB_MCP_Sync_Engine {
 			foreach ( array_keys( $classes ) as $subtype ) {
 				$w = self::writer( $kind, $subtype );
 				if ( defined( $w . '::TAXONOMIES' ) ) {
-					$taxonomies = array_merge( $taxonomies, $w::TAXONOMIES );
+					$taxonomies = array_merge( $taxonomies, is_callable( array( $w, 'taxonomies' ) ) ? $w::taxonomies() : $w::TAXONOMIES );
 				}
 			}
 		}

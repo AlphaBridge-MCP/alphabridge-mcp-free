@@ -35,7 +35,7 @@ require_once __DIR__ . '/class-sync-field-refs.php';
  */
 final class AB_MCP_Sync_Acf {
 
-	/** The types of post whose fields are read so. */
+	/** The types of post whose fields are read so (reads()). */
 	const TYPES = array( 'post', 'page' );
 
 	/**
@@ -91,6 +91,17 @@ final class AB_MCP_Sync_Acf {
 	private static $asked = array();
 
 	/**
+	 * Whether the fields of a type of post are read so: of TYPES, or of a type
+	 * of its own that goes like a page (AB_MCP_Sync_Types).
+	 *
+	 * @param mixed $type Post type.
+	 * @return bool
+	 */
+	public static function reads( $type ) {
+		return in_array( $type, self::TYPES, true ) || AB_MCP_Sync_Types::goes( $type );
+	}
+
+	/**
 	 * The fields of a post by the references among its meta rows: name =>
 	 * the key of the field and its kind. None without ACF, and none for a
 	 * name the takeover knows itself (AB_MCP_Sync_Field_Refs::unknown()).
@@ -102,7 +113,7 @@ final class AB_MCP_Sync_Acf {
 	 */
 	public static function fields( array $rows, $type ) {
 		$out = array();
-		if ( ! function_exists( 'acf_get_field' ) || ! in_array( $type, self::TYPES, true ) ) {
+		if ( ! function_exists( 'acf_get_field' ) || ! self::reads( $type ) ) {
 			return $out;
 		}
 		foreach ( $rows as $row ) {

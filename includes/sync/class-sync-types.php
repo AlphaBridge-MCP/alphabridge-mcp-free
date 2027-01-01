@@ -1,0 +1,332 @@
+<?php
+/**
+ * The content types of a site beside posts and pages that the takeover takes
+ * like a page: a portfolio, a team, testimonials. The one place that says
+ * which; everything else asks goes().
+ *
+ * BY THE TYPE AND WHO REGISTERS IT, never by the name alone: three plugins
+ * call a type of theirs portfolio, each with fields and categories of its
+ * own. So a type goes only where it is
+ *
+ * - one of a plugin of PLUGINS, whose entries were measured to lie whole in the
+ *   tables of WordPress (the post, its fields, its terms), or
+ * - one the person made with Custom Post Type UI or Advanced Custom Fields
+ *   (MADE), which stands in the rows of that plugin;
+ *
+ * and is registered in this request exactly once, by that plugin, and has a
+ * page visitors can open. A type registered twice has the fields and terms of
+ * one and the rights of the other. Whatever is not here stays as before: what
+ * visitors send in, orders, logs and templates have pages as well.
+ *
+ * ON BOTH SITES: the line of an entry says its plugin (the theme of its
+ * identity, as that of a template), and a line of the copy whose plugin is not
+ * the one here, or whose type does not go here, gets the lock of every other
+ * type (received()).
+ *
+ * ITS CATEGORIES have a pair, so that an entry finds its own on the other site,
+ * but are not written: their lock stays (AB_MCP_Sync_Kinds), and the pair says
+ * only which is which (AB_MCP_Sync_Pickup::open_locks()).
+ *
+ * @package AlphaBridge_MCP
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Class AB_MCP_Sync_Types
+ */
+final class AB_MCP_Sync_Types {
+
+	/**
+	 * The plugins by their folder, each type with its own taxonomies. Measured
+	 * with Jetpack 16.5.3, Portfolio Post Type 1.1.2, Visual Portfolio 4.1.0,
+	 * Strong Testimonials 3.4.0, Radius Team 6.0.8 and Sydney Toolbox 1.37.
+	 */
+	const PLUGINS = array(
+		'jetpack'             => array(
+			'jetpack-portfolio'   => array( 'jetpack-portfolio-type', 'jetpack-portfolio-tag' ),
+			'jetpack-testimonial' => array(),
+		),
+		'portfolio-post-type' => array(
+			'portfolio' => array( 'portfolio_category', 'portfolio_tag' ),
+		),
+		'visual-portfolio'    => array(
+			'portfolio' => array( 'portfolio_category', 'portfolio_tag' ),
+		),
+		'strong-testimonials' => array(
+			'wpm-testimonial' => array( 'wpm-testimonial-category' ),
+		),
+		'tlp-team'            => array(
+			'team' => array( 'team_department', 'team_designation' ),
+		),
+		'sydney-toolbox'      => array(
+			'sydney-projects' => array( 'project_cats' ),
+			'employees'       => array(),
+			'services'        => array(),
+			'testimonials'    => array(),
+			'clients'         => array(),
+			'projects'        => array(),
+		),
+	);
+
+	/** The plugins with which a person makes types and taxonomies, by their folder, each with the name both of its editions have here. */
+	const MADE = array(
+		'custom-post-type-ui'        => 'custom-post-type-ui',
+		'advanced-custom-fields'     => 'advanced-custom-fields',
+		'advanced-custom-fields-pro' => 'advanced-custom-fields',
+	);
+
+	/** The option of Custom Post Type UI, and the type of post of Advanced Custom Fields, that holds what a person made there: types and taxonomies, each with the key of its name. */
+	const ROWS = array(
+		'type'     => array( 'cptui_post_types', 'acf-post-type', 'post_type' ),
+		'taxonomy' => array( 'cptui_taxonomies', 'acf-taxonomy', 'taxonomy' ),
+	);
+
+	/** A field that says a visitor sent the entry in, by its type: it stays. */
+	const SENT_IN = array( 'wpm-testimonial' => 'submit_date' );
+
+	/** @var array<string,array<string,string[]>> Who registered each type and taxonomy in this request: 'type' or 'taxonomy', the name, the folder of the plugin for each time. */
+	private static $seen = array();
+
+	/** @var array<string,array<string,true>> The names a person made, once read: by 'type' or 'taxonomy' and the plugin. */
+	private static $made = array();
+
+	/** @var bool Whether this site answers the other one of its pair (AB_MCP_Sync_Forms::for_order()): it says what it has, and the other site whether it goes. */
+	public static $answers = false;
+
+	/**
+	 * Note who registers a type (registered_post_type); never one of WordPress.
+	 *
+	 * @param string $type   Its name.
+	 * @param object $object What it is registered as.
+	 */
+	public static function type_registered( $type, $object ) {
+		if ( empty( $object->_builtin ) ) {
+			self::$seen['type'][ (string) $type ][] = self::caller( 'register_post_type' );
+		}
+	}
+
+	/**
+	 * Note who registers a taxonomy (registered_taxonomy).
+	 *
+	 * @param string       $taxonomy Its name.
+	 * @param array|string $types    Its types.
+	 * @param array        $args     What it is registered as.
+	 */
+	public static function taxonomy_registered( $taxonomy, $types, $args ) {
+		if ( empty( $args['_builtin'] ) ) {
+			self::$seen['taxonomy'][ (string) $taxonomy ][] = self::caller( 'register_taxonomy' );
+		}
+	}
+
+	/**
+	 * Whether an entry of this type goes with a click like a page, as far as
+	 * this site says: of() knows it, and here a writer is registered for it,
+	 * which AlphaBridge Pro does. A site that answers the other one of its pair
+	 * writes nothing and says only what it has.
+	 *
+	 * @param mixed $type Post type.
+	 * @return bool
+	 */
+	public static function goes( $type ) {
+		if ( ! is_string( $type ) || '' === self::of( $type ) ) {
+			return false;
+		}
+		if ( self::$answers ) {
+			return true;
+		}
+		require_once __DIR__ . '/class-sync-engine.php';
+		return null !== AB_MCP_Sync_Engine::writer( 'post', $type );
+	}
+
+	/**
+	 * The plugin whose type this is, where it is one that goes; '' for any
+	 * other, and for a live site of an older version, which has none of them.
+	 *
+	 * @param string $type Post type.
+	 * @return string The folder of the plugin (of MADE the name of both editions).
+	 */
+	public static function of( $type ) {
+		$by = self::once( 'type', $type );
+		if ( '' === $by || ! AB_MCP_Sync_Exclusions::$forms || ! is_post_type_viewable( $type ) ) {
+			return '';
+		}
+		return isset( self::PLUGINS[ $by ][ $type ] ) ? $by : self::made( 'type', $by, $type );
+	}
+
+	/**
+	 * Every type of this site that goes, as AlphaBridge Pro registers its writer
+	 * for them.
+	 *
+	 * @return string[]
+	 */
+	public static function all() {
+		return array_values( array_filter( array_map( 'strval', array_keys( self::$seen['type'] ?? array() ) ), static fn( $type ): bool => '' !== self::of( $type ) ) );
+	}
+
+	/**
+	 * Whether a taxonomy is one of the entries that go: of a plugin of PLUGINS
+	 * with its type, or made by the person; registered once, by that plugin, and
+	 * only for types that go or that WordPress has.
+	 *
+	 * @param mixed $taxonomy Taxonomy.
+	 * @return bool
+	 */
+	public static function taxonomy( $taxonomy ) {
+		$by = is_string( $taxonomy ) ? self::once( 'taxonomy', $taxonomy ) : '';
+		if ( '' === $by ) {
+			return false;
+		}
+		$types = array_values( array_filter( (array) get_taxonomy( $taxonomy )->object_type, array( __CLASS__, 'goes' ) ) );
+		if ( array() === $types ) {
+			return false;
+		}
+		foreach ( $types as $type ) {
+			if ( in_array( $taxonomy, self::PLUGINS[ $by ][ $type ] ?? array(), true ) ) {
+				return true;
+			}
+		}
+		return '' !== self::made( 'taxonomy', $by, $taxonomy );
+	}
+
+	/**
+	 * The taxonomies whose terms an entry of these types may name.
+	 *
+	 * @return string[]
+	 */
+	public static function taxonomies() {
+		return array_values( array_filter( array_map( 'strval', array_keys( self::$seen['taxonomy'] ?? array() ) ), array( __CLASS__, 'taxonomy' ) ) );
+	}
+
+	/**
+	 * Whether a visitor sent an entry in, by its fields (SENT_IN).
+	 *
+	 * @param string  $type Post type.
+	 * @param array[] $meta Its meta rows.
+	 * @return bool
+	 */
+	public static function sent_in( $type, array $meta ) {
+		return isset( self::SENT_IN[ $type ] ) && in_array( self::SENT_IN[ $type ], array_column( $meta, 'key' ), true );
+	}
+
+	/**
+	 * A line of the copy as it counts here: an entry of a type that goes there
+	 * gets the lock of every other type where it does not go here, or where
+	 * another plugin has it here.
+	 *
+	 * @param array $line A line of the inventory or of a package of objects.
+	 * @return array
+	 */
+	public static function received( array $line ) {
+		$type = $line['identity']['post_type'] ?? null;
+		if ( 'post' !== ( $line['kind'] ?? null ) || ! is_string( $type ) || isset( AB_MCP_Sync_Kinds::OWNERSHIP[ 'post_type:' . $type ] ) || in_array( 'post_type:*', array_column( (array) ( $line['locks'] ?? array() ), 'key' ), true ) ) {
+			return $line;
+		}
+		if ( self::goes( $type ) && self::of( $type ) === ( $line['identity']['theme'] ?? '' ) ) {
+			return $line;
+		}
+		$line['locks']   = (array) ( $line['locks'] ?? array() );
+		$line['locks'][] = self::lock() + array( 'at' => 'type' );
+		return $line;
+	}
+
+	/**
+	 * The lock of a type that does not go.
+	 *
+	 * @return array{key:string,stage:string,reason:string}
+	 */
+	public static function lock() {
+		$entry = AB_MCP_Sync_Kinds::OWNERSHIP['post_type:*'];
+		return array(
+			'key'    => 'post_type:*',
+			'stage'  => $entry['stage'],
+			'reason' => $entry['reason'],
+		);
+	}
+
+	/**
+	 * Forget what was read of the rows (a test that changes them).
+	 */
+	public static function forget() {
+		self::$made = array();
+	}
+
+	/**
+	 * Who registered a name, where it was registered once.
+	 *
+	 * @param string $what type or taxonomy.
+	 * @param string $name Its name.
+	 * @return string The folder of the plugin, '' for none or more than one time.
+	 */
+	private static function once( $what, $name ) {
+		$by = self::$seen[ $what ][ $name ] ?? array();
+		return 1 === count( $by ) ? $by[0] : '';
+	}
+
+	/**
+	 * The folder of the plugin whose file calls a function of WordPress, '' for
+	 * anything but a plugin (a theme, WordPress itself).
+	 *
+	 * @param string $name The function.
+	 * @return string
+	 */
+	private static function caller( $name ) {
+		foreach ( debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 12 ) as $frame ) { // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace -- the one way to know which plugin registers.
+			if ( $name === $frame['function'] && ! isset( $frame['class'] ) ) {
+				$file = plugin_basename( (string) ( $frame['file'] ?? '' ) );
+				return is_file( WP_PLUGIN_DIR . '/' . $file ) ? (string) strstr( $file, '/', true ) : '';
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * The name of a plugin of MADE, where a person made this type or taxonomy
+	 * there and it is on.
+	 *
+	 * @param string $what type or taxonomy.
+	 * @param string $by   The folder of the plugin that registered it.
+	 * @param string $name Its name.
+	 * @return string '' for none.
+	 */
+	private static function made( $what, $by, $name ) {
+		$of = self::MADE[ $by ] ?? '';
+		if ( '' === $of ) {
+			return '';
+		}
+		if ( ! isset( self::$made[ $what ][ $of ] ) ) {
+			self::$made[ $what ][ $of ] = array_fill_keys( 'custom-post-type-ui' === $of ? self::in_option( self::ROWS[ $what ][0] ) : self::in_posts( self::ROWS[ $what ][1], self::ROWS[ $what ][2] ), true );
+		}
+		return isset( self::$made[ $what ][ $of ][ $name ] ) ? $of : '';
+	}
+
+	/**
+	 * The names in a row of Custom Post Type UI.
+	 *
+	 * @param string $option The option.
+	 * @return string[]
+	 */
+	private static function in_option( $option ) {
+		$rows = get_option( $option, array() );
+		return array_values( array_filter( array_map( static fn( $one ) => is_array( $one ) && is_string( $one['name'] ?? null ) ? $one['name'] : '', is_array( $rows ) ? $rows : array() ), 'strlen' ) );
+	}
+
+	/**
+	 * The names in the posts of Advanced Custom Fields that are on (publish).
+	 *
+	 * @param string $type The type of these posts.
+	 * @param string $key  The key of the name.
+	 * @return string[]
+	 */
+	private static function in_posts( $type, $key ) {
+		global $wpdb;
+		$out = array();
+		foreach ( (array) $wpdb->get_col( $wpdb->prepare( "SELECT post_content FROM {$wpdb->posts} WHERE post_type = %s AND post_status = 'publish'", $type ) ) as $content ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- read once in a request, as it stands now.
+			$made = is_serialized( $content ) ? @unserialize( trim( $content ), array( 'allowed_classes' => false ) ) : null; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- a row of another plugin, no classes.
+			if ( is_array( $made ) && is_string( $made[ $key ] ?? null ) ) {
+				$out[] = $made[ $key ];
+			}
+		}
+		return $out;
+	}
+}

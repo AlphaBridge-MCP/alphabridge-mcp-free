@@ -2023,7 +2023,7 @@ final class AB_MCP_Sync_Push {
 					$at[] = AB_MCP_Sync_Single::class_of( $ref['at'] ?? '', $ref['strength'] ?? 'strong' );
 				}
 			}
-			if ( array( 'B' ) === array_values( array_unique( $at ) ) ) {
+			if ( array( 'B' ) === array_values( array_unique( $at ) ) && ! AB_MCP_Sync_Types::goes( $items[ $one['n'] ]['subtype'] ?? '' ) ) {
 				unset( $one['with'][ $key ] );
 				$items[ $one['n'] ]['single']['out'][] = array(
 					'at'    => 'meta:_thumbnail_id',
@@ -3717,7 +3717,7 @@ final class AB_MCP_Sync_Push {
 	 */
 	public static function own_piece( array $entry ) {
 		$kind = (string) ( $entry['kind'] ?? '' );
-		return 'attachment' === $kind || ( 'post' === $kind && in_array( (string) ( $entry['subtype'] ?? '' ), AB_MCP_Sync_Post_Writer::TYPES, true ) );
+		return 'attachment' === $kind || ( 'post' === $kind && AB_MCP_Sync_Post_Writer::like_a_page( (string) ( $entry['subtype'] ?? '' ) ) );
 	}
 
 	/**

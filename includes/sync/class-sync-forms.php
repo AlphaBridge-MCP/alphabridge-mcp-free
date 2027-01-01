@@ -208,13 +208,14 @@ final class AB_MCP_Sync_Forms {
 	 * @return mixed What it gives.
 	 */
 	public static function for_order( $open, callable $run ) {
-		$was                           = array( self::$named, AB_MCP_Sync_Exclusions::$forms );
+		$was                           = array( self::$named, AB_MCP_Sync_Exclusions::$forms, AB_MCP_Sync_Types::$answers );
 		self::$named                   = true === $open;
 		AB_MCP_Sync_Exclusions::$forms = false !== $open;
+		AB_MCP_Sync_Types::$answers    = true;
 		try {
 			return $run();
 		} finally {
-			list( self::$named, AB_MCP_Sync_Exclusions::$forms ) = $was;
+			list( self::$named, AB_MCP_Sync_Exclusions::$forms, AB_MCP_Sync_Types::$answers ) = $was;
 		}
 	}
 

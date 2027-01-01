@@ -30,6 +30,7 @@ require_once __DIR__ . '/class-sync-kind.php';
 require_once __DIR__ . '/class-sync-exclusions.php';
 require_once __DIR__ . '/class-sync-said.php';
 require_once __DIR__ . '/class-sync-plugin-settings.php';
+require_once __DIR__ . '/class-sync-types.php';
 
 /**
  * Class AB_MCP_Sync_Kinds
@@ -786,6 +787,9 @@ final class AB_MCP_Sync_Kinds {
 	public static function post_type( $post_type ) {
 		if ( AB_MCP_Sync_Exclusions::post_type( $post_type ) ) {
 			return self::excluded( 'post_type:' . $post_type );
+		}
+		if ( ! isset( self::OWNERSHIP[ 'post_type:' . $post_type ] ) && AB_MCP_Sync_Types::goes( $post_type ) ) {
+			return array( 'key' => 'post_type:' . $post_type ) + self::answer( 'post_type:page', 'post_type:*' );
 		}
 		// A form that is no object of its own here is of a type nobody knows (AB_MCP_Sync_Exclusions::owns_forms()).
 		$unknown = isset( AB_MCP_Sync_Exclusions::FORM_META_KEYS[ $post_type ] ) && ! AB_MCP_Sync_Exclusions::owns_forms( $post_type );
