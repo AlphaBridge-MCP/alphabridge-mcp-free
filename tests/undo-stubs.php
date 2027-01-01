@@ -298,6 +298,14 @@ class AbTestUndoWpdb {
 		return $query;
 	}
 
+	/** Several posts in one question, as the bulk status tool reads them ahead. */
+	public function get_results( $query, $output = null ) {
+		if ( ! preg_match( '/^(SELECT .+? FROM wp_posts WHERE ID) IN \( ([\d, ]+) \)$/', (string) $query, $m ) ) {
+			return array();
+		}
+		return array_values( array_filter( array_map( fn( $id ) => $this->get_row( $m[1] . ' = ' . trim( $id ) ), explode( ',', $m[2] ) ) ) );
+	}
+
 	public function get_row( $query, $output = null, $y = 0 ) {
 		$this->queries[] = $query;
 		if ( ! preg_match( '/^SELECT (.+?) FROM wp_posts WHERE ID = (\d+)/', (string) $query, $m ) ) {

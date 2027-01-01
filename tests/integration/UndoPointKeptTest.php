@@ -49,6 +49,9 @@ final class UndoPointKeptTest extends TestCase {
 	private $dir = '';
 
 	protected function setUp(): void {
+		// Each case is a request of its own: the time a call may take counts
+		// from its start.
+		$_SERVER['REQUEST_TIME_FLOAT'] = microtime( true );
 		AB_MCP_IT_Sites::reset( 'a' );
 		wp_set_current_user( 1 );
 		( new \ReflectionProperty( \AB_MCP_Auth::class, 'current_scope' ) )->setValue( null, 'full' );
@@ -310,6 +313,42 @@ final class UndoPointKeptTest extends TestCase {
 		self::assertSame( array( 1, array() ), array( $dry['would_undo'], $dry['blocked'] ) );
 		self::assertTrue( self::undo( $r['undo'] )['consumed'] );
 		self::assertSame( 'publish', self::stored( $ids[0], 'post_status' ) );
+	}
+
+	public function testAStatusForManyLeavesATextSavedMeanwhile(): void {
+		$ids   = array( self::page( 'A' ), self::page( 'B' ), self::page( 'C', 'T0', 'draft' ) );
+		$asked = 0;
+		$count = static function ( $sql ) use ( &$asked ) {
+			$asked += (int) ( 0 === strpos( $sql, 'SELECT' ) && false !== strpos( $sql, 'post_password FROM' ) );
+			return $sql;
+		};
+		$ahead = null;
+		$first = function () use ( $ids, &$asked, &$ahead ) {
+			if ( null === $ahead ) {
+				$ahead = $asked;
+				AB_MCP_IT_Process::calls( 'a', $this->other( array( array( 'call' => 'wp_update_post', 'args' => array( array( 'ID' => $ids[1], 'post_content' => 'By a person' ) ) ) ) ) );
+			}
+		};
+		add_filter( 'query', $count );
+		add_action( 'save_post_page', $first );
+		$r = AB_MCP_Tools_Search_Bulk::bulk_update_status( array( 'ids' => $ids, 'status' => 'draft' ) );
+		remove_action( 'save_post_page', $first );
+		remove_filter( 'query', $count );
+		self::assertSame( $ids, $r['ids'] );
+		self::assertSame( array( 'draft', 'By a person' ), array( self::stored( $ids[1], 'post_status' ), self::stored( $ids[1], 'post_content' ) ) );
+		self::assertSame( 2, $ahead, 'The statuses are read ahead in one question, and each once more right before its write.' );
+	}
+
+	public function testARefusedWriteOfAStatusAndAnExcerptLeavesNoPoint(): void {
+		$id   = self::page( 'P0' );
+		$stop = static fn( $sql ) => 0 === strpos( $sql, 'UPDATE `' . $GLOBALS['wpdb']->posts . '`' ) ? 'UPDATE no_such_table SET a = 1' : $sql;
+		$GLOBALS['wpdb']->suppress_errors( true );
+		add_filter( 'query', $stop );
+		$r = AB_MCP_Tools_Content::update_post( array( 'id' => $id, 'status' => 'draft', 'excerpt' => 'E1' ) );
+		remove_filter( 'query', $stop );
+		$GLOBALS['wpdb']->suppress_errors( false );
+		self::assertInstanceOf( \WP_Error::class, $r );
+		self::assertSame( array( 'publish', array() ), array( self::stored( $id, 'post_status' ), self::tokens() ) );
 	}
 
 	/* --------------------------------------------- the formatted description */

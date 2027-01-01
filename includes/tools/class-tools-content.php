@@ -901,7 +901,7 @@ class AB_MCP_Tools_Content extends AB_MCP_Tools_Base {
 		if ( null !== $token ) {
 			// Written more than once, it is not this call's alone (below).
 			$after = $calls > 1 ? array() : ( AB_MCP_Undo::post_after( $id, array_keys( $before ) )[ $id ] ?? array() );
-			if ( $calls > 1 || ( ! is_array( $res ) && AB_MCP_Undo::field_state( $before ) === $after ) ) {
+			if ( $calls > 1 || ( ! is_array( $res ) && array() === array_diff_assoc( AB_MCP_Undo::field_state( $before ), $after ) ) ) {
 				// Nor is there anything to undo where the write was refused.
 				AB_MCP_Undo::discard( $token );
 				$token = null;

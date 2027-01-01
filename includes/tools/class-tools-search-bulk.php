@@ -169,11 +169,16 @@ class AB_MCP_Tools_Search_Bulk extends AB_MCP_Tools_Base {
 		// call is about to change: one that breaks off leaves it too. At the
 		// end it is narrowed to what was changed.
 		$ahead = array();
-		foreach ( $ids as $id ) {
-			$entry = get_post( $id ) && AB_MCP_Post_Status::can_set_status( $id, $status ) ? self::status_before( $id ) : null;
-			if ( null !== $entry && $entry[1] !== $status ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL -- The stored statuses, in one question; numbers only.
+		$rows = array() === $ids ? array() : $wpdb->get_results( "SELECT ID, post_status, post_password FROM {$wpdb->posts} WHERE ID IN ( " . implode( ', ', $ids ) . ' )', ARRAY_A );
+		foreach ( (array) $rows as $row ) {
+			$id    = (int) $row['ID'];
+			$entry = self::status_entry( $id, $row );
+			if ( null !== $entry && $entry[1] !== $status && get_post( $id ) && AB_MCP_Post_Status::can_set_status( $id, $status ) ) {
 				$ahead[] = $entry;
 			}
+			// Loaded for the question only: not kept for 500 posts.
+			wp_cache_delete( $id, 'posts' );
 		}
 		$ahead = array() === $ahead ? null : self::record_statuses( $ahead, $status );
 		$limit = self::status_budget();
@@ -183,6 +188,9 @@ class AB_MCP_Tools_Search_Bulk extends AB_MCP_Tools_Base {
 				$remaining = array_slice( $ids, $n );
 				break;
 			}
+			// As the table has it now: WordPress writes back every column of the
+			// post it has loaded, and somebody may have saved this one since.
+			wp_cache_delete( $id, 'posts' );
 			if ( ! get_post( $id ) ) {
 				continue;
 			}
@@ -197,7 +205,8 @@ class AB_MCP_Tools_Search_Bulk extends AB_MCP_Tools_Base {
 			// Read again right before the change, so the undo snapshot describes
 			// what actually happened rather than what was requested — posts that
 			// were skipped never enter it.
-			$entry = self::status_before( $id );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The stored status, right before it is changed.
+			$entry = self::status_entry( $id, $wpdb->get_row( $wpdb->prepare( "SELECT post_status, post_password FROM {$wpdb->posts} WHERE ID = %d", $id ), ARRAY_A ) );
 			$prev  = null === $entry ? '' : $entry[1];
 			if ( null === $entry ) {
 				// Unread, a change could not go into the undo point: not written.
@@ -323,13 +332,11 @@ class AB_MCP_Tools_Search_Bulk extends AB_MCP_Tools_Base {
 	 * or a later one, and the undo then puts back no status that could show
 	 * the post without it.
 	 *
-	 * @param int $id Post id.
+	 * @param int   $id  Post id.
+	 * @param mixed $row post_status and post_password, as the table has them.
 	 * @return array|null null where it could not be read.
 	 */
-	private static function status_before( $id ) {
-		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The stored status, right before it is changed.
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT post_status, post_password FROM {$wpdb->posts} WHERE ID = %d", $id ), ARRAY_A );
+	private static function status_entry( $id, $row ) {
 		if ( ! is_array( $row ) || ! isset( $row['post_status'] ) || '' === (string) $row['post_status'] ) {
 			return null;
 		}
