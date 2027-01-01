@@ -4409,7 +4409,7 @@ final class AB_MCP_Sync_Engine {
 					'message' => __( 'The error log of the site is readable now but was not marked at the check before the run (a run begun before this build, or the log made since), so new lines since the run began cannot be told: read it by hand (wp_get_error_log).', 'alphabridge-mcp' ),
 				);
 			} else {
-				$since = self::error_log_lines_since( $path, (int) $mark, self::LOG_BYTES );
+				$since = self::error_log_lines_since( $path, (int) $mark, self::LOG_BYTES, self::log_spans( $steps ) );
 				if ( null === $since ) {
 					$result['findings'][] = array(
 						'seq'     => 0,
@@ -7204,17 +7204,39 @@ final class AB_MCP_Sync_Engine {
 	 * The mark of the error log at the check before the run: its size in
 	 * bytes, from which the verification counts the lines it gained
 	 * (error_log_lines_since()); 0 where there is no log yet (one made since
-	 * is new whole); null where there is one that cannot be measured.
+	 * is new whole); null where there is one that cannot be measured. Pro takes
+	 * it before and after a swap it takes back (log of its step, log_spans()).
 	 *
 	 * @return array{bytes:int}|null
 	 */
-	private static function error_log_mark() {
+	public static function error_log_mark() {
 		$path = self::error_log_path();
 		if ( null === $path ) {
 			return array( 'bytes' => 0 );
 		}
+		clearstatcache( true, $path );
 		$size = @filesize( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a log that cannot be measured is none.
 		return false === $size ? null : array( 'bytes' => (int) $size );
+	}
+
+	/**
+	 * The spans of the error log that lie within a swap the run took back at
+	 * once (log of its step: the size of the log before the swap and after the
+	 * last test request): what the new version wrote there is over and says
+	 * nothing of the site after the run.
+	 *
+	 * @param array[] $steps The steps of the run.
+	 * @return int[][]
+	 */
+	private static function log_spans( array $steps ): array {
+		$out = array();
+		foreach ( $steps as $one ) {
+			$span = $one['result']['log'] ?? null;
+			if ( 'write' === ( $one['op'] ?? null ) && is_array( $span ) && is_int( $span[0] ?? null ) && is_int( $span[1] ?? null ) && $span[0] < $span[1] ) {
+				$out[] = array( $span[0], $span[1] );
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -7233,23 +7255,29 @@ final class AB_MCP_Sync_Engine {
 	 * sought gives null. fatal says whether one of these lines is a fatal
 	 * error as PHP writes it (its time, then PHP Fatal error: or PHP Parse
 	 * error:, at the start of the line); nothing else of a line is kept.
+	 * What lies in $skip is passed over: lines of a version a swap put live and
+	 * took back at once, whose error is over (log_spans()). Only in a log that
+	 * still holds all of it; in one made anew since, every line counts.
 	 *
 	 * @param string $path The log.
 	 * @param int    $from The mark: bytes the log had at the check.
 	 * @param int    $max  Bytes to read at most.
+	 * @param int[][] $skip Spans passed over: first byte, byte after the last.
 	 * @return array{lines:int,fatal:bool,capped:bool,rotated:bool,failed:bool,bytes:int}|null Null where the log cannot be read.
 	 */
-	public static function error_log_lines_since( $path, $from, $max ) {
+	public static function error_log_lines_since( $path, $from, $max, array $skip = array() ) {
 		$size = is_file( $path ) && is_readable( $path ) ? @filesize( $path ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 		if ( false === $size ) {
 			return null;
 		}
 		$from    = max( 0, (int) $from );
 		$rotated = false;
-		if ( (int) $size < $from ) {
+		if ( (int) $size < max( array( $from, ...array_column( $skip, 1 ) ) ) ) {
 			$rotated = true;
 			$from    = 0;
+			$skip    = array();
 		}
+		sort( $skip );
 		$handle = @fopen( $path, 'rb' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- read in chunks, bounded.
 		if ( false === $handle ) {
 			return null;
@@ -7264,8 +7292,18 @@ final class AB_MCP_Sync_Engine {
 			if ( $from > 0 && 0 !== fseek( $handle, $from ) ) {
 				return null;
 			}
+			$at = $from;
 			while ( $read < (int) $max ) {
-				$chunk = fread( $handle, (int) min( self::LOG_CHUNK, (int) $max - $read ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread
+				$next = array_values( array_filter( $skip, static fn( array $span ): bool => $span[1] > $at ) )[0] ?? null;
+				if ( null !== $next && $next[0] <= $at ) {
+					$at   = (int) $next[1];
+					$head = '';
+					if ( 0 !== fseek( $handle, $at ) ) {
+						return null;
+					}
+					continue;
+				}
+				$chunk = fread( $handle, (int) min( self::LOG_CHUNK, (int) $max - $read, null === $next ? self::LOG_CHUNK : $next[0] - $at ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread
 				if ( false === $chunk ) {
 					// A read that failed is no end of the file: counted up to
 					// here only, said so (fail closed).
@@ -7276,6 +7314,7 @@ final class AB_MCP_Sync_Engine {
 					break;
 				}
 				$read  += strlen( $chunk );
+				$at    += strlen( $chunk );
 				$lines += substr_count( $chunk, "\n" );
 				// The whole lines so far; of the last one, which the next chunk ends, its head.
 				$text  = $head . $chunk;
@@ -7284,7 +7323,7 @@ final class AB_MCP_Sync_Engine {
 				$head  = substr( $text, false === $end ? 0 : $end + 1, 256 );
 			}
 			// Read up to the cap with more of the log behind it: not counted to its end.
-			$capped = $read >= (int) $max && $from + $read < (int) $size;
+			$capped = $read >= (int) $max && $at < (int) $size;
 		} finally {
 			fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
 		}

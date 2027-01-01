@@ -2120,6 +2120,43 @@ final class SyncRunTest extends TestCase {
 		self::assertSame( is_array( $second ) ? array( true, false ) : array( true ), $asked, 'Asked once more only where that decides, and then every page to its end.' );
 	}
 
+	/**
+	 * Prüft: what the log gained within a swap that was taken back at once is
+	 * passed over (log_spans(), error_log_lines_since()); a fatal error right
+	 * before it or after it counts, and so does every line of a log made anew
+	 * since. Only a write step with two sizes, the second the greater, names one.
+	 * Sonst: the click stops for an error that is over, or misses one that is not.
+	 */
+	public function testALineOfASwapTakenBackAtOnceIsNoneOfTheSiteAfterTheRun(): void {
+		$path  = (string) tempnam( sys_get_temp_dir(), 'ab-log-' );
+		$line  = "[01-Jan-2027 05:00:00 UTC] PHP Notice:  x\n";
+		$fatal = "[01-Jan-2027 05:00:00 UTC] PHP Fatal error:  y\n";
+		$size  = strlen( $line );
+		$crash = strlen( $fatal );
+		$seen  = static function ( string $log, array $skip ) use ( $path ): array {
+			file_put_contents( $path, $log );
+			clearstatcache();
+			$is = AB_MCP_Sync_Engine::error_log_lines_since( $path, 0, AB_MCP_Sync_Engine::LOG_BYTES, $skip );
+			return array( $is['lines'], $is['fatal'], $is['rotated'] );
+		};
+		try {
+			$one = array( $size, $size + $crash );
+			$two = array( 2 * $size + $crash, 2 * $size + 2 * $crash );
+			self::assertSame( array( 2, true, false ), $seen( $line . $fatal, array() ) );
+			self::assertSame( array( 1, false, false ), $seen( $line . $fatal, array( $one ) ) );
+			self::assertSame( array( 2, false, false ), $seen( $line . $fatal . $line, array( $one ) ) );
+			self::assertSame( array( 2, false, false ), $seen( $line . $fatal . $line . $fatal, array( $two, $one ) ), 'Two swaps, in any order.' );
+			self::assertSame( array( 2, true, false ), $seen( $line . $fatal . $fatal, array( $one ) ), 'One right after it.' );
+			self::assertSame( array( 2, true, false ), $seen( $fatal . $line . $fatal, array( array( $crash + $size, 2 * $crash + $size ) ) ), 'One before it.' );
+			self::assertSame( array( 1, true, true ), $seen( $fatal, array( $two ) ), 'The log was made anew.' );
+		} finally {
+			unlink( $path );
+		}
+		$spans = new ReflectionMethod( AB_MCP_Sync_Engine::class, 'log_spans' );
+		$step  = static fn( $log, string $op = 'write' ): array => array( 'op' => $op, 'result' => array( 'log' => $log ) );
+		self::assertSame( array( array( 3, 9 ) ), $spans->invoke( null, array( $step( array( 3, 9 ) ), $step( array( 9, 9 ) ), $step( array( 9, 3 ) ), $step( array( 3, null ) ), $step( 'x' ), $step( array( 3, 9 ), 'revert' ), array( 'op' => 'write', 'result' => null ) ) ) );
+	}
+
 	public function testTheSampleOfAPublishedObjectNeedsTheTitleBesides200(): void {
 		// Decision 33: HTTP 200 and the expected string, the title as the page shows it (B4).
 		self::assertNull( AB_MCP_Sync_Engine::sample_finding( 200, '<html><title>Hello &amp; co</title></html>', 'Hello & co' ), 'The title as esc_html() shows it.' );
