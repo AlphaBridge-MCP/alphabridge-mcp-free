@@ -926,7 +926,8 @@ class AB_MCP_Undo_Restore {
 	 * An earlier restore that did not come to its end (interrupted) is
 	 * continued: what it may have left half done ($midway) is its own doing,
 	 * and what it has written is written once more, with the hooks and caches
-	 * it may not have reached.
+	 * it may not have reached. Where the point does not say what the change
+	 * left, what is there now may as well be somebody's work: it asks first.
 	 *
 	 * @param int|string $ref    Item.
 	 * @param array      $before State before the change: loc => fingerprint.
@@ -955,7 +956,7 @@ class AB_MCP_Undo_Restore {
 				continue;
 			}
 			$write[] = $loc;
-			if ( $is !== $then && ! ( $again && in_array( $loc, $midway, true ) ) ) {
+			if ( $is !== $then && ! ( $again && array() !== $left && in_array( $loc, $midway, true ) ) ) {
 				$changed[] = $loc;
 			}
 		}
@@ -974,7 +975,7 @@ class AB_MCP_Undo_Restore {
 				'reason' => 'changed_since',
 				'locs'   => $changed,
 			);
-		} elseif ( ! $again ) {
+		} else {
 			$out['blocked'] = array(
 				'ref'    => $ref,
 				'reason' => 'not_compared',

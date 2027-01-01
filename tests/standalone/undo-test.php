@@ -728,7 +728,7 @@ AB_MCP_Undo::clear_all();
 
 $GLOBALS['ab_caps'] = array( 'manage_options' => true );
 $before = count( AB_MCP_Undo::entries_for( 50 ) );
-AB_MCP_Undo_Restore::apply( $entry_set, array( 'blogname' => 'K' ), array( 'interrupted' => true ) );
+AB_MCP_Undo_Restore::apply( $entry_set + array( 'after' => array( AB_MCP_Undo::option_state( array( 'blogname' ) ) ) ), array( 'blogname' => 'K' ) );
 ok( 'K' === get_option( 'blogname' ) && ! AB_MCP_Undo::is_suspended(), 'K1 recording is resumed after a restore' );
 ok( count( AB_MCP_Undo::entries_for( 50 ) ) === $before, 'K1 the restore itself recorded nothing' );
 AB_MCP_Undo_Restore::apply( $entry_set, array( 'blogname' => 'K2' ), AB_WHOLE );

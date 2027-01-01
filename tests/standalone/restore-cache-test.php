@@ -270,7 +270,11 @@ class AB_MCP_Undo {
 	public static function enabled() { return true; }
 	public static function suspend() {}
 	public static function resume() {}
-	public static function claim( $token ) { return array( 'entry' => self::$entry, 'data' => self::$data ); }
+	// The comparison is not the matter here: the change left what is there now.
+	public static function claim( $token ) {
+		$left = self::option_state( array_keys( $GLOBALS['ab_opts'] ) ) + self::field_state( array( 'post_title' => $GLOBALS['ab_titles'][5] ) ) + array( 'theme:stylesheet' => self::fingerprint( get_stylesheet() ) );
+		return array( 'entry' => self::$entry + array( 'after' => array( $left ) ), 'data' => self::$data );
+	}
 	public static function begin_apply( $token ) { ab_log( 'begin_apply' ); return 'nonce'; }
 	public static function end_apply( $token, $nonce ) { ab_log( 'end_apply' ); }
 	public static $finish_fails = false;   // true: the bookkeeping fails, as a lost write would
@@ -280,7 +284,7 @@ class AB_MCP_Undo {
 	}
 	public static function extend_apply( $token, $nonce ) {}
 	public static function hold_apply( $token, $nonce ) { return true; }
-	// The comparison is not the matter here: an undo that is continued writes every item (judge()).
+	// One that is continued writes every item, what is as before too (judge()).
 	public static function interrupted( $entry ) { return true; }
 	public static function fingerprint( $v ) { return hash( 'sha256', (string) $v ); }
 	public static function field_state( $fields ) { $out = array(); foreach ( $fields as $k => $v ) { $out[ 'field:' . $k ] = self::fingerprint( $v ); } return $out; }

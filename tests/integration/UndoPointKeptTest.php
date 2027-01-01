@@ -202,6 +202,78 @@ final class UndoPointKeptTest extends TestCase {
 		self::assertSame( array( $token ), self::tokens() );
 	}
 
+	/** Another request records a point, and gives the lock back. */
+	private function another( bool $shared = false ): string {
+		$r = AB_MCP_IT_Process::calls( 'a', $this->other( array( array( 'call' => 'AB_MCP_Undo::record_result', 'args' => array( self::point( 'blogdescription' ) ), 'as' => 'token', 'expect' => 'result' ) ), $shared ) );
+		return $r['results']['token'];
+	}
+
+	/** @dataProvider caches */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'caches' )]
+	public function testALockTakenOverWhileThisRequestWritesLosesNoPoint( bool $shared ): void {
+		if ( $shared ) {
+			AB_MCP_IT_Shared_Cache::start( $this->dir . '/cache' );
+		}
+		$first = AB_MCP_Undo::record_result( self::point( 'admin_email' ) );
+		$other = '';
+		// The index is about to be written: this request stands still for a
+		// minute, and another one takes its lock over and records its point.
+		$late = function ( $sql ) use ( &$other, $shared, &$late ) {
+			global $wpdb;
+			if ( 0 !== strpos( $sql, 'SELECT' ) && false !== strpos( $sql, "'" . AB_MCP_Undo::OPTION . "'" ) ) {
+				remove_filter( 'query', $late );
+				$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = option_value - 60 WHERE option_name = %s", AB_MCP_Undo::LOCK ) );
+				$other = $this->another( $shared );
+			}
+			return $sql;
+		};
+		add_filter( 'query', $late );
+		$mine = AB_MCP_Undo::record_result( self::point( 'blogname' ) );
+		remove_filter( 'query', $late );
+		self::assertIsString( $mine, is_wp_error( $mine ) ? $mine->get_error_message() : '' );
+		self::assertSame( array( $first, $other, $mine ), self::tokens() );
+		self::assertNull( AB_MCP_IT_Sites::option_row( 'a', AB_MCP_Undo::LOCK ), 'The lock is given back.' );
+	}
+
+	public function testAnOlderReadingInATransactionLosesNoPoint(): void {
+		global $wpdb;
+		$first = AB_MCP_Undo::record_result( self::point( 'admin_email' ) );
+		// MariaDB since 11.6 refuses such a write itself; MySQL and the
+		// versions before do not.
+		$wpdb->suppress_errors( true );
+		$wpdb->query( 'SET SESSION innodb_snapshot_isolation = 0' );
+		$wpdb->suppress_errors( false );
+		$wpdb->query( 'START TRANSACTION WITH CONSISTENT SNAPSHOT' );
+		try {
+			$other = $this->another();
+			$mine  = AB_MCP_Undo::record_result( self::point( 'blogname' ) );
+		} finally {
+			$wpdb->query( 'COMMIT' );
+		}
+		self::assertIsString( $mine, is_wp_error( $mine ) ? $mine->get_error_message() : '' );
+		self::assertSame( array( $first, $other, $mine ), self::tokens() );
+	}
+
+	public function testAnIndexThatKeepsChangingIsNotWrittenOver(): void {
+		$others = array();
+		$busy   = false;
+		$each   = function ( $sql ) use ( &$others, &$busy ) {
+			if ( ! $busy && 0 !== strpos( $sql, 'SELECT' ) && false !== strpos( $sql, "'" . AB_MCP_Undo::OPTION . "'" ) ) {
+				global $wpdb;
+				$busy = true;
+				$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = option_value - 60 WHERE option_name = %s", AB_MCP_Undo::LOCK ) );
+				$others[] = $this->another();
+				$busy     = false;
+			}
+			return $sql;
+		};
+		add_filter( 'query', $each );
+		$mine = AB_MCP_Undo::record_result( self::point( 'blogname' ) );
+		remove_filter( 'query', $each );
+		self::assertSame( 'ab_mcp_undo_index_failed', is_wp_error( $mine ) ? $mine->get_error_code() : $mine );
+		self::assertSame( array( 3, $others ), array( count( $others ), self::tokens() ), 'Tried three times, and no point of another request is gone.' );
+	}
+
 	/* ------------------------------------------------- a request that ends */
 
 	private static function undo( string $token, array $a = array() ): array {
@@ -349,6 +421,20 @@ final class UndoPointKeptTest extends TestCase {
 		$GLOBALS['wpdb']->suppress_errors( false );
 		self::assertInstanceOf( \WP_Error::class, $r );
 		self::assertSame( array( 'publish', array() ), array( self::stored( $id, 'post_status' ), self::tokens() ) );
+	}
+
+	public function testAnUndoThatEndedDoesNotReplaceTheQuestion(): void {
+		$id = self::page( 'P0' );
+		$this->ended( 'AB_MCP_Tools_Content::update_post', array( 'id' => $id, 'content' => 'T1' ), 'save_post' );
+		$token = AB_MCP_Undo::entries_for()[0]['token'];
+		self::assertIsString( AB_MCP_Undo::begin_apply( $token ), 'An undo takes the point, and its request ends there.' );
+		wp_update_post( array( 'ID' => $id, 'post_content' => 'T1, worked on since' ) );
+		$index = maybe_unserialize( AB_MCP_IT_Sites::option_row( 'a', AB_MCP_Undo::OPTION )['option_value'] );
+		$index[0]['applying'] -= AB_MCP_Undo::APPLY_TIMEOUT;
+		update_option( AB_MCP_Undo::OPTION, $index, false );
+		$r = self::undo( $token );
+		self::assertSame( array( array( 'ref' => $id, 'reason' => 'not_compared' ) ), $r['blocked'] );
+		self::assertSame( 'T1, worked on since', self::stored( $id, 'post_content' ) );
 	}
 
 	/* --------------------------------------------- the formatted description */

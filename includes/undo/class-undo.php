@@ -1321,6 +1321,7 @@ class AB_MCP_Undo {
 		}
 		self::with_lock(
 			function () use ( $tools, $slug, &$out ) {
+				$out  = array();
 				$keep = array();
 				foreach ( self::read_index() as $e ) {
 					$busy = isset( $e['applying'] ) ? (int) $e['applying'] : 0;
@@ -1350,9 +1351,10 @@ class AB_MCP_Undo {
 		$ttl     = self::ttl();
 		self::with_lock(
 			function () use ( &$removed, $ttl ) {
-				$index = self::read_index();
-				$keep  = array();
-				$now   = time();
+				$index   = self::read_index();
+				$removed = 0;
+				$keep    = array();
+				$now     = time();
 				foreach ( $index as $e ) {
 					if ( $now > self::expires_of( $e, $ttl ) ) {
 						self::payload_delete_entry( $e );
@@ -1423,8 +1425,9 @@ class AB_MCP_Undo {
 		$removed = 0;
 		$locked  = self::with_lock(
 			function () use ( &$removed, $uid, $allow ) {
-				$index = self::read_index();
-				$keep  = array();
+				$index   = self::read_index();
+				$removed = 0;
+				$keep    = array();
 				foreach ( $index as $e ) {
 					$mine = ( (int) $e['user'] === $uid );
 					// A point being restored right now is not ours to delete
@@ -1455,7 +1458,8 @@ class AB_MCP_Undo {
 		$removed = 0;
 		self::with_lock(
 			function () use ( &$removed ) {
-				$index = self::read_index();
+				$index   = self::read_index();
+				$removed = 0;
 				foreach ( $index as $e ) {
 					self::payload_delete_entry( $e );
 					$removed++;
@@ -2260,17 +2264,22 @@ class AB_MCP_Undo {
 	 * is written over it and no snapshot is cleaned up for want of it
 	 * (with_lock() then answers false).
 	 *
+	 * With the row goes its checksum, by the database, for write_index(). In
+	 * a transaction of the caller a plain reading can be an older one; the
+	 * repeat of a section (with_lock()) asks for the row as it is now.
+	 *
 	 * @return array
 	 * @throws UnexpectedValueException When the database did not answer.
 	 */
 	private static function read_index() {
 		global $wpdb;
 		if ( $wpdb instanceof wpdb ) {
-			$ran = $wpdb->query( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::OPTION ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the row itself, past every cache.
+			$ran = $wpdb->query( $wpdb->prepare( "SELECT option_value, MD5( option_value ) AS checksum FROM {$wpdb->options} WHERE option_name = %s" . ( self::$repeat ? ' FOR UPDATE' : '' ), self::OPTION ) ); // phpcs:ignore WordPress.DB -- the row itself, past every cache.
 			if ( false === $ran || '' !== (string) $wpdb->last_error ) {
 				throw new UnexpectedValueException( 'The undo index could not be read.' );
 			}
-			$index = isset( $wpdb->last_result[0]->option_value ) ? maybe_unserialize( $wpdb->last_result[0]->option_value ) : array();
+			self::$read = (array) ( $wpdb->last_result[0] ?? array() );
+			$index      = isset( self::$read['option_value'] ) ? maybe_unserialize( self::$read['option_value'] ) : array();
 		} else {
 			wp_cache_delete( self::OPTION, 'options' );
 			$index = get_option( self::OPTION, array() );
@@ -2289,11 +2298,13 @@ class AB_MCP_Undo {
 	}
 
 	/**
-	 * Store the index, under with_lock() only: not where the lock was taken
-	 * over meanwhile (a request that stood still for longer than it holds).
+	 * Store the index, under with_lock() only, and only over the very row
+	 * read_index() read: another request can have written it since, where
+	 * this one stood still for longer than its lock holds, or reads in a
+	 * transaction that began before.
 	 *
 	 * @param array $index Index.
-	 * @throws UnexpectedValueException When the lock is another request's now.
+	 * @throws UnexpectedValueException With the code RACED when the row is another one now.
 	 */
 	private static function write_index( array $index ) {
 		global $wpdb;
@@ -2301,14 +2312,40 @@ class AB_MCP_Undo {
 			update_option( self::OPTION, $index, false );
 			return;
 		}
-		if ( self::$lock !== (string) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::LOCK ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- see read_index().
-			throw new UnexpectedValueException( 'The lock of the undo index was taken over.' );
-		}
 		// Not update_option(): it compares with the index a cache holds, and
 		// writes nothing where that one is the same as the new one.
-		$wpdb->query( $wpdb->prepare( "INSERT INTO {$wpdb->options} ( option_name, option_value, autoload ) VALUES ( %s, %s, 'no' ) ON DUPLICATE KEY UPDATE option_value = VALUES( option_value )", self::OPTION, maybe_serialize( $index ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- see read_index().
+		$text = maybe_serialize( $index );
+		if ( ( self::$read['option_value'] ?? null ) === $text ) {
+			return;
+		}
+		$done = $wpdb->query(
+			isset( self::$read['checksum'] )
+				? $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND MD5( option_value ) = %s", $text, self::OPTION, self::$read['checksum'] )
+				: $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} ( option_name, option_value, autoload ) VALUES ( %s, %s, 'no' )", self::OPTION, $text )
+		); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- see read_index().
 		self::forget( self::OPTION );
+		if ( 0 === $done ) {
+			throw new UnexpectedValueException( 'The undo index was written by another request.', self::RACED );
+		}
 	}
+
+	/** The code of the exception of write_index() where the row was another one. */
+	const RACED = 1;
+
+	/**
+	 * The row of the index as read_index() read it last: option_value,
+	 * checksum; empty where there was none.
+	 *
+	 * @var array
+	 */
+	private static $read = array();
+
+	/**
+	 * Whether with_lock() runs its section once more.
+	 *
+	 * @var bool
+	 */
+	private static $repeat = false;
 
 	/**
 	 * Take a row written here out of the caches of the options API, the list
@@ -2341,9 +2378,14 @@ class AB_MCP_Undo {
 	 * writes over a row that is there once a cache says it is not, and
 	 * get_option() shows a request that waits the same row 25 times.
 	 *
+	 * Where the index was another one by the time the section wrote it
+	 * (write_index()), nothing was written, and the section runs again on the
+	 * index as it is then, three times at most; so it starts from nothing it
+	 * has noted the time before.
+	 *
 	 * Returns false WITHOUT running the critical section when the lock could
 	 * not be acquired, and false where the section could not read the index or
-	 * lost the lock before it wrote. Callers must treat both as "did not
+	 * did not get to write it. Callers must treat both as "did not
 	 * happen" — running unlocked, or on an index that was not read, would
 	 * silently drop whatever another request wrote. For a recording that means
 	 * "no undo point", which is already a normal result, and for the reading
@@ -2353,19 +2395,25 @@ class AB_MCP_Undo {
 	 * @return bool Whether the section ran.
 	 */
 	private static function with_lock( $fn ) {
-		for ( $i = 1; ! self::take_lock(); $i++ ) {
-			if ( 25 === $i ) {
-				return false;
+		for ( $round = 1; ; $round++ ) {
+			for ( $i = 1; ! self::take_lock(); $i++ ) {
+				if ( 25 === $i ) {
+					return false;
+				}
+				usleep( 20000 );
 			}
-			usleep( 20000 );
-		}
-		try {
-			$fn();
-			return true;
-		} catch ( UnexpectedValueException $e ) {
-			return false;
-		} finally {
-			self::give_lock();
+			self::$repeat = $round > 1;
+			try {
+				$fn();
+				return true;
+			} catch ( UnexpectedValueException $e ) {
+				if ( self::RACED !== $e->getCode() || 3 === $round ) {
+					return false;
+				}
+			} finally {
+				self::$repeat = false;
+				self::give_lock();
+			}
 		}
 	}
 
