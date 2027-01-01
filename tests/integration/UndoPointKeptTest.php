@@ -903,6 +903,49 @@ final class UndoPointKeptTest extends TestCase {
 		self::assertSame( array( 'N2', 'By a person' ), $rows() );
 	}
 
+	public function testAPostThatWasNotWrittenIsNotInTheWayBack(): void {
+		$ids = array( self::page( 'A' ), self::page( 'B' ), self::page( 'C' ) );
+		$r   = AB_MCP_Tools_Search_Bulk::bulk_update_status( array( 'ids' => $ids, 'status' => 'draft' ) );
+		foreach ( $ids as $id ) {
+			wp_update_post( array( 'ID' => $id, 'post_status' => 'pending' ) );
+		}
+		// A person saves the second while the first is written.
+		$else = static function ( $id ) use ( $ids, &$else ) {
+			if ( $ids[0] === $id ) {
+				remove_action( 'post_updated', $else );
+				wp_update_post( array( 'ID' => $ids[1], 'post_status' => 'private' ) );
+			}
+		};
+		add_action( 'post_updated', $else );
+		$u = self::undo( $r['undo'], array( 'force' => true ) );
+		self::assertSame( array( array( $ids[0], $ids[2] ), $ids[1] ), array( $u['restored'], $u['failed'][0]['ref'] ) );
+		$back = self::undo( $u['overwritten_token'], array( 'force' => true ) );
+		self::assertSame( array( $ids[0], $ids[2] ), $back['restored'] );
+		self::assertSame( array( 'pending', 'private', 'pending' ), array_map( static fn( $id ) => self::stored( $id, 'post_status' ), $ids ) );
+	}
+
+	public function testAnUndoRefusedBeforeItWritesLeavesNoPointAndDoesNotCountAsBegun(): void {
+		$id = self::page( 'P0' );
+		$r  = AB_MCP_Tools_Content::update_post( array( 'id' => $id, 'content' => 'T1' ) );
+		wp_update_post( array( 'ID' => $id, 'post_content' => 'T2' ) );
+		// A person saves it between the comparison and the write.
+		$else = static function ( $sql ) use ( $id, &$else ) {
+			if ( false !== strpos( $sql, 'Before the undo of' ) ) {
+				remove_filter( 'query', $else );
+				$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_content' => 'T3' ), array( 'ID' => $id ) );
+			}
+			return $sql;
+		};
+		add_filter( 'query', $else );
+		$u = self::undo( $r['undo'], array( 'force' => true ) );
+		remove_filter( 'query', $else );
+		self::assertSame( array( array(), $id ), array( $u['restored'], $u['failed'][0]['ref'] ) );
+		self::assertArrayNotHasKey( 'overwritten_token', $u );
+		self::assertArrayNotHasKey( 'begun', $u );
+		self::assertSame( array( 'T3', array( $r['undo'] ) ), array( self::stored( $id, 'post_content' ), self::tokens() ) );
+		self::assertFalse( AB_MCP_Undo::interrupted( AB_MCP_Undo::claim( $r['undo'] )['entry'] ), 'Nothing was written, so there is nothing to continue.' );
+	}
+
 	public function testAnUndoWithForceThatWritesNothingLeavesNoPoint(): void {
 		$id = self::page( 'P0' );
 		$r  = AB_MCP_Tools_Content::update_post( array( 'id' => $id, 'content' => 'T1' ) );

@@ -458,6 +458,7 @@ class AB_MCP_Undo_Restore {
 
 		$restored  = array();
 		$failed    = array();
+		$begun     = false;
 		$meanwhile = array();
 		$probes    = array();
 
@@ -489,6 +490,8 @@ class AB_MCP_Undo_Restore {
 					);
 					if ( in_array( $res->get_error_code(), array( 'ab_mcp_undo_changed_since', 'ab_mcp_undo_post_changed' ), true ) ) {
 						$meanwhile[] = $item['ref'];
+					} else {
+						$begun = $begun || self::write_begun( $plan['kind'], $item );
 					}
 					continue;
 				}
@@ -515,6 +518,7 @@ class AB_MCP_Undo_Restore {
 			'failed'   => $failed,
 			'kind'     => $plan['kind'],
 			'tool'     => $plan['tool'],
+			'begun'    => $begun,
 		);
 		if ( null !== $kept ) {
 			$out += self::settle_overwritten( $kept, $meanwhile );
@@ -719,22 +723,20 @@ class AB_MCP_Undo_Restore {
 			// Read after the plan: what somebody changed in between is not in
 			// what the plan compared, and the write would stop there too.
 			foreach ( $items as $item ) {
-				$at = $is['now'][ (int) ( $item['id'] ?? $item['ref'] ) ] ?? ( $is['now'][0] ?? array() );
-				if ( isset( $item['seen'] ) && array() !== array_diff_assoc( $item['seen'], $at ) ) {
+				if ( isset( $item['seen'] ) && array() !== array_diff_assoc( $item['seen'], self::state_in( $is['now'], $item ) ) ) {
 					return self::changed_meanwhile();
 				}
 			}
-			$token = AB_MCP_Undo::record_result(
-				array(
-					'tool'    => $plan['tool'],
-					'cap'     => (string) ( $entry['cap'] ?? '' ),
-					'kind'    => $plan['kind'],
-					'summary' => 'Before the undo of: ' . ( $entry['summary'] ?? '' ),
-					'items'   => count( $items ),
-					'data'    => $is['data'],
-					'after'   => $is['left'],
-				)
+			$rec   = array(
+				'tool'    => $plan['tool'],
+				'cap'     => (string) ( $entry['cap'] ?? '' ),
+				'kind'    => $plan['kind'],
+				'summary' => 'Before the undo of: ' . ( $entry['summary'] ?? '' ),
+				'items'   => count( $items ),
+				'data'    => $is['data'],
+				'after'   => $is['left'],
 			);
+			$token = AB_MCP_Undo::record_result( $rec );
 		} else {
 			$token = $is;
 		}
@@ -753,13 +755,37 @@ class AB_MCP_Undo_Restore {
 			'token' => is_string( $token ) ? $token : null,
 			'kind'  => $plan['kind'],
 			'items' => $items,
+			'rec'   => $rec ?? array(),
 		) + ( is_array( $is ) ? $is : array() );
 	}
 
 	/**
+	 * Whether the restore of an item that failed had begun to write it: what
+	 * is there now is no longer what the plan saw. Where that cannot be told,
+	 * it counts as begun.
+	 *
+	 * @param string $kind Kind.
+	 * @param array  $item Planned item.
+	 * @return bool
+	 */
+	private static function write_begun( $kind, array $item ) {
+		$is = isset( $item['seen'] ) ? self::overwritten( $kind, array( $item ) ) : null;
+		return ! is_array( $is ) || ! isset( $is['now'] ) || array() !== array_diff_assoc( $item['seen'], self::state_in( $is['now'], $item ) );
+	}
+
+	/**
+	 * @param array $now  The states overwritten() read.
+	 * @param array $item Planned item.
+	 * @return array<string,string> The one of this item.
+	 */
+	private static function state_in( array $now, array $item ) {
+		return $now[ (int) ( $item['id'] ?? $item['ref'] ) ] ?? ( $now[0] ?? array() );
+	}
+
+	/**
 	 * After the writes: the point of keep_overwritten() gets the state they
-	 * really left, where that is not the one foreseen; where nothing was
-	 * written after all, it goes again.
+	 * really left, where that is not the one foreseen, and loses the posts that
+	 * were not written; where nothing was written after all, it goes again.
 	 *
 	 * @param array $kept      keep_overwritten().
 	 * @param array $meanwhile Items not written because somebody changed them
@@ -773,7 +799,7 @@ class AB_MCP_Undo_Restore {
 		foreach ( is_array( $is ) && isset( $is['now'] ) ? $meanwhile : array() as $ref ) {
 			$loc = AB_MCP_Undo::option_loc( $ref );
 			if ( is_int( $ref ) ) {
-				unset( $is['now'][ $ref ] );
+				$is['now'][ $ref ] = $kept['now'][ $ref ] ?? null;
 			} elseif ( isset( $kept['now'][0][ $loc ] ) ) {
 				$is['now'][0][ $loc ] = $kept['now'][0][ $loc ];
 			} else {
@@ -786,8 +812,20 @@ class AB_MCP_Undo_Restore {
 			}
 			return array();
 		}
+		$left_out = 'post_status' === $kept['kind'] ? array_filter( $meanwhile, 'is_int' ) : array();
+		if ( null !== $kept['token'] && array() !== $left_out ) {
+			$rec          = $kept['rec'];
+			$rec['data']  = array_values( array_filter( $rec['data'], static fn( $row ) => ! in_array( $row[0], $left_out, true ) ) );
+			$rec['items'] = count( $rec['data'] );
+			$rec['after'] = array_diff_key( $rec['after'], array_flip( $left_out ) );
+			$token        = AB_MCP_Undo::record_result( $rec + array( 'replaces' => $kept['token'] ) );
+			if ( is_string( $token ) ) {
+				AB_MCP_Undo::discard( $kept['token'] );
+				$kept['token'] = $token;
+			}
+		}
 		if ( null !== $kept['token'] && is_array( $is ) && isset( $is['now'] ) ) {
-			foreach ( $is['now'] as $number => $state ) {
+			foreach ( array_diff_key( $is['now'], array_flip( $left_out ) ) as $number => $state ) {
 				if ( $state !== $kept['now'][ $number ] && $state !== ( $kept['left'][ $number ] ?? ( $kept['left'][0] ?? null ) ) ) {
 					AB_MCP_Undo::set_after( $kept['token'], (int) $number, $state );
 				}
