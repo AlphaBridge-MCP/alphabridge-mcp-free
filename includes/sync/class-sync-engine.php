@@ -4693,6 +4693,57 @@ final class AB_MCP_Sync_Engine {
 	}
 
 	/**
+	 * The pages of the site that surely end in an error now, of those that ran
+	 * through right before a swap of running code (Pro asks it right after the
+	 * swap, before the swap is closed, and puts the old version back for it). In
+	 * doubt none, so that a fault of the server never takes a new version away
+	 * that runs (breaks()).
+	 *
+	 * @param string[] $went  The targets of AB_MCP_Php_Probe that ran through right before the swap.
+	 * @param float    $until When the requests have to be over (microtime()).
+	 * @return array[]|null Their rows (AB_MCP_Php_Probe::run()), none where no page is known to end in one; null where the time did not reach to ask again.
+	 */
+	public static function broken( array $went, float $until ): ?array {
+		if ( array() === $went || ! class_exists( 'AB_MCP_Php_Probe' ) ) {
+			return null;
+		}
+		return self::breaks(
+			static fn( bool $stop ): array => array_filter( (array) ( AB_MCP_Php_Probe::run( $went, $stop, array( 'until' => $until ) )['targets'] ?? array() ), 'is_array' ),
+			static fn(): bool => $until - microtime( true ) > self::PAUSE + 1
+		);
+	}
+
+	/**
+	 * The rule of broken(): a fatal error whose answer names its file counts at
+	 * once. Any other error, a status from 500 on or the error page of WordPress
+	 * without a file (a proxy, PHP that starts anew, the database gone for a
+	 * moment), counts only where the same page ends in one again after PAUSE; a
+	 * file the error log names is no more than that, as the line may be of
+	 * another request. No 503, which is the page of an update of WordPress; no
+	 * refusal, no page of a firewall or a cache, no answer.
+	 *
+	 * @param callable $ask Asks the pages: the rows; with true it stops at the first fatal error.
+	 * @param callable $may Whether the time reaches to ask again.
+	 * @return array[]|null See broken().
+	 */
+	private static function breaks( callable $ask, callable $may ): ?array {
+		$fatal = static fn( array $row ): bool => 'fatal' === ( $row['result'] ?? null );
+		$ends  = static fn( array $row ): bool => $fatal( $row ) || ( (int) ( $row['http_status'] ?? 0 ) >= 500 && 503 !== (int) $row['http_status'] );
+		$named = static fn( array $row ): bool => $fatal( $row ) && '' !== (string) ( $row['error']['file'] ?? '' ) && empty( $row['logged'] );
+		$first = array_filter( $ask( true ), $ends );
+		$sure  = array_filter( $first, $named );
+		if ( array() === $first || array() !== $sure ) {
+			return array_values( $sure );
+		}
+		if ( ! $may() ) {
+			return null;
+		}
+		sleep( self::PAUSE );
+		$twice = array_column( $first, 'target' );
+		return array_values( array_filter( $ask( false ), static fn( array $row ): bool => $named( $row ) || ( $ends( $row ) && in_array( $row['target'] ?? null, $twice, true ) ) ) );
+	}
+
+	/**
 	 * Whether a visitor got a page, as the check before the first write kept it.
 	 *
 	 * @param int|null $before As answer_class().

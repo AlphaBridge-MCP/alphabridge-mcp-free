@@ -2069,6 +2069,57 @@ final class SyncRunTest extends TestCase {
 		self::assertSame( array( $gate, 0 ), $gets( $gate, $page( 403, 'Blocked', 'refused' ) ) );
 	}
 
+	/** What the pages answer right after a swap, at the first and the second request (target, result, status, file of the error, whether the log named it), and the pages that surely broke: null where that stays open, a third entry false where there is no time to ask again. */
+	public static function broken_pages(): array {
+		$file = '/wp-content/plugins/x/x.php';
+		$gate = array( 'home', 'unreachable', 502 );
+		$page = array( 'home', 'fatal', 500 );
+		$good = array( array( 'home', 'ok', 200 ), array( 'mcp', 'ok', 401 ), array( 'admin', 'ok', 200 ) );
+		return array(
+			'all run'                                       => array( $good, null, array() ),
+			'a redirect, a refusal, a firewall, no answer'  => array( array( array( 'home', 'stopped', 302 ), array( 'mcp', 'stopped', 403 ), array( 'admin', 'unreachable', 403 ), array( 'admin_post', 'unreachable', null ) ), null, array() ),
+			'the page of an update'                         => array( array( array( 'home', 'unreachable', 503 ), array( 'admin', 'stopped', 503 ) ), null, array() ),
+			'a fatal error with its file'                   => array( array( array( 'home', 'fatal', 500, $file ) ), null, array( 'home' ) ),
+			'so, shown with a status of 200'                => array( array( array( 'home', 'ok', 200 ), array( 'admin', 'fatal', 200, $file ) ), null, array( 'admin' ) ),
+			'502, then it runs'                             => array( array( $gate ), $good, array() ),
+			'502 twice'                                     => array( array( $gate ), array( $gate ), array( 'home' ) ),
+			'502, then an empty page of 500'                => array( array( $gate ), array( array( 'home', 'unreachable', 500 ) ), array( 'home' ) ),
+			'502, then a page of a firewall'                => array( array( $gate ), array( array( 'home', 'unreachable', 403 ) ), array() ),
+			'502, then no answer'                           => array( array( $gate ), array( array( 'home', 'unreachable', null ) ), array() ),
+			'502, and no time left'                         => array( array( $gate ), false, null ),
+			'the page of WordPress without a file, once'    => array( array( $page ), $good, array() ),
+			'so, twice'                                     => array( array( $page ), array( $page ), array( 'home' ) ),
+			'a file only the log names, once'               => array( array( array( 'home', 'fatal', 500, $file, true ) ), $good, array() ),
+			'another page the second time'                  => array( array( $gate ), array( array( 'home', 'ok', 200 ), array( 'admin', 'unreachable', 502 ) ), array() ),
+			'so, with a fatal error and its file'           => array( array( $gate ), array( array( 'home', 'ok', 200 ), array( 'admin', 'fatal', 500, $file ) ), array( 'admin' ) ),
+		);
+	}
+
+	/**
+	 * Prüft breaks(), the rule of broken(): right after a swap a page counts as
+	 * broken at once only where its answer names the file of a fatal error, else
+	 * only where the same page ends in an error twice in a row; a 503, a refusal,
+	 * a page of a firewall and no answer never count; the second time every page
+	 * is asked, and not at all where the time does not reach.
+	 * Sonst: a fault of the server takes a good new version away, or a broken one
+	 * stays on the live site.
+	 */
+	#[DataProvider( 'broken_pages' )]
+	public function testAPageCountsAsBrokenOnlyWhereThatIsProved( array $first, $second, ?array $broken ): void {
+		$rows  = static fn( array $of ): array => array_map( static fn( array $is ): array => array( 'target' => $is[0], 'result' => $is[1] ) + ( null === $is[2] ? array() : array( 'http_status' => $is[2] ) ) + ( 'fatal' === $is[1] ? array( 'error' => array( 'message' => 'x', 'file' => $is[3] ?? '', 'line' => 1 ) ) : array() ) + ( empty( $is[4] ) ? array() : array( 'logged' => true ) ), $of );
+		$asked = array();
+		$said  = ( new ReflectionMethod( AB_MCP_Sync_Engine::class, 'breaks' ) )->invoke(
+			null,
+			static function ( bool $stop ) use ( $first, $second, $rows, &$asked ): array {
+				$asked[] = $stop;
+				return $rows( 1 === count( $asked ) ? $first : $second );
+			},
+			static fn(): bool => false !== $second
+		);
+		self::assertSame( $broken, null === $said ? null : array_column( $said, 'target' ) );
+		self::assertSame( is_array( $second ) ? array( true, false ) : array( true ), $asked, 'Asked once more only where that decides, and then every page to its end.' );
+	}
+
 	public function testTheSampleOfAPublishedObjectNeedsTheTitleBesides200(): void {
 		// Decision 33: HTTP 200 and the expected string, the title as the page shows it (B4).
 		self::assertNull( AB_MCP_Sync_Engine::sample_finding( 200, '<html><title>Hello &amp; co</title></html>', 'Hello & co' ), 'The title as esc_html() shows it.' );
