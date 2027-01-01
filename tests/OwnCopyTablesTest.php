@@ -66,7 +66,7 @@ final class OwnCopyTablesTest extends TestCase {
 		self::assertSame( array( 'INSERT IGNORE INTO', 'UPDATE' ), $all['class-own-copy.php'], 'the row of the order, and nothing else' );
 		$sent = array_count_values( $all['class-own-copy-db.php'] );
 		ksort( $sent );
-		self::assertSame( array( 'CREATE TABLE' => 2, 'DROP TABLE' => 1, 'EXECUTE' => 1, 'PREPARE' => 1, 'REPLACE INTO' => 1, 'mysqli_errno' => 1 ), $sent, 'every statement is sent from one place' );
+		self::assertSame( array( 'CREATE TABLE' => 2, 'DROP TABLE' => 1, 'EXECUTE' => 1, 'PREPARE' => 1, 'REPLACE INTO' => 2, 'mysqli_errno' => 1 ), $sent, 'every statement is sent from one place' );
 	}
 
 	#[TestWith( array( 'abs1_', self::ID, 'wp_posts' ) )]
@@ -152,6 +152,9 @@ final class OwnCopyTablesTest extends TestCase {
 			}
 
 			public function query( $query ) {
+				if ( 'SELECT id FROM `abs1_ab_mcp_copy` LIMIT 1' === $query ) {
+					return 0; // The copy is not going.
+				}
 				if ( 0 !== strpos( $query, 'SELECT TABLE_' ) ) {
 					throw new RuntimeException( $query );
 				}

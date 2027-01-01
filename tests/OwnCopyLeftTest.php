@@ -31,7 +31,8 @@ final class OwnCopyLeftTest extends TestCase {
 				'usermeta' => 'shared_usermeta',
 				'users'    => 'shared_users',
 			),
-			'staging'
+			'staging',
+			'abs1_'
 		);
 	}
 
@@ -72,12 +73,17 @@ final class OwnCopyLeftTest extends TestCase {
 	#[TestWith( array( 'shared_usermeta', 'meta_key', '_application_passwords', true ) )]
 	#[TestWith( array( 'shared_usermeta', 'meta_key', 'wp_capabilities', false ) )]
 	#[TestWith( array( 'shared_usermeta', 'meta_key', 'cron', false ) )]
+	#[TestWith( array( 'shared_usermeta', 'meta_key', 'abs1_capabilities', true ) )]
+	#[TestWith( array( 'shared_usermeta', 'meta_key', 'ABS1_User_Level', true ) )]
+	#[TestWith( array( 'wp_options', 'option_name', 'Abs1_user_roles', true ) )]
+	#[TestWith( array( 'wp_options', 'option_name', 'abs1_user_roles_old', false ) )]
 	#[TestWith( array( 'wp_actionscheduler_actions', 'status', 'pending', true ) )]
 	#[TestWith( array( 'wp_actionscheduler_actions', 'status', 'complete', false ) )]
 	#[TestWith( array( 'wp_postmeta', 'meta_key', 'session_tokens', false ) )]
 	public function testARowStaysAwayByWhatOneColumnSays( string $table, string $column, string $says, bool $stays ): void {
 		self::assertSame( $stays, self::left()->stays( $table, $says ) );
 		self::assertSame( $stays, null === self::row( $table, array( 'id' => '1', $column => $says, 'value' => 'x' ) ) );
+		self::assertSame( $stays, null === self::row( $table, array( 'ID' => '1', strtoupper( $column ) => $says ) ), 'a column has its name in either case' );
 		if ( $stays ) {
 			self::assertSame( $column, self::left()->column( $table ), 'so its size is not asked' );
 		}
@@ -87,6 +93,7 @@ final class OwnCopyLeftTest extends TestCase {
 		$account = array( 'ID' => '7', 'user_login' => 'ü', 'user_pass' => '$wp$x', 'user_activation_key' => '1:$x' );
 		self::assertSame( array( 'user_activation_key' => '' ) + $account, array_replace( array( 'user_activation_key' => '' ), (array) self::row( 'shared_users', $account ) ) );
 		self::assertSame( $account, self::row( 'wp_other', $account ) );
+		self::assertSame( array( 'USER_ACTIVATION_KEY' => '' ), self::row( 'shared_users', array( 'USER_ACTIVATION_KEY' => '1:$x' ) ) );
 	}
 
 	/** What a later version stores beside them stays away until somebody says that it goes. */
@@ -129,6 +136,7 @@ final class OwnCopyLeftTest extends TestCase {
 		$columns = array( array( 'name' => 'option_name' ), array( 'name' => 'option_value' ) );
 		self::assertSame( $elsewhere, self::left()->elsewhere( 'wp_options', $columns, array( $name, $value ) ) );
 		self::assertFalse( self::left()->elsewhere( 'wp_postmeta', $columns, array( $name, $value ) ) );
+		self::assertSame( $elsewhere, self::left()->elsewhere( 'wp_options', array( array( 'name' => 'OPTION_NAME' ), array( 'name' => 'OPTION_VALUE' ) ), array( $name, $value ) ) );
 	}
 
 	public function testAFolderOfWindowsIsReadWithEitherStroke(): void {

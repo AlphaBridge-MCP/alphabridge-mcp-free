@@ -9,7 +9,9 @@
  * the id of the order: one statement makes both, so there is no badge
  * without an id, and CREATE TABLE without IF NOT EXISTS gives it to one order
  * only in the whole database. It is made where nothing has the prefix, so
- * everything under a prefix with this badge is of this copy. It goes last.
+ * everything under a prefix with this badge is of this copy. It goes last,
+ * and before the first table goes it gets a row: from then on there is no copy
+ * to go on with, only one to remove (going()).
  *
  * EVERY STATEMENT THAT WRITES goes through write(), which asks each time,
  * without exception: the prefix is one AB_MCP_Own_Copy_Place gives and does
@@ -92,13 +94,35 @@ final class AB_MCP_Own_Copy_Db {
 	}
 
 	/**
-	 * Whether the prefix is this order's.
+	 * Whether the prefix is this order's, and its copy is not going.
 	 *
 	 * @return bool|null Null where the database does not answer.
 	 */
 	public function owns() {
 		$badge = $this->badge();
-		return false === $badge ? null : $this->inside( $this->prefix . self::BADGE ) && $this->id === $badge;
+		if ( false === $badge ) {
+			return null;
+		}
+		$going = $this->inside( $this->prefix . self::BADGE ) && $this->id === $badge ? $this->going() : true;
+		return null === $going ? null : ! $going;
+	}
+
+	/**
+	 * Whether the copy of this order is being removed: drop_all() began, and
+	 * the badge is still there.
+	 *
+	 * @return bool|null Null where the database does not answer.
+	 */
+	public function going() {
+		global $wpdb;
+		$badge = $this->badge();
+		if ( false === $badge || $this->id !== $badge ) {
+			return false === $badge ? null : false;
+		}
+		$quiet = $wpdb->suppress_errors( true );
+		$rows  = $wpdb->query( 'SELECT id FROM ' . self::quoted( $this->prefix . self::BADGE ) . ' LIMIT 1' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- what is there now; the name is quoted.
+		$wpdb->suppress_errors( $quiet );
+		return false === $rows ? null : $rows > 0;
 	}
 
 	/**
@@ -176,6 +200,14 @@ final class AB_MCP_Own_Copy_Db {
 					'error' => 0,
 				);
 				return 'outside';
+			}
+			if ( $remove ) {
+				$badge = $this->prefix . self::BADGE;
+				$code  = $this->write( 'REPLACE INTO ' . self::quoted( $badge ) . ' ( id ) VALUES ( 1 )', $badge, 'drop', $this->id );
+				// A database that is full takes no row, but removes tables.
+				if ( ! in_array( $code, array( '', 'drop' ), true ) ) {
+					return $code;
+				}
 			}
 			foreach ( array_filter( $names, array( $this, 'inside' ) ) as $name ) {
 				if ( $this->is_badge( $name ) ) {

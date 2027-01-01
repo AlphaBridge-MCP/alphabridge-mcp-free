@@ -121,6 +121,7 @@ namespace AlphaBridge\Tests {
 					return 3;
 				case 'SELECT 1 FROM wp_posts WHERE post_name IN ( %s, %s ) LIMIT 1':
 				case 'SELECT 1 FROM wp_terms WHERE slug = %s LIMIT 1':
+				case 'SELECT id FROM `abs1_ab_mcp_copy` LIMIT 1':
 					return 0;
 				case 'SELECT TABLE_COMMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s':
 					$this->last = isset( $this->badges[ $args[0] ] ) ? array( $this->badges[ $args[0] ] ) : array();

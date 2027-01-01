@@ -156,7 +156,8 @@ final class AB_MCP_Own_Copy_Values {
 				continue;
 			}
 			$kept = false;
-			$new  = in_array( $column['name'], self::NAMES, true ) ? $this->named( $table, $column['name'], $row[ $n ] ) : $this->value( $row[ $n ], $kept );
+			$name = strtolower( $column['name'] );
+			$new  = in_array( $name, self::NAMES, true ) ? $this->named( $table, $name, $row[ $n ] ) : $this->value( $row[ $n ], $kept );
 			if ( $new !== $row[ $n ] && self::too_long( $new, $column ) ) {
 				$new  = $row[ $n ];
 				$kept = true;

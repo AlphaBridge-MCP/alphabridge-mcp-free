@@ -41,7 +41,9 @@
  * last six.
  *
  * What stops the order; with the first three the whole copy goes at once,
- * before the order is stored, and stands says where it did not:
+ * before the order is stored, and where it did not, stands is that code: the
+ * next request goes on removing it, never with the rows
+ * (AB_MCP_Own_Copy_Db::going()):
  *
  *  - write: the database does not take a row (table, and error, its number);
  *  - row_big: a row is larger than what it takes at once (table, size);
@@ -147,7 +149,9 @@ final class AB_MCP_Own_Copy_Rows {
 			return $rows->said( 'unread' );
 		}
 		if ( ! $owns ) {
-			return $rows->said( 'not_ours' );
+			return $rows->db->going()
+				? $rows->ends( (string) ( $order['at']['stands'] ?? 'write' ), array_intersect_key( $order['at'], array_flip( array( 'error', 'size' ) ) ) )
+				: $rows->said( 'not_ours' );
 		}
 		if ( '' === $address ) {
 			return $rows->said( 'two_addresses' );
@@ -158,7 +162,7 @@ final class AB_MCP_Own_Copy_Rows {
 		$tables = AB_MCP_Own_Copy_Tables::names( AB_MCP_Own_Copy_Check::own_tables( $all ), $order['prefix'] );
 		ksort( $tables, SORT_STRING );
 		$site         = self::site( $address );
-		$rows->left   = new AB_MCP_Own_Copy_Left( $site, $order['name'] );
+		$rows->left   = new AB_MCP_Own_Copy_Left( $site, $order['name'], $order['prefix'] );
 		$rows->values = new AB_MCP_Own_Copy_Values( $site, $order['name'], $order['prefix'] );
 		return AB_MCP_Own_Copy_Db::as_stored(
 			static function () use ( $rows, $tables, $all, $until ) {
@@ -259,7 +263,7 @@ final class AB_MCP_Own_Copy_Rows {
 	 * @return array{done:bool,at:array,code:string}
 	 */
 	private function ends( $code, array $more ) {
-		return $this->said( $code, $more + ( '' === $this->db->drop_all() ? array() : array( 'stands' => true ) ) );
+		return $this->said( $code, $more + ( '' === $this->db->drop_all() ? array() : array( 'stands' => $code ) ) );
 	}
 
 	/* --------------------------------------------------------- one window */
@@ -318,9 +322,11 @@ final class AB_MCP_Own_Copy_Rows {
 	 */
 	private function copied( $name, $copy, array $columns, array $key ) {
 		$from = self::from( $name, $columns, $key, $this->at['here'] );
-		$by   = array_search( $this->left->column( $name ), array_column( $columns, 'name' ), true );
+		$tell = $this->left->column( $name );
+		$by   = array_search( $tell, array_map( 'strtolower', array_column( $columns, 'name' ) ), true );
 		$room = AB_MCP_Own_Copy_Db::room();
-		if ( null === $room ) {
+		// Without that column nothing would say what stays away.
+		if ( null === $room || ( '' !== $tell && false === $by ) ) {
 			return 'unread';
 		}
 		$sizes = self::read( 'SELECT ' . implode( ' + ', array_column( $columns, 'size' ) ) . ' AS size' . ( false === $by ? '' : ', ' . $columns[ $by ]['read'] . ' AS says' ) . $from[0] . self::ROWS . $from[1] );
@@ -382,8 +388,8 @@ final class AB_MCP_Own_Copy_Rows {
 			}
 			$this->count_on( compact( 'bytes' ) + array( 'rows' => $got ) + $counted );
 		}
-		// Fewer than asked for: nothing comes after them.
-		if ( $got < $count || ( count( $sizes ) === $count && $count < self::ROWS ) ) {
+		// Fewer than asked for, or none: nothing comes after them. That the sizes were the last ones says nothing, as a row can have come between them since.
+		if ( $got < $count || array() === $sizes ) {
 			$this->at['after'] = $copy;
 			unset( $this->at['table'], $this->at['here'] );
 		}

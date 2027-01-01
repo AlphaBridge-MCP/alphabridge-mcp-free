@@ -454,6 +454,24 @@ final class OwnCopyRowsTest extends TestCase {
 		self::assertSame( array( 'changed', 'new' ), $wpdb->get_col( 'SELECT t FROM abs1_it_busy WHERE n IN ( 4200, 90000 ) ORDER BY n' ) );
 	}
 
+	/** A row that comes between two others after their sizes were read pushes none out. */
+	public function testARowThatComesInTheLastWindowPushesNoneOut(): void {
+		$table = $this->own( 'it_gap', '( k VARCHAR(20) NOT NULL PRIMARY KEY )' );
+		self::sql( "INSERT INTO `$table` VALUES ( 'a' ), ( 'c' )" );
+		self::at_rows();
+		$other        = self::another();
+		$this->undo[] = static fn() => $other->close();
+		$read         = 0;
+		$this->filter( 'query', static function ( string $sql ) use ( $table, $other, &$read ): string {
+			if ( 1 === preg_match( "/^SELECT (?!COUNT).* FROM `$table`/s", $sql ) && 2 === ++$read ) {
+				$other->query( "INSERT INTO `$table` VALUES ( 'b' )" ); // phpcs:ignore WordPress.DB -- a statement of this case.
+			}
+			return $sql;
+		} );
+		self::copied();
+		self::assertSame( array( 'a', 'b', 'c' ), $GLOBALS['wpdb']->get_col( 'SELECT k FROM abs1_it_gap ORDER BY k' ) );
+	}
+
 	#[TestWith( array( "ADD COLUMN more VARCHAR(20) NOT NULL DEFAULT 'ü' AFTER a" ) )]
 	#[TestWith( array( 'DROP COLUMN t' ) )]
 	#[TestWith( array( 'DROP PRIMARY KEY, ADD KEY (a)' ) )]
@@ -529,8 +547,32 @@ final class OwnCopyRowsTest extends TestCase {
 		$this->undo[] = static fn() => $other->close();
 		$other->query( 'LOCK TABLES abs1_posts WRITE' );
 		$at = self::stops( 'write' );
-		self::assertSame( array( $wpdb->posts, 1205, true ), array( $at['table'], $at['error'], $at['stands'] ) );
+		self::assertSame( array( $wpdb->posts, 1205, 'write' ), array( $at['table'], $at['error'], $at['stands'] ) );
 		self::assertContains( 'abs1_' . Db::BADGE, self::names( 'abs' ) );
+		// Tables are gone already: the next request goes on with that, never with the rows.
+		$other->query( 'UNLOCK TABLES' );
+		$at = self::stops( 'write' );
+		self::assertSame( array( $wpdb->posts, 1205, false ), array( $at['table'], $at['error'], isset( $at['stands'] ) ) );
+		self::assertSame( array(), self::names( 'abs' ) );
+	}
+
+	/** The process ends while the copy goes, before the order says so. */
+	public function testACopyThatWasGoingIsNeverFilledAgain(): void {
+		self::at_rows();
+		$this->filter( 'query', static function ( string $sql ): string {
+			if ( false !== strpos( $sql, 'DROP TABLE IF EXISTS `abs1_posts`' ) ) {
+				throw new RuntimeException( 'The request ends here.' );
+			}
+			return $sql;
+		} );
+		self::stops( 'error', static function ( array $order ): array {
+			( new Db( $order ) )->drop_all();
+			return array();
+		} );
+		self::assertNotContains( 'abs1_options', self::names( 'abs' ) );
+		array_pop( $this->undo )();
+		self::stops( 'write' );
+		self::assertSame( array(), self::names( 'abs' ) );
 	}
 
 	public function testBelowTheReserveTheCopyGoes(): void {

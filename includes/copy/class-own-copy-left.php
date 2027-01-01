@@ -10,10 +10,12 @@
  *
  * THE LIST STANDS HERE ONLY, each entry with its reason: TABLES, of which no
  * row goes; ROWS, by what one column says; GO, what goes of the options of
- * AlphaBridge, and of no other one; SETTINGS, what goes of its settings. Two
- * more things are no names: an account goes without the key that sets its
- * password anew (row()), and the folder and the address of the uploads go
- * only where they are those of the copy (elsewhere()).
+ * AlphaBridge, and of no other one; SETTINGS, what goes of its settings.
+ * Three more things are no names: an account goes without the key that sets
+ * its password anew (row()); the folder and the address of the uploads go
+ * only where they are those of the copy (elsewhere()); and what has the
+ * prefix of the copy already, left by another WordPress, would give its
+ * accounts rights they do not have here (stays()).
  *
  * UPPER AND LOWER CASE are the same for what stays away, as the database
  * finds an option in either; for what goes, a name is exactly that name.
@@ -135,15 +137,20 @@ final class AB_MCP_Own_Copy_Left {
 	/** @var string[] The folder of the copy by each of its names. */
 	private $folders;
 
+	/** @var string The prefix of the copy. */
+	private $prefix;
+
 	/**
 	 * @param array  $site This site, as AB_MCP_Own_Copy_Values has it, and
 	 *                     the name of its table users.
-	 * @param string $name The name of the copy; '' where its address and its
-	 *                     folder are those of this site.
+	 * @param string $name   The name of the copy; '' where its address and
+	 *                       its folder are those of this site.
+	 * @param string $prefix The prefix of the copy.
 	 */
-	public function __construct( array $site, string $name ) {
+	public function __construct( array $site, string $name, string $prefix ) {
 		$below         = '' === $name ? '' : '/' . $name;
 		$this->site    = $site;
+		$this->prefix  = $prefix;
 		$this->address = AB_MCP_Own_Copy_Values::address( $site['address'] ) . $below;
 		$this->folders = array();
 		foreach ( array_filter( $site['folders'] ) as $folder ) {
@@ -182,6 +189,10 @@ final class AB_MCP_Own_Copy_Left {
 	 */
 	public function stays( string $table, string $says ): bool {
 		$kind = $this->kind( $table );
+		if ( ( 'usermeta' === $kind && 0 === strncasecmp( $says, $this->prefix, strlen( $this->prefix ) ) )
+			|| ( 'options' === $kind && 0 === strcasecmp( $says, $this->prefix . 'user_roles' ) ) ) {
+			return true;
+		}
 		return isset( self::ROWS[ $kind ] ) && self::is_in( $says, self::ROWS[ $kind ][1] )
 			&& ! ( 'options' === $kind && in_array( $says, self::GO, true ) );
 	}
@@ -202,7 +213,7 @@ final class AB_MCP_Own_Copy_Left {
 		if ( 'users' !== $kind && ! isset( self::ROWS[ $kind ] ) ) {
 			return $row;
 		}
-		$place = array_flip( array_column( $columns, 'name' ) );
+		$place = array_flip( array_map( 'strtolower', array_column( $columns, 'name' ) ) );
 		if ( isset( self::ROWS[ $kind ] ) ) {
 			$says = (string) ( $row[ $place[ self::ROWS[ $kind ][0] ] ?? -1 ] ?? '' );
 			if ( $this->stays( $table, $says ) ) {
@@ -234,7 +245,7 @@ final class AB_MCP_Own_Copy_Left {
 		if ( 'options' !== $this->kind( $table ) ) {
 			return false;
 		}
-		$is    = array_combine( array_column( $columns, 'name' ), $row );
+		$is    = array_combine( array_map( 'strtolower', array_column( $columns, 'name' ) ), $row );
 		$name  = strtolower( (string) ( $is['option_name'] ?? '' ) );
 		$value = trim( (string) ( $is['option_value'] ?? '' ) );
 		if ( '' === $value || ! in_array( $name, array( 'upload_path', 'upload_url_path' ), true ) ) {
