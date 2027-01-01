@@ -1014,6 +1014,20 @@ final class AB_MCP_Sync_Proposal {
 	}
 
 	/**
+	 * Whether a post of this site is now as a base says that a version before
+	 * noted, read fresh as that version read it (AB_MCP_Sync_Canon::is_at()).
+	 *
+	 * @param string $base The base of its pair here.
+	 * @param string $kind Pair kind.
+	 * @param string $ref  The object.
+	 * @return bool
+	 */
+	public static function was_at( $base, $kind, $ref ) {
+		$now = 'post' === $kind ? AB_MCP_Sync_Forms::as_before( static fn() => self::live_now( array( array( 'kind' => $kind, 'ref' => (string) $ref ) ) ) ) : null;
+		return is_array( $now ) && hash_equals( (string) $base, (string) reset( $now ) );
+	}
+
+	/**
 	 * Which of these menus of this site have now the positions a menu here lacks
 	 * against the base of its pair; null where that is not all it differs in. The
 	 * base is a hash: the form of the menu now, with positions of theirs added, has

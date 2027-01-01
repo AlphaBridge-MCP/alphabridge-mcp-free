@@ -1523,8 +1523,9 @@ final class AB_MCP_Sync_Export {
 	 * rows its form holds (meta), the instances of a widget area by their
 	 * ids (instances), the names of the elements of a page of Elementor
 	 * (builder) and the forms of other plugins it shows
-	 * (forms, AB_MCP_Sync_Forms::named()), and the title of a form that sends
-	 * no messages (silent, AB_MCP_Sync_Forms::quiet()). Of its content
+	 * (forms, AB_MCP_Sync_Forms::named()), the title of a form that sends
+	 * no messages (silent, AB_MCP_Sync_Forms::quiet()), and its hash as the
+	 * version before read it (before, AB_MCP_Sync_Canon::is_at()). Of its content
 	 * nothing: a possible reference only by its place, never its value;
 	 * what the inventory adds later is not in it until it stands on this
 	 * list. With $modified (the order announced it, AB_MCP_Sync_Order::
@@ -1574,7 +1575,7 @@ final class AB_MCP_Sync_Export {
 			'refs'            => self::fields( $object['refs'], array( 'at', 'id', 'login', 'space', 'strength' ) ),
 			'possible'        => self::fields( $object['possible'], array( 'at' ) ),
 			'b9'              => array_values( array_map( 'strval', $credentials['b9'] ) ),
-		) + array_intersect_key( $object, array_flip( array( 'builder', 'forms', 'instances', 'meta', 'post_status', 'silent', ...( true === $widgets ? array( 'struck', 'widgets' ) : array() ) ) ) );
+		) + array_intersect_key( $object, array_flip( array( 'before', 'builder', 'forms', 'instances', 'meta', 'post_status', 'silent', ...( true === $widgets ? array( 'struck', 'widgets' ) : array() ) ) ) );
 		return $open + $date;
 	}
 

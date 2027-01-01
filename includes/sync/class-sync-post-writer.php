@@ -1027,7 +1027,7 @@ class AB_MCP_Sync_Post_Writer {
 		}
 		$named  = $pair['base_extra']['live_only'] ?? null;
 		$proven = is_array( $pair ) && 'active' === $pair['state'] && ( 'clone' === $pair['base_origin'] || ( 'push' === $pair['base_origin'] && is_array( $named ) ) )
-			&& hash_equals( (string) $pair['base_live'], (string) ( $item['live_hash'] ?? '' ) );
+			&& ( hash_equals( (string) $pair['base_live'], (string) ( $item['live_hash'] ?? '' ) ) || AB_MCP_Sync_Proposal::was_at( $pair['base_live'], 'post', $live_id ) );
 		$keep   = $proven ? array_values( array_filter( $only, static fn( $key ) => in_array( $key, AB_MCP_Sync_Exclusions::VIEWS, true ) || in_array( $key, (array) $named, true ) || in_array( 'meta:' . $key, (array) ( $line['b9'] ?? array() ), true ) ) ) : $only;
 
 		// The fields of Elementor say together what a page shows: one that stays

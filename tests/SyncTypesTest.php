@@ -13,6 +13,8 @@ declare( strict_types = 1 );
 
 namespace AlphaBridge\Tests;
 
+use AB_MCP_Sync_Canon;
+use AB_MCP_Sync_Decision;
 use AB_MCP_Sync_Exclusions;
 use AB_MCP_Sync_Kinds;
 use AB_MCP_Sync_Types;
@@ -123,5 +125,28 @@ final class SyncTypesTest extends TestCase {
 	public function testAnEntryAVisitorSentInIsKnownByItsField(): void {
 		$meta = static fn( string ...$keys ): array => array_map( static fn( string $key ): array => array( 'key' => $key, 'value' => '1' ), $keys );
 		self::assertSame( array( true, false, false ), array( AB_MCP_Sync_Types::sent_in( 'wpm-testimonial', $meta( 'email', 'submit_date' ) ), AB_MCP_Sync_Types::sent_in( 'wpm-testimonial', $meta( 'email' ) ), AB_MCP_Sync_Types::sent_in( 'portfolio', $meta( 'submit_date' ) ) ) );
+	}
+
+	/**
+	 * Prüft: an object whose base a version before noted is unchanged where
+	 * its hash as that version read it is the base, on either side, and changed
+	 * where neither hash is. The fields that version compared are left out now,
+	 * and for a live site of such a version they are not.
+	 * Sonst: an update makes what only the live site changed a conflict, and the
+	 * copy writes over it.
+	 */
+	public function testAnObjectIsUnchangedWhereTheVersionBeforeReadItAsItsBase(): void {
+		require_once dirname( __DIR__ ) . '/includes/sync/class-sync-decision.php';
+		$line  = static fn( string $hash, ?string $before ): array => array( 'post_status' => 'publish', 'complete' => true, 'canon' => AB_MCP_Sync_Canon::VERSION, 'hash' => str_repeat( $hash, 64 ) ) + ( null === $before ? array() : array( 'before' => str_repeat( $before, 64 ) ) );
+		$state = static fn( array $line, string $side ): string => AB_MCP_Sync_Decision::side_state( $side, $line, array( 'kind' => 'post', 'canon' => AB_MCP_Sync_Canon::VERSION ), str_repeat( 'a', 64 ), array(), 'page' )[0];
+		foreach ( array( 's', 'l' ) as $side ) {
+			self::assertSame( array( 'unchanged', 'unchanged', 'changed', 'changed' ), array( $state( $line( 'a', null ), $side ), $state( $line( 'b', 'a' ), $side ), $state( $line( 'b', 'c' ), $side ), $state( $line( 'b', null ), $side ) ) );
+		}
+		foreach ( array( '_vp_views_count', '_vp_words_count' ) as $key ) {
+			self::assertTrue( AB_MCP_Sync_Exclusions::post_meta( $key ) );
+			AB_MCP_Sync_Exclusions::$forms = false;
+			self::assertFalse( AB_MCP_Sync_Exclusions::post_meta( $key ) );
+			AB_MCP_Sync_Exclusions::$forms = true;
+		}
 	}
 }

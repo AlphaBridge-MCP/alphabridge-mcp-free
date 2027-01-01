@@ -530,7 +530,32 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 		if ( null === $rows ) {
 			return null;
 		}
-		return self::canonical_of( $id, $rows, $source );
+		$object = self::canonical_of( $id, $rows, $source );
+		return is_wp_error( $object ) ? $object : self::with_before( $object, $id, $rows, $source );
+	}
+
+	/**
+	 * An object read with the hash it has as the version before read it
+	 * (before), only where that is another one: where it has a field that
+	 * version compared and this one does not
+	 * (AB_MCP_Sync_Exclusions::COMPARED_BEFORE), the gallery of Radius Team, or
+	 * fields of ACF at a type of its own.
+	 *
+	 * @param array $object canonical_of().
+	 * @param int   $id     Post id.
+	 * @param array $rows   rows().
+	 * @param array $source Source.
+	 * @return array
+	 */
+	private static function with_before( array $object, $id, array $rows, array $source ) {
+		$meta = (array) $rows['meta'];
+		$type = (string) ( $rows['row']['post_type'] ?? '' );
+		$keys = array_merge( AB_MCP_Sync_Exclusions::COMPARED_BEFORE, array( AB_MCP_Sync_Field_Refs::TEAM ) );
+		if ( array() === array_intersect( $keys, array_column( $meta, 'key' ) ) && ( '' === AB_MCP_Sync_Types::of( $type ) || array() === AB_MCP_Sync_Acf::fields( $meta, $type ) ) ) {
+			return $object;
+		}
+		$was = AB_MCP_Sync_Forms::as_before( static fn() => self::canonical_of( $id, $rows, $source ) );
+		return is_array( $was ) && ! empty( $was['complete'] ) && $was['hash'] !== $object['hash'] ? $object + array( 'before' => $was['hash'] ) : $object;
 	}
 
 	/**

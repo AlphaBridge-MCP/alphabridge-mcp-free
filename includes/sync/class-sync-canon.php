@@ -406,6 +406,25 @@ final class AB_MCP_Sync_Canon {
 		);
 	}
 
+	/**
+	 * Whether an object is as a base says: by its hash, or by the one it has as
+	 * the version before read it (before, AB_MCP_Sync_Kind_Post::with_before()).
+	 * So an update that reads a field otherwise makes no object a changed one:
+	 * what only the live site changed stays there.
+	 *
+	 * @param mixed $base The hash of the base.
+	 * @param mixed $line The line of the object.
+	 * @return bool
+	 */
+	public static function is_at( $base, $line ) {
+		foreach ( array( 'hash', 'before' ) as $field ) {
+			if ( is_string( $base ) && is_string( $line[ $field ] ?? null ) && hash_equals( $base, $line[ $field ] ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/* ------------------------------------------------------------ values */
 
 	/**

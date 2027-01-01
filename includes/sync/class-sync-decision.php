@@ -781,7 +781,7 @@ final class AB_MCP_Sync_Decision {
 		if ( ( $line['canon'] ?? null ) !== $pair['canon'] ) {
 			return array( 'not_compared', 'The line is of another version of the comparison data than the bases of its pair. Make the inventory of both sites with the same version of AlphaBridge MCP.' );
 		}
-		return array( hash_equals( (string) $base, (string) $line['hash'] ) ? 'unchanged' : 'changed', null );
+		return array( AB_MCP_Sync_Canon::is_at( (string) $base, $line ) ? 'unchanged' : 'changed', null );
 	}
 
 	/**
@@ -2019,7 +2019,7 @@ final class AB_MCP_Sync_Decision {
 		if ( ! is_array( $side ) ) {
 			return $side;
 		}
-		unset( $side['hash'], $side['mapped'], $side['mapped_possible'], $side['complete'], $side['locks'], $side['places'] );
+		unset( $side['hash'], $side['before'], $side['mapped'], $side['mapped_possible'], $side['complete'], $side['locks'], $side['places'] );
 		return $side;
 	}
 

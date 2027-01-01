@@ -1537,8 +1537,15 @@ AlphaBridge Pro, das seinen Schreiber für diese Typen anmeldet.
 - Wer einen Typ in Custom Post Type UI samt Einträgen umbenennt, hat auf beiden Websites verschiedene Typen; der Eintrag
   bleibt.
 - Eine Kopie, die vor dieser Fassung abgeholt wurde, bekommt ihre Paare beim nächsten Abholen aus dem Stand, mit dem sie
-  begann. Hat ein Eintrag dort Felder von ACF, liest diese Fassung sie anders als jene: Die Frage nennt ihn dann auch
-  als auf Live geändert, obwohl er es nicht ist.
+  begann.
+- **Felder, die diese Fassung anders liest als die davor** (die zwei Zähler von Visual Portfolio an jeder Seite, Felder
+  von ACF an diesen Typen, die Galerie von Radius Team): Ein Beitrag mit einem solchen Feld nennt daneben seine
+  Prüfsumme nach der Regel davor (`before`, `AB_MCP_Sync_Canon::is_at()`). Gleicht sie dem Stand, mit dem die Kopie
+  begann, gilt er als unverändert; was nur auf Live geändert wurde, bleibt dort. Auf einer solchen Kopie zählen die
+  Besuche bis zum ersten Klick, der den Beitrag mitnimmt, noch mit: Hat Visual Portfolio auf Live seither gezählt und
+  die Kopie denselben Beitrag geändert, nennt ihn die Frage auch als auf Live geändert.
+- In einem Paket, das ein Assistent holt, steht diese Prüfsumme nicht, weil eine ältere Live-Website es sonst ablehnt:
+  Dort heisst ein solcher Beitrag einmal «auf beiden geändert», und jemand entscheidet.
 - Gemessen an den Fassungen, die in `PLUGINS` stehen; Inhalte aus einem Page Builder in diesen Typen und mehrere
   Sprachen sind nicht gemessen.
 

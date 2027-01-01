@@ -119,6 +119,13 @@ final class AB_MCP_Sync_Exclusions {
 		'popup' => array( 'popup_open_count', 'popup_open_count_total', 'popup_last_opened', 'popup_conversion_count', 'popup_conversion_count_total', 'popup_last_conversion', 'popup_conversion_rate', 'popup_count_reset', '_pum_form_conversion_count', '_pum_link_click_count' ),
 	);
 
+	/**
+	 * Of POST_META_KEYS those a version before compared: a live site of such a
+	 * version is sent them (self::$forms), and the state it noted of a copy
+	 * holds them (AB_MCP_Sync_Kind_Post::with_before()).
+	 */
+	const COMPARED_BEFORE = array( '_vp_views_count', '_vp_words_count' );
+
 	/** @var bool Whether the forms of other plugins, and the numbers by which contents name them, are read as such; false only while this site answers a live site of an older version (AB_MCP_Sync_Forms::for_order()). */
 	public static $forms = true;
 
@@ -162,7 +169,7 @@ final class AB_MCP_Sync_Exclusions {
 	 */
 	public static function post_meta( $key ) {
 		$key = (string) $key;
-		return in_array( $key, self::POST_META_KEYS, true ) || self::form_meta( $key ) || self::starts( $key, self::POST_META_PREFIXES ) || AB_MCP_Sync_Elementor::generated( $key ) || ( in_array( $key, self::VIEWS, true ) && self::views() );
+		return ( in_array( $key, self::POST_META_KEYS, true ) && ( self::$forms || ! in_array( $key, self::COMPARED_BEFORE, true ) ) ) || self::form_meta( $key ) || self::starts( $key, self::POST_META_PREFIXES ) || AB_MCP_Sync_Elementor::generated( $key ) || ( in_array( $key, self::VIEWS, true ) && self::views() );
 	}
 
 	/**

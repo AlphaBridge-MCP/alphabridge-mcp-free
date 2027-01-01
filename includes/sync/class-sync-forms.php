@@ -220,6 +220,19 @@ final class AB_MCP_Sync_Forms {
 	}
 
 	/**
+	 * An object as a live site of an older version is sent it, so that what
+	 * such a version noted as the base of a pair can be compared with it
+	 * (AB_MCP_Sync_Canon::is_at()). None while the lines name no call: who did
+	 * not announce that it takes those does not take this either.
+	 *
+	 * @param callable $read What reads it.
+	 * @return mixed What it gives, null for none.
+	 */
+	public static function as_before( callable $read ) {
+		return self::$named ? self::for_order( false, $read ) : null;
+	}
+
+	/**
 	 * Whether a post is a form the takeover reads as one: of TYPES, and not for
 	 * a live site of an older version (for_order()).
 	 *
