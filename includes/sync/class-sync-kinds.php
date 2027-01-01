@@ -30,7 +30,6 @@ require_once __DIR__ . '/class-sync-kind.php';
 require_once __DIR__ . '/class-sync-exclusions.php';
 require_once __DIR__ . '/class-sync-said.php';
 require_once __DIR__ . '/class-sync-plugin-settings.php';
-require_once __DIR__ . '/class-sync-types.php';
 
 /**
  * Class AB_MCP_Sync_Kinds
@@ -1003,3 +1002,6 @@ final class AB_MCP_Sync_Kinds {
 		);
 	}
 }
+
+// Which content types of other plugins go like a page (post_type()).
+require_once __DIR__ . '/class-sync-types.php';

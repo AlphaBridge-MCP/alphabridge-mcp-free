@@ -222,9 +222,12 @@ final class AB_MCP_Sync_Types {
 		if ( 'post' !== ( $line['kind'] ?? null ) || ! is_string( $type ) || isset( AB_MCP_Sync_Kinds::OWNERSHIP[ 'post_type:' . $type ] ) || in_array( 'post_type:*', array_column( (array) ( $line['locks'] ?? array() ), 'key' ), true ) ) {
 			return $line;
 		}
-		if ( self::goes( $type ) && self::of( $type ) === ( $line['identity']['theme'] ?? '' ) ) {
+		$here = self::goes( $type ) ? self::of( $type ) : '';
+		if ( '' !== $here && $here === ( $line['identity']['theme'] ?? '' ) ) {
 			return $line;
 		}
+		// Named as the one here, so that the two are still found as one and the page says which stays.
+		$line['identity']['theme'] = $here;
 		$line['locks']   = (array) ( $line['locks'] ?? array() );
 		$line['locks'][] = self::lock() + array( 'at' => 'type' );
 		return $line;

@@ -457,6 +457,8 @@ final class SyncKindsTest extends TestCase {
 			'post_meta:_eael_post_view_count' => array( 'post_meta', '_eael_post_view_count' ),
 			'post_meta:_ultp_post_views_count' => array( 'post_meta', '_ultp_post_views_count' ),
 			'post_meta:tpg-post-view-count' => array( 'post_meta', 'tpg-post-view-count' ),
+			'post_meta:_vp_views_count' => array( 'post_meta', '_vp_views_count' ),
+			'post_meta:_vp_words_count' => array( 'post_meta', '_vp_words_count' ),
 			'post_meta:_config_validation' => array( 'post_meta', '_config_validation' ),
 			'post_meta:_flamingo' => array( 'post_meta', '_flamingo' ),
 			'post_meta:wpforms_form_locations' => array( 'post_meta', 'wpforms_form_locations' ),

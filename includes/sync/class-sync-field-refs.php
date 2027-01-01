@@ -37,8 +37,8 @@ require_once __DIR__ . '/class-sync-elementor.php';
  */
 final class AB_MCP_Sync_Field_Refs {
 
-	/** Meta keys that hold the id of one image. */
-	const IMAGES = array( 'rank_math_facebook_image_id', 'rank_math_twitter_image_id', '_yoast_wpseo_opengraph-image-id', '_yoast_wpseo_twitter-image-id' );
+	/** Meta keys that hold the id of one image in each of their rows; of the gallery of a person of Radius Team 6.0.8 there is a row for each image. */
+	const IMAGES = array( 'rank_math_facebook_image_id', 'rank_math_twitter_image_id', '_yoast_wpseo_opengraph-image-id', '_yoast_wpseo_twitter-image-id', 'tlp_team_gallery' );
 
 	/** Beginnings of meta keys that hold the id of one term, with its taxonomy after it. */
 	const TERMS = array( 'rank_math_primary_', '_yoast_wpseo_primary_' );

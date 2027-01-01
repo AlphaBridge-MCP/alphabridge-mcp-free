@@ -990,6 +990,16 @@ return array(
 			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 80, "'tpg-post-view-count'" ) ),
 			'plan' => 'klick-acf (Zähler der Seitenaufrufe, je Site; Steuerung, 23.12.2026)',
 		),
+		'post_meta:_vp_views_count' => array(
+			'why'  => 'How often the post was opened on this site, as Visual Portfolio 4.1.0 counts it at every view of any post (classes/class-custom-post-meta.php).',
+			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 80, "'_vp_views_count'" ) ),
+			'plan' => 'Eigene Inhaltstypen, Stufe 1 (Steuerung, 01.01.2027 13:00)',
+		),
+		'post_meta:_vp_words_count' => array(
+			'why'  => 'How many words the post has, as Visual Portfolio 4.1.0 works it out anew at every save of any post (classes/class-custom-post-meta.php).',
+			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 80, "'_vp_words_count'" ) ),
+			'plan' => 'Eigene Inhaltstypen, Stufe 1 (Steuerung, 01.01.2027 13:00)',
+		),
 		'post_meta:_config_validation' => array(
 			'why'  => 'What the check of Contact Form 7 6.2.7 found in the mails of a form on this site (includes/config-validator/validator.php, save()): it runs with each save.',
 			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 107, "'_config_validation'" ) ),

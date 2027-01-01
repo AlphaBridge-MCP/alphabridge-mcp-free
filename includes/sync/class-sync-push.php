@@ -3710,14 +3710,15 @@ final class AB_MCP_Sync_Push {
 
 	/**
 	 * Whether an entry is a piece of its own for one click of the person:
-	 * an image, or a post or page (AB_MCP_Sync_Post_Writer::TYPES).
+	 * an image, a post or page, or an entry of a type that goes like one
+	 * (AB_MCP_Sync_Post_Writer::like_a_page()), unless it stays for its type.
 	 *
 	 * @param array $entry An entry of the report.
 	 * @return bool
 	 */
 	public static function own_piece( array $entry ) {
 		$kind = (string) ( $entry['kind'] ?? '' );
-		return 'attachment' === $kind || ( 'post' === $kind && AB_MCP_Sync_Post_Writer::like_a_page( (string) ( $entry['subtype'] ?? '' ) ) );
+		return 'attachment' === $kind || ( 'post' === $kind && AB_MCP_Sync_Post_Writer::like_a_page( (string) ( $entry['subtype'] ?? '' ) ) && ! in_array( 'post_type:*', array_column( (array) ( $entry['locks'] ?? array() ), 'key' ), true ) );
 	}
 
 	/**

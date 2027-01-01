@@ -1716,12 +1716,18 @@ final class AB_MCP_Sync_Pickup {
 	 * version before; and with a click that lays them into the trash of this
 	 * site (AB_MCP_Put_Live::trashes()) the pages and posts removed on the copy
 	 * before its first fetching, where no such click was there yet. Without it
-	 * what is there to do of them stays for later.
+	 * what is there to do of them stays for later. And each type of content of
+	 * its own that goes now, with each of its taxonomies (AB_MCP_Sync_Types).
 	 *
 	 * @return string[]
 	 */
 	private static function late_kinds() {
-		return array_merge( array( 'theme_mod' ), AB_MCP_Put_Live::trashes() ? array( 'post' ) : array() );
+		return array_merge(
+			array( 'theme_mod' ),
+			AB_MCP_Put_Live::trashes() ? array( 'post' ) : array(),
+			array_map( static fn( $type ): string => 'post:' . $type, array_values( array_filter( AB_MCP_Sync_Types::all(), array( 'AB_MCP_Sync_Types', 'goes' ) ) ) ),
+			array_map( static fn( $taxonomy ): string => 'term:' . $taxonomy, AB_MCP_Sync_Types::taxonomies() )
+		);
 	}
 
 	/**

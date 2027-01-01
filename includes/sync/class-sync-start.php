@@ -1381,28 +1381,31 @@ final class AB_MCP_Sync_Start {
 	 * the first fetching, as the newest report still proves (removed_on()):
 	 * without the entrance into the trash of this site they got none
 	 * (counts()). Of the settings of a theme every one: a version before gave
-	 * them none. Empty while the state is whole, and where it, or its row,
+	 * them none; so of each type of content of its own, and of each of its
+	 * categories, as it goes the first time (AB_MCP_Sync_Types). Empty while the state is whole, and where it, or its row,
 	 * does not read: then the next fetching asks again.
 	 *
 	 * @param string $source_id The source of the confirmed key.
-	 * @param string $kind      Pair kind.
+	 * @param string $kind      Pair kind, with its subtype after a colon for one alone.
 	 * @return array<string,array> As of().
 	 */
 	public static function late( $source_id, $kind ) {
 		$bound = self::row( self::OPTION );
+		$of    = explode( ':', $kind, 2 );
 		$only  = 'post' === $kind ? self::removed_on( $source_id ) : null;
 		if ( '' === (string) $source_id || $source_id !== ( $bound['source_id'] ?? null ) || ! isset( $bound['dates'] ) || array() === $only || in_array( $kind, (array) ( $bound['late'] ?? array() ), true ) ) {
 			return array();
 		}
 		return array_filter(
 			(array) self::state( $bound ),
-			static fn( array $was ): bool => $kind === $was['kind'] && ( null === $only || isset( $only[ $kind . '|' . $was['ref'] ] ) )
+			static fn( array $was ): bool => $of[0] === $was['kind'] && ( ! isset( $of[1] ) || $of[1] === $was['subtype'] ) && ( null === $only || isset( $only[ $kind . '|' . $was['ref'] ] ) )
 		);
 	}
 
 	/**
 	 * Whether a line of late() is still the base of its object. A setting of a
-	 * theme is, as long as it counts (counts()): no click wrote one since. A
+	 * theme is, as long as it counts (counts()): no click wrote one since; so is
+	 * an entry of a type of its own and its category. A
 	 * page or post, where the copy just fetched has it in its trash, it
 	 * counts, and on this site it is as it was then, by its hash and by the
 	 * time of its last save. One taken out of the trash here since, or saved,
@@ -1416,7 +1419,7 @@ final class AB_MCP_Sync_Start {
 	 * @return bool
 	 */
 	public static function counts_late( array $was, $copy, $live ) {
-		if ( 'theme_mod' === $was['kind'] ) {
+		if ( 'theme_mod' === $was['kind'] || ( 'post' === $was['kind'] && AB_MCP_Sync_Types::goes( $was['subtype'] ) ) || ( 'term' === $was['kind'] && AB_MCP_Sync_Types::taxonomy( $was['subtype'] ) ) ) {
 			return self::counts( $was, $copy, $live );
 		}
 		return 'trash' === ( $copy['post_status'] ?? null ) && self::counts( $was, $copy, $live, true )
