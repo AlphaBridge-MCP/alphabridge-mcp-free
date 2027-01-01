@@ -3600,7 +3600,7 @@ final class AB_MCP_Put_Live {
 			$e['pro']['seen'][ $id ] = true;
 			$e['pro']['took']       += $keys;
 			$e['pro']['held']        = self::held_of( $id ) + (array) ( $e['pro']['held'] ?? array() );
-			$e['pro']['left']        = self::refused_units( $id ) + (array) ( $e['pro']['left'] ?? array() );
+			$e['pro']['left']        = array_fill_keys( array_keys( self::refused_units( $id ) ), true ) + (array) ( $e['pro']['left'] ?? array() );
 			$e['pro']['fell']        = self::fell_of( $id ) + (array) ( $e['pro']['fell'] ?? array() );
 			$e                       = self::judged( $e, $id );
 		}
@@ -3613,7 +3613,8 @@ final class AB_MCP_Put_Live {
 	 * (AB_MCP_Transfer_Held::NAVIGATION, UNPUBLISHED, VERSION and UNOFFERED; a plugin of a form or a
 	 * popup that does not run here, AB_MCP_Sync_Forms::PLUGINS), by key, as why()
 	 * there. The settings of the home page go together or not at all, so what
-	 * holds one of them holds the three. Reads only.
+	 * holds one of them holds the three. Beside them each unit of code whose old
+	 * version went back at once (BROKE there, refused_units()). Reads only.
 	 *
 	 * @param int $run_id The run.
 	 * @return array<string,array{lock:string,facts:array}>
@@ -3621,7 +3622,13 @@ final class AB_MCP_Put_Live {
 	private static function held_of( $run_id ) {
 		$steps = AB_MCP_Sync_Run::steps( (int) $run_id );
 		$check = is_array( $steps ) ? array_column( $steps, 'result', 'op' )['check'] ?? null : null;
-		$out   = array();
+		$out   = array_fill_keys(
+			array_keys( self::refused_units( $run_id ), AB_MCP_Transfer_Held::BROKE, true ),
+			array(
+				'lock'  => AB_MCP_Transfer_Held::BROKE,
+				'facts' => array(),
+			)
+		);
 		foreach ( (array) ( $check['findings'] ?? array() ) as $one ) {
 			$lock = (string) ( $one['lock'] ?? '' );
 			$refs = array(
@@ -3643,13 +3650,13 @@ final class AB_MCP_Put_Live {
 	}
 
 	/**
-	 * The units of code a run of the entrance refused, by key: a step of the
-	 * unit failed or was left out with the code of its refusal; not one another
+	 * The units of code a run of the entrance refused, by key, each with the
+	 * code of its refusal: a step of the unit failed or was left out with it; not one another
 	 * round can lift (ROUND_AGAIN, and a reading the time of a call ran out for:
 	 * its code begins as an option does, so no constant holds it). Reads only.
 	 *
 	 * @param int $run_id The run.
-	 * @return array<string,true>
+	 * @return array<string,string>
 	 */
 	private static function refused_units( $run_id ) {
 		$run   = AB_MCP_Sync_Run::get( (int) $run_id );
@@ -3662,7 +3669,7 @@ final class AB_MCP_Put_Live {
 			$code = (string) ( $step['result']['code'] ?? '' );
 			if ( isset( $unit['kind'], $unit['ref'] ) && in_array( $step['state'], array( 'failed', 'skipped' ), true ) && '' !== $code && ! in_array( $code, $again, true ) ) {
 				// The switch of the theme stands in the list by a key of its own, not by the theme.
-				$out[ 'theme_choice' === ( $unit['unit_op'] ?? null ) ? AB_MCP_Put_Live_Theme::CHOICE : self::key( (string) $unit['kind'], (string) $unit['ref'] ) ] = true;
+				$out[ 'theme_choice' === ( $unit['unit_op'] ?? null ) ? AB_MCP_Put_Live_Theme::CHOICE : self::key( (string) $unit['kind'], (string) $unit['ref'] ) ] = $code;
 			}
 		}
 		return $out;

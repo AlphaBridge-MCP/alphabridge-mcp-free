@@ -2833,6 +2833,12 @@ final class AB_MCP_Transfer_View {
 	private static function stays_text( $key, array $one, array $in, &$way = '' ) {
 		$way = '';
 		$put = (array) ( $in['unpaired']['put'] ?? array() );
+		if ( AB_MCP_Transfer_Held::BROKE === ( $one['held']['lock'] ?? null ) ) {
+			// Before any other reason: no other sentence may send the person to do the same on the live site.
+			$way = AB_MCP_Put_Live_Way::COPY;
+			/* translators: «Put this state live» is the button of this page. */
+			return __( 'With the new version, the live site showed an error, so AlphaBridge put the previous version back at once. Check on the copy whether it needs an update or another plugin first, then click “Put this state live” again.', 'alphabridge-mcp' );
+		}
 		switch ( (string) ( $one['why'] ?? '' ) ) {
 			case 'draft':
 				return AB_MCP_Transfer_Held::text( AB_MCP_Transfer_Held::finding( (int) $one['live'] ) );

@@ -14295,3 +14295,6 @@ msgstr "Al momento la lettura non è riuscita; ripeti la stessa chiamata una vol
 
 msgid "The term could not be read from the database just now, so nothing was changed. Try again."
 msgstr "Al momento non è stato possibile leggere il termine dal database, quindi non è stato modificato nulla. Riprova."
+
+msgid "With the new version, the live site showed an error, so AlphaBridge put the previous version back at once. Check on the copy whether it needs an update or another plugin first, then click “Put this state live” again."
+msgstr "Con la nuova versione il sito di produzione mostrava un errore, quindi AlphaBridge ha rimesso subito quella precedente. Controlla sulla copia se prima serve un aggiornamento o un altro plugin, poi fai di nuovo clic su “Metti online questo stato”."

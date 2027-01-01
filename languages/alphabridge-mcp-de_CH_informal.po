@@ -14295,3 +14295,6 @@ msgstr "Der Stand liess sich gerade nicht lesen; denselben Aufruf noch einmal ve
 
 msgid "The term could not be read from the database just now, so nothing was changed. Try again."
 msgstr "Der Begriff liess sich gerade nicht aus der Datenbank lesen, darum wurde nichts geändert. Bitte erneut versuchen."
+
+msgid "With the new version, the live site showed an error, so AlphaBridge put the previous version back at once. Check on the copy whether it needs an update or another plugin first, then click “Put this state live” again."
+msgstr "Mit der neuen Version zeigte die Live-Website einen Fehler, darum hat AlphaBridge sofort die vorherige zurückgelegt. Sieh auf der Kopie nach, ob es zuerst ein Update oder ein anderes Plugin braucht, und klicke dann nochmals auf «Diesen Stand live stellen»."
