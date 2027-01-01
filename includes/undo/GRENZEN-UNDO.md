@@ -111,6 +111,8 @@ es steht ausdrücklich da.
 - Schreibt die Datenbank den Index und antwortet gleich danach nicht mehr,
   fehlt einem Punkt des Seitenbauers die Datei seines letzten Teils, und
   «Undo» verweigert ihn ganz.
+- Ändert ein Plugin während des «Undo» eine Einstellung, die vorher schon
+  wieder stimmte, nennt die Antwort sie trotzdem als zurückgespielt.
 - Wer seither nur umstellt, ob WordPress eine Option bei jedem Aufruf lädt,
   verliert diese Umstellung beim «Undo» der Option ohne Frage.
 - Ändert sich seither nur, zu welchem Eltern-Theme ein Kind-Theme gehört,
