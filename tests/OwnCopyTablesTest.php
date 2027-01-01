@@ -22,7 +22,6 @@ use RuntimeException;
 require_once __DIR__ . '/sync-run-stubs.php';
 require_once __DIR__ . '/../includes/copy/class-own-copy.php';
 require_once __DIR__ . '/../includes/copy/class-own-copy-db.php';
-require_once __DIR__ . '/../includes/copy/class-own-copy-tables.php';
 
 final class OwnCopyTablesTest extends TestCase {
 
@@ -109,8 +108,25 @@ final class OwnCopyTablesTest extends TestCase {
 		self::assertSame( 'outside', $db->fill( $table, array( array( 'name' => 'id', 'charset' => '', 'number' => true ) ), $rows ) );
 	}
 
-	/** On a server that tells upper from lower case, the prefix of this site may stand there in both. */
+	#[TestWith( array( 'utf8mb4', false, null, 'NULL' ) )]
+	#[TestWith( array( 'utf8mb4', false, '', "_utf8mb4 X''" ) )]
+	#[TestWith( array( 'utf8mb4', false, "'ü\\\0%", "_utf8mb4 X'27c3bc5c0025'" ) )]
+	#[TestWith( array( 'latin1', false, "\xfc", "_latin1 X'fc'" ) )]
+	#[TestWith( array( '', false, '12', "X'3132'" ) )]
+	#[TestWith( array( 'latin1', true, '18446744073709551615', '18446744073709551615' ) )]
+	#[TestWith( array( 'latin1', true, '-0.50', '-0.50' ) )]
+	#[TestWith( array( 'latin1', true, "1\n", "_latin1 X'310a'" ) )]
+	#[TestWith( array( 'latin1', true, '1 OR 1', "_latin1 X'31204f522031'" ) )]
+	#[TestWith( array( 'latin1', true, '', "_latin1 X''" ) )]
+	public function testAValueIsANumberOrHex( string $charset, bool $number, ?string $value, string $literal ): void {
+		self::assertSame( $literal, Db::literal( array( 'charset' => $charset, 'number' => $number ), $value ) );
+	}
+
+	/** On a server that tells upper from lower case, the prefix of this site may stand there in both. In a process of its own, as the tables load classes of the takeover the other tests do without. */
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	#[\PHPUnit\Framework\Attributes\PreserveGlobalState( false )]
 	public function testTwoTablesWithOneNameInTheCopyStopTheOrderBeforeAnyIsMade(): void {
+		require_once __DIR__ . '/../includes/copy/class-own-copy-tables.php';
 		$GLOBALS['wpdb'] = new class( self::ID ) {
 			public $prefix      = 'wp_';
 			public $base_prefix = 'wp_';

@@ -1,9 +1,8 @@
 <?php
 /**
- * How a value of a staging copy this site makes of itself stands in a
- * statement (AB_MCP_Own_Copy_Db::literal()), and what becomes of bytes that
- * are no text (AB_MCP_Own_Copy_Rows::marked()). The copying itself, on a real
- * database: tests/integration/OwnCopyRowsTest.php.
+ * What becomes of bytes that are no text in the rows of a staging copy this
+ * site makes of itself (AB_MCP_Own_Copy_Rows::marked()). The copying itself,
+ * on a real database: tests/integration/OwnCopyRowsTest.php.
  *
  * @package AlphaBridge_MCP
  */
@@ -12,29 +11,17 @@ declare( strict_types = 1 );
 
 namespace AlphaBridge\Tests;
 
-use AB_MCP_Own_Copy_Db as Db;
 use AB_MCP_Own_Copy_Rows as Rows;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/sync-run-stubs.php';
-require_once __DIR__ . '/../includes/copy/class-own-copy.php';
-require_once __DIR__ . '/../includes/copy/class-own-copy-rows.php';
-
+/** In its own processes: the rows load classes of the takeover the other tests do without. */
+#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
+#[\PHPUnit\Framework\Attributes\PreserveGlobalState( false )]
 final class OwnCopyRowsTest extends TestCase {
 
-	#[TestWith( array( 'utf8mb4', false, null, 'NULL' ) )]
-	#[TestWith( array( 'utf8mb4', false, '', "_utf8mb4 X''" ) )]
-	#[TestWith( array( 'utf8mb4', false, "'ü\\\0%", "_utf8mb4 X'27c3bc5c0025'" ) )]
-	#[TestWith( array( 'latin1', false, "\xfc", "_latin1 X'fc'" ) )]
-	#[TestWith( array( '', false, '12', "X'3132'" ) )]
-	#[TestWith( array( 'latin1', true, '18446744073709551615', '18446744073709551615' ) )]
-	#[TestWith( array( 'latin1', true, '-0.50', '-0.50' ) )]
-	#[TestWith( array( 'latin1', true, "1\n", "_latin1 X'310a'" ) )]
-	#[TestWith( array( 'latin1', true, '1 OR 1', "_latin1 X'31204f522031'" ) )]
-	#[TestWith( array( 'latin1', true, '', "_latin1 X''" ) )]
-	public function testAValueIsANumberOrHex( string $charset, bool $number, ?string $value, string $literal ): void {
-		self::assertSame( $literal, Db::literal( array( 'charset' => $charset, 'number' => $number ), $value ) );
+	protected function setUp(): void {
+		require_once __DIR__ . '/../includes/copy/class-own-copy-rows.php';
 	}
 
 	#[TestWith( array( 'utf8mb4', 'a|ff|b', 'a?b' ) )]

@@ -46,7 +46,6 @@
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/class-own-copy-place.php';
-require_once __DIR__ . '/class-own-copy-check.php';
 
 /**
  * Class AB_MCP_Own_Copy_Db
@@ -164,6 +163,8 @@ final class AB_MCP_Own_Copy_Db {
 	 * @return string Code.
 	 */
 	public function drop_all() {
+		// Here and not above: it loads the classes of the takeover with it, which an order does without until then.
+		require_once __DIR__ . '/class-own-copy-check.php';
 		foreach ( array( true, false ) as $remove ) {
 			$names = $this->names();
 			if ( null === $names ) {
