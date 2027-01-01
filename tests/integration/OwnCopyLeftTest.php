@@ -93,6 +93,12 @@ final class OwnCopyLeftTest extends TestCase {
 		return $wpdb->get_row( $wpdb->prepare( 'SELECT option_value FROM abs1_options WHERE option_name = %s', $name ), ARRAY_N )[0] ?? null;
 	}
 
+	/** The numbers n from 0 to below this, in order, behind a FROM. */
+	private static function numbers( int $below ): string {
+		$ten = '( SELECT 0 AS d UNION ALL SELECT ' . implode( ' UNION ALL SELECT ', range( 1, 9 ) ) . ' )';
+		return "( SELECT a.d + 10 * b.d + 100 * c.d + 1000 * e.d AS n FROM $ten a, $ten b, $ten c, $ten e ) AS numbers WHERE n < $below ORDER BY n";
+	}
+
 	private static function admin(): int {
 		return (int) AB_MCP_IT_Sites::site( 'a' )['admin']['user_id'];
 	}
@@ -233,12 +239,16 @@ final class OwnCopyLeftTest extends TestCase {
 		} );
 	}
 
-	public function testATaskThatWaitsHereDoesNotWaitInTheCopy(): void {
-		$table = $this->own( 'actionscheduler_actions', "( action_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, hook VARCHAR(191) NOT NULL, status VARCHAR(20) NOT NULL, args VARCHAR(191), schedule LONGTEXT, extended_args VARCHAR(8000) )" );
-		self::sql( "INSERT INTO `$table` ( hook, status, schedule ) VALUES ( 'mail', 'pending', 's' ), ( 'mail', 'complete', 's' ), ( 'mail', 'in-progress', 's' ), ( 'mail', 'failed', 's' ), ( 'mail', 'PENDING', 's' ), ( 'mail', 'canceled', 's' )" );
+	/** In more than one window, with a key to read them by and without. */
+	#[TestWith( array( 'PRIMARY KEY (action_id)' ) )]
+	#[TestWith( array( 'KEY (action_id)' ) )]
+	public function testATaskThatWaitsHereDoesNotWaitInTheCopy( string $key ): void {
+		$table = $this->own( 'actionscheduler_actions', "( action_id BIGINT UNSIGNED NOT NULL, hook VARCHAR(191) NOT NULL, status VARCHAR(20) NOT NULL, schedule LONGTEXT, extended_args VARCHAR(8000), $key )" );
+		self::sql( "INSERT INTO `$table` SELECT n, 'mail', ELT( n MOD 6 + 1, 'pending', 'complete', 'in-progress', 'failed', 'PENDING', 'canceled' ), CONCAT( 's', n ), NULL FROM " . self::numbers( 4500 ) );
 		self::at_rows();
-		self::copied();
-		self::assertSame( array( array( '2', 'complete', 's' ), array( '4', 'failed', 's' ), array( '6', 'canceled', 's' ) ), $GLOBALS['wpdb']->get_results( 'SELECT action_id, status, schedule FROM abs1_actionscheduler_actions ORDER BY action_id', ARRAY_N ) );
+		self::copied( self::slowly( static function (): void {} ) );
+		$there = $GLOBALS['wpdb']->get_results( 'SELECT action_id, status, schedule FROM abs1_actionscheduler_actions ORDER BY action_id', ARRAY_N );
+		self::assertSame( array_map( static fn( int $n ): array => array( (string) $n, array( 1 => 'complete', 3 => 'failed', 5 => 'canceled' )[ $n % 6 ], "s$n" ), range( 1, 4499, 2 ) ), $there );
 	}
 
 	/** What stays away does not stop the copy, however large it is. */
@@ -285,8 +295,7 @@ final class OwnCopyLeftTest extends TestCase {
 	public function testARequestThatEndsInTheMiddleOfTheOptionsChangesNothingOfIt( int $window ): void {
 		global $wpdb;
 		$this->undo[] = static fn() => self::sql( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'it\\_many\\_%' OR option_name LIKE '\\_transient\\_it\\_many\\_%'" );
-		$ten          = '( SELECT 0 AS d UNION ALL SELECT ' . implode( ' UNION ALL SELECT ', range( 1, 9 ) ) . ' )';
-		self::sql( "INSERT INTO {$wpdb->options} ( option_name, option_value, autoload ) SELECT CONCAT( IF( n MOD 3 = 0, 'it_many_', '_transient_it_many_' ), n ), n, 'off' FROM ( SELECT a.d + 10 * b.d + 100 * c.d + 1000 * e.d AS n FROM $ten a, $ten b, $ten c, $ten e ) AS numbers WHERE n < 4500 ORDER BY n" );
+		self::sql( "INSERT INTO {$wpdb->options} ( option_name, option_value, autoload ) SELECT CONCAT( IF( n MOD 3 = 0, 'it_many_', '_transient_it_many_' ), n ), n, 'off' FROM " . self::numbers( 4500 ) );
 		self::at_rows();
 		$dies = static function ( array $order ) use ( $wpdb, $window ): array {
 			$said = Rows::run( $order, 0.0 );
