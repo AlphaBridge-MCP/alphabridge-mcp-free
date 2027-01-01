@@ -9,11 +9,12 @@
  *
  * THE ADDRESS, in every text: after "//", so with either scheme or none, the
  * host in upper or lower case; in the forms of AB_MCP_Replace_Engine, as the
- * takeover reads them. THE FOLDER, where a path begins. Both with their
- * slashes as they stand there: "/", "\/" with any number of strokes (JSON, and
- * JSON in JSON) or "%2F"; the name that is put in gets the same. Neither is
- * found where the name goes on behind it (AB_MCP_Sync_Canon::BOUNDARY; behind
- * "%2F" what the next signs say decoded).
+ * takeover reads them. THE FOLDER, where a path begins; one of a single name
+ * only before "/wp-" (IN_WORDPRESS). Both with their slashes as they stand
+ * there: "/", "\/" with any number of strokes (JSON, and JSON in JSON) or
+ * "%2F"; the name that is put in gets the same. Neither is found where the
+ * name goes on behind it (AB_MCP_Sync_Canon::BOUNDARY; behind "%2F" what the
+ * next signs say decoded).
  *
  * THE PREFIX, in names only: <prefix>user_roles of the options, and each
  * meta_key of the accounts that begins with it.
@@ -61,11 +62,17 @@ final class AB_MCP_Own_Copy_Values {
 	/** Where a path begins: not behind another folder or a host, but behind the "://" of a stream. */
 	const PATH_BEGINS = '(?:(?<![A-Za-z0-9_.~%/\\\\-])|(?<=://)|(?<=:\\\\/\\\\/))';
 
+	/** What follows a folder of one name ("/app"), which alone is a link to a page as well: wp-content, wp-admin, wp-config.php. */
+	const IN_WORDPRESS = '(?=\g{1}wp-)';
+
 	/** What a serialized value begins with. */
 	const SERIALIZED = '/\A\s*(?:a:[0-9]+:\{|[sSOCE]:[0-9]+:")/';
 
 	/** One record of it, up to what has a length. */
 	const RECORD = '/\G(?:N;|b:[01];|[iRr]:[+-]?[0-9]+;|d:(?:[0-9.eE+-]+|-?INF|NAN);|a:(0|[1-9][0-9]{0,17}):\{|[sSOCE]:(0|[1-9][0-9]{0,17}):")/';
+
+	/** The name of a class, as PHP reads it here. */
+	const CLASS_NAME = '/\A[A-Za-z0-9_\\\\\x7f-\xff]+\z/';
 
 	/** What stands behind the name of a class: the number of its fields, or the length of its own form. */
 	const CLASS_HOLDS = '/\G":(0|[1-9][0-9]{0,17}):\{/';
@@ -292,8 +299,9 @@ final class AB_MCP_Own_Copy_Values {
 			}
 			$this->words[] = end( $parts );
 			$drive         = '' === $parts[0] ? '' : '|\\\\++';
-			$ways[]        = $this->way( self::PATH_BEGINS, '\\\\*+/' . $drive, $parts ) . AB_MCP_Sync_Canon::BOUNDARY;
-			$ways[]        = $this->way( self::PATH_BEGINS, '%2[Ff]', $parts ) . self::BOUNDARY_ENCODED;
+			$only          = '' === $parts[0] && 2 === count( $parts ) ? self::IN_WORDPRESS : '';
+			$ways[]        = $this->way( self::PATH_BEGINS, '\\\\*+/' . $drive, $parts ) . AB_MCP_Sync_Canon::BOUNDARY . $only;
+			$ways[]        = $this->way( self::PATH_BEGINS, '%2[Ff]', $parts ) . self::BOUNDARY_ENCODED . $only;
 		}
 		$this->words   = array_values( array_unique( $this->words ) );
 		$this->pattern = array() === $ways ? '' : '#(?|' . implode( '|', array_unique( $ways ) ) . ')#';
@@ -373,7 +381,7 @@ final class AB_MCP_Own_Copy_Values {
 				return null;
 			}
 			if ( 'O' === $kind || 'C' === $kind ) {
-				if ( 1 !== preg_match( self::CLASS_HOLDS, $text, $m, 0, $at ) ) {
+				if ( 1 !== preg_match( self::CLASS_NAME, $is ) || 1 !== preg_match( self::CLASS_HOLDS, $text, $m, 0, $at ) ) {
 					return null;
 				}
 				$at += strlen( $m[0] );

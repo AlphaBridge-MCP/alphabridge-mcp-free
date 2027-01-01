@@ -136,6 +136,8 @@ final class OwnCopyValuesTest extends TestCase {
 			'folder by two names'  => array( 'https://example.com', array( '/home/u/www/', '/data/u/www' ), '/home/u/www«/staging-2»/a /data/u/www«/staging-2»/b' ),
 			'folder of its domain' => array( 'https://example.com', array( '/home/example.com' ), 'https://example.com«/staging-2»/ /home/example.com«/staging-2»/ https://example.org/home/example.com/' ),
 			'drive'                => array( 'https://example.com', array( 'C:\sites\www/' ), 'C:\sites\www«\staging-2»/wp-content {"a":"C:\\\\sites\\\\www«\\\\staging-2»\\\\x"} C:/sites/www«/staging-2»/ C:\sites\www2' ),
+			// "/app/" is a page as well as a folder; only what WordPress has in it tells.
+			'folder of one name'   => array( 'https://example.com', array( '/app/' ), '/app«/staging-2»/wp-content/x.log {"d":"\/app«\/staging-2»\/wp-admin"} ?f=%2Fapp«%2Fstaging-2»%2Fwp-config.php <a href="/app/prices/"> /app/ {"url":"\/app\/"} ?f=%2Fapp%2F /app' ),
 			'no folder of its own' => array( 'https://example.com', array( '/' ), 'https://example.com«/staging-2»/ / /x //' ),
 			'signs of a pattern'   => array( 'https://example.com/a+b', array( '/home/u.v/(1)' ), 'https://example.com/a+b«/staging-2»/ https://example.com/aab/ /home/u.v/(1)«/staging-2»/ /home/uxv/(1)/' ),
 		) as $what => list( $address, $folders, $text ) ) {
@@ -230,6 +232,7 @@ final class OwnCopyValuesTest extends TestCase {
 				'text goes on'          => 's:19:"https://example.com";s:1:"x";',
 				'unknown sign'          => "a:2:{i:0;{$url}i:1;X:1;}",
 				'a key that is none'    => "a:1:{b:1;$url}",
+				'a class that is none'  => 'O:4:"De;o":1:{s:1:"u";' . $url . '}',
 				'a length of its own'   => 'a:01:{i:0;' . $url . '}',
 				'own form, unknown'     => 'C:4:"Demo":22:{19|https://example.com}',
 				'own form, its length'  => 'C:4:"Demo":23:{https://example.com}',
