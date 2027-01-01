@@ -2,8 +2,8 @@
 /**
  * A staging copy this site makes of itself: its order (AB_MCP_Own_Copy),
  * where it goes (AB_MCP_Own_Copy_Place), whether there can be one
- * (AB_MCP_Own_Copy_Check) and the one place that writes to its tables
- * (AB_MCP_Own_Copy_Db).
+ * (AB_MCP_Own_Copy_Check), the one place that writes to its tables
+ * (AB_MCP_Own_Copy_Db) and its rows (AB_MCP_Own_Copy_Rows).
  *
  * @package AlphaBridge_MCP
  */
@@ -12,6 +12,7 @@ $order = 'includes/copy/class-own-copy.php';
 $place = 'includes/copy/class-own-copy-place.php';
 $check = 'includes/copy/class-own-copy-check.php';
 $db    = 'includes/copy/class-own-copy-db.php';
+$rows  = 'includes/copy/class-own-copy-rows.php';
 $test  = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyTest::' . $name . '( |$)/' );
 
 $it    = static fn( string $class, string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '-c', 'tests/integration/phpunit.xml.dist', '--filter', '/[^A-Za-z0-9_]' . $class . '::' . $name . '( |$)/' );
@@ -133,5 +134,41 @@ return array(
 		'replace' => '&& true',
 		'run'     => $it( 'OwnCopyTablesTest', 'testOneTableOfTheCopyGoesAndNoOther' ),
 		'expect'  => '/testOneTableOfTheCopyGoesAndNoOther/',
+	),
+	array(
+		'id'      => 'own-copy/values-as-they-are-stored',
+		'clause'  => 'as_stored(): a date no calendar knows is taken as it is',
+		'file'    => $db,
+		'search'  => "sql_mode = 'NO_AUTO_VALUE_ON_ZERO,ALLOW_INVALID_DATES'",
+		'replace' => "sql_mode = 'NO_AUTO_VALUE_ON_ZERO'",
+		'run'     => $it( 'OwnCopyRowsTest', 'testEveryKindOfColumnKeepsItsValue' ),
+		'expect'  => '/testEveryKindOfColumnKeepsItsValue/',
+	),
+	array(
+		'id'      => 'own-copy/the-bytes-of-a-text',
+		'clause'  => 'columns(): a text is read as its bytes, also where it is none in its character set',
+		'file'    => $rows,
+		'search'  => '"CONVERT( $name USING binary )"',
+		'replace' => '"CAST( $name AS BINARY )"',
+		'run'     => $it( 'OwnCopyRowsTest', 'testEachByteNoTextHoldsIsOneQuestionMarkAndIsCounted' ),
+		'expect'  => '/testEachByteNoTextHoldsIsOneQuestionMarkAndIsCounted/',
+	),
+	array(
+		'id'      => 'own-copy/each-row-once',
+		'clause'  => 'window(): a table without a key begins anew where it has other rows than the order says',
+		'file'    => $rows,
+		'search'  => "|| ( ! \$this->sure && ! \$keyed && self::rows_in( \$copy ) !== ( \$here['count'] ?? 0 ) )",
+		'replace' => '|| false',
+		'run'     => $it( 'OwnCopyRowsTest', 'testAPieceThatWasWrittenAndNotStoredIsThereOnce' ),
+		'expect'  => '/testAPieceThatWasWrittenAndNotStoredIsThereOnce/',
+	),
+	array(
+		'id'      => 'own-copy/a-refused-row-ends-the-copy',
+		'clause'  => 'ends(): the whole copy goes in the request that could not write',
+		'file'    => $rows,
+		'search'  => "'' === \$this->db->drop_all() ? array()",
+		'replace' => 'true ? array()',
+		'run'     => $it( 'OwnCopyRowsTest', 'testWhereTheDatabaseRefusesARowTheWholeCopyGoesAtOnce' ),
+		'expect'  => '/testWhereTheDatabaseRefusesARowTheWholeCopyGoesAtOnce/',
 	),
 );
