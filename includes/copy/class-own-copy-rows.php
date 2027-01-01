@@ -695,8 +695,12 @@ final class AB_MCP_Own_Copy_Rows {
 					|| false !== $wpdb->query( 'SELECT ' . AB_MCP_Own_Copy_Db::literal( $column, $row[ $n ] ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- a value in hex.
 					continue;
 				}
-				$text             = $wpdb->get_var( "SELECT CAST( CONVERT( X'" . bin2hex( $row[ $n ] ) . "' USING {$column['charset']} ) AS BINARY )" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- a value in hex; the character set is the database's own word.
-				$rows[ $r ][ $n ] = null !== $text && strlen( $text ) === strlen( $row[ $n ] ) && $text !== $row[ $n ] ? $text : self::marked( $row[ $n ], $column['charset'] );
+				$text = $wpdb->get_var( "SELECT CAST( CONVERT( X'" . bin2hex( $row[ $n ] ) . "' USING {$column['charset']} ) AS BINARY )" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- a value in hex; the character set is the database's own word.
+				$text = null !== $text && strlen( $text ) === strlen( $row[ $n ] ) && $text !== $row[ $n ] ? $text : self::marked( $row[ $n ], $column['charset'] );
+				if ( false === $wpdb->query( 'SELECT ' . AB_MCP_Own_Copy_Db::literal( $column, $text ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- as above.
+					$text = self::marked( $text, $column['charset'], true );
+				}
+				$rows[ $r ][ $n ] = $text;
 				++$changed;
 			}
 		}
@@ -709,13 +713,16 @@ final class AB_MCP_Own_Copy_Rows {
 	 *
 	 * @param string $text    Bytes.
 	 * @param string $charset Character set; another than UTF-8 stays.
+	 * @param bool   $halves  Whether half a pair of UTF-16 is no sign either:
+	 *                        MySQL 8 says so, older ones and MariaDB took it.
 	 * @return string
 	 */
-	public static function marked( $text, $charset ) {
+	public static function marked( $text, $charset, $halves = false ) {
 		if ( 0 !== strpos( $charset, 'utf8' ) ) {
 			return $text;
 		}
 		$four = 'utf8mb4' === $charset ? '|\xf0[\x90-\xbf][\x80-\xbf]{2}|[\xf1-\xf3][\x80-\xbf]{3}|\xf4[\x80-\x8f][\x80-\xbf]{2}' : '';
-		return (string) preg_replace( '/(?:[\xc2-\xdf][\x80-\xbf]|\xe0[\xa0-\xbf][\x80-\xbf]|[\xe1-\xef][\x80-\xbf]{2}' . $four . ')(*SKIP)(*FAIL)|[\x80-\xff]/', '?', $text );
+		$three = $halves ? '[\xe1-\xec\xee\xef][\x80-\xbf]{2}|\xed[\x80-\x9f][\x80-\xbf]' : '[\xe1-\xef][\x80-\xbf]{2}';
+		return (string) preg_replace( '/(?:[\xc2-\xdf][\x80-\xbf]|\xe0[\xa0-\xbf][\x80-\xbf]|' . $three . $four . ')(*SKIP)(*FAIL)|[\x80-\xff]/', '?', $text );
 	}
 }

@@ -267,7 +267,7 @@ final class OwnCopyRowsTest extends TestCase {
 		self::assertSame( array( 'count' => $three ? 3 : 2, 'table' => $table ), self::copied()['replaced'] );
 		self::assertSame( $before, self::live() );
 		self::assertSame(
-			array( array( '1', '600000', null ), array( '2', '600000', null ), array( '3', '3', '613F62' ), array( '4', '6', $three ? '3F3F3F3FC3BC' : 'F09F9880C3BC' ), array( '5', '7', '3F3FC3BCEDA080' ) ),
+			array( array( '1', '600000', null ), array( '2', '600000', null ), array( '3', '3', '613F62' ), array( '4', '6', $three ? '3F3F3F3FC3BC' : 'F09F9880C3BC' ), array( '5', '7', self::is_mysql( 8 ) ? '3F3FC3BC3F3F3F' : '3F3FC3BCEDA080' ) ),
 			$wpdb->get_results( 'SELECT id, LENGTH( t ), IF( id > 2, HEX( t ), NULL ) FROM abs1_it_broken ORDER BY id', ARRAY_N )
 		);
 	}
