@@ -14292,3 +14292,6 @@ msgstr "Was vor diesem Undo da war, liess sich nicht als Undo-Punkt aufbewahren 
 
 msgid "It could not be read just now; try the same call once more before you ask."
 msgstr "Der Stand liess sich gerade nicht lesen; denselben Aufruf noch einmal versuchen, bevor die Person gefragt wird."
+
+msgid "The term could not be read from the database just now, so nothing was changed. Try again."
+msgstr "Der Begriff liess sich gerade nicht aus der Datenbank lesen, darum wurde nichts geändert. Bitte erneut versuchen."

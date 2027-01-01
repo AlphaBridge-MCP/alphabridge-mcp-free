@@ -14292,3 +14292,6 @@ msgstr "Lo que había antes de este deshacer no se ha podido conservar como punt
 
 msgid "It could not be read just now; try the same call once more before you ask."
 msgstr "No se ha podido leer en este momento; repite la misma llamada una vez antes de preguntar a la persona."
+
+msgid "The term could not be read from the database just now, so nothing was changed. Try again."
+msgstr "No se ha podido leer el término de la base de datos en este momento, así que no se ha cambiado nada. Inténtalo de nuevo."

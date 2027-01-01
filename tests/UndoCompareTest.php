@@ -315,6 +315,15 @@ final class UndoCompareTest extends TestCase {
 		self::assertStringContainsString( 'was restored without a check', $res['note'] );
 	}
 
+	public function testAPointWithoutTheStateAfterAsksFirstAfterAnUndoThatDiedToo(): void {
+		$token = self::write( array( 'title' => 'V1' ) );
+		self::rewrite( $token, static function ( array $e ): array { unset( $e['after'] ); return $e; } );
+		self::died( $token );
+		get_post( 5 )->post_title = 'V1, by a person';
+		self::assertSame( array( array( 'ref' => 5, 'reason' => 'not_compared' ) ), self::undo( $token )['blocked'] );
+		self::assertSame( 'V1, by a person', get_post( 5 )->post_title );
+	}
+
 	public function testAPointWithoutTheStateAfterIsDoneWhereAllIsAsBefore(): void {
 		$token = self::write( array( 'title' => 'V1' ) );
 		self::rewrite( $token, static function ( array $e ): array { unset( $e['after'] ); return $e; } );

@@ -82,16 +82,41 @@ es steht ausdrücklich da.
 - Setzt ein Plugin beim «Undo» eines Titels den Alternativtext derselben
   Datei, ersetzt der nächste Schritt ihn.
 - Eine Anfrage, die unter der Sperre länger als 10 Sekunden steht, verliert
-  sie; sie schreibt den Index dann nicht mehr, kann aber eine Punktdatei
-  schon gelöscht haben.
-- Eine ältere Fassung von Pro oder Free auf derselben Website liest den Index
-  weiter aus ihrem Speicher und kann einen Punkt verlieren.
+  sie. Hat inzwischen eine andere geschrieben, liest sie den Index neu, bis zu
+  dreimal; danach heisst es «kein Punkt», und beim Verwerfen kann die
+  Punktdatei schon weg sein.
+- Läuft auf derselben Website noch eine ältere Fassung von Pro oder Free,
+  kann ein Punkt verschwinden, den die KI eben zugesagt hat: Die ältere liest
+  den Index weiter aus ihrem Speicher.
+- Neues Free mit älterem Pro: «Undo» vergleicht nicht und überschreibt, was
+  seither geändert wurde, wie vor dieser Fassung. Mit dem neuen Pro fragt es.
+- Jemand schaltet einen Beitrag um, während der Sammelstatus läuft, und der
+  Auftrag bricht dann ab: Diesen Beitrag bringt «Undo» nicht oder mit dem
+  Status von vor dem Auftrag zurück. Endet der Auftrag, stimmt der Punkt.
+- Jemand speichert dieselbe Datei oder dasselbe Snippet in einem anderen
+  Editor, während «Undo» seine Testanfragen an die Website stellt: Diese
+  Fassung geht verloren.
+- Bricht ein «Undo» ab und setzt die Person den Beitrag danach selbst auf
+  Entwurf, leert die Datei teilweise oder ändert die Einstellungen eines
+  WPCode-Snippets, hält das nächste «Undo» es für seinen eigenen halben
+  Schritt und schreibt ohne Frage darüber. Text und Code bleiben geschützt.
 
 ## Speicher, Anzeige, Rechte
 
 - Grosse Aufträge des Seitenbauers: Die Grenze von 1 MB gilt je Seite, nicht
   je Punkt, und die Gesamtgrenze von 100 MB wird beim Anhängen nur gegen den
   eigenen Punkt geprüft.
+- Sind alle 50 Plätze belegt und verweigert WordPress eine Änderung, ist der
+  älteste Punkt trotzdem weg: Der neue entsteht vor dem Schreiben.
+- Schreibt die Datenbank den Index und antwortet gleich danach nicht mehr,
+  fehlt einem Punkt des Seitenbauers die Datei seines letzten Teils, und
+  «Undo» verweigert ihn ganz.
+- Wer seither nur umstellt, ob WordPress eine Option bei jedem Aufruf lädt,
+  verliert diese Umstellung beim «Undo» der Option ohne Frage.
+- Ändert sich seither nur, zu welchem Eltern-Theme ein Kind-Theme gehört,
+  fragt «Undo» nicht: Es vergleicht den Ordner des aktiven Themes.
+- Schickt eine KI `force` als Text («yes», «on»), gilt es als Ja; «Undo»
+  prüft nicht, ob sie die Person wirklich gefragt hat.
 - Abgelaufene Punkte gehen mit dem nächsten neuen; verwaiste Dateien räumt in
   Free nichts auf.
 - Eine Indexzeile, die kein Verzeichnis mehr ist (von aussen verändert), gilt

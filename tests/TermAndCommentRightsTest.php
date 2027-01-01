@@ -30,8 +30,16 @@ require_once __DIR__ . '/term-rights-stubs.php';
 
 final class TermAndCommentRightsTest extends TestCase {
 
+	/** @var mixed The database the other classes left. */
+	private $db;
+
+	protected function tearDown(): void {
+		$GLOBALS['wpdb'] = $this->db;
+	}
+
 	protected function setUp(): void {
 		ab_test_reset();
+		$this->db = $GLOBALS['wpdb'] ?? null;
 		$GLOBALS['ab_test_way']         = array(
 			'taxonomies' => array(
 				'category' => (object) array(
@@ -50,6 +58,21 @@ final class TermAndCommentRightsTest extends TestCase {
 			),
 		);
 		$GLOBALS['ab_test_term_writes'] = array();
+		// The tables of the terms, for the description as it is before the write.
+		$GLOBALS['wpdb'] = new class() {
+			public $terms         = 'wp_terms';
+			public $term_taxonomy = 'wp_term_taxonomy';
+			public $last_error    = '';
+			public $last_result   = array();
+			public function prepare( $query, ...$args ) {
+				return vsprintf( $query, $args );
+			}
+			public function query( $query ) {
+				$term              = preg_match( '/^SELECT t\.name, .* WHERE t\.term_id = (\d+)$/', $query, $m ) ? ( $GLOBALS['ab_test_way']['terms'][ (int) $m[1] ] ?? null ) : null;
+				$this->last_result = $term ? array( (object) array( 'taxonomy' => $term->taxonomy ) ) : array();
+				return count( $this->last_result );
+			}
+		};
 	}
 
 	/**

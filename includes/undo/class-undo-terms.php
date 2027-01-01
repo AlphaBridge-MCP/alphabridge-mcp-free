@@ -512,7 +512,7 @@ class AB_MCP_Undo_Terms extends AB_MCP_Undo_Objects {
 		if ( ! array_key_exists( 'description', $fields ) ) {
 			$row = self::row( $id, $tax );
 			if ( null === $row ) {
-				return new WP_Error( 'ab_mcp_term_unread', __( 'It could not be read just now; try the same call once more before you ask.', 'alphabridge-mcp' ) );
+				return new WP_Error( 'ab_mcp_term_unread', __( 'The term could not be read from the database just now, so nothing was changed. Try again.', 'alphabridge-mcp' ) );
 			}
 			return $row ? self::write_with( $id, $tax, $fields, (string) $row['description'] ) : wp_update_term( $id, $tax, $fields );
 		}

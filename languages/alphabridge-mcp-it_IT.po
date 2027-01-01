@@ -14292,3 +14292,6 @@ msgstr "Ciò che c'era prima di questo annullamento non è stato conservato come
 
 msgid "It could not be read just now; try the same call once more before you ask."
 msgstr "Al momento la lettura non è riuscita; ripeti la stessa chiamata una volta prima di chiedere alla persona."
+
+msgid "The term could not be read from the database just now, so nothing was changed. Try again."
+msgstr "Al momento non è stato possibile leggere il termine dal database, quindi non è stato modificato nulla. Riprova."

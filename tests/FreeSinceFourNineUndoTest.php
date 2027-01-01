@@ -334,7 +334,7 @@ final class FreeSinceFourNineUndoTest extends TestCase {
 		self::assertArrayNotHasKey( 'failed', $res );
 		self::assertSame( 'alt@example.test', get_option( 'admin_email' ) );
 		$claim = AB_MCP_Undo::claim( (string) $res['undo'] );
-		self::assertSame( array( 'blogname' => 'Titel alt', 'posts_per_page' => 10 ), $claim['data'], 'The old values of the fields written, no more.' );
+		self::assertSame( array( 'blogname' => 'Titel alt', 'posts_per_page' => '10' ), $claim['data'], 'The old values of the fields written, no more.' );
 		self::assertSame( 'wp_update_site_settings', $claim['entry']['tool'] );
 		self::assertSame( 'site_settings', $claim['entry']['kind'] );
 		self::assertSame( 'manage_options', $claim['entry']['cap'] );
