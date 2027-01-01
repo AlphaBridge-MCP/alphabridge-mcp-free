@@ -278,6 +278,18 @@ namespace AlphaBridge\Tests {
 			self::assertSame( array_merge( array( array( $step, array( 'n' => 2 ) ) ), self::two_each( $later ) ), $this->calls );
 		}
 
+		public function testWhatAStepCountedStaysWithTheOrder(): void {
+			self::assertSame( array(), $this->begun()['figures'] );
+			$counts = static fn( int $n ): callable => static fn( array $at ): array => array( 'done' => isset( $at['half'] ), 'at' => isset( $at['half'] ) ? array( 'bytes' => $n ) : array( 'half' => true ), 'code' => '' );
+			$stops  = static fn(): array => array( 'done' => false, 'at' => array( 'files' => 1 ), 'code' => 'enough' );
+			$this->go( $this->workers( array( 'check' => $counts( 5 ), 'rows' => $counts( 7 ), 'files' => $stops ) ) );
+			$figures = Copy::state()['figures'];
+			self::assertSame( array( 'check', 'prepare', 'tables', 'rows', 'config' ), array_keys( $figures ) );
+			self::assertSame( array( array( 'bytes' => 5 ), array( 'bytes' => 7 ) ), array( $figures['check'], $figures['rows'] ) );
+			$this->go( $this->workers() );
+			self::assertSame( array( 'done', $figures['check'] ), array( Copy::state()['state'], Copy::state()['figures']['check'] ) );
+		}
+
 		public static function halts(): array {
 			return array(
 				'the code of a worker'      => array( static fn(): array => array( 'done' => false, 'at' => array( 'n' => 5 ), 'code' => 'full' ), 'full', array( 'n' => 5 ) ),

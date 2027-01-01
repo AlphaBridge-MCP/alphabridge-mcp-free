@@ -7,8 +7,9 @@
  * The row OPTION is JSON: id (32 hex), user_id (who began; whose agreement to
  * the write access of the copy it is, so it never changes), began and until,
  * name, url and prefix of the copy (AB_MCP_Own_Copy_Place), step, at (where
- * that step stands), state (running, stopped, done), code (why it stopped)
- * and rev, one more with every save. It is written over only where its bytes
+ * that step stands), figures (the last at of each step that is done, by its
+ * name: what it counted), state (running, stopped, done), code (why it
+ * stopped) and rev, one more with every save. It is written over only where its bytes
  * are still those that were read. A row that does not read as such an order
  * is BROKEN: nothing runs, and nothing is written over it.
  *
@@ -117,6 +118,7 @@ final class AB_MCP_Own_Copy {
 					'prefix'  => $prefix,
 					'step'    => self::STEPS[0],
 					'at'      => array(),
+					'figures' => array(),
 					'state'   => 'running',
 					'code'    => '',
 					'rev'     => 0,
@@ -254,7 +256,8 @@ final class AB_MCP_Own_Copy {
 			$new['prefix'] = $said['prefix'];
 		}
 		if ( $said['done'] ) {
-			$next = (int) array_search( $order['step'], self::STEPS, true ) + 1;
+			$new['figures'] = array_merge( $order['figures'], array( $order['step'] => $said['at'] ) );
+			$next           = (int) array_search( $order['step'], self::STEPS, true ) + 1;
 			if ( isset( self::STEPS[ $next ] ) ) {
 				$new['step'] = self::STEPS[ $next ];
 				$new['at']   = array();
@@ -391,7 +394,7 @@ final class AB_MCP_Own_Copy {
 			&& is_string( $order['url'] ?? null ) && '' !== $order['url']
 			&& is_string( $order['prefix'] ?? null ) && 1 === preg_match( AB_MCP_Own_Copy_Place::PREFIX, $order['prefix'] )
 			&& in_array( $order['step'] ?? null, self::STEPS, true )
-			&& is_array( $order['at'] ?? null )
+			&& is_array( $order['at'] ?? null ) && is_array( $order['figures'] ?? null )
 			&& in_array( $order['state'] ?? null, array( 'running', 'stopped', 'done' ), true )
 			&& is_string( $order['code'] ?? null )
 			&& is_int( $order['rev'] ?? null ) && $order['rev'] > 0;
