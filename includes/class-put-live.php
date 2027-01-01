@@ -1451,7 +1451,8 @@ final class AB_MCP_Put_Live {
 	 * it failed alone says nothing. Nor did one write that only staged the
 	 * files of a unit of code, away from the site: only where the step says so
 	 * itself, in its result (staged) or its journal (the op of its unit); its
-	 * swap is a step of its own. Reads only.
+	 * swap is a step of its own. Nor did a swap whose old version went back at
+	 * once, proved there (back; AB_MCP_Transfer_Held::BROKE). Reads only.
 	 *
 	 * @param int  $run_id  The run.
 	 * @param bool $journal Whether a missing journal counts.
@@ -1465,7 +1466,8 @@ final class AB_MCP_Put_Live {
 		foreach ( $steps as $step ) {
 			$never  = $journal && 'failed' === ( $step['state'] ?? null ) && null === ( $step['parts'] ?? null );
 			$staged = isset( $step['result']['staged']['kind'], $step['result']['staged']['ref'] ) || 'stage' === ( $step['parts']['unit']['op'] ?? null );
-			$known  = ( $never || $staged ) && ! isset( $step['unread'] );
+			$back   = 'failed' === ( $step['state'] ?? null ) && ! empty( $step['result']['back'] );
+			$known  = ( $never || $staged || $back ) && ! isset( $step['unread'] );
 			if ( 'write' === ( $step['op'] ?? null ) && ! $known && ! in_array( $step['state'] ?? null, array( 'planned', 'skipped' ), true ) ) {
 				return false;
 			}
