@@ -366,6 +366,10 @@ final class AB_MCP_Sync_Single {
 	 * @return array verdict, case, why.
 	 */
 	private static function place( array $items, array $site, $piece, array $locked, array &$memo, $from ) {
+		if ( in_array( $site['class'], array( 'B', 'Z' ), true ) && AB_MCP_Sync_Types::goes( $items[ $from ]['subtype'] ?? '' ) ) {
+			// An entry of a type of its own goes whole or not at all: its image and its categories are what it is.
+			$site['class'] = 'I';
+		}
 		$verdict = self::judge( $site['case'], $site['class'], $site['kind'], $site['subtype'], $piece === $site['j'] );
 		if ( 1 === $site['case'] && 'A' === $site['class'] ) {
 			// The parent of an attachment whose pair is unclear (B3 of the Behebung at the end of «Paaren», after Codex):

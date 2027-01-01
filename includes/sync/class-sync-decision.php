@@ -781,7 +781,7 @@ final class AB_MCP_Sync_Decision {
 		if ( ( $line['canon'] ?? null ) !== $pair['canon'] ) {
 			return array( 'not_compared', 'The line is of another version of the comparison data than the bases of its pair. Make the inventory of both sites with the same version of AlphaBridge MCP.' );
 		}
-		return array( hash_equals( (string) $base, (string) $line['hash'] ) ? 'unchanged' : 'changed', null );
+		return array( AB_MCP_Sync_Canon::is_at( (string) $base, $line ) ? 'unchanged' : 'changed', null );
 	}
 
 	/**
@@ -986,6 +986,13 @@ final class AB_MCP_Sync_Decision {
 			$writes = in_array( $item['action'], array( 'create', 'take_over', 'choose' ), true );
 			if ( 'custom_css' === $item['kind'] && $writes && ( 'create' === $item['action'] || ! self::linked( $item['l'] ) ) ) {
 				$items[ $i ]['locks'][] = self::lock( 'custom_css:create' );
+			}
+			if ( 'post' === $item['kind'] && $writes ) {
+				// An entry goes where this site has it, as the type it has here; a new one stays as before, and so does one the copy turned into another type.
+				$types = array( $item['subtype'], $item['s']['identity']['post_type'] ?? $item['subtype'] );
+				if ( ( 'create' === $item['action'] || $types[0] !== $types[1] ) && array() !== array_filter( $types, array( 'AB_MCP_Sync_Types', 'goes' ) ) ) {
+					$items[ $i ]['locks'][] = AB_MCP_Sync_Types::lock();
+				}
 			}
 			if ( 'plugin_settings' === $item['kind'] && 'create' === $item['action'] && ! AB_MCP_Sync_Plugin_Settings::stays( $item['s']['ref'] ?? '' ) ) {
 				$items[ $i ]['locks'][] = self::lock( 'plugin_settings:create' );
@@ -2015,7 +2022,7 @@ final class AB_MCP_Sync_Decision {
 		if ( ! is_array( $side ) ) {
 			return $side;
 		}
-		unset( $side['hash'], $side['mapped'], $side['mapped_possible'], $side['complete'], $side['locks'], $side['places'] );
+		unset( $side['hash'], $side['before'], $side['mapped'], $side['mapped_possible'], $side['complete'], $side['locks'], $side['places'] );
 		return $side;
 	}
 

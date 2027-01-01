@@ -787,6 +787,9 @@ final class AB_MCP_Sync_Kinds {
 		if ( AB_MCP_Sync_Exclusions::post_type( $post_type ) ) {
 			return self::excluded( 'post_type:' . $post_type );
 		}
+		if ( ! isset( self::OWNERSHIP[ 'post_type:' . $post_type ] ) && AB_MCP_Sync_Types::goes( $post_type ) ) {
+			return array( 'key' => 'post_type:' . $post_type ) + self::answer( 'post_type:page', 'post_type:*' );
+		}
 		// A form that is no object of its own here is of a type nobody knows (AB_MCP_Sync_Exclusions::owns_forms()).
 		$unknown = isset( AB_MCP_Sync_Exclusions::FORM_META_KEYS[ $post_type ] ) && ! AB_MCP_Sync_Exclusions::owns_forms( $post_type );
 		return self::answer( 'post_type:' . ( $unknown ? '*' : $post_type ), 'post_type:*' );
@@ -999,3 +1002,6 @@ final class AB_MCP_Sync_Kinds {
 		);
 	}
 }
+
+// Which content types of other plugins go like a page (post_type()).
+require_once __DIR__ . '/class-sync-types.php';

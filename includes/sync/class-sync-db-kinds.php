@@ -530,7 +530,64 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 		if ( null === $rows ) {
 			return null;
 		}
-		return self::canonical_of( $id, $rows, $source );
+		$object = self::canonical_of( $id, $rows, $source );
+		return is_wp_error( $object ) ? $object : self::with_before( $object, $id, $rows, $source );
+	}
+
+	/**
+	 * An object read with the hash it has as the version before read it
+	 * (before), only where that is another one: where it has a field that
+	 * version compared and this one does not
+	 * (AB_MCP_Sync_Exclusions::COMPARED_BEFORE), the gallery of Radius Team, or
+	 * fields of ACF at a type of its own. A copy says besides which it had with
+	 * fewer visits (with_fewer_visits()): who only opened a post there did not
+	 * change it.
+	 *
+	 * @param array $object canonical_of().
+	 * @param int   $id     Post id.
+	 * @param array $rows   rows().
+	 * @param array $source Source.
+	 * @return array
+	 */
+	private static function with_before( array $object, $id, array $rows, array $source ) {
+		$meta = (array) $rows['meta'];
+		$type = (string) ( $rows['row']['post_type'] ?? '' );
+		$keys = array_merge( AB_MCP_Sync_Exclusions::COMPARED_BEFORE, array( AB_MCP_Sync_Field_Refs::TEAM ) );
+		if ( array() === array_intersect( $keys, array_column( $meta, 'key' ) ) && ( '' === AB_MCP_Sync_Types::of( $type ) || array() === AB_MCP_Sync_Acf::fields( $meta, $type ) ) ) {
+			return $object;
+		}
+		$was = AB_MCP_Sync_Forms::as_before( static fn() => self::canonical_of( $id, $rows, $source ) );
+		if ( ! is_array( $was ) || empty( $was['complete'] ) || $was['hash'] === $object['hash'] ) {
+			return $object;
+		}
+		return $object + array( 'before' => array_merge( array( $was['hash'] ), AB_MCP_Sync_Types::$answers ? self::with_fewer_visits( $was['form'] ) : array() ) );
+	}
+
+	/** How many visits of a post on the copy with_fewer_visits() takes back. */
+	const VISITS = 20;
+
+	/**
+	 * The hashes a post had before its last visits, one for each, as Visual
+	 * Portfolio counts them: from 1, and without the field before the first.
+	 *
+	 * @param array $form Its canonical form as the version before read it.
+	 * @return string[]
+	 */
+	private static function with_fewer_visits( array $form ) {
+		$out = array();
+		foreach ( $form['meta'] as $i => $node ) {
+			$now = AB_MCP_Sync_Exclusions::COMPARED_BEFORE[0] === $node[0] && is_string( $node[1] ) ? (int) AB_MCP_Sync_Canon::id_spelling( $node[1] ) : 0;
+			for ( $less = $now - 1; $less >= max( 0, $now - self::VISITS ); $less-- ) {
+				$was = $form;
+				if ( $less > 0 ) {
+					$was['meta'][ $i ][1] = (string) $less;
+				} else {
+					array_splice( $was['meta'], $i, 1 );
+				}
+				$out[] = AB_MCP_Sync_Canon::hash( $was );
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -575,7 +632,9 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 		// The address it had before a request ended with it on its way into the trash (AB_MCP_Sync_Engine::take_out()).
 		$row = ( isset( $source['address'] ) ? array( 'post_name' => (string) $source['address'] ) : array() ) + $row;
 		$of_form = AB_MCP_Sync_Forms::is( $row['post_type'] );
-		self::type_lock( $acc, AB_MCP_Sync_Kinds::post_type( $row['post_type'] ) );
+		// An entry a visitor sent in stays, whatever its type.
+		$sent = AB_MCP_Sync_Types::sent_in( $row['post_type'], $meta );
+		self::type_lock( $acc, AB_MCP_Sync_Kinds::post_type( $sent ? '*' : $row['post_type'] ) );
 		foreach ( $of_form ? $meta : array() as $i => $one ) {
 			$meta[ $i ]['seen'] = AB_MCP_Sync_Forms::seen( $row['post_type'], $one['key'], $one['value'] );
 			if ( ! in_array( $one['key'], AB_MCP_Sync_Forms::TYPES[ $row['post_type'] ]['fields'], true ) && ! AB_MCP_Sync_Exclusions::post_meta( $one['key'] ) ) {
@@ -610,6 +669,8 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 		}
 		// One of the same title made on the other site is another form.
 		$theme = $of_form ? AB_MCP_Sync_Forms::name( $id, $row, $meta ) : $theme;
+		// The type of another plugin is another one, whatever its name.
+		$theme = ! $sent && AB_MCP_Sync_Types::goes( $row['post_type'] ) ? AB_MCP_Sync_Types::of( $row['post_type'] ) : $theme;
 		$identity = array(
 			'post_type' => $row['post_type'],
 			'post_name' => $row['post_name'],
