@@ -396,4 +396,23 @@ PHP;
 		self::yes();
 		self::assertSame( 'Neu.', self::of( 'text_a', $about ) );
 	}
+
+	/**
+	 * Prüft: the main language of the live site changes between the question and
+	 * the write. A new page that went by the question stays then, with its
+	 * sentence, and nothing of it is there; the changed page goes.
+	 * Sonst: red at 16b94f89, the German page goes live as an English one.
+	 */
+	public function testWhatLosesItsLanguageBetweenTheQuestionAndTheWriteStays(): void {
+		self::plugin( 'wpml' );
+		$about = self::page_in( 'de', 'ueber-uns' );
+		self::of( 'a_copy' );
+		self::new_on_copy( array( 'leistungen' => 'de' ) );
+		self::of( 'edited', array( $about => 'Neu.' ) );
+		self::asked();
+		update_option( 'ab_it_languages', array( 'main' => 'en' ) + (array) get_option( 'ab_it_languages' ) );
+		$page = self::yes();
+		self::assertSame( array( array(), 'Neu.' ), array( self::there( 'leistungen' ), self::of( 'text_a', $about ) ) );
+		self::assertStringContainsString( sprintf( self::OTHER, 'leistungen' ), self::says( $page ) );
+	}
 }
