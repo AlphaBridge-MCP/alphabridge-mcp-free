@@ -1535,25 +1535,25 @@ class AB_MCP_Undo {
 	}
 
 	/**
-	 * An option as its row holds it, not as a filter on reading shows it.
+	 * An option as its row holds it, not as a filter on reading shows it:
+	 * all of it from one reading. The rules of the reading are those of
+	 * option_row().
 	 *
 	 * @param string $name Option name.
-	 * @return array|false|null { value (as stored), autoload }; false: no row, null: not read.
+	 * @return array|false|null { name (as the row has it), value (as stored), autoload }; false: no row, null: not read.
 	 */
 	public static function stored_option( $name ) {
 		global $wpdb;
-		$row = self::option_row( $name );
-		if ( ! is_array( $row ) ) {
-			return $row;
-		}
-		$ran = $wpdb->query( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", $name ) ); // phpcs:ignore WordPress.DB
-		if ( ! $ran || '' !== (string) $wpdb->last_error || ! isset( $wpdb->last_result[0] ) ) {
+		$ran = $wpdb->query( $wpdb->prepare( "SELECT option_name, option_value, autoload FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", $name ) ); // phpcs:ignore WordPress.DB
+		if ( false === $ran || '' !== (string) $wpdb->last_error ) {
 			return null;
 		}
-		return array(
-			'value'    => (string) ( $wpdb->last_result[0]->option_value ?? '' ),
-			'autoload' => $row['autoload'],
-		);
+		$row = $wpdb->last_result[0] ?? null;
+		return is_object( $row ) ? array(
+			'name'     => (string) ( $row->option_name ?? $name ),
+			'value'    => (string) ( $row->option_value ?? '' ),
+			'autoload' => self::normalize_autoload( (string) ( $row->autoload ?? '' ) ) ?? 'no',
+		) : false;
 	}
 
 	/**
@@ -1698,17 +1698,17 @@ class AB_MCP_Undo {
 	 * @return array|null Snapshot data, or null when no honest one can be made.
 	 */
 	public static function option_snapshot( $name ) {
-		$row = self::option_row( $name );
+		$row = self::stored_option( $name );
 		if ( null === $row ) {
 			return null;
 		}
 		$there = is_array( $row );
 		// The snapshot is of the row the database matched, not of the name we
-		// were handed, or an undo would address something else than the write.
-		$real = $there ? $row['name'] : (string) $name;
+		// were handed, or an undo would address something else than the write;
+		// and of what it holds, not of what a filter on reading shows.
 		return array(
-			'name'     => $real,
-			'value'    => $there ? get_option( $real ) : null,
+			'name'     => $there ? $row['name'] : (string) $name,
+			'value'    => $there ? maybe_unserialize( $row['value'] ) : null,
 			'autoload' => $there ? $row['autoload'] : null,
 			'existed'  => $there,
 		);

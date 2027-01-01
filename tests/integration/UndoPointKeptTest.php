@@ -610,6 +610,21 @@ final class UndoPointKeptTest extends TestCase {
 		}
 	}
 
+	public function testAnOptionTranslatedOnReadingComesBackAsItsRowWas(): void {
+		update_option( 'blogname', 'Schuhe needle' );
+		$stored    = static fn() => AB_MCP_IT_Sites::option_row( 'a', 'blogname' )['option_value'];
+		$translate = static fn() => 'Shoes';
+		add_filter( 'option_blogname', $translate );
+		try {
+			AB_MCP_Tools_Search_Replace::search_replace( array( 'search' => 'needle', 'replace' => 'thread', 'tables' => array( 'options' ), 'apply' => true ) );
+			self::assertSame( 'Schuhe thread', $stored() );
+			self::assertTrue( self::undo( self::tokens()[0] )['consumed'] );
+		} finally {
+			remove_filter( 'option_blogname', $translate );
+		}
+		self::assertSame( 'Schuhe needle', $stored() );
+	}
+
 	/* ------------------------------------------- what an undo with force keeps */
 
 	/** The stored columns of some posts, but the time of their last save. */
