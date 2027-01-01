@@ -522,6 +522,7 @@ final class SyncSafeCallsTest extends TestCase {
 			'apply_filters' => array( 3, 'here(): the main language and all of them, as WPML gives them, and in_main(): the one the person had chosen; they decide whether an object stays, and go into no form.' ),
 			'do_action' => array( 2, 'in_main(): tells WPML the language a new object is made in, and then the one the person had.' ),
 			'get_locale' => array( 1, 'why(): the language of a site without a language plugin, whose own new pages have it; only compared with that of an object.' ),
+			'get_option' => array( 1, 'translates_pages(): in how many languages TranslatePress shows the site; only whether it is more than one comes of it.' ),
 			'get_term' => array( 2, 'wrong() and refusal(): the number of a term in its taxonomy, by which WPML names it.' ),
 			'pll_default_language' => array( 1, 'here(): the main language, as Polylang gives it; only compared with that of an object.' ),
 			'pll_get_term_language' => array( 1, 'in_main(): the language Polylang gave a new category; only compared with the main one.' ),

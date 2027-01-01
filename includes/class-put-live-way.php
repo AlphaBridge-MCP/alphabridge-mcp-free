@@ -55,13 +55,17 @@ final class AB_MCP_Put_Live_Way {
 
 	/** The page each of these plugins has for its settings, by its folder: the name it registers it with in wp-admin. */
 	const SETTINGS_PAGES = array(
-		'wordpress-seo'    => 'wpseo_page_settings',
-		'seo-by-rank-math' => 'rank-math-options-titles',
-		'polylang'         => 'mlang',
+		'wordpress-seo'               => 'wpseo_page_settings',
+		'seo-by-rank-math'            => 'rank-math-options-titles',
+		'polylang'                    => 'mlang',
+		'translatepress-multilingual' => 'translate-press',
 	);
 
 	/** The names of those whose settings the click does not take along. */
-	const NAMES = array( 'polylang' => 'Polylang' );
+	const NAMES = array(
+		'polylang'                    => 'Polylang',
+		'translatepress-multilingual' => 'TranslatePress',
+	);
 
 	/** The page on which a plugin opens a form, by the type of the form: the name it registers it with, and what its address says beside it, with the number of the form for %d. */
 	const FORM_PAGES = array(

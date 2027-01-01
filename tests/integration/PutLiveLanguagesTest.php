@@ -40,6 +40,7 @@ final class PutLiveLanguagesTest extends TestCase {
 	private const OFF     = '“%1$s” stays on the copy, because no language plugin is running on the live site. Turn on your language plugin there, then create “%1$s” on the live site yourself. What needs it waits with it; the other changes go live.';
 	private const MISSING = '“%1$s” stays on the copy, because the live site does not have its language. Add the language in your language plugin there, then create “%1$s” on the live site yourself. What needs it waits with it; the other changes go live.';
 	private const APART   = '“%1$s” stays on the copy, because it has another language there than on the live site. Give it the same language on both sites, then click Put this state live again.';
+	private const WORDS   = 'Translations made with TranslatePress stay on the copy. On the translated pages of the live site, a new or changed text can therefore appear in its original language, or translated differently than on the copy, until you translate it there.';
 	private const GENERAL = 'This page does not go live with the click, because it contains something a click does not take over. The other changes are not affected. Please add or change this page directly on the live site.';
 
 	/** A step of the click in a request to A, over the address of the copy: what the click said. */
@@ -363,6 +364,35 @@ PHP;
 		self::assertSame( array( 'Wie am Anfang.', 'Nochmals neu.' ), array( self::of( 'text_a', $about ), self::of( 'text_a', $other ) ) );
 		$to( 'de' );
 		self::asked();
+		self::yes();
+		self::assertSame( 'Neu.', self::of( 'text_a', $about ) );
+	}
+
+	/**
+	 * Prüft: TranslatePress shows the live site in two languages. The question
+	 * says that its translations stay on the copy, with the button to its
+	 * settings; not where it shows one language only. Where the second one is
+	 * published between the question and «Yes», that «Yes» puts nothing live and
+	 * the question comes anew, with the sentence.
+	 * Sonst: red at 16b94f89, the translated page shows the new text in the
+	 * original language, and nobody said so.
+	 */
+	public function testTheQuestionSaysThatTranslationsOfTranslatePressStay(): void {
+		self::plugin( 'translatepress' );
+		$set = static fn( string ...$codes ) => update_option( 'trp_settings', array( 'default-language' => 'de_DE', 'translation-languages' => array( 'de_DE', 'en_US' ), 'publish-languages' => $codes ) );
+		$set( 'de_DE' );
+		$about = self::of( 'page_a', 'Ueber-uns' );
+		self::of( 'a_copy' );
+		self::of( 'edited', array( $about => 'Neu.' ) );
+		$card = self::web( 'text', self::asked(), self::CARD );
+		self::assertStringNotContainsString( 'TranslatePress', $card );
+		$set( 'de_DE', 'en_US' );
+		$click = self::step( 'go', (string) self::of( 'click' )['print'] );
+		self::assertSame( 'Wie am Anfang.', self::of( 'text_a', $about ), (string) $click['said'] );
+		$page = self::asked();
+		self::assertStringContainsString( self::WORDS, self::web( 'text', $page, self::CARD ) );
+		$at = $page->query( self::CARD . '//a[starts-with(normalize-space(.),"Open the settings of TranslatePress")]' )->item( 0 );
+		self::assertSame( AB_MCP_IT_Sites::url( 'a', '/wp-admin/options-general.php?page=translate-press' ), null === $at ? '' : $at->getAttribute( 'href' ) );
 		self::yes();
 		self::assertSame( 'Neu.', self::of( 'text_a', $about ) );
 	}

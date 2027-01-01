@@ -1497,7 +1497,12 @@ final class AB_MCP_Transfer_View {
 		foreach ( $lines as $one ) {
 			$html .= '<p>' . esc_html( $one ) . '</p>';
 		}
-		$html .= self::mails_html( (array) ( $click['forms'] ?? array() ) ) . self::put_more( $click, $both ) . '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'ab_mcp_put_live_' . $print, '_wpnonce', true, false );
+		$html .= self::mails_html( (array) ( $click['forms'] ?? array() ) );
+		if ( ! empty( $click['words'] ) ) {
+			$html .= '<p>' . esc_html__( 'Translations made with TranslatePress stay on the copy. On the translated pages of the live site, a new or changed text can therefore appear in its original language, or translated differently than on the copy, until you translate it there.', 'alphabridge-mcp' ) . '</p>';
+			$html .= AB_MCP_Put_Live_Way::button( AB_MCP_Put_Live_Way::SETTINGS . 'translatepress-multilingual' );
+		}
+		$html .= self::put_more( $click, $both ) . '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'ab_mcp_put_live_' . $print, '_wpnonce', true, false );
 		$html .= '<input type="hidden" name="action" value="ab_mcp_put_live"><input type="hidden" name="state" value="' . esc_attr( $print ) . '">';
 		$html .= '<p><button class="ab-btn" name="do" value="go">' . esc_html__( 'Yes, put live', 'alphabridge-mcp' ) . '</button> <button class="ab-btn ab-btn--ghost" name="do" value="cancel">' . esc_html__( 'Cancel', 'alphabridge-mcp' ) . '</button></p></form>';
 		return $html . '</div>';

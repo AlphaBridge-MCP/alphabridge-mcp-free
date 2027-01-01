@@ -273,6 +273,18 @@ final class AB_MCP_Sync_Languages {
 	}
 
 	/**
+	 * Whether TranslatePress shows this site in more than one language: then
+	 * what the click changes stands on the translated pages as it was written,
+	 * until the person translates it here.
+	 *
+	 * @return bool
+	 */
+	public static function translates_pages() {
+		$set = defined( 'TRP_PLUGIN_VERSION' ) ? get_option( 'trp_settings' ) : null;
+		return is_array( $set ) && is_array( $set['publish-languages'] ?? null ) && count( $set['publish-languages'] ) > 1;
+	}
+
+	/**
 	 * What a refusal keeps, for its sentence and its button
 	 * (AB_MCP_Transfer_Held::text()).
 	 *

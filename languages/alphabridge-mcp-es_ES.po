@@ -14292,3 +14292,6 @@ msgstr "«%1$s» se queda en la copia, porque allí tiene otro idioma que en el 
 
 msgid "The object has another language on the staging site than on this site. Give it the same language on both sites, then make a new report (wp_site_diff)."
 msgstr "El objeto tiene en el sitio de staging otro idioma que en este sitio. Dale el mismo idioma en los dos sitios y luego haz un informe nuevo (wp_site_diff)."
+
+msgid "Translations made with TranslatePress stay on the copy. On the translated pages of the live site, a new or changed text can therefore appear in its original language, or translated differently than on the copy, until you translate it there."
+msgstr "Las traducciones hechas con TranslatePress se quedan en la copia. Por eso, en las páginas traducidas del sitio de producción, un texto nuevo o modificado puede aparecer en su idioma original, o traducido de otra forma que en la copia, hasta que lo traduzcas allí."
