@@ -72,6 +72,9 @@ final class UninstallTest extends TestCase {
 		'ab_mcp_store_max_packages',
 		'ab_mcp_store_max_bytes',
 		'ab_mcp_store_max_exports',
+		// The name of the first table of a staging copy after its prefix
+		// (AB_MCP_Own_Copy_Db::BADGE); the copy stays where this plugin goes.
+		'ab_mcp_copy',
 		// The code of the error of a write the takeover refused because its
 		// object changed right before the call (AB_MCP_Sync_Write::CHANGED,
 		// Z8 branch 11): no option.
