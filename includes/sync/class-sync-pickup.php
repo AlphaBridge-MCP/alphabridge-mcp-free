@@ -1699,13 +1699,15 @@ final class AB_MCP_Sync_Pickup {
 	/**
 	 * What of the state the copy began from is still to pair, though it is
 	 * used up (AB_MCP_Sync_Start::late()): of each of late_kinds() its lines.
+	 * A kind it has none of is through with that.
 	 *
 	 * @return array<string,array>
 	 */
 	private static function late() {
-		$out = array();
-		foreach ( self::late_kinds() as $kind ) {
-			$out += AB_MCP_Sync_Start::late( self::source(), $kind );
+		$source = self::source();
+		$out    = AB_MCP_Sync_Start::late( $source, self::late_kinds(), $none );
+		if ( array() !== $none ) {
+			AB_MCP_Sync_Start::late_done( $source, $none );
 		}
 		return $out;
 	}

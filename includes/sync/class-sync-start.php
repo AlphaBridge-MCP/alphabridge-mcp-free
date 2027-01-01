@@ -1375,7 +1375,7 @@ final class AB_MCP_Sync_Start {
 	}
 
 	/**
-	 * Of a state used up (used()) the lines of one kind that get their pair
+	 * Of a state used up (used()) the lines of these kinds that get their pair
 	 * after all, as what gives them one came after the first fetching: the one
 	 * way back to that state for the stage pairs, for each kind once
 	 * (late_done()). Of pages and posts only those removed on the copy before
@@ -1384,23 +1384,41 @@ final class AB_MCP_Sync_Start {
 	 * (counts()). Of the settings of a theme every one: a version before gave
 	 * them none; so of each type of content of its own, and of each of its
 	 * categories, as it goes the first time (AB_MCP_Sync_Types). Empty while the state is whole, and where it, or its row,
-	 * does not read: then the next fetching asks again.
+	 * does not read: then the next fetching asks again. The state is read once
+	 * for all of them, and only while one of them is open.
 	 *
-	 * @param string $source_id The source of the confirmed key.
-	 * @param string $kind      Pair kind, with its subtype after a colon for one alone.
+	 * @param string          $source_id The source of the confirmed key.
+	 * @param string|string[] $kinds     Pair kinds, each with its subtype after a colon for one alone.
+	 * @param string[]|null   $none      Set to those of them the state was read for and has no line of: late_done() of them, and it is not read for them again.
 	 * @return array<string,array> As of().
 	 */
-	public static function late( $source_id, $kind ) {
+	public static function late( $source_id, $kinds, &$none = null ) {
+		$none  = array();
 		$bound = self::row( self::OPTION );
-		$of    = explode( ':', $kind, 2 );
-		$only  = 'post' === $kind ? self::removed_on( $source_id ) : null;
-		if ( '' === (string) $source_id || $source_id !== ( $bound['source_id'] ?? null ) || ! isset( $bound['dates'] ) || array() === $only || in_array( $kind, (array) ( $bound['late'] ?? array() ), true ) ) {
+		if ( '' === (string) $source_id || $source_id !== ( $bound['source_id'] ?? null ) || ! isset( $bound['dates'] ) ) {
 			return array();
 		}
-		return array_filter(
-			(array) self::state( $bound ),
-			static fn( array $was ): bool => $of[0] === $was['kind'] && ( ! isset( $of[1] ) || $of[1] === $was['subtype'] ) && ( null === $only || isset( $only[ $kind . '|' . $was['ref'] ] ) )
-		);
+		$only  = self::removed_on( $source_id );
+		$open  = array_diff( (array) $kinds, (array) ( $bound['late'] ?? array() ), array() === $only ? array( 'post' ) : array() );
+		$state = array() === $open ? null : self::state( $bound );
+		if ( null === $state ) {
+			return array();
+		}
+		$open = array_fill_keys( $open, true );
+		$has  = array();
+		$out  = array();
+		foreach ( $state as $key => $was ) {
+			$of = array_filter(
+				array( $was['kind'], $was['kind'] . ':' . $was['subtype'] ),
+				static fn( string $kind ): bool => isset( $open[ $kind ] ) && ( 'post' !== $kind || isset( $only[ 'post|' . $was['ref'] ] ) )
+			);
+			if ( array() !== $of ) {
+				$out[ $key ] = $was;
+				$has        += array_fill_keys( $of, true );
+			}
+		}
+		$none = array_keys( array_diff_key( $open, $has ) );
+		return $out;
 	}
 
 	/**
