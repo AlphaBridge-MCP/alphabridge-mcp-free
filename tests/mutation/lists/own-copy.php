@@ -3,8 +3,8 @@
  * A staging copy this site makes of itself: its order (AB_MCP_Own_Copy),
  * where it goes (AB_MCP_Own_Copy_Place), whether there can be one
  * (AB_MCP_Own_Copy_Check), the one place that writes to its tables
- * (AB_MCP_Own_Copy_Db), its rows (AB_MCP_Own_Copy_Rows) and what their values
- * say there (AB_MCP_Own_Copy_Values).
+ * (AB_MCP_Own_Copy_Db), its rows (AB_MCP_Own_Copy_Rows), what their values say
+ * there (AB_MCP_Own_Copy_Values) and what stays away (AB_MCP_Own_Copy_Left).
  *
  * @package AlphaBridge_MCP
  */
@@ -15,6 +15,7 @@ $check = 'includes/copy/class-own-copy-check.php';
 $db    = 'includes/copy/class-own-copy-db.php';
 $rows  = 'includes/copy/class-own-copy-rows.php';
 $says  = 'includes/copy/class-own-copy-values.php';
+$left  = 'includes/copy/class-own-copy-left.php';
 $test  = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyTest::' . $name . '( |$)/' );
 
 $value = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyValuesTest::' . $name . '( |$)/' );
@@ -205,9 +206,45 @@ return array(
 		'id'      => 'own-copy/every-row-says-it',
 		'clause'  => 'as_copied(): each row goes through the values of the copy',
 		'file'    => $rows,
-		'search'  => 'return $this->values->row( $name, $columns, $row, $count );',
-		'replace' => 'return $row;',
+		'search'  => '$row  = $this->values->row( $name, $columns, $row, $with );',
+		'replace' => '$with = $count;',
 		'run'     => $it( 'OwnCopyRowsTest', 'testItsAccountsLogInToTheCopyWithTheirRights' ),
 		'expect'  => '/testItsAccountsLogInToTheCopyWithTheirRights/',
+	),
+	array(
+		'id'      => 'own-copy/nobody-is-logged-in',
+		'clause'  => 'ROWS: who is logged in to this site is not logged in to its copy',
+		'file'    => $left,
+		'search'  => "'session_tokens',",
+		'replace' => "'session',",
+		'run'     => $it( 'OwnCopyLeftTest', 'testWhoIsLoggedInHereIsNotLoggedInToTheCopy' ),
+		'expect'  => '/testWhoIsLoggedInHereIsNotLoggedInToTheCopy/',
+	),
+	array(
+		'id'      => 'own-copy/it-knows-itself',
+		'clause'  => 'GO: the copy has the mark it knows itself by and reports with',
+		'file'    => $left,
+		'search'  => "'ab_mcp_sync_copy_mark',",
+		'replace' => "'ab_mcp_mark',",
+		'run'     => $it( 'OwnCopyLeftTest', 'testTheCopyKnowsItselfAndCanReport' ),
+		'expect'  => '/testTheCopyKnowsItselfAndCanReport/',
+	),
+	array(
+		'id'      => 'own-copy/what-stays-away-has-no-size',
+		'clause'  => 'copied(): the size of a row counts only where it goes',
+		'file'    => $rows,
+		'search'  => 'if ( false !== $by && $this->left->stays( $name, $says ) ) {',
+		'replace' => 'if ( false ) {',
+		'run'     => $it( 'OwnCopyLeftTest', 'testARowTooLargeForAPacketThatStaysAwayIsNoReasonToStop' ),
+		'expect'  => '/testARowTooLargeForAPacketThatStaysAwayIsNoReasonToStop/',
+	),
+	array(
+		'id'      => 'own-copy/no-write-access-of-this-site',
+		'clause'  => 'settings(): the write access of this site is none to its copy, and the copy says so',
+		'file'    => $left,
+		'search'  => "serialize( array( 'site_mode' => 'read' ) + \$all )",
+		'replace' => 'serialize( $all )',
+		'run'     => $it( 'OwnCopyLeftTest', 'testWhatTheCopyNeedsToRunIsThere' ),
+		'expect'  => '/testWhatTheCopyNeedsToRunIsThere/',
 	),
 );
