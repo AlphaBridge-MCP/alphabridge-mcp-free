@@ -59,7 +59,7 @@ final class AB_MCP_Sync_Acf_Right {
 	 */
 	public static function may( $post_id, $key, $op, $ref ) {
 		$post_id = (int) $post_id;
-		if ( 0 !== strpos( (string) $ref, 'field_' ) || ! in_array( get_post_type( $post_id ), AB_MCP_Sync_Acf::TYPES, true ) || ! self::person() || ! current_user_can( 'edit_post', $post_id ) ) {
+		if ( 0 !== strpos( (string) $ref, 'field_' ) || ! AB_MCP_Sync_Acf::reads( get_post_type( $post_id ) ) || ! self::person() || ! current_user_can( 'edit_post', $post_id ) ) {
 			return false;
 		}
 		$key    = (string) $key;

@@ -224,6 +224,11 @@ require_once AB_MCP_DIR . 'includes/sync/class-sync-schema.php';
 require_once AB_MCP_DIR . 'includes/sync/class-sync-pairs.php';
 require_once AB_MCP_DIR . 'includes/sync/class-sync-kinds.php';
 add_action( 'plugins_loaded', array( 'AB_MCP_Sync_Schema', 'maybe_upgrade' ), 10, 0 );
+// Which plugin registers a content type, and how often: noted as it happens,
+// since WordPress keeps neither (AB_MCP_Sync_Types).
+require_once AB_MCP_DIR . 'includes/sync/class-sync-types.php';
+add_action( 'registered_post_type', array( 'AB_MCP_Sync_Types', 'type_registered' ), 10, 2 );
+add_action( 'registered_taxonomy', array( 'AB_MCP_Sync_Types', 'taxonomy_registered' ), 10, 3 );
 // The takeover lock of a write boundary of a run (Z8, branch 8): while a
 // step writes an object, every other request refuses the writes of other
 // users and processes to it through the WordPress API (decision 19).

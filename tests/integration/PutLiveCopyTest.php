@@ -2032,6 +2032,31 @@ final class PutLiveCopyTest extends TestCase {
 	}
 
 	/**
+	 * Prüft, a copy a version before fetched, whose state holds nothing of a
+	 * kind that goes now: the next fetching notes that kind as through. Of
+	 * several kinds asked at once each has its own lines, and those without one
+	 * are named.
+	 * Sonst: each fetching reads all that was noted as the copy was made again,
+	 * once for each content type of the site.
+	 */
+	public function testAKindTheStateHasNothingOfIsAskedOnce(): void {
+		$page = self::page_a( 'angebot' );
+		remove_theme_mods();
+		self::a_copy();
+		self::fetched();
+		update_option( AB_MCP_Sync_Start::OPTION, array_diff_key( get_option( AB_MCP_Sync_Start::OPTION ), array( 'late' => 1 ) ) );
+
+		$lines = AB_MCP_Sync_Start::late( (string) AB_MCP_Sync_Anchor::active()['source_id'], array( 'theme_mod', 'post:page', 'post:referenz', 'term:branche' ), $none );
+		self::assertArrayHasKey( "post\0" . $page, $lines );
+		self::assertSame( array( 'post page' ), array_values( array_unique( array_map( static fn( array $was ): string => $was['kind'] . ' ' . $was['subtype'], $lines ) ) ) );
+		self::assertSame( array( 'theme_mod', 'post:referenz', 'term:branche' ), $none );
+		self::assertArrayNotHasKey( 'late', get_option( AB_MCP_Sync_Start::OPTION ), 'Asking notes nothing.' );
+
+		self::fetched();
+		self::assertSame( array( 'theme_mod' ), get_option( AB_MCP_Sync_Start::OPTION )['late'] ?? null );
+	}
+
+	/**
 	 * Prüft, settings of the theme the live site had when the copy was made
 	 * and removed since: none of them is new on the copy, whatever the copy
 	 * has. One with a pair and two without (the copy lacked them at the first

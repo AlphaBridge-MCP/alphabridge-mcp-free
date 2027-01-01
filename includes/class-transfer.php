@@ -2056,10 +2056,12 @@ final class AB_MCP_Transfer {
 		// What changes without a person is no change of the copy: a value of its
 		// server, the version of WordPress (it updates itself on this site; a
 		// newer one on the copy gives no report), a table (a plugin writes its own as it runs), the other files
-		// of the uploads (a page builder writes its styles there anew), an option
+		// of the uploads (a page builder writes its styles there anew), a term
+		// Polylang keeps a language or a translation in, an option
 		// that is no setting of WordPress with a field of its own.
 		$unit = (string) ( $entry['subtype'] ?? '' );
 		if ( in_array( $unit, array( 'host', 'table', 'files' ), true )
+			|| ( 'term' === ( $entry['kind'] ?? null ) && in_array( $unit, AB_MCP_Sync_Languages::TAXONOMIES, true ) )
 			|| ( 'core' === $unit && 'wordpress' === ( $entry['ref'] ?? null ) )
 			|| ( 'option' === ( $entry['kind'] ?? null ) && ! AB_MCP_Sync_Option_Schema::everyday( $entry['staging']['ref'] ?? '' ) && ! in_array( (string) ( $entry['staging']['ref'] ?? '' ), AB_MCP_Sync_Option_Schema::FIELDS, true ) ) ) {
 			return 0;

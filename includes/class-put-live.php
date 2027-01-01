@@ -3609,7 +3609,7 @@ final class AB_MCP_Put_Live {
 	 * What the check before the first write of a run of the entrance refused
 	 * for a reason the list «Stayed on the copy» has a sentence of its own for
 	 * (AB_MCP_Transfer_Held::NAVIGATION, UNPUBLISHED, VERSION and UNOFFERED; a plugin of a form or a
-	 * popup that does not run here, AB_MCP_Sync_Forms::PLUGINS), by key, as why()
+	 * popup that does not run here, AB_MCP_Sync_Forms::PLUGINS; its language, AB_MCP_Sync_Languages), by key, as why()
 	 * there. The settings of the home page go together or not at all, so what
 	 * holds one of them holds the three. Reads only.
 	 *
@@ -3629,11 +3629,12 @@ final class AB_MCP_Put_Live {
 				AB_MCP_Transfer_Held::UNOFFERED   => array( (string) ( $one['staging_ref'] ?? '' ) ),
 			);
 			$refs[ $lock ] = isset( AB_MCP_Sync_Forms::PLUGINS[ $one['facts']['form'] ?? '' ] ) ? array( (string) ( $one['staging_ref'] ?? '' ) ) : $refs[ $lock ] ?? array();
+			$refs[ $lock ] = isset( $one['facts']['language'] ) ? array( (string) ( $one['staging_ref'] ?? '' ) ) : $refs[ $lock ];
 			$refs[ $lock ] = 0 === strpos( $lock, 'plugin_settings:' ) ? array( (string) ( $one['staging_ref'] ?? '' ) ) : $refs[ $lock ];
 			foreach ( $refs[ $lock ] as $ref ) {
 				$out[ self::key( (string) $one['kind'], $ref ) ] = array(
 					'lock'  => $lock,
-					'facts' => array_intersect_key( (array) ( $one['facts'] ?? array() ), array( 'theme' => true, 'form' => true ) ),
+					'facts' => array_intersect_key( (array) ( $one['facts'] ?? array() ), array( 'theme' => true, 'form' => true, 'language' => true, 'of' => true ) ),
 				);
 			}
 		}
@@ -4263,7 +4264,8 @@ final class AB_MCP_Put_Live {
 	 * (trash_said()): each page and post removed on the copy with its line and
 	 * why it stays; forms, where the messages of each form that goes go
 	 * (AB_MCP_Sync_Forms::mails()); off, the names of the plugins that are off
-	 * on the copy and run on here; binds, the
+	 * on the copy and run on here; words, only where text goes and its
+	 * translations stay (AB_MCP_Sync_Languages::translates_pages()); binds, the
 	 * same and everything it says without the report (binds()). Null without a done report.
 	 *
 	 * @param array|null $in The entrance of the person.
@@ -4330,6 +4332,11 @@ final class AB_MCP_Put_Live {
 		// not one an entrance of an older version turns off, as its own line says.
 		$off          = array_map( 'strval', array_keys( (array) ( $put['off'] ?? array() ) + (array) ( $put['turned'] ?? array() ) ) );
 		$out['off']   = array_values( array_diff( AB_MCP_Transfer_View::plugin_names( $off ), (array) ( $listed['off'] ?? array() ) ) );
+		// Text goes, and the translations of it do not. Only then, so that on every other website the question and its print stay as they were.
+		$texts = array_filter( $going['goes'] + $going['brought'] + array_filter( $list, static fn( $one ): bool => self::TRASH !== ( $one[ self::LINE ] ?? null ) ), static fn( $key ): bool => in_array( explode( '|', (string) $key, 2 )[0], array( 'post', 'term', 'menu_item', 'widget_area' ), true ) || in_array( (string) $key, array( 'option|blogname', 'option|blogdescription' ), true ), ARRAY_FILTER_USE_KEY );
+		if ( array() !== $texts && AB_MCP_Sync_Languages::translates_pages() ) {
+			$out['words'] = true;
+		}
 		// What the click leaves on the copy, as the card and the list say it.
 		$left         = (array) self::remains( $in, array(), $listed );
 		$out['stay']  = (int) ( $left['stay'] ?? 0 );
@@ -4361,6 +4368,7 @@ final class AB_MCP_Put_Live {
 		$printed      = array() === $out['trash'] ? $printed : array_merge( $printed, array( $out['trash'] ) );
 		$printed      = array() === $out['forms'] ? $printed : array_merge( $printed, array( $out['forms'] ) );
 		$printed      = array() === $out['off'] ? $printed : array_merge( $printed, array( 'off' => $out['off'] ) );
+		$printed      = empty( $out['words'] ) ? $printed : array_merge( $printed, array( 'words' => true ) );
 		$printed      = null === $out['pro'] ? $printed : array_merge( $printed, array( hash( 'sha256', (string) wp_json_encode( $out['pro']['list'] ) ) ) );
 		$out['print'] = hash( 'sha256', (string) wp_json_encode( $printed ) );
 		return $out;
@@ -5398,6 +5406,7 @@ final class AB_MCP_Put_Live {
 			'trash'  => (array) $e['trash'],
 			'forms'  => (array) ( $e['forms'] ?? array() ),
 			'off'    => (array) ( $e['off'] ?? array() ),
+			'words'  => ! empty( $e['words'] ),
 			'switch' => self::switched( $e, $in ),
 			'pro'    => is_array( $e['pro'] ) ? array_intersect_key( $e['pro'], array_flip( array( 'groups', 'new', 'gone', 'on', 'off', 'theme', 'of' ) ) ) : null,
 			'taken'  => $taken,

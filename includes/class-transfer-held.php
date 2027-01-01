@@ -41,6 +41,8 @@ final class AB_MCP_Transfer_Held {
 		'*:php_object',
 		'*:reference_spelling',
 		'*:unread_reference',
+		'*:language',
+		'*:language_apart',
 		'post:create_with_object_meta',
 		'post:reference_unmapped',
 		'post:field_unmapped',
@@ -501,7 +503,8 @@ final class AB_MCP_Transfer_Held {
 	 * Why an entry the report holds back stays, as why(), where its page is one
 	 * of a page builder, shows a form that does not go along or opens a popup that does not,
 	 * or needs a plugin for either that does not run here
-	 * (form, AB_MCP_Sync_Forms), is a form
+	 * (form, AB_MCP_Sync_Forms), is new and would not have its language here
+	 * (language, AB_MCP_Sync_Languages), is a form
 	 * that sends no messages on the copy (silent), or is an
 	 * image whose files lie where code decides
 	 * (ELSEWHERE); null for every other lock. With another lock beside
@@ -513,6 +516,14 @@ final class AB_MCP_Transfer_Held {
 	 */
 	public static function of_entry( array $entry ) {
 		$keys = array_column( (array) ( $entry['locks'] ?? array() ), 'key' );
+		$apart = AB_MCP_Sync_Languages::APART === ( $entry['language'] ?? null );
+		if ( isset( $entry['language'] ) && AB_MCP_Sync_Languages::UNCLEAR !== $entry['language'] && ( ! $apart || 1 === count( $keys ) ) ) {
+			// To create it here by hand is right whatever else holds it; the same language on both sites lets it go only where nothing else does.
+			return array(
+				'lock'  => $apart ? AB_MCP_Sync_Languages::LOCK_APART : AB_MCP_Sync_Languages::LOCK,
+				'facts' => AB_MCP_Sync_Languages::facts( $entry['language'], (string) $entry['kind'], (string) ( $entry['subtype'] ?? '' ) ),
+			);
+		}
 		if ( ! empty( $entry['form'] ) ) {
 			return array(
 				'lock'  => (string) ( $keys[0] ?? '' ),
@@ -592,6 +603,7 @@ final class AB_MCP_Transfer_Held {
 	 * is not published here (UNPUBLISHED); an image whose files lie where code
 	 * decides (ELSEWHERE); a file another lock of attachment: holds, whether
 	 * another file lies at its place here (its fact file) or not;
+	 * it is new and would not have its language here (its fact language);
 	 * it shows a form the click does not take along, or opens a popup (its fact form), or is one that
 	 * sends no messages on the copy (its fact silent, the title); a page of a page
 	 * builder, by what keeps it back; else, also where nothing says which, the general one.
@@ -665,12 +677,16 @@ final class AB_MCP_Transfer_Held {
 			return sprintf(
 				$new
 					/* translators: 1: the name of the page, post or image, 2: its address (slug). */
-					? __( '"%1$s" is not on the live site yet. Its address "%2$s" is not free there, perhaps because an image or something in the trash already has it. Please give it another address on the copy, then click Put this state live again.', 'alphabridge-mcp' )
+					? __( '"%1$s" is not on the live site yet. Its address "%2$s" is not free there. If the same page is already there, make your change there. Otherwise, perhaps an image or something in the trash has the address: give this one another address on the copy, then click Put this state live again.', 'alphabridge-mcp' )
 					/* translators: 1: the name of the page, post or image, 2: its address (slug). */
 					: __( '"%1$s" was not changed on the live site. Its address "%2$s" is not free there, perhaps because an image or something in the trash already has it. Please give it another address on the copy, then click Put this state live again.', 'alphabridge-mcp' ),
 				$name,
 				$facts['slug']
 			);
+		}
+		if ( '' !== $lock && '' !== AB_MCP_Sync_Languages::text( $name, $facts['language'] ?? '' ) ) {
+			$way = AB_MCP_Put_Live_Way::language( $facts['language'], $facts['of'] ?? '' );
+			return AB_MCP_Sync_Languages::text( $name, $facts['language'] );
 		}
 		if ( AB_MCP_Sync_Forms::NEXT === ( $facts['form'] ?? null ) ) {
 			return AB_MCP_Transfer_View::look_again();
