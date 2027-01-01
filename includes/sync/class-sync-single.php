@@ -383,7 +383,7 @@ final class AB_MCP_Sync_Single {
 			}
 		}
 		// What stays for its language holds what names it as its category or its image as well, and is never left out: without it the piece would be another one here.
-		$held = in_array( $site['class'], array( 'B', 'Z' ), true ) && isset( $locked[ $site['j'] ][ AB_MCP_Sync_Languages::LOCK ] );
+		$held = in_array( $site['class'], array( 'B', 'Z' ), true ) && isset( $site['j'], $locked[ $site['j'] ][ AB_MCP_Sync_Languages::LOCK ] );
 		$goes = ( 'with' === $verdict || ( $held && 0 === $site['case'] ) ) && $piece !== $site['j'] ? self::goes( $items, $site['j'], $piece, $locked, $memo ) : true;
 		if ( is_string( $goes ) ) {
 			return array( self::judge( 12, $site['class'], $site['kind'], $site['subtype'], false ), 12, $goes );
