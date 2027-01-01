@@ -280,7 +280,7 @@ final class AB_MCP_Own_Copy_Rows {
 			return '';
 		}
 		$this->sure = true;
-		$columns    = self::columns( $form['columns'] );
+		$columns    = self::columns( $form );
 		$key        = self::key( $form['keys'], $columns );
 		$here      += array(
 			'as'    => $as,
@@ -462,17 +462,24 @@ final class AB_MCP_Own_Copy_Rows {
 
 	/**
 	 * The columns a row is copied with; a generated one makes its value
-	 * itself.
+	 * itself. Where a unique key has the beginning of a column only, that is
+	 * the most a value may grow to: two that differ behind it would be one.
 	 *
-	 * @param array[] $form The columns of form().
-	 * @return array<int,array{name:string,type:string,charset:string,number:bool,max:string|null,size:string,read:string}>
+	 * @param array{columns:array[],keys:array[]} $form form().
+	 * @return array<int,array{name:string,type:string,charset:string,number:bool,max:string|int|null,size:string,read:string}>
 	 *         Each with what AB_MCP_Own_Copy_Db::literal() and
 	 *         AB_MCP_Own_Copy_Values::row() ask, and how its size and its
 	 *         bytes are read.
 	 */
 	private static function columns( array $form ) {
 		$columns = array();
-		foreach ( $form as $column ) {
+		$begins  = array();
+		foreach ( $form['keys'] as $part ) {
+			if ( '0' === (string) $part['NON_UNIQUE'] && null !== $part['SUB_PART'] ) {
+				$begins[ $part['COLUMN_NAME'] ] = min( (int) $part['SUB_PART'], $begins[ $part['COLUMN_NAME'] ] ?? PHP_INT_MAX );
+			}
+		}
+		foreach ( $form['columns'] as $column ) {
 			if ( '' !== (string) $column['GENERATION_EXPRESSION'] ) {
 				continue;
 			}
@@ -492,7 +499,7 @@ final class AB_MCP_Own_Copy_Rows {
 				'type'    => $type,
 				'charset' => $charset,
 				'number'  => $number,
-				'max'     => $column['CHARACTER_MAXIMUM_LENGTH'],
+				'max'     => $begins[ $column['COLUMN_NAME'] ] ?? $column['CHARACTER_MAXIMUM_LENGTH'],
 				'size'    => self::VALUE . ( $short ? '' : " + IFNULL( LENGTH( $name ), 0 )" ),
 				'read'    => $read . ' AS v' . count( $columns ),
 			);

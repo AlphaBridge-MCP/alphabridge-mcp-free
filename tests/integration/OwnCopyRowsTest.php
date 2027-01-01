@@ -409,6 +409,17 @@ final class OwnCopyRowsTest extends TestCase {
 		self::assertCount( 2, array_filter( self::assert_same(), static fn( array $one ): bool => $table === $one[0] ) );
 	}
 
+	/** Two addresses that differ only behind the beginning a unique key has of them are two rows in the copy too. */
+	public function testAnAddressInAUniqueKeyOverItsBeginningMakesNoTwoRowsOne(): void {
+		$url   = self::address();
+		$long  = $url . '/' . str_repeat( 'x', 184 - strlen( $url ) );
+		$table = $this->own( 'it_url', '( id INT NOT NULL PRIMARY KEY, url VARCHAR(500) NOT NULL, UNIQUE KEY (url(191)) )' );
+		self::sql( "INSERT INTO `$table` VALUES ( 1, '{$long}aaaaaa' ), ( 2, '{$long}bbbbbb' ), ( 3, '$url/' )" );
+		self::at_rows();
+		self::assertSame( array( 'count' => 2, 'table' => $table ), self::copied()['kept'] );
+		self::assertSame( array( "{$long}aaaaaa", "{$long}bbbbbb", "$url/staging/" ), $GLOBALS['wpdb']->get_col( 'SELECT url FROM abs1_it_url ORDER BY id' ) );
+	}
+
 	/** Without a name for it, the address of the copy is that of this site: only the names of rights are its own. */
 	public function testWhereTheAddressIsTheSameEveryTableIs(): void {
 		global $wpdb;
