@@ -183,7 +183,7 @@ final class OwnCopyCheckTest extends TestCase {
 		do {
 			$said = Check::run( $order, $until );
 			++$calls;
-			self::assertMatchesRegularExpression( '/^[\x20-\x7e]*\z/', (string) json_encode( $said['at'], JSON_UNESCAPED_UNICODE ), 'JSON holds it, whatever a file is called' );
+			self::assertMatchesRegularExpression( '/^[\x20-\x7e]+\z/', (string) json_encode( $said['at'], JSON_UNESCAPED_UNICODE ), 'JSON holds it, whatever a file is called' );
 			self::assertLessThan( 5000, $calls );
 			$order['at']   = $said['at'];
 			$order['name'] = $said['name'] ?? $order['name'];
