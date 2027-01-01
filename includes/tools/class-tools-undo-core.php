@@ -389,14 +389,10 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 		if ( self::b( $a, 'all', false ) ) {
 			$skipped = 0;
 			$n       = AB_MCP_Undo::clear_for_user(
-				function ( $entry ) use ( &$skipped ) {
-					$tool = isset( $entry['tool'] ) ? (string) $entry['tool'] : '';
-					if ( is_wp_error( AB_MCP_Undo_Restore::may_touch( $tool ) ) ) {
-						$skipped++;
-						return false;
-					}
-					return true;
-				}
+				static function ( $entry ) {
+					return ! is_wp_error( AB_MCP_Undo_Restore::may_touch( (string) ( $entry['tool'] ?? '' ) ) );
+				},
+				$skipped
 			);
 			if ( is_wp_error( $n ) ) {
 				return $n;

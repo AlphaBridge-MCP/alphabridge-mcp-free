@@ -1005,12 +1005,13 @@ class AB_MCP_Undo {
 		}
 		$uid    = (int) get_current_user_id();
 		$nonce  = bin2hex( self::random_bytes( 8 ) );
-		$result = new WP_Error( 'ab_mcp_undo_not_found', __( 'No undo point with that token for your account. wp_undo_list shows yours; an undo point belongs to the account that made the change.', 'alphabridge-mcp' ) );
+		$none   = new WP_Error( 'ab_mcp_undo_not_found', __( 'No undo point with that token for your account. wp_undo_list shows yours; an undo point belongs to the account that made the change.', 'alphabridge-mcp' ) );
 
 		$locked = self::with_lock(
-			function () use ( $token, $uid, $nonce, &$result ) {
+			function () use ( $token, $uid, $nonce, $none, &$result ) {
 				$index   = self::read_index();
 				$changed = false;
+				$result  = $none;
 				foreach ( $index as $i => $e ) {
 					if ( $e['token'] !== $token ) {
 						continue;
@@ -1418,15 +1419,17 @@ class AB_MCP_Undo {
 	 *
 	 * @param callable|null $allow Optional predicate receiving the entry; return
 	 *                             false to keep it. Used to honour token scope.
+	 * @param int           $denied Set to the number $allow kept.
 	 * @return int Number removed.
 	 */
-	public static function clear_for_user( $allow = null ) {
+	public static function clear_for_user( $allow = null, &$denied = 0 ) {
 		$uid     = (int) get_current_user_id();
 		$removed = 0;
 		$locked  = self::with_lock(
-			function () use ( &$removed, $uid, $allow ) {
+			function () use ( &$removed, &$denied, $uid, $allow ) {
 				$index   = self::read_index();
 				$removed = 0;
+				$denied  = 0;
 				$keep    = array();
 				foreach ( $index as $e ) {
 					$mine = ( (int) $e['user'] === $uid );
@@ -1438,6 +1441,7 @@ class AB_MCP_Undo {
 						$removed++;
 						continue;
 					}
+					$denied += (int) ( $mine && ! $busy );
 					$keep[] = $e;
 				}
 				self::write_index( $keep );

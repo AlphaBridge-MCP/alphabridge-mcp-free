@@ -275,6 +275,38 @@ final class UndoPointKeptTest extends TestCase {
 		self::assertSame( array( 3, $others ), array( count( $others ), self::tokens() ), 'Tried three times, and no point of another request is gone.' );
 	}
 
+	/** The index is written by another request once, right before this one writes it. */
+	private static function raced( callable $change, callable $call ) {
+		$once = static function ( $sql ) use ( $change, &$once ) {
+			global $wpdb;
+			if ( 0 === strpos( $sql, 'UPDATE' ) && false !== strpos( $sql, "'" . AB_MCP_Undo::OPTION . "'" ) ) {
+				remove_filter( 'query', $once );
+				$index = maybe_unserialize( (string) AB_MCP_IT_Sites::option_row( 'a', AB_MCP_Undo::OPTION )['option_value'] );
+				$wpdb->update( $wpdb->options, array( 'option_value' => serialize( $change( $index ) ) ), array( 'option_name' => AB_MCP_Undo::OPTION ) );
+			}
+			return $sql;
+		};
+		add_filter( 'query', $once );
+		try {
+			return $call();
+		} finally {
+			remove_filter( 'query', $once );
+		}
+	}
+
+	public function testASecondTryStartsFromNothingOfTheFirst(): void {
+		$token = AB_MCP_Undo::record_result( self::point( 'blogname' ) );
+		$r     = self::raced( static fn() => array(), static fn() => AB_MCP_Undo::begin_apply( $token ) );
+		self::assertSame( 'ab_mcp_undo_not_found', is_wp_error( $r ) ? $r->get_error_code() : $r, 'The point is gone by the second try.' );
+
+		AB_MCP_Undo::record_result( self::point( 'blogname' ) );
+		$scope = new \ReflectionProperty( \AB_MCP_Auth::class, 'current_scope' );
+		$scope->setValue( null, 'content' );
+		$r = self::raced( static fn( $index ) => array( array( 'summary' => 'Written meanwhile' ) + $index[0] ), static fn() => AB_MCP_Tools_Undo_Core::undo_discard( array( 'all' => true ) ) );
+		$scope->setValue( null, 'full' );
+		self::assertSame( array( 0, 1 ), array( $r['discarded'], $r['kept'] ?? 0 ), 'The one point that stays counts once.' );
+	}
+
 	/* ------------------------------------------------- a request that ends */
 
 	private static function undo( string $token, array $a = array() ): array {
