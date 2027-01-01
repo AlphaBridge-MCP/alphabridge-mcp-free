@@ -16,11 +16,13 @@ use AB_MCP_Own_Copy_Check as Check;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
-require_once __DIR__ . '/../includes/copy/class-own-copy-check.php';
-
+/** In its own processes: the check loads classes of the takeover the other tests do without. */
+#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
+#[\PHPUnit\Framework\Attributes\PreserveGlobalState( false )]
 final class OwnCopyCheckTest extends TestCase {
 
 	protected function setUp(): void {
+		require_once __DIR__ . '/../includes/copy/class-own-copy-check.php';
 		ab_test_reset();
 	}
 

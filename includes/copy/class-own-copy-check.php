@@ -3,13 +3,16 @@
  * The first step of a staging copy this site makes of itself
  * (AB_MCP_Own_Copy, step check): whether there can be one, before anything
  * is made. It only reads, and it asks this site over HTTP; where it is in
- * doubt, there is no copy. The first reason found stops the order with its
- * code, the cheap questions first:
+ * doubt, there is no copy, and it never says yes where a later step would
+ * stop: what AB_MCP_Sync_Copy asks of a site it prepares and of a copy that
+ * reports is asked here the same way. The first reason found stops the order
+ * with its code, the cheap questions first:
  *
  *  - multisite: a network;
  *  - is_copy: this site is a staging copy itself;
- *  - no_https: its address is not https; a local one is no exception, as the
- *    copy could not be prepared nor report (AB_MCP_Sync_Copy);
+ *  - same_db: its address is not the one its database has
+ *    (AB_MCP_Sync_Copy::own());
+ *  - no_https: its address is not https; a local one is no exception;
  *  - content_outside: wp-content, the plugins, the must-use plugins or the
  *    uploads lie outside the folder of WordPress, by a link too;
  *  - not_writable: the folder of WordPress takes no new folder;
@@ -19,7 +22,8 @@
  *  - shared_users: the accounts are in the tables of another installation;
  *  - disk: less free space than the files and the tables take and a reserve
  *    (at says need and free);
- *  - self: this site does not reach its own front page;
+ *  - self: this site does not reach its own front page the way its copy will
+ *    (AB_MCP_Outbound: only under a name whose every address is public);
  *  - name_taken: this site answers to the address of the copy, and to those
  *    of the next names, with something else than 404;
  *  - unread and no_place of AB_MCP_Own_Copy_Place for the next name.
@@ -163,7 +167,12 @@ final class AB_MCP_Own_Copy_Check {
 		if ( self::is_copy() ) {
 			return self::stop( 'is_copy' );
 		}
-		if ( ! self::has_https() ) {
+		$own = AB_MCP_Sync_Copy::own();
+		if ( '' === $own ) {
+			return self::stop( 'same_db' );
+		}
+		// The copy is prepared for the address of the site and lies below that of WordPress.
+		if ( 0 !== strpos( $own, 'https://' ) || 0 !== stripos( (string) get_option( 'siteurl' ), 'https://' ) ) {
 			return self::stop( 'no_https' );
 		}
 		if ( self::content_outside() ) {
@@ -207,16 +216,6 @@ final class AB_MCP_Own_Copy_Check {
 	 */
 	private static function is_copy() {
 		return AB_MCP_Staging::ROLE_STAGING === AB_MCP_Staging::role() || '' !== AB_MCP_Sync_Copy::copy_line();
-	}
-
-	/**
-	 * Whether WordPress and its front page both have an https address: the
-	 * copy lies below the one, and is prepared for the other.
-	 *
-	 * @return bool
-	 */
-	private static function has_https() {
-		return 0 === stripos( (string) get_option( 'siteurl' ), 'https://' ) && 0 === stripos( (string) get_option( 'home' ), 'https://' );
 	}
 
 	/**
@@ -333,23 +332,20 @@ final class AB_MCP_Own_Copy_Check {
 	}
 
 	/**
-	 * What this site answers to one of its own addresses, as a visitor gets
-	 * it: directly through WordPress, as it asks itself everywhere
-	 * (AB_MCP_Outbound says why), no redirect followed.
+	 * What this site answers to one of its own addresses, no redirect
+	 * followed: as the copy will ask it when it reports
+	 * (AB_MCP_Sync_Copy::claim()), and as this site will ask the copy.
 	 *
 	 * @param string $url Address.
 	 * @return int|null The status, null for no answer.
 	 */
 	private static function ask( $url ) {
-		$said = wp_remote_get(
+		$said = AB_MCP_Outbound::get(
 			$url,
 			array(
 				'timeout'             => self::TIMEOUT,
 				'redirection'         => 0,
-				/** This filter is documented in wp-includes/class-wp-http-streams.php */
-				'sslverify'           => apply_filters( 'https_local_ssl_verify', false ),
 				'headers'             => array( 'Cache-Control' => 'no-cache' ),
-				'cookies'             => array(),
 				'limit_response_size' => 1024,
 			)
 		);

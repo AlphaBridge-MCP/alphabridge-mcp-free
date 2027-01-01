@@ -5,9 +5,9 @@
  * every reason against a copy has its code, the count of the files goes on
  * where a request ended, and nothing is left behind.
  *
- * Site A is asked over HTTP as it is served; its address is an https one
- * here in this process only (setUp()), as the sites have no TLS. It has
- * permalinks with names, so an address nobody has is a 404.
+ * Site A has a public https name here, LIVE, in this process only (setUp()),
+ * as the sites have no TLS and no name; a request to it goes to site A as it
+ * is served. It has permalinks with names, so an address nobody has is a 404.
  *
  * @package AlphaBridge_MCP
  */
@@ -69,8 +69,13 @@ final class OwnCopyCheckDisk extends Disk {
 
 final class OwnCopyCheckTest extends TestCase {
 
+	private const LIVE = 'https://ab-it-live.example';
+
 	/** @var callable[] What takes away again what the case made, the last first. */
 	private $undo = array();
+
+	/** @var string The address of site A in this process. */
+	private static $address = self::LIVE;
 
 	/** @var OwnCopyCheckDisk */
 	private $disk;
@@ -101,11 +106,24 @@ final class OwnCopyCheckTest extends TestCase {
 		wp_set_current_user( (int) AB_MCP_IT_Sites::site( 'a' )['admin']['user_id'] );
 		$this->disk  = new OwnCopyCheckDisk();
 		Check::$disk = $this->disk;
-		$http        = AB_MCP_IT_Sites::url( 'a' );
-		$https       = self::https();
-		$this->filter( 'option_siteurl', static fn(): string => $https );
-		$this->filter( 'option_home', static fn(): string => $https );
-		$this->filter( 'pre_http_request', static fn( $answer, $args, $url ) => 0 === strpos( $url, $https . '/' ) ? wp_remote_request( $http . substr( $url, strlen( $https ) ), $args ) : $answer );
+		self::$address = self::LIVE;
+		self::home_row( self::LIVE );
+		$this->filter( 'option_siteurl', static fn(): string => self::$address );
+		$this->filter( 'option_home', static fn(): string => self::$address );
+		$this->filter( 'ab_mcp_outbound_addresses', static fn( $found, $host ) => 'ab-it-live.example' === $host ? array( '93.184.215.14' ) : $found );
+		$this->filter( 'pre_http_request', static function ( $answer, $args, $url ) {
+			if ( 0 !== strpos( $url, self::LIVE . '/' ) ) {
+				return $answer;
+			}
+			// WordPress asks no host but its own here (WP_HTTP_BLOCK_EXTERNAL).
+			self::$address              = AB_MCP_IT_Sites::url( 'a' );
+			$args['reject_unsafe_urls'] = false;
+			try {
+				return wp_remote_request( self::$address . substr( $url, strlen( self::LIVE ) ), $args );
+			} finally {
+				self::$address = self::LIVE;
+			}
+		} );
 	}
 
 	protected function tearDown(): void {
@@ -119,8 +137,10 @@ final class OwnCopyCheckTest extends TestCase {
 
 	/* ------------------------------------------------------------ helpers */
 
-	private static function https(): string {
-		return str_replace( 'http://', 'https://', AB_MCP_IT_Sites::url( 'a' ) );
+	/** The address in the row home; the served site has its own from its wp-config.php. */
+	private static function home_row( string $address ): void {
+		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->options, array( 'option_value' => $address ), array( 'option_name' => 'home' ) );
+		wp_cache_flush();
 	}
 
 	private function filter( string $hook, callable $with ): void {
@@ -215,7 +235,7 @@ final class OwnCopyCheckTest extends TestCase {
 		self::assertSame(
 			array(
 				'name'   => 'staging',
-				'url'    => self::https() . '/staging',
+				'url'    => self::LIVE . '/staging',
 				'bytes'  => $bytes,
 				'files'  => $files,
 				'closed' => 0,
@@ -260,12 +280,18 @@ final class OwnCopyCheckTest extends TestCase {
 		self::assertSame( array( 'is_copy', array() ), self::stop() );
 	}
 
-	#[TestWith( array( 'option_siteurl' ) )]
-	#[TestWith( array( 'option_home' ) )]
-	public function testWithoutHttpsThereIsNoCopyEvenOnALocalSite( string $address ): void {
+	public function testWithoutHttpsThereIsNoCopyEvenOnALocalSite(): void {
 		$http = AB_MCP_IT_Sites::url( 'a' );
-		$this->filter( $address, static fn(): string => $http );
+		$this->filter( 'option_siteurl', static fn(): string => $http );
 		self::assertSame( array( 'no_https', array() ), self::stop() );
+		self::$address = $http;
+		self::home_row( $http );
+		self::assertSame( array( 'no_https', array() ), self::stop() );
+	}
+
+	public function testAnAddressTheDatabaseDoesNotHaveGetsNoCopy(): void {
+		self::home_row( 'https://another.example' );
+		self::assertSame( array( 'same_db', array() ), self::stop() );
 	}
 
 	public function testContentOutsideTheFolderOfWordPressIsNotCopied(): void {
@@ -351,6 +377,11 @@ final class OwnCopyCheckTest extends TestCase {
 		self::assertSame( array( 'self', array() ), self::stop() );
 	}
 
+	public function testASiteWhoseNameLeadsToALocalAddressGetsNoCopyAsNoneCouldReport(): void {
+		$this->filter( 'ab_mcp_outbound_addresses', static fn(): array => array( '127.0.0.1' ) );
+		self::assertSame( array( 'self', array() ), self::stop() );
+	}
+
 	/* -------------------------------------------------------- the name */
 
 	/** A plugin of site A that answers every address this pattern fits, as a page no post stands for. */
@@ -368,14 +399,14 @@ final class OwnCopyCheckTest extends TestCase {
 		self::assertSame( 'staging', Copy::state()['name'] );
 		self::assertSame( array( 'state' => 'stopped', 'code' => 'no_worker' ), Copy::go_on( Copy::state()['id'], array( 'check' => array( Check::class, 'run' ) ) ) );
 		$order = Copy::state();
-		self::assertSame( array( 'prepare', 'staging-3', self::https() . '/staging-3' ), array( $order['step'], $order['name'], $order['url'] ) );
+		self::assertSame( array( 'prepare', 'staging-3', self::LIVE . '/staging-3' ), array( $order['step'], $order['name'], $order['url'] ) );
 	}
 
 	public function testAfterFiveNamesItStops(): void {
 		$this->serves( '#^/staging#' );
 		$asked = array();
 		$this->filter( 'http_request_args', static function ( $args, $url ) use ( &$asked ) {
-			$asked[ substr( $url, strlen( self::https() ) ) ] = true;
+			$asked[ substr( $url, strlen( self::LIVE ) ) ] = true;
 			return $args;
 		} );
 		self::assertSame( array( 'name_taken', array() ), self::stop() );
