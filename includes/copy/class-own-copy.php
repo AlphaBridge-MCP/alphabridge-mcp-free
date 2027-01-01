@@ -18,7 +18,9 @@
  * $until is the time (microtime( true )) the request has for its work.
  * What it returns is stored before the next piece begins. The worker of check
  * may return name as well, another one for the copy (AB_MCP_Own_Copy_Place);
- * the order then has that name and its address.
+ * the order then has that name and its address. The worker of tables may
+ * return prefix, another one, as long as the one the order has is not taken
+ * for it (AB_MCP_Own_Copy_Db).
  *
  * THE RULE FOR EVERY WORKER: each piece can be repeated. A request can end
  * after a piece is done and before that is stored (the process dies, the
@@ -53,6 +55,7 @@ defined( 'ABSPATH' ) || exit;
 
 require_once dirname( __DIR__ ) . '/sync/class-sync-resources.php';
 require_once __DIR__ . '/class-own-copy-place.php';
+require_once __DIR__ . '/class-own-copy-db.php';
 
 /**
  * Class AB_MCP_Own_Copy
@@ -242,6 +245,13 @@ final class AB_MCP_Own_Copy {
 			}
 			$new['name'] = $said['name'];
 			$new['url']  = AB_MCP_Own_Copy_Place::url( $said['name'] );
+		}
+		if ( isset( $said['prefix'] ) ) {
+			// What stands under a prefix that is taken would be nobody's.
+			if ( 'tables' !== $order['step'] || ! is_string( $said['prefix'] ) || 1 !== preg_match( AB_MCP_Own_Copy_Place::PREFIX, $said['prefix'] ) || false !== ( new AB_MCP_Own_Copy_Db( $order ) )->owns() ) {
+				return self::stopped( 'error' );
+			}
+			$new['prefix'] = $said['prefix'];
 		}
 		if ( $said['done'] ) {
 			$next = (int) array_search( $order['step'], self::STEPS, true ) + 1;

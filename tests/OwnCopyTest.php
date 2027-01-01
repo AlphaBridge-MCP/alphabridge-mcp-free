@@ -42,6 +42,8 @@ namespace AlphaBridge\Tests {
 		public $options     = 'wp_options';
 		public $posts       = 'wp_posts';
 		public $terms       = 'wp_terms';
+		public $users       = 'wp_users';
+		public $usermeta    = 'wp_usermeta';
 		public $prefix      = 'wp_';
 		public $base_prefix = 'wp_';
 		public $dbname      = 'site';
@@ -51,6 +53,8 @@ namespace AlphaBridge\Tests {
 		public $holder = '';
 		/** @var bool The server grants no lock. */
 		public $no_locks = false;
+		/** @var array<string,string> The comments of tables that stand under the prefix of a copy, by their names. */
+		public $badges = array();
 		/** @var string A part of the statements that fail. */
 		public $fails = '';
 		/** @var string[] What was written, in order. */
@@ -118,6 +122,9 @@ namespace AlphaBridge\Tests {
 				case 'SELECT 1 FROM wp_posts WHERE post_name IN ( %s, %s ) LIMIT 1':
 				case 'SELECT 1 FROM wp_terms WHERE slug = %s LIMIT 1':
 					return 0;
+				case 'SELECT TABLE_COMMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s':
+					$this->last = isset( $this->badges[ $args[0] ] ) ? array( $this->badges[ $args[0] ] ) : array();
+					return count( $this->last );
 				case 'SELECT option_value FROM wp_options WHERE option_name = %s':
 					$this->last = null === $this->row ? array() : array( $this->row );
 					return count( $this->last );
@@ -313,6 +320,29 @@ namespace AlphaBridge\Tests {
 			$names = static fn(): array => array( 'done' => true, 'at' => array(), 'code' => '', 'name' => $name );
 			self::assertSame( 'error', $this->go( $this->workers( array( $step => $names ) ) )['code'] );
 			self::assertSame( array( $step, 'staging' ), array( Copy::state()['step'], Copy::state()['name'] ) );
+		}
+
+		public function testTheWorkerOfTheTablesMayGiveAnotherPrefixUntilOneIsTaken(): void {
+			$this->begun();
+			$this->db->badges = array( 'abs1_ab_mcp_copy' => 'of somebody else' );
+			$next             = static fn( array $at ): array => array( 'done' => false, 'at' => array( 'n' => 1 ), 'code' => array() === $at ? '' : 'enough' ) + ( array() === $at ? array( 'prefix' => 'abs12_' ) : array() );
+			self::assertSame( 'enough', $this->go( $this->workers( array( 'tables' => $next ) ) )['code'] );
+			self::assertSame( array( 'tables', 'abs12_', array( 'n' => 1 ) ), array( Copy::state()['step'], Copy::state()['prefix'], Copy::state()['at'] ) );
+		}
+
+		#[TestWith( array( 'tables', 'wp_' ) )]
+		#[TestWith( array( 'tables', 2 ) )]
+		#[TestWith( array( 'check', 'abs2_' ) )]
+		#[TestWith( array( 'rows', 'abs2_' ) )]
+		#[TestWith( array( 'tables', 'abs2_', true ) )]
+		#[TestWith( array( 'tables', 'abs2_', false, 'TABLE_COMMENT' ) )]
+		public function testNoOtherPrefixIsTakenForOne( string $step, $prefix, bool $taken = false, string $fails = '' ): void {
+			$id               = $this->begun()['id'];
+			$this->db->badges = $taken ? array( 'abs1_ab_mcp_copy' => $id ) : array();
+			$this->db->fails  = $fails;
+			$gives            = static fn(): array => array( 'done' => true, 'at' => array(), 'code' => '', 'prefix' => $prefix );
+			self::assertSame( 'error', $this->go( $this->workers( array( $step => $gives ) ) )['code'] );
+			self::assertSame( array( $step, 'abs1_' ), array( Copy::state()['step'], Copy::state()['prefix'] ) );
 		}
 
 		public function testARequestEndsAfterThePieceThatUsesItsTimeUp(): void {

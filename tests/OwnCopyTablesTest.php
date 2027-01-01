@@ -1,0 +1,105 @@
+<?php
+/**
+ * The one place that writes to the tables of a staging copy this site makes
+ * of itself (AB_MCP_Own_Copy_Db): nothing else in includes/copy/ does, and
+ * what is not under the prefix of a copy is refused before anything is sent.
+ * On a real database: tests/integration/OwnCopyTablesTest.php.
+ *
+ * @package AlphaBridge_MCP
+ */
+
+declare( strict_types = 1 );
+
+namespace AlphaBridge\Tests;
+
+use AB_MCP_Own_Copy_Db as Db;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+
+require_once __DIR__ . '/sync-run-stubs.php';
+require_once __DIR__ . '/../includes/copy/class-own-copy.php';
+require_once __DIR__ . '/../includes/copy/class-own-copy-db.php';
+
+final class OwnCopyTablesTest extends TestCase {
+
+	private const ID = '0123456789abcdef0123456789abcdef';
+
+	protected function tearDown(): void {
+		unset( $GLOBALS['wpdb'] );
+	}
+
+	/**
+	 * The statements in the text of a file that write, and the calls that
+	 * send one of their own; comments do not count.
+	 *
+	 * @return string[]
+	 */
+	private static function writes( string $code ): array {
+		$found = array();
+		foreach ( token_get_all( $code ) as $token ) {
+			if ( ! is_array( $token ) ) {
+				continue;
+			}
+			if ( in_array( $token[0], array( T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE ), true )
+				&& 1 === preg_match( '/\b(?:(?:CREATE|DROP|ALTER|TRUNCATE|RENAME|LOCK|OPTIMIZE|REPAIR)\s+TABLES?|(?:CREATE|DROP)\s+(?:VIEW|TRIGGER|DATABASE)|INSERT\s+(?:IGNORE\s+)?INTO|REPLACE\s+INTO|DELETE\s+FROM|UPDATE\s|LOAD\s+DATA|START\s+TRANSACTION|(?<!DEALLOCATE )PREPARE\s|EXECUTE\s)/i', $token[1], $is ) ) {
+				$found[] = strtoupper( (string) preg_replace( '/\s+/', ' ', trim( $is[0] ) ) );
+			}
+			if ( T_STRING === $token[0] && 1 === preg_match( '/^(?:mysqli_\w+|dbDelta|insert|update|delete|replace|db_connect|_do_query)\z/i', $token[1] ) ) {
+				$found[] = $token[1];
+			}
+		}
+		return $found;
+	}
+
+	public function testOnlyOnePlaceWritesToTables(): void {
+		$found = array();
+		foreach ( (array) glob( __DIR__ . '/../includes/copy/*.php' ) as $file ) {
+			$found[ basename( (string) $file ) ] = self::writes( (string) file_get_contents( (string) $file ) );
+		}
+		$all = array_filter( $found );
+		ksort( $all );
+		self::assertGreaterThan( 3, count( $found ) );
+		self::assertSame( array( 'class-own-copy-db.php', 'class-own-copy.php' ), array_keys( $all ) );
+		self::assertSame( array( 'INSERT IGNORE INTO', 'UPDATE' ), $all['class-own-copy.php'], 'the row of the order, and nothing else' );
+		$sent = array_count_values( $all['class-own-copy-db.php'] );
+		ksort( $sent );
+		self::assertSame( array( 'CREATE TABLE' => 2, 'DROP TABLE' => 1, 'EXECUTE' => 1, 'PREPARE' => 1, 'mysqli_errno' => 1 ), $sent, 'every statement is sent from one place' );
+	}
+
+	#[TestWith( array( 'abs1_', self::ID, 'wp_posts' ) )]
+	#[TestWith( array( 'abs1_', self::ID, 'abs10_posts' ) )]
+	#[TestWith( array( 'abs1_', self::ID, 'abs1xposts' ) )]
+	#[TestWith( array( 'abs1_', self::ID, 'ABS1_posts' ) )]
+	#[TestWith( array( 'abs1_', self::ID, 'abs1_ab_mcp_copy' ) )]
+	#[TestWith( array( 'abs1_', self::ID, 'abs1_people' ) )]
+	#[TestWith( array( 'abs1_', '', 'abs1_posts' ) )]
+	#[TestWith( array( 'abs1_', "' OR 1 -- ", 'abs1_posts' ) )]
+	#[TestWith( array( 'wp_', self::ID, 'wp_posts' ) )]
+	#[TestWith( array( '', self::ID, 'wp_posts' ) )]
+	#[TestWith( array( 'abs1', self::ID, 'abs1_posts' ) )]
+	#[TestWith( array( 'abs1_', self::ID, 'abs1_posts', 'abs1_' ) )]
+	#[TestWith( array( 'abs1_', self::ID, 'abs1_posts', 'ABS1_shop_' ) )]
+	#[TestWith( array( 'abs1_', self::ID, 'abs1_posts', 'ab' ) )]
+	#[TestWith( array( 'abs1_', self::ID, 'abs1_posts', '' ) )]
+	public function testWhatIsNotOfTheCopyIsRefusedBeforeAnythingIsSent( string $prefix, string $id, string $table, string $live = 'wp_' ): void {
+		$GLOBALS['wpdb'] = new class( $live ) {
+			public $prefix;
+			public $base_prefix;
+			public $users    = 'Abs1_People';
+			public $usermeta = 'wp_usermeta';
+
+			public function __construct( string $live ) {
+				$this->prefix      = $live;
+				$this->base_prefix = $live;
+			}
+
+			public function __call( $name, $args ) {
+				throw new RuntimeException( $name );
+			}
+		};
+		$db = new Db( array( 'id' => $id, 'prefix' => $prefix ) );
+		self::assertSame( 'outside', $db->create( $table, 'wp_posts' ) );
+		self::assertSame( 'outside', $db->drop( $table ) );
+	}
+}
