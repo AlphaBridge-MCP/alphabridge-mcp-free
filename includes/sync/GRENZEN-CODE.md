@@ -880,8 +880,8 @@ stehen wortgleich in `includes/sync/GRENZEN-CODE.md` von Pro; die übrigen bleib
     Sicherungen des Rückweglaufs, die alte in der Sicherung. Seit dem 01.01.2027 plant die Fortsetzung, und im Klick der
     nächste Klick auf «Undo», den Schritt neu (`again()` in Pro) und legt die alte Fassung ans Ziel; bis dahin fehlt die
     Einheit. Einen Handweg gibt es nur, solange die Marke des Tauschs
-    offen ist (nach einem gelungenen Tausch ist sie zu). Ein harter Abbruch eines Rückweg-Schritts ist nicht getestet
-    (F58 bricht nur den Tausch ab; seit dem 01.01.2027 `ProKlickRueckwegTest` in Pro).
+    offen ist (nach einem gelungenen Tausch ist sie zu). Ein harter Abbruch eines Rückweg-Schritts ist über den Klick
+    getestet (`ProKlickRueckwegTest` in Pro).
   - Der Platz des Eingangs ist öffentlich wie jeder Aufruf in PHP: Code im selben Prozess könnte ihn belegen oder
     leeren. Free belegt ihn nur aus der Datei von `AB_MCP_Sync_Code_Ops`; leer lehnen Vorschau, Schritt und
     Fortsetzung eines Laufs mit Code-Schritten ab (`ab_mcp_sync_revert_code`).
@@ -1620,14 +1620,17 @@ stehen wortgleich in `includes/sync/GRENZEN-CODE.md` von Pro; die übrigen bleib
 
 - **Fundstelle:** `AB_MCP_Protected_Store::owner_of()`, `decide()`, `address_of_before()`.
 - **Quelle:** Fehlerweg-Prüfung «Austausch», U6 (01.01.2027).
-- **Was:** Liest `owner.json` einmal nicht, hat diese Anfrage keine Ablage, und nichts ändert sich; die nächste findet sie. Die
+- **Was:** Liest `owner.json` einmal nicht oder nur zum Teil, hat diese Anfrage keine Ablage, und nichts ändert sich; die nächste findet sie. Die
   Adresse ist die der Option `home`, ohne Filter von `home_url()`; eine Ablage, die eine frühere Version mit der Adresse
   einer Sprache anlegte, bleibt die eigene.
   - Bleibt `owner.json` unlesbar (Rechte), gibt es keine Ablage, bis sie wieder liest: Export, Übernahme und «Undo» sagen
     es. Früher vergab AlphaBridge dann eine neue Kennung, und die Sicherungen waren nicht mehr zu finden.
   - Wechselt die Adresse der Website selbst (anderer Host, mit oder ohne www) oder der Ordner von WordPress, ist die Ablage
     wie bisher die einer anderen Installation: eine neue Kennung, die alten Sicherungen bleiben liegen und werden nicht
-    mehr gefunden. So behält eine Kopie nie die Ablage ihres Originals.
+    mehr gefunden. So behält eine Kopie die Ablage ihres Originals nicht.
+  - Ausnahme: eine Kopie aus einem Unterordner (`example.test/shop` nach `example.test`) auf einem anderen Server mit demselben
+    Ordner von WordPress, demselben Datenbanknamen und Präfix. Sie übernimmt die mitkopierte Ablage als ihre: Ihr «Undo»
+    bietet dann die Sicherungen des Originals an. Das Original selbst merkt davon nichts.
   - Ist der Ort neben WordPress einmal nicht benutzbar (nicht nur nicht lesbar), bindet sich die Ablage wie bisher an die
     Uploads und bleibt dort.
 - **Trifft Normalfall:** nein.
