@@ -155,6 +155,98 @@ final class AB_MCP_Sync_Languages {
 	}
 
 	/**
+	 * Make a new object in the main language of this site, whichever one the
+	 * admin bar of the person is set to. WPML is told before; of Polylang a
+	 * category is set after, for it has no way to say it before, and no page
+	 * is made here while it runs.
+	 *
+	 * @param string   $kind    Kind of the object.
+	 * @param string   $subtype Its type or taxonomy.
+	 * @param callable $make    Makes it: its number, or an error.
+	 * @param callable $number  function( mixed $made ): int, the number of what it made.
+	 * @return mixed What $make gave; an error where what it made is not in that language, and is taken away again (wrong()).
+	 */
+	public static function in_main( $kind, $subtype, callable $make, callable $number ) {
+		$here = in_array( $kind, self::KINDS, true ) ? self::here() : array( 'runs' => '' );
+		if ( '' === $here['runs'] ) {
+			return $make();
+		}
+		$main = static fn() => $here['main'];
+		$wpml = self::WPML === $here['runs'];
+		$now  = $wpml ? apply_filters( 'wpml_current_language', null ) : null; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- a filter of WPML.
+		if ( $wpml ) {
+			add_filter( 'wpml_new_post_language', $main, PHP_INT_MAX );
+			do_action( 'wpml_switch_language', $here['main'] ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- an action of WPML.
+		}
+		$last = self::newest( $kind );
+		try {
+			$made = $make();
+		} finally {
+			if ( $wpml ) {
+				do_action( 'wpml_switch_language', $now ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- an action of WPML.
+				remove_filter( 'wpml_new_post_language', $main, PHP_INT_MAX );
+			}
+		}
+		if ( is_wp_error( $made ) ) {
+			return $made;
+		}
+		$id = $number( $made );
+		if ( 'term' === $kind && self::POLYLANG === $here['runs'] && self::translates( $kind, $subtype, $here['runs'] ) && function_exists( 'pll_set_term_language' ) && function_exists( 'pll_get_term_language' ) && self::code( pll_get_term_language( $id ) ) !== $here['main'] ) {
+			pll_set_term_language( $id, $here['main'] );
+		}
+		return self::wrong( $kind, $subtype, $id, $here, $last ) ?? $made;
+	}
+
+	/**
+	 * The highest number of a post or of a term here; null where it does not read.
+	 *
+	 * @param string $kind post or term.
+	 * @return int|null
+	 */
+	private static function newest( $kind ) {
+		global $wpdb;
+		$last = $wpdb->get_var( 'term' === $kind ? "SELECT MAX(term_id) FROM {$wpdb->terms}" : "SELECT MAX(ID) FROM {$wpdb->posts}" );
+		return null === $last ? null : (int) $last;
+	}
+
+	/**
+	 * Whether what was just made has another language than the main one: then
+	 * it is taken away again for good, before anything notes its number, so
+	 * that no draft and no category in the wrong language is left. Only what
+	 * this call made, whose number is higher than every one before it; an
+	 * object that was here stays as it is. None is right for a type the
+	 * plugin gives no language.
+	 *
+	 * @param string   $kind    Its kind.
+	 * @param string   $subtype Its type or taxonomy.
+	 * @param int      $id      Its number.
+	 * @param array    $here    here().
+	 * @param int|null $last    newest() before it was made.
+	 * @return WP_Error|null
+	 */
+	private static function wrong( $kind, $subtype, $id, array $here, $last ) {
+		$term = 'term' === $kind ? get_term( $id, $subtype ) : null;
+		$code = AB_MCP_Sync_Rows::language_now( $id, $term instanceof WP_Term ? (int) $term->term_taxonomy_id : 0 );
+		if ( null !== $code && ( self::code( $code ) === $here['main'] || ( '' === $code && ! self::translates( $kind, $subtype, $here['runs'] ) ) ) ) {
+			return null;
+		}
+		if ( null !== $last && $id > $last ) {
+			'term' === $kind ? wp_delete_term( $id, $subtype ) : wp_delete_post( $id, true );
+		}
+		return AB_MCP_Sync_Post_Writer::locked( self::LOCK, '', self::facts( self::UNCLEAR, $kind, $subtype ) );
+	}
+
+	/**
+	 * Whether making it ended because of its language (in_main()).
+	 *
+	 * @param mixed $made What in_main() gave.
+	 * @return bool
+	 */
+	public static function refused( $made ) {
+		return is_wp_error( $made ) && self::LOCK === ( ( (array) $made->get_error_data() )['lock']['key'] ?? null );
+	}
+
+	/**
 	 * What a refusal keeps, for its sentence and its button
 	 * (AB_MCP_Transfer_Held::text()).
 	 *

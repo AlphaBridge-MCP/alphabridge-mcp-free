@@ -2929,7 +2929,7 @@ final class AB_MCP_Transfer_View {
 		if ( isset( $one['held']['facts']['silent'] ) ) {
 			return AB_MCP_Transfer_Held::text( $one['held'] );
 		}
-		if ( isset( $one['held']['facts']['language'] ) ) {
+		if ( AB_MCP_Sync_Languages::UNCLEAR !== ( $one['held']['facts']['language'] ?? AB_MCP_Sync_Languages::UNCLEAR ) ) {
 			// A category, by the name the list has for it.
 			return AB_MCP_Transfer_Held::text( $one['held'], self::title_here( 'term' === $one['kind'] ? 0 : (int) $one['live'], (string) $one['name'] ), false, '', $way );
 		}

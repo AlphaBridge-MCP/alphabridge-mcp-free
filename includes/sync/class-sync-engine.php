@@ -1991,6 +1991,10 @@ final class AB_MCP_Sync_Engine {
 		}
 		// The writes, part by part, each read back under the lock.
 		$outcome = self::write_parts( $run_id, $seq, $journal, $prepared, $current, $live_id, $w, $ctx['source'], $stops );
+		if ( isset( $outcome['refused'] ) ) {
+			// Nothing of it is here: the click leaves it and goes on (AB_MCP_Transfer_Held::drafts()).
+			return self::fail_step( $run_id, $seq, 'begun', $outcome['message'], $journal, false, self::finding( $item + array( 'seq' => $seq ), $outcome['message'], $outcome['refused'] ) );
+		}
 		$journal = self::settled( $outcome['journal'] );
 		$live_id = $outcome['live_id'];
 		if ( $out && null === AB_MCP_Sync_Out::deleted( $live_id ) ) {
@@ -2623,7 +2627,7 @@ final class AB_MCP_Sync_Engine {
 	 * @param string     $w        The write side of the kind (writer()).
 	 * @param array      $source   AB_MCP_Sync_Inventory::source().
 	 * @param bool|null  $stops    Set: whether the cause of a deviation lies outside the piece (the database, a read, a right for every piece).
-	 * @return array{state:string,message:string,journal:array,live_id:int|null}
+	 * @return array{state:string,message:string,journal:array,live_id:int|null,refused?:WP_Error} refused: nothing of the new object is here, for its language.
 	 */
 	private static function write_parts( $run_id, $seq, array $journal, array &$prepared, $current, $live_id, $w, array $source, &$stops ) {
 		// A checkpoint of the journal; its result is checked at every use:
@@ -2679,7 +2683,21 @@ final class AB_MCP_Sync_Engine {
 				// With the state read right before it, for the last read and the
 				// comparison of the writer (AB_MCP_Sync_Write; Codex round 3 of
 				// branch 11, A6).
-				$id     = null === $draft ? $w::write_row( $prepared, $live_id, $pre_all ) : AB_MCP_Sync_Rows::heard( static fn() => $w::write_draft( $draft ), $stops );
+				$write = static function () use ( $w, $prepared, $live_id, $pre_all, $draft, &$stops ) {
+					return null === $draft ? $w::write_row( $prepared, $live_id, $pre_all ) : AB_MCP_Sync_Rows::heard( static fn() => $w::write_draft( $draft ), $stops );
+				};
+				$is    = (array) ( $prepared['identity'] ?? array() );
+				// A new one in the main language of this site; what has another one all the same is gone again, before the journal has its number.
+				$id = null === $live_id ? AB_MCP_Sync_Languages::in_main( (string) $journal['object']['kind'], (string) ( $is['post_type'] ?? $is['taxonomy'] ?? '' ), $write, static fn( $made ): int => (int) self::live_of( $w, $made ) ) : $write();
+				if ( null === $live_id && AB_MCP_Sync_Languages::refused( $id ) ) {
+					return array(
+						'state'   => 'failed',
+						'message' => $id->get_error_message(),
+						'journal' => $journal,
+						'live_id' => null,
+						'refused' => $id,
+					);
+				}
 				$nested = self::nested( $journal, $name );
 				if ( is_wp_error( $id ) ) {
 					$error   = $id;

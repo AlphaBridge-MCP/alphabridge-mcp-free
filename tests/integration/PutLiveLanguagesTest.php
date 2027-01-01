@@ -289,4 +289,47 @@ PHP;
 		self::yes();
 		self::assertSame( array(), self::there( 'ohne-sprache' ) );
 	}
+
+	/**
+	 * Prüft: the admin bar of the live site is set to English. A new German
+	 * page and a new pattern are German there.
+	 * Sonst: red at 16b94f89, they are English.
+	 */
+	public function testWhatIsNewGetsTheMainLanguageWhateverTheAdminBarIsSetTo(): void {
+		self::plugin( 'wpml' );
+		self::of( 'a_copy' );
+		self::new_on_copy( array( 'leistungen' => 'de' ) );
+		self::new_on_copy( array( 'vorlage' => 'de' ), 'wp_block' );
+		update_option( 'ab_it_languages', array( 'now' => 'en' ) + (array) get_option( 'ab_it_languages' ) );
+		self::asked();
+		self::yes();
+		self::assertSame( array( array( array( 'publish', 'de' ) ), array( array( 'publish', 'de' ) ) ), array( self::there( 'leistungen' ), self::there( 'vorlage', 'wp_block' ) ) );
+	}
+
+	/**
+	 * Prüft: the language plugin gives a new page and a new pattern English all
+	 * the same. Nothing of them is on the live site after the click, in
+	 * whatever status; the changed page goes, a page with the same name that
+	 * was here stays as it is, and «Undo» brings back what was.
+	 * Sonst: red at 16b94f89, they go live as English ones; or a draft stays,
+	 * or the page that was here is gone.
+	 */
+	public function testWhatArrivesInTheWrongLanguageIsTakenAwayAgain(): void {
+		self::plugin( 'wpml' );
+		$about = self::page_in( 'de', 'ueber-uns' );
+		self::of( 'a_copy' );
+		self::new_on_copy( array( 'leistungen' => 'de' ) );
+		self::new_on_copy( array( 'vorlage' => 'de' ), 'wp_block' );
+		self::of( 'edited', array( $about => 'Neu.' ) );
+		\AB_MCP_IT_Sync_Steps::run( 'a', array( array( 'op' => 'insert_post', 'args' => self::args( 'page', 'leistungen', 'Von früher.', array( 'post_name' => 'leistungen-frueher' ) ) ) ) );
+		update_option( 'ab_it_languages', array( 'force' => 'en' ) + (array) get_option( 'ab_it_languages' ) );
+		self::asked();
+		$page = self::yes();
+		self::assertSame( array( array( array( 'publish', 'de' ) ), array() ), array( self::there( 'leistungen' ), self::there( 'vorlage', 'wp_block' ) ) );
+		self::assertStringContainsString( 'Von früher.', self::visited( 'leistungen-frueher' ) );
+		self::assertSame( 'Neu.', self::of( 'text_a', $about ) );
+		self::assertStringNotContainsString( 'is a draft your visitors do not see', self::says( $page ) );
+		self::web( 'press', $page, self::CARD, 'Undo' );
+		self::assertSame( 'Wie am Anfang.', self::of( 'text_a', $about ) );
+	}
 }
