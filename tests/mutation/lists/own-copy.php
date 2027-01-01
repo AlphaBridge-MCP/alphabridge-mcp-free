@@ -1,8 +1,9 @@
 <?php
 /**
  * A staging copy this site makes of itself: its order (AB_MCP_Own_Copy),
- * where it goes (AB_MCP_Own_Copy_Place) and whether there can be one
- * (AB_MCP_Own_Copy_Check).
+ * where it goes (AB_MCP_Own_Copy_Place), whether there can be one
+ * (AB_MCP_Own_Copy_Check) and the one place that writes to its tables
+ * (AB_MCP_Own_Copy_Db).
  *
  * @package AlphaBridge_MCP
  */
@@ -10,6 +11,7 @@
 $order = 'includes/copy/class-own-copy.php';
 $place = 'includes/copy/class-own-copy-place.php';
 $check = 'includes/copy/class-own-copy-check.php';
+$db    = 'includes/copy/class-own-copy-db.php';
 $test  = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyTest::' . $name . '( |$)/' );
 
 $it    = static fn( string $class, string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '-c', 'tests/integration/phpunit.xml.dist', '--filter', '/[^A-Za-z0-9_]' . $class . '::' . $name . '( |$)/' );
@@ -95,5 +97,41 @@ return array(
 		'replace' => 'if ( 404 === $status || $free ) {',
 		'run'     => $it( 'OwnCopyCheckTest', 'testANameAPluginAnswersToIsNotTakenAndTheOrderGoesOnWithTheNext' ),
 		'expect'  => '/testANameAPluginAnswersToIsNotTakenAndTheOrderGoesOnWithTheNext/',
+	),
+	array(
+		'id'      => 'own-copy/only-with-the-lock',
+		'clause'  => 'write(): nothing is written once the lock is not this request\'s',
+		'file'    => $db,
+		'search'  => "if ( ! AB_MCP_Own_Copy::holds() ) {\n\t\t\t\treturn 'lost';",
+		'replace' => "if ( false ) {\n\t\t\t\treturn 'lost';",
+		'run'     => $it( 'OwnCopyTablesTest', 'testWithoutTheLockNothingIsWritten' ),
+		'expect'  => '/testWithoutTheLockNothingIsWritten/',
+	),
+	array(
+		'id'      => 'own-copy/only-on-the-connection-that-was-asked',
+		'clause'  => 'write(): what is sent ends with the connection that held the lock',
+		'file'    => $db,
+		'search'  => "\$wpdb->query( 'EXECUTE ' . self::STATEMENT )",
+		'replace' => '$wpdb->query( $sql )',
+		'run'     => $it( 'OwnCopyTablesTest', 'testAConnectionMadeAnewWritesNothing' ),
+		'expect'  => '/testAConnectionMadeAnewWritesNothing/',
+	),
+	array(
+		'id'      => 'own-copy/only-with-its-badge',
+		'clause'  => 'write(): the badge is there and is exactly that of this order',
+		'file'    => $db,
+		'search'  => 'if ( $badge !== $there ) {',
+		'replace' => 'if ( false ) {',
+		'run'     => $it( 'OwnCopyTablesTest', 'testWithoutItsBadgeThePrefixIsNobodys' ),
+		'expect'  => '/testWithoutItsBadgeThePrefixIsNobodys/',
+	),
+	array(
+		'id'      => 'own-copy/only-under-its-prefix',
+		'clause'  => 'inside(): a table whose name does not begin with the prefix is not one of the copy',
+		'file'    => $db,
+		'search'  => '&& 0 === strpos( $table, $this->prefix )',
+		'replace' => '&& true',
+		'run'     => $it( 'OwnCopyTablesTest', 'testOneTableOfTheCopyGoesAndNoOther' ),
+		'expect'  => '/testOneTableOfTheCopyGoesAndNoOther/',
 	),
 );
