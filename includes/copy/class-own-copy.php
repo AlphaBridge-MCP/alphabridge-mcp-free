@@ -41,7 +41,7 @@
  *  - no_place: no name or no prefix is free;
  *  - other: the order of this id is not here; expired: it is older than TTL;
  *  - no_worker: nobody does this step; error: a worker threw, or its answer
- *    has another form; and the codes of the workers.
+ *    has another form or an at JSON cannot hold; and the codes of the workers.
  *
  * @package AlphaBridge_MCP
  */
@@ -222,7 +222,7 @@ final class AB_MCP_Own_Copy {
 		} catch ( Throwable $e ) {
 			return self::stopped( 'error' );
 		}
-		if ( ! is_array( $said ) || ! is_bool( $said['done'] ?? null ) || ! is_array( $said['at'] ?? null ) || ! is_string( $said['code'] ?? null ) ) {
+		if ( ! is_array( $said ) || ! is_bool( $said['done'] ?? null ) || ! is_array( $said['at'] ?? null ) || ! is_string( $said['code'] ?? null ) || null === self::json( $said['at'] ) ) {
 			return self::stopped( 'error' );
 		}
 		if ( '' !== $said['code'] ) {
@@ -334,6 +334,18 @@ final class AB_MCP_Own_Copy {
 	}
 
 	/**
+	 * What a worker gave as it is, or nothing: wp_json_encode() would change
+	 * text that is no UTF-8 (the name of a file, say).
+	 *
+	 * @param array $data Data.
+	 * @return string|null Null for what JSON cannot hold.
+	 */
+	private static function json( array $data ) {
+		$json = json_encode( $data, JSON_PRESERVE_ZERO_FRACTION ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- as said above.
+		return false === $json ? null : $json;
+	}
+
+	/**
 	 * The order a row holds.
 	 *
 	 * @param string $raw Row.
@@ -369,8 +381,8 @@ final class AB_MCP_Own_Copy {
 	 */
 	private static function save( &$raw, array &$order, array $more ) {
 		global $wpdb;
-		$next = json_encode( array_merge( $order, $more, array( 'rev' => $order['rev'] + 1 ) ), JSON_PRESERVE_ZERO_FRACTION ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- what a worker gave as it is, or nothing: WordPress would change text that is no UTF-8.
-		$kept = false === $next ? null : self::whole( $next );
+		$next = self::json( array_merge( $order, $more, array( 'rev' => $order['rev'] + 1 ) ) );
+		$kept = null === $next ? null : self::whole( $next );
 		if ( ! self::holds() ) {
 			return 'lost';
 		}

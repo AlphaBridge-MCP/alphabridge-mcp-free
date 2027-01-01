@@ -275,6 +275,7 @@ namespace AlphaBridge\Tests {
 				'the code of a worker'      => array( static fn(): array => array( 'done' => false, 'at' => array( 'n' => 5 ), 'code' => 'full' ), 'full', array( 'n' => 5 ) ),
 				'no worker for the step'    => array( null, 'no_worker', array() ),
 				'an answer of another form' => array( static fn(): array => array( 'done' => 'yes' ), 'error', array() ),
+				'an at JSON cannot hold'   => array( static fn(): array => array( 'done' => false, 'at' => array( "\xff" ), 'code' => '' ), 'error', array() ),
 			);
 		}
 
