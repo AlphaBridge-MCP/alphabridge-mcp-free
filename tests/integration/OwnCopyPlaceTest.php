@@ -64,12 +64,16 @@ final class OwnCopyPlaceTest extends TestCase {
 		};
 	}
 
-	/** An order that has begun; its row goes with the case. */
-	private function begun(): array {
+	private function row_goes(): void {
 		$this->undo[] = static function (): void {
 			$GLOBALS['wpdb']->delete( $GLOBALS['wpdb']->options, array( 'option_name' => Copy::OPTION ) );
 			wp_cache_flush();
 		};
+	}
+
+	/** An order that has begun; its row goes with the case. */
+	private function begun(): array {
+		$this->row_goes();
 		self::assertSame( array( 'state' => 'running', 'code' => '' ), Copy::begin() );
 		$order = Copy::state();
 		self::assertIsArray( $order );
@@ -249,6 +253,25 @@ final class OwnCopyPlaceTest extends TestCase {
 		self::assertSame( array( array( 'state' => '', 'code' => 'busy' ), array( 'state' => 'stopped', 'code' => 'enough' ) ), $said );
 		$order = self::over( $second, static fn() => Copy::state() );
 		self::assertSame( array( 'prepare', array( 'of' => 'second' ), 3 ), array( $order['step'], $order['at'], $order['rev'] ), 'the first one stored nothing' );
+	}
+
+	#[TestWith( array( 'INSERT' ) )]
+	#[TestWith( array( 'UPDATE' ) )]
+	public function testAConnectionMadeAnewAtTheVeryWriteWritesNothing( string $write ): void {
+		global $wpdb;
+		$this->row_goes();
+		$id  = 'UPDATE' === $write ? $this->begun()['id'] : '';
+		$row = self::row();
+		$this->filter( 'query', static function ( $sql ) use ( $wpdb, $write ) {
+			if ( 0 === strpos( $sql, $write ) && false !== strpos( $sql, Copy::OPTION ) ) {
+				// As wpdb does where the server closed the connection: a new one, and the lock went with the old.
+				$wpdb->close();
+				$wpdb->db_connect( false );
+			}
+			return $sql;
+		} );
+		self::assertSame( 'lost', ( 'UPDATE' === $write ? Copy::go_on( $id, self::workers() ) : Copy::begin() )['code'] );
+		self::assertSame( $row, self::row() );
 	}
 
 	public function testARowOfOtherBytesIsNotWrittenOver(): void {

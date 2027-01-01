@@ -30,8 +30,9 @@
  *
  * The files are counted over as many pieces as it takes (walk()). Done, at
  * holds the figures: name, url, bytes and files, closed (folders that do not
- * read), tables (bytes) and free (null where the server does not say). An
- * order that stopped begins with the first question again.
+ * read), installations (folders of another WordPress, left out), tables
+ * (bytes) and free (null where the server does not say). An order that
+ * stopped begins with the first question again.
  *
  * @package AlphaBridge_MCP
  */
@@ -199,10 +200,11 @@ final class AB_MCP_Own_Copy_Check {
 			array(
 				'tables' => $bytes,
 				'walk'   => array(
-					'stack'  => array( array( '', 0 ) ),
-					'bytes'  => 0,
-					'files'  => 0,
-					'closed' => 0,
+					'stack'         => array( array( '', 0 ) ),
+					'bytes'         => 0,
+					'files'         => 0,
+					'closed'        => 0,
+					'installations' => 0,
 				),
 			)
 		);
@@ -309,13 +311,14 @@ final class AB_MCP_Own_Copy_Check {
 			return array(
 				'done' => true,
 				'at'   => array(
-					'name'   => $name,
-					'url'    => $url,
-					'bytes'  => $at['walk']['bytes'],
-					'files'  => $at['walk']['files'],
-					'closed' => $at['walk']['closed'],
-					'tables' => $at['tables'],
-					'free'   => $at['free'],
+					'name'          => $name,
+					'url'           => $url,
+					'bytes'         => $at['walk']['bytes'],
+					'files'         => $at['walk']['files'],
+					'closed'        => $at['walk']['closed'],
+					'installations' => $at['walk']['installations'],
+					'tables'        => $at['tables'],
+					'free'          => $at['free'],
 				),
 				'code' => '',
 			);
@@ -450,17 +453,18 @@ final class AB_MCP_Own_Copy_Check {
 
 	/**
 	 * Count on, folder by folder, until the time is used up: bytes and files
-	 * below the folder of WordPress, without links, and without what a copy
-	 * leaves out (left_out()).
+	 * below the folder of WordPress, without links, without what a copy
+	 * leaves out (left_out()), and without another WordPress below this one
+	 * (other_installation()).
 	 *
 	 * stack holds the folders on the way to where it stands, each with the
 	 * place in it that comes next, so it is as long as the folders are deep.
 	 * A folder is written in percent signs: its name need not be UTF-8, and
 	 * JSON holds nothing else.
 	 *
-	 * @param array{stack:array,bytes:int,files:int,closed:int} $walk  Where it stands.
-	 * @param float                                             $until When the time is used up.
-	 * @return array{stack:array,bytes:int,files:int,closed:int}
+	 * @param array{stack:array,bytes:int,files:int,closed:int,installations:int} $walk  Where it stands.
+	 * @param float                                                               $until When the time is used up.
+	 * @return array{stack:array,bytes:int,files:int,closed:int,installations:int}
 	 */
 	private static function walk( array $walk, $until ) {
 		$disk    = self::disk();
@@ -487,6 +491,10 @@ final class AB_MCP_Own_Copy_Check {
 				if ( ( 0040000 !== $kind && 0100000 !== $kind ) || self::left_out( $path, 0040000 === $kind, $content, $uploads ) ) {
 					continue;
 				}
+				if ( 0040000 === $kind && self::other_installation( $root . '/' . $path ) ) {
+					++$walk['installations'];
+					continue;
+				}
 				if ( 0040000 === $kind ) {
 					$walk['stack'][ $top ][1] = $next + 1;
 					$walk['stack'][]          = array( rawurlencode( $path ), 0 );
@@ -499,6 +507,21 @@ final class AB_MCP_Own_Copy_Check {
 			array_pop( $walk['stack'] );
 		}
 		return $walk;
+	}
+
+	/**
+	 * Whether a folder is that of another WordPress installation, as a shop
+	 * beside the site has one: it has a core of its own. The copy does not
+	 * need it, and its wp-config.php would lead to its own live database. Never
+	 * the folder of this WordPress.
+	 *
+	 * @param string $dir Folder, its whole path.
+	 * @return bool
+	 */
+	public static function other_installation( $dir ) {
+		$disk = self::disk();
+		$dir  = rtrim( $dir, '/' );
+		return null !== $disk->stat( $dir . '/wp-load.php' ) && null !== $disk->stat( $dir . '/wp-includes/version.php' ) && realpath( $dir ) !== realpath( ABSPATH );
 	}
 
 	/**

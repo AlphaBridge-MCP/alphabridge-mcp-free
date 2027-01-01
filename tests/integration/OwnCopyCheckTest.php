@@ -58,7 +58,10 @@ final class OwnCopyCheckDisk extends Disk {
 		}
 		$path = self::below( $path );
 		$cut  = strrpos( '/' . $path, '/' );
-		$is   = $this->tree[ rtrim( substr( $path, 0, $cut ), '/' ) ][ substr( $path, $cut ) ];
+		$is   = $this->tree[ rtrim( substr( $path, 0, $cut ), '/' ) ][ substr( $path, $cut ) ] ?? null;
+		if ( null === $is ) {
+			return null;
+		}
 		return 'folder' === $is ? array( 'mode' => 0040755, 'size' => 96 ) : ( 'link' === $is ? array( 'mode' => 0120755, 'size' => 7 ) : array( 'mode' => 0100644, 'size' => $is ) );
 	}
 
@@ -239,10 +242,24 @@ final class OwnCopyCheckTest extends TestCase {
 				'bytes'  => $bytes,
 				'files'  => $files,
 				'closed' => 0,
+				'installations' => 0,
 				'tables' => $tables,
 			),
 			$said['at']
 		);
+	}
+
+	public function testAnotherWordPressBelowThisOneIsLeftOut(): void {
+		$before = self::check()['at'];
+		$this->file( 'ab-it-shop/wp-load.php', 10 );
+		$this->file( 'ab-it-shop/wp-config.php', 20 );
+		$this->file( 'ab-it-shop/wp-includes/version.php', 30 );
+		$this->file( 'ab-it-shop/wp-content/uploads/photo.jpg', 5000 );
+		$this->file( 'ab-it-next/wp-load.php', 400 );
+		$this->file( 'ab-it-next/below/file.txt', 7 );
+		$after = self::check()['at'];
+		self::assertSame( array( 2, 407, 1, 0 ), array( $after['files'] - $before['files'], $after['bytes'] - $before['bytes'], $after['installations'], $after['closed'] ) );
+		self::assertSame( array( true, false, false ), array( Check::other_installation( ABSPATH . 'ab-it-shop' ), Check::other_installation( ABSPATH . 'ab-it-next' ), Check::other_installation( ABSPATH ) ) );
 	}
 
 	public function testTheCountGoesOnWhereARequestEnded(): void {

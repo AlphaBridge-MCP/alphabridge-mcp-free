@@ -121,10 +121,10 @@ namespace AlphaBridge\Tests {
 				case 'SELECT option_value FROM wp_options WHERE option_name = %s':
 					$this->last = null === $this->row ? array() : array( $this->row );
 					return count( $this->last );
-				case 'INSERT IGNORE INTO wp_options ( option_name, option_value, autoload ) VALUES ( %s, %s, %s )':
-					return null === $this->row ? $this->write( $args[1] ) : 0;
-				case 'UPDATE wp_options SET option_value = %s WHERE option_name = %s AND CAST( option_value AS BINARY ) = CAST( %s AS BINARY )':
-					return $args[2] === $this->row ? $this->write( $args[0] ) : 0;
+				case 'INSERT IGNORE INTO wp_options ( option_name, option_value, autoload ) SELECT %s, %s, %s FROM DUAL WHERE IS_USED_LOCK( %s ) = CONNECTION_ID()':
+					return null === $this->row && 'us' === $this->holder ? $this->write( $args[1] ) : 0;
+				case 'UPDATE wp_options SET option_value = %s WHERE option_name = %s AND CAST( option_value AS BINARY ) = CAST( %s AS BINARY ) AND IS_USED_LOCK( %s ) = CONNECTION_ID()':
+					return $args[2] === $this->row && 'us' === $this->holder ? $this->write( $args[0] ) : 0;
 			}
 			throw new RuntimeException( 'Unexpected SQL: ' . $query );
 		}

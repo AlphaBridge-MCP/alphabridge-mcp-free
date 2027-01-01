@@ -29,8 +29,9 @@
  * database (GET_LOCK): it ends with the request, one that died too, and
  * nobody can take it from a request that still works, so it has no time
  * limit. wpdb connects anew by itself where the connection broke, and then
- * the lock is gone: so it is asked for before each piece and each save
- * (holds()), and a worker asks the same before it writes.
+ * the lock is gone: so it is asked for before each piece (holds()), and the
+ * statement that stores the order asks for it itself (save()), as wpdb sends
+ * that one again too. A worker asks before it writes.
  *
  * Every answer is state (that of the order, '' where none was read) and code
  * ('' for none), never a sentence:
@@ -309,17 +310,27 @@ final class AB_MCP_Own_Copy {
 	}
 
 	/**
-	 * A question about the lock; its name carries the database and
-	 * $wpdb->options (two prefixes in one database are two sites).
+	 * The name of the lock: it carries the database and $wpdb->options (two
+	 * prefixes in one database are two sites).
+	 *
+	 * @return string
+	 */
+	private static function lock_name() {
+		global $wpdb;
+		$db = isset( $wpdb->dbname ) ? (string) $wpdb->dbname : ( defined( 'DB_NAME' ) ? (string) DB_NAME : '' );
+		return 'ab_mcp_own_copy_' . md5( $db . '|' . (string) $wpdb->options );
+	}
+
+	/**
+	 * A question about the lock.
 	 *
 	 * @param string $sql Statement with the name as its only value.
 	 * @return string|null Null also where the server does not answer.
 	 */
 	private static function ask( $sql ) {
 		global $wpdb;
-		$db    = isset( $wpdb->dbname ) ? (string) $wpdb->dbname : ( defined( 'DB_NAME' ) ? (string) DB_NAME : '' );
 		$quiet = $wpdb->suppress_errors( true );
-		$said  = $wpdb->get_var( $wpdb->prepare( $sql, 'ab_mcp_own_copy_' . md5( $db . '|' . (string) $wpdb->options ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- a named lock, no table; the three statements above.
+		$said  = $wpdb->get_var( $wpdb->prepare( $sql, self::lock_name() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- a named lock, no table; the three statements above.
 		$wpdb->suppress_errors( $quiet );
 		return null === $said ? null : (string) $said;
 	}
@@ -378,10 +389,11 @@ final class AB_MCP_Own_Copy {
 	}
 
 	/**
-	 * Store the order with what is new of it, while the lock is held: the
-	 * first time only where there is no row, else only where the row still
-	 * has the bytes read; exactly one row changed, or nothing was written.
-	 * $raw and $order are then what is stored, as it reads back.
+	 * Store the order with what is new of it: the first time only where there
+	 * is no row, else only where the row still has the bytes read, and both
+	 * only while this connection holds the lock, asked in the statement
+	 * itself; exactly one row changed, or nothing was written. $raw and $order
+	 * are then what is stored, as it reads back.
 	 *
 	 * @param string|null $raw   The row read; null for none.
 	 * @param array       $order The order it holds.
@@ -392,23 +404,20 @@ final class AB_MCP_Own_Copy {
 		global $wpdb;
 		$next = self::json( array_merge( $order, $more, array( 'rev' => $order['rev'] + 1 ) ) );
 		$kept = null === $next ? null : self::whole( $next );
-		if ( ! self::holds() ) {
-			return 'lost';
-		}
 		if ( null === $kept ) {
 			return 'store';
 		}
 		$quiet = $wpdb->suppress_errors( true );
 		if ( null === $raw ) {
-			$done = $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} ( option_name, option_value, autoload ) VALUES ( %s, %s, %s )", self::OPTION, $next, function_exists( 'wp_autoload_values_to_autoload' ) ? 'off' : 'no' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- only where there is none, which the options API cannot say; table name from $wpdb.
+			$done = $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} ( option_name, option_value, autoload ) SELECT %s, %s, %s FROM DUAL WHERE IS_USED_LOCK( %s ) = CONNECTION_ID()", self::OPTION, $next, function_exists( 'wp_autoload_values_to_autoload' ) ? 'off' : 'no', self::lock_name() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- only where there is none, which the options API cannot say; table name from $wpdb.
 		} else {
-			$done = $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND CAST( option_value AS BINARY ) = CAST( %s AS BINARY )", $next, self::OPTION, $raw ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- only over the bytes read, which the options API cannot say; table name from $wpdb.
+			$done = $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND CAST( option_value AS BINARY ) = CAST( %s AS BINARY ) AND IS_USED_LOCK( %s ) = CONNECTION_ID()", $next, self::OPTION, $raw, self::lock_name() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- only over the bytes read, which the options API cannot say; table name from $wpdb.
 		}
 		$wpdb->suppress_errors( $quiet );
 		wp_cache_delete( self::OPTION, 'options' );
 		wp_cache_delete( 'notoptions', 'options' );
 		if ( 1 !== $done ) {
-			return 'store';
+			return self::holds() ? 'store' : 'lost';
 		}
 		$raw   = $next;
 		$order = $kept;
