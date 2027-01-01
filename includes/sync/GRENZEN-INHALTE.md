@@ -1546,6 +1546,11 @@ AlphaBridge Pro, das seinen Schreiber für diese Typen anmeldet.
   geändert, und nach «Yes» gilt die Kopie. Auf Live werden keine Besuche zurückgerechnet: Hat Visual Portfolio dort
   seither gezählt und die Kopie denselben Beitrag geändert, nennt ihn die Frage auch als auf Live geändert. Beides gilt
   nur für Kopien von vor dieser Fassung, bis zum ersten Klick, der den Beitrag mitnimmt.
+- In derselben Lage (Kopie von vor dieser Fassung, Visual Portfolio, seither ein Besuch auf Live) geht ein geänderter
+  Text mit, ein auf der Kopie entferntes eigenes Feld bleibt auf Live aber stehen. An Bildern und Menüpunkten mit einem
+  solchen Zähler fehlt der Vergleich nach der Regel davor: Sie heissen einmal «auf beiden geändert».
+- Ein Beitrag mit einem Zähler wird beim Lesen der Kopie bis zu 22-mal geprüft statt einmal. Das kostet Rechenzeit, keine
+  weitere Abfrage; gemessen ist es auf einer grossen Website nicht.
 - In einem Paket, das ein Assistent holt, steht diese Prüfsumme nicht, weil eine ältere Live-Website es sonst ablehnt:
   Dort heisst ein solcher Beitrag einmal «auf beiden geändert», und jemand entscheidet.
 - Hat die Kopie einen Eintrag in einen anderen Typ gewechselt, bleibt er dort; auf Live behält er seinen Typ.
