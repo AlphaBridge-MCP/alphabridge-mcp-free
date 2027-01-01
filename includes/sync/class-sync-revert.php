@@ -920,7 +920,9 @@ final class AB_MCP_Sync_Revert {
 	 * begun_again() for the one step of the code left begun of an open way
 	 * back: where its entrance planned it again, the way back goes on with it,
 	 * once; ended there again, it is failed and open for the next click, as a
-	 * step of any other object. Under the lock.
+	 * step of any other object. All of it in one transaction, so a request that
+	 * ends within it leaves the run as it was for the next click. One that stands
+	 * still with no step begun goes on as it is. Under the lock.
 	 *
 	 * @param array   $run   The run of the way back.
 	 * @param array[] $steps Its steps.
@@ -928,17 +930,27 @@ final class AB_MCP_Sync_Revert {
 	 */
 	private static function code_again( array $run, array $steps ) {
 		$begun = array_values( array_filter( $steps, static fn( array $step ): bool => 'begun' === $step['state'] ) );
-		if ( 1 !== count( $begun ) || 'revert' !== $begun[0]['op'] || 'interrupted' !== $run['state'] || ! is_array( self::code( 'continue', $run, $begun[0] ) ) ) {
+		if ( 'interrupted' !== $run['state'] || count( $begun ) > 1 || ( array() !== $begun && 'revert' !== $begun[0]['op'] ) ) {
 			return true;
 		}
-		$now = AB_MCP_Sync_Run::step( (int) $run['run_id'], (int) $begun[0]['seq'] );
-		if ( ! is_array( $now ) || 'planned' !== $now['state'] ) {
-			return is_wp_error( $now ) ? $now : true;
-		}
-		$set  = empty( $now['parts']['ended'] ) ? array( 'parts' => array( 'ended' => true ) + (array) $now['parts'] ) : array( 'state' => 'failed', 'result' => array( 'again' => true, 'for' => 'ended' ) );
-		$open = AB_MCP_Sync_Run::update_step( (int) $run['run_id'], (int) $now['seq'], $set, 'planned' );
-		$open = is_wp_error( $open ) ? $open : AB_MCP_Sync_Run::set_state( (int) $run['run_id'], 'interrupted', 'reverting' );
-		return is_wp_error( $open ) ? $open : true;
+		$done = AB_MCP_Sync_Run::transaction(
+			static function () use ( $run, $begun ) {
+				if ( array() !== $begun ) {
+					$code = self::code( 'continue', $run, $begun[0] );
+					$now  = is_array( $code ) ? AB_MCP_Sync_Run::step( (int) $run['run_id'], (int) $begun[0]['seq'] ) : $code;
+					if ( ! is_array( $now ) || 'planned' !== $now['state'] ) {
+						return is_wp_error( $now ) && ! is_wp_error( $code ) ? $now : true;
+					}
+					$set  = empty( $now['parts']['ended'] ) ? array( 'parts' => array( 'ended' => true ) + (array) $now['parts'] ) : array( 'state' => 'failed', 'result' => array( 'again' => true, 'for' => 'ended' ) );
+					$open = AB_MCP_Sync_Run::update_step( (int) $run['run_id'], (int) $now['seq'], $set, 'planned' );
+					if ( is_wp_error( $open ) ) {
+						return $open;
+					}
+				}
+				return AB_MCP_Sync_Run::set_state( (int) $run['run_id'], 'interrupted', 'reverting' );
+			}
+		);
+		return is_wp_error( $done ) ? $done : true;
 	}
 
 	/**
