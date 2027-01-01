@@ -2198,7 +2198,9 @@ final class AB_MCP_Transfer_View {
 	 * that AlphaBridge was still busy on the site: then nothing failed, and
 	 * the runs left are not said as such. Where used is all that is left, not
 	 * 26 but that it is still there for its use, and that Undo takes it back
-	 * once nothing uses it.
+	 * once nothing uses it. A plugin that is back and off, though it ran before
+	 * the click (off), is named with the button that turns it on, and sentence
+	 * 14 stands only once it runs.
 	 *
 	 * @param array $undo AB_MCP_Put_Live::shown() undo.
 	 * @return string HTML, escaped.
@@ -2259,7 +2261,8 @@ final class AB_MCP_Transfer_View {
 			/* translators: %d: changes not undone in full. */
 			$said[] = sprintf( _n( '%d change could not be fully undone. More settings → Takeover shows which one and what to do.', '%d changes could not be fully undone. More settings → Takeover shows which ones and what to do.', $partly, 'alphabridge-mcp' ), $partly );
 		}
-		if ( array() === $said && ! $held && 0 === (int) $undo['pending'] && (int) $undo['undone'] > 0 ) {
+		$off = (array) ( $undo['off'] ?? array() );
+		if ( array() === $said && array() === $off && ! $held && 0 === (int) $undo['pending'] && (int) $undo['undone'] > 0 ) {
 			$said[] = __( 'Undone. Your live site is as it was before.', 'alphabridge-mcp' );
 		}
 		$html = '';
@@ -2267,7 +2270,7 @@ final class AB_MCP_Transfer_View {
 			// A sentence that names «More settings» → «Takeover» leads there.
 			$html .= '<p class="ab-note">' . ( false !== strpos( $one, '→' ) ? '<a href="#' . esc_attr( AB_MCP_Transfer::ANCHOR ) . '">' . esc_html( $one ) . '</a>' : esc_html( $one ) ) . '</p>';
 		}
-		return $html;
+		return $html . AB_MCP_Put_Live_Plugin::turned_html( $off, AB_MCP_Put_Live_Plugin::AT_CARD );
 	}
 
 	/**

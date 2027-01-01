@@ -490,7 +490,9 @@ final class AB_MCP_Put_Live {
 	 * Turn one plugin the page names off or on here (AB_MCP_Put_Live_Plugin),
 	 * behind the gates of step(): not while a click or its Undo goes on, of
 	 * whoever it is; a question that stands is none of them, and «Yes» goes on
-	 * from it as before, for its print binds what the report says.
+	 * from it as before, for its print binds what the report says. One that
+	 * «Undo» brought back and could not turn on again, without a report and
+	 * also while this live site is connected to no staging copy.
 	 *
 	 * @param string $ref       The plugin, as the form names it.
 	 * @param bool   $on        On, else off.
@@ -504,6 +506,10 @@ final class AB_MCP_Put_Live {
 				if ( self::is_busy() ) {
 					return self::busy();
 				}
+				$off = $on ? self::off_after_undo() : array();
+				if ( isset( $off[ $ref ] ) ) {
+					return AB_MCP_Put_Live_Plugin::turn( array( 'turned' => $off ), array(), $ref, true ) ?? self::stale();
+				}
 				$in = self::entrance();
 				if ( ! is_array( $in ) || empty( $in['report']['done'] ) ) {
 					return self::stale();
@@ -511,8 +517,25 @@ final class AB_MCP_Put_Live {
 				// What waits for a plugin, as the list of this page says it now.
 				$waits = $on ? AB_MCP_Transfer_View::awaited( (array) ( self::remains( $in, self::entries() )['stays'] ?? array() ), $in ) : array();
 				return AB_MCP_Put_Live_Plugin::turn( (array) ( $in['unpaired']['put'] ?? array() ), $waits, $ref, $on ) ?? self::stale();
-			}
+			},
+			true
 		);
+	}
+
+	/**
+	 * The plugins «Undo» of the person brought back and could not turn on
+	 * again, which the page names then (off of AB_MCP_Transfer_All::undo_said()).
+	 * Reads only.
+	 *
+	 * @return array<string,string[]>
+	 */
+	private static function off_after_undo() {
+		$me  = (int) get_current_user_id();
+		$out = array();
+		foreach ( self::entries() as $one ) {
+			$out += $me === (int) $one['user'] && is_array( $one['undo'] ) ? AB_MCP_Transfer_All::undo_said( $one['undo'] )['off'] : array();
+		}
+		return $out;
 	}
 
 	/**
