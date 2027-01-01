@@ -2,8 +2,9 @@
 /**
  * The rows of a staging copy this site makes of itself (AB_MCP_Own_Copy, step
  * rows): afterwards every table of the copy holds what that of this site
- * holds, byte for byte. This site is only read, by plain SELECTs without a
- * lock; what is written, AB_MCP_Own_Copy_Db writes.
+ * holds, byte for byte, but for the address, the folder and the prefix, which
+ * are its own (AB_MCP_Own_Copy_Values). This site is only read, by plain
+ * SELECTs without a lock; what is written, AB_MCP_Own_Copy_Db writes.
  *
  * Table by table in the order of their names, and in each window by window:
  * first the sizes of the next ROWS rows, then as many of them as WINDOW bytes
@@ -28,9 +29,12 @@
  * at: after (the name in the copy of the last table that is done), table (the
  * one of this site it stands in, where it does), here (where it stands there:
  * as, what the table was like; rows and bytes; key, in hex; count, for a
- * table without a key), rows and bytes (of all tables), and replaced, where a
- * text had bytes its character set does not know (mended()): count (the
- * values) and table (the first one). Done, it holds the last three.
+ * table without a key), rows and bytes (of all tables), changed (how many
+ * values say something else in the copy), and, each with count (the values)
+ * and table (the first one): kept, where one stayed that has the address or
+ * the folder of this site (AB_MCP_Own_Copy_Values), and replaced, where a text
+ * had bytes its character set does not know (mended()). Done, it holds the
+ * last five.
  *
  * What stops the order; with the first three the whole copy goes at once,
  * before the order is stored, and left says where it did not:
@@ -40,8 +44,9 @@
  *  - disk: less is free than the reserve of the check;
  *  - create, drop: a table that begins anew does not go or come (table,
  *    error);
+ *  - two_addresses: the rows home and siteurl name two by now;
  *  - not_ours, lost, outside: as AB_MCP_Own_Copy_Db says; unread: a table
- *    does not read (table).
+ *    does not read (table), or those two rows do not.
  *
  * @package AlphaBridge_MCP
  */
@@ -51,6 +56,7 @@ defined( 'ABSPATH' ) || exit;
 require_once __DIR__ . '/class-own-copy-check.php';
 require_once __DIR__ . '/class-own-copy-db.php';
 require_once __DIR__ . '/class-own-copy-tables.php';
+require_once __DIR__ . '/class-own-copy-values.php';
 
 /**
  * Class AB_MCP_Own_Copy_Rows
@@ -66,6 +72,9 @@ final class AB_MCP_Own_Copy_Rows {
 	/** Bytes counted for each value beside those of a text: what holds it takes them. */
 	const VALUE = 16;
 
+	/** What is counted of the values of a row. */
+	const COUNTS = array( 'changed', 'kept', 'replaced' );
+
 	/** The types of a number. */
 	const NUMBERS = array( 'tinyint', 'smallint', 'mediumint', 'int', 'bigint', 'decimal' );
 
@@ -79,11 +88,14 @@ final class AB_MCP_Own_Copy_Rows {
 	const STRINGS = array( 'char', 'varchar', 'binary', 'varbinary' );
 
 	/** What of information_schema says how a table is made. */
-	const COLUMN = array( 'COLUMN_NAME', 'DATA_TYPE', 'COLUMN_TYPE', 'CHARACTER_SET_NAME', 'COLLATION_NAME', 'IS_NULLABLE', 'COLUMN_DEFAULT', 'EXTRA', 'GENERATION_EXPRESSION' );
+	const COLUMN = array( 'COLUMN_NAME', 'DATA_TYPE', 'COLUMN_TYPE', 'CHARACTER_MAXIMUM_LENGTH', 'CHARACTER_SET_NAME', 'COLLATION_NAME', 'IS_NULLABLE', 'COLUMN_DEFAULT', 'EXTRA', 'GENERATION_EXPRESSION' );
 	const KEY    = array( 'INDEX_NAME', 'NON_UNIQUE', 'SEQ_IN_INDEX', 'COLUMN_NAME', 'SUB_PART', 'NULLABLE' );
 
 	/** @var AB_MCP_Own_Copy_Db The one place that writes. */
 	private $db;
+
+	/** @var AB_MCP_Own_Copy_Values What a value says in the copy. */
+	private $values;
 
 	/** @var array Where the order stands. */
 	private $at;
@@ -97,9 +109,10 @@ final class AB_MCP_Own_Copy_Rows {
 	private function __construct( array $order ) {
 		$this->db = new AB_MCP_Own_Copy_Db( $order );
 		$this->at = array_diff_key( $order['at'], array_flip( array( 'error', 'size', 'left' ) ) ) + array(
-			'after' => '',
-			'rows'  => 0,
-			'bytes' => 0,
+			'after'   => '',
+			'rows'    => 0,
+			'bytes'   => 0,
+			'changed' => 0,
 		);
 	}
 
@@ -111,25 +124,52 @@ final class AB_MCP_Own_Copy_Rows {
 	 * @return array{done:bool,at:array,code:string}
 	 */
 	public static function run( array $order, float $until ): array {
-		$rows = new self( $order );
-		$owns = $rows->db->owns();
-		$all  = AB_MCP_Own_Copy_Check::all_tables();
-		if ( null === $owns || null === $all ) {
+		$rows    = new self( $order );
+		$owns    = $rows->db->owns();
+		$all     = AB_MCP_Own_Copy_Check::all_tables();
+		$address = AB_MCP_Own_Copy_Check::address();
+		if ( null === $owns || null === $all || null === $address ) {
 			return $rows->said( 'unread' );
 		}
 		if ( ! $owns ) {
 			return $rows->said( 'not_ours' );
+		}
+		if ( '' === $address ) {
+			return $rows->said( 'two_addresses' );
 		}
 		if ( AB_MCP_Own_Copy_Check::low( $order['figures']['check'] ?? array() ) ) {
 			return $rows->ends( 'disk', array() );
 		}
 		$tables = AB_MCP_Own_Copy_Tables::names( AB_MCP_Own_Copy_Check::own_tables( $all ), $order['prefix'] );
 		ksort( $tables, SORT_STRING );
+		$rows->values = self::values( $address, $order );
 		return AB_MCP_Own_Copy_Db::as_stored(
 			static function () use ( $rows, $tables, $all, $until ) {
 				return $rows->tables( $tables, array_column( $all, 'name' ), $until );
 			}
 		) ?? $rows->said( 'unread' );
+	}
+
+	/**
+	 * What this site is called in its values, and the copy of an order.
+	 *
+	 * @param string $address The address of this site.
+	 * @param array  $order   Order.
+	 * @return AB_MCP_Own_Copy_Values
+	 */
+	private static function values( $address, array $order ) {
+		global $wpdb;
+		return new AB_MCP_Own_Copy_Values(
+			array(
+				'address'  => $address,
+				'folders'  => array_unique( array( untrailingslashit( ABSPATH ), (string) realpath( ABSPATH ) ) ),
+				'prefix'   => $wpdb->prefix,
+				'options'  => $wpdb->options,
+				'usermeta' => $wpdb->usermeta,
+			),
+			$order['name'],
+			$order['prefix']
+		);
 	}
 
 	/**
@@ -295,12 +335,14 @@ final class AB_MCP_Own_Copy_Rows {
 		$got = count( $rows );
 		if ( $got > 0 ) {
 			$last    = $rows[ $got - 1 ];
-			$rows    = array_map( array( self::class, 'as_copied' ), $rows );
-			$changed = 0;
-			$code    = $this->db->fill( $copy, $columns, $rows );
+			$counted = array_fill_keys( self::COUNTS, 0 );
+			foreach ( $rows as $n => $row ) {
+				$rows[ $n ] = $this->as_copied( $name, $columns, $row, $counted );
+			}
+			$code = $this->db->fill( $copy, $columns, $rows );
 			if ( 'write' === $code && AB_MCP_Own_Copy_Db::NO_TEXT === $this->db->refused()['error'] ) {
-				$changed = self::mended( $columns, $rows );
-				$code    = $this->db->fill( $copy, $columns, $rows );
+				$counted['replaced'] = self::mended( $columns, $rows );
+				$code                = $this->db->fill( $copy, $columns, $rows );
 			}
 			if ( '' !== $code ) {
 				return $code;
@@ -309,7 +351,7 @@ final class AB_MCP_Own_Copy_Rows {
 			foreach ( $key as $n ) {
 				$this->at['here']['key'][] = bin2hex( $last[ $n ] );
 			}
-			$this->count_on( $got, $bytes, $changed );
+			$this->count_on( compact( 'bytes' ) + array( 'rows' => $got ) + $counted );
 		}
 		// Fewer than asked for: nothing comes after them.
 		if ( $got < $count || ( count( $sizes ) === $count && $count < self::ROWS ) ) {
@@ -320,36 +362,41 @@ final class AB_MCP_Own_Copy_Rows {
 	}
 
 	/**
-	 * THE ONE PLACE every row goes through between this site and its copy, by
-	 * the places of columns(): today it stays as it is.
+	 * THE ONE PLACE every row goes through between this site and its copy.
 	 *
-	 * @param array $row The bytes of each value, or null.
+	 * @param string  $name    Its table, by its name on this site.
+	 * @param array[] $columns columns().
+	 * @param array   $row     The bytes of each value, or null.
+	 * @param array   $count   Counted on (COUNTS).
 	 * @return array
 	 */
-	private static function as_copied( array $row ) {
-		return $row;
+	private function as_copied( $name, array $columns, array $row, array &$count ) {
+		return $this->values->row( $name, $columns, $row, $count );
 	}
 
 	/* ------------------------------------------------------ where it stands */
 
 	/**
-	 * @param int $rows    Rows copied.
-	 * @param int $bytes   Their bytes.
-	 * @param int $changed Values among them that are not the same (mended()).
+	 * @param array<string,int> $more Rows and bytes copied, and what is
+	 *                                counted of their values (COUNTS); below
+	 *                                zero for a table that begins anew.
 	 * @return void
 	 */
-	private function count_on( $rows, $bytes, $changed ) {
-		$this->at['rows']          += $rows;
-		$this->at['bytes']         += $bytes;
-		$this->at['here']['rows']  += $rows;
-		$this->at['here']['bytes'] += $bytes;
-		if ( $changed > 0 ) {
-			$this->at['replaced']           = $this->at['replaced'] ?? array(
+	private function count_on( array $more ) {
+		foreach ( array_filter( $more ) as $what => $count ) {
+			$this->at['here'][ $what ] = ( $this->at['here'][ $what ] ?? 0 ) + $count;
+			if ( isset( $this->at[ $what ] ) && ! is_array( $this->at[ $what ] ) ) {
+				$this->at[ $what ] += $count;
+				continue;
+			}
+			$this->at[ $what ]           = $this->at[ $what ] ?? array(
 				'count' => 0,
 				'table' => $this->at['table'],
 			);
-			$this->at['replaced']['count'] += $changed;
-			$this->at['here']['replaced']   = ( $this->at['here']['replaced'] ?? 0 ) + $changed;
+			$this->at[ $what ]['count'] += $count;
+			if ( 0 === $this->at[ $what ]['count'] ) {
+				unset( $this->at[ $what ] );
+			}
 		}
 	}
 
@@ -359,16 +406,9 @@ final class AB_MCP_Own_Copy_Rows {
 	 * @return void
 	 */
 	private function again() {
-		$here                = $this->at['here'];
-		$this->at['rows']   -= $here['rows'] ?? 0;
-		$this->at['bytes']  -= $here['bytes'] ?? 0;
-		$this->at['here']    = array( 'again' => true );
-		if ( isset( $here['replaced'] ) ) {
-			$this->at['replaced']['count'] -= $here['replaced'];
-			if ( 0 === $this->at['replaced']['count'] ) {
-				unset( $this->at['replaced'] );
-			}
-		}
+		$had = array_intersect_key( $this->at['here'], array_flip( array_merge( array( 'rows', 'bytes' ), self::COUNTS ) ) );
+		$this->count_on( array_map( static fn( $count ) => -$count, $had ) );
+		$this->at['here'] = array( 'again' => true );
 	}
 
 	/**
@@ -425,9 +465,10 @@ final class AB_MCP_Own_Copy_Rows {
 	 * itself.
 	 *
 	 * @param array[] $form The columns of form().
-	 * @return array<int,array{name:string,type:string,charset:string,number:bool,size:string,read:string}>
-	 *         Each with what AB_MCP_Own_Copy_Db::literal() asks, and how its
-	 *         size and its bytes are read.
+	 * @return array<int,array{name:string,type:string,charset:string,number:bool,max:string|null,size:string,read:string}>
+	 *         Each with what AB_MCP_Own_Copy_Db::literal() and
+	 *         AB_MCP_Own_Copy_Values::row() ask, and how its size and its
+	 *         bytes are read.
 	 */
 	private static function columns( array $form ) {
 		$columns = array();
@@ -451,6 +492,7 @@ final class AB_MCP_Own_Copy_Rows {
 				'type'    => $type,
 				'charset' => $charset,
 				'number'  => $number,
+				'max'     => $column['CHARACTER_MAXIMUM_LENGTH'],
 				'size'    => self::VALUE . ( $short ? '' : " + IFNULL( LENGTH( $name ), 0 )" ),
 				'read'    => $read . ' AS v' . count( $columns ),
 			);

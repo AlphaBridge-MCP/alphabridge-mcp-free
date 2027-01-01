@@ -2,8 +2,9 @@
 /**
  * The rows of a staging copy this site makes of itself, on a real database
  * (AB_MCP_Own_Copy_Rows): afterwards every table of the copy holds what that
- * of this site holds, byte for byte (CHECKSUM TABLE), and this site is as it
- * was.
+ * of this site holds, byte for byte (CHECKSUM TABLE), but for its own address,
+ * folder and prefix, and with those of this site for them again it is the
+ * same (AB_MCP_Own_Copy_Values::back()); and this site is as it was.
  *
  * @package AlphaBridge_MCP
  */
@@ -12,14 +13,18 @@ declare( strict_types = 1 );
 
 namespace AlphaBridge\Tests\Integration;
 
+use AB_MCP_IT_Sites;
 use AB_MCP_Own_Copy as Copy;
 use AB_MCP_Own_Copy_Check as Check;
 use AB_MCP_Own_Copy_Db as Db;
 use AB_MCP_Own_Copy_Disk;
 use AB_MCP_Own_Copy_Rows as Rows;
+use AB_MCP_Own_Copy_Values as Values;
+use AB_MCP_Sync_Canon;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use WP_User;
 
 require_once __DIR__ . '/support/trait-own-copy-helpers.php';
 require_once AB_MCP_DIR . 'includes/copy/class-own-copy-rows.php';
@@ -89,16 +94,66 @@ final class OwnCopyRowsTest extends TestCase {
 		return $wpdb->get_row( "CHECKSUM TABLE `$table`", ARRAY_N )[1]; // phpcs:ignore WordPress.DB -- a name of the list.
 	}
 
-	/** Every table of the copy holds what that of this site does, and is made like it. */
-	private static function assert_same(): void {
+	/** Every table of the copy is made like that of this site and holds what it does, once what is the copy's own is that of this site again. What the copy says otherwise: table, column, value here, value there. */
+	private static function assert_same(): array {
 		global $wpdb;
 		$own = self::names( $wpdb->prefix );
 		self::assertCount( count( $own ) + 1, self::names( 'abs' ) );
+		$other = array();
 		foreach ( $own as $table ) {
 			$copy = 'abs1_' . substr( $table, strlen( $wpdb->prefix ) );
-			self::assertSame( self::held( $table ), self::held( $copy ), $table );
 			self::assertSame( self::made( $table ), self::made( $copy ), $table );
+			if ( self::held( $table ) !== self::held( $copy ) ) {
+				array_push( $other, ...self::assert_same_the_way_back( $table, $copy ) );
+			}
 		}
+		return $other;
+	}
+
+	/** One table, value by value. */
+	private static function assert_same_the_way_back( string $table, string $copy ): array {
+		global $wpdb;
+		$columns = $wpdb->get_results( $wpdb->prepare( 'SELECT COLUMN_NAME AS name, DATA_TYPE AS type, CHARACTER_SET_NAME AS charset FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s ORDER BY ORDINAL_POSITION', $table ), ARRAY_A );
+		$columns = array_map( static fn( array $column ): array => array( 'charset' => (string) $column['charset'], 'max' => null ) + $column, $columns );
+		$rows    = static function ( string $from ) use ( $wpdb, $columns ): array {
+			$read = array_map( static fn( array $column ): string => '' === $column['charset'] ? "CAST( `{$column['name']}` AS BINARY )" : "CONVERT( `{$column['name']}` USING binary )", $columns );
+			$rows = $wpdb->get_results( 'SELECT ' . implode( ', ', array_map( static fn( string $one, int $n ): string => "$one AS v$n", $read, array_keys( $read ) ) ) . " FROM `$from` ORDER BY 1, 2", ARRAY_N ); // phpcs:ignore WordPress.DB -- names of the list.
+			return array_values( array_filter( $rows, static fn( array $row ): bool => 'options' !== substr( $from, -7 ) || Copy::OPTION !== $row[1] ) );
+		};
+		$live    = $rows( $table );
+		$there   = $rows( $copy );
+		$count   = array( 'changed' => 0, 'kept' => 0 );
+		$back    = self::values()->back();
+		self::assertCount( count( $live ), $there, $table );
+		$other = array();
+		foreach ( $live as $n => $row ) {
+			self::assertSame( array_map( 'bin2hex', array_map( 'strval', $row ) ), array_map( 'bin2hex', array_map( 'strval', $back->row( $table, $columns, $there[ $n ], $count ) ) ), "$table, $n" );
+			foreach ( array_keys( array_diff_assoc( array_map( 'strval', $row ), array_map( 'strval', $there[ $n ] ) ) ) as $c ) {
+				$other[] = array( $table, $columns[ $c ]['name'], $row[ $c ], $there[ $n ][ $c ] );
+			}
+		}
+		return $other;
+	}
+
+	/** What the order of the copy changes. */
+	private static function values( string $name = 'staging' ): Values {
+		global $wpdb;
+		return new Values( array( 'address' => self::address(), 'folders' => array( ABSPATH, (string) realpath( ABSPATH ) ), 'prefix' => $wpdb->prefix, 'options' => $wpdb->options, 'usermeta' => $wpdb->usermeta ), $name, 'abs1_' );
+	}
+
+	private static function address(): string {
+		return AB_MCP_IT_Sites::url( 'a' );
+	}
+
+	/** An option of this site, as its row has it. */
+	private function option( string $name, string $value ): void {
+		self::assertSame( 1, $GLOBALS['wpdb']->replace( $GLOBALS['wpdb']->options, array( 'option_name' => $name, 'option_value' => $value, 'autoload' => 'off' ) ) );
+		$this->undo[] = static fn() => $GLOBALS['wpdb']->delete( $GLOBALS['wpdb']->options, array( 'option_name' => $name ) );
+	}
+
+	/** The one value a question finds. */
+	private static function one( string $sql ): ?string {
+		return $GLOBALS['wpdb']->get_var( $sql ); // phpcs:ignore WordPress.DB -- a statement of this file.
 	}
 
 	/** The statements that match, as they are sent. */
@@ -271,6 +326,115 @@ final class OwnCopyRowsTest extends TestCase {
 		self::assertSame( array(), self::names( 'abs' ) );
 	}
 
+	/* ------------------------------- the address, the folder and the prefix */
+
+	/** To the takeover a fresh copy is what this site is, but for values with an object or the folder in them. */
+	public function testTheWholeSiteIsInTheCopyUnderItsOwnAddressAndTheWayBackGivesItsBytes(): void {
+		global $wpdb;
+		$url          = self::address();
+		$folder       = ABSPATH;
+		$post         = wp_insert_post( wp_slash( array( 'post_title' => "Grüsse $url", 'post_status' => 'publish', 'post_content' => "<!-- wp:image {\"url\":\"$url/a.jpg\"} --><img src=\"$url/a.jpg\" srcset=\"$url/a.jpg 1x, $url/b.jpg 2x\"><!-- /wp:image --><a href=\"$url/wp-login.php?redirect_to=" . rawurlencode( "$url/wp-admin/" ) . '&amp;reauth=1">' ) ) );
+		$this->undo[] = static fn() => wp_delete_post( $post, true );
+		update_post_meta( $post, '_elementor_data', wp_slash( (string) wp_json_encode( array( array( 'id' => 'a1', 'settings' => array( 'url' => "$url/a.jpg" ) ) ) ) ) );
+		update_post_meta( $post, 'it_list', array( 'ü' => "$url/ü", 'in' => serialize( array( "$url/" ) ) ) );
+		$this->option( 'it_object', serialize( (object) array( 'url' => "$url/ü", 'dir' => "{$folder}wp-content/cache/" ) ) );
+		$this->option( 'it_folder', "{$folder}wp-content/x.log" );
+		$this->option( 'it_broken', 'a:1:{i:0;s:3:"' . $url . '";}' );
+		self::at_rows();
+		$before  = self::live();
+		$figures = self::copied();
+		self::assertSame( $before, self::live() );
+		$other = self::assert_same();
+		self::assertSame( count( $other ) + 1, $figures['changed'], 'and the row of the order' );
+		self::assertSame( array( 'count' => 1, 'table' => $wpdb->options ), $figures['kept'] );
+		$ctx  = AB_MCP_Sync_Canon::context( array( $url, "$url/staging" ), static fn() => false );
+		$form = static function ( string $raw ) use ( $ctx ): string {
+			$acc = AB_MCP_Sync_Canon::acc();
+			return (string) AB_MCP_Sync_Canon::encode( AB_MCP_Sync_Canon::value( $raw, $ctx, $acc, 'post', 'x' ) );
+		};
+		$seen = array();
+		foreach ( $other as list( $table, $column, $live, $copy ) ) {
+			if ( in_array( $column, array( 'option_name', 'meta_key' ), true ) ) {
+				continue;
+			}
+			$seen[ $table ] = true;
+			self::assertSame( substr_count( $live, $url ) + substr_count( $live, rtrim( $folder, '/' ) ), substr_count( $copy, "$url/staging" ) + substr_count( $copy, "{$folder}staging" ), $live );
+			if ( false === strpos( $live, $folder ) && 1 !== preg_match( '/O:\d+:"/', $live ) ) {
+				self::assertSame( $form( $live ), $form( $copy ), $live );
+			}
+		}
+		foreach ( array( $wpdb->posts, $wpdb->postmeta, $wpdb->options ) as $table ) {
+			self::assertArrayHasKey( $table, $seen );
+		}
+		$object = unserialize( (string) self::one( "SELECT option_value FROM abs1_options WHERE option_name = 'it_object'" ), array( 'allowed_classes' => array( 'stdClass' ) ) );
+		self::assertSame( array( 'url' => "$url/staging/ü", 'dir' => "{$folder}staging/wp-content/cache/" ), (array) $object );
+	}
+
+	public function testItsAccountsLogInToTheCopyWithTheirRights(): void {
+		global $wpdb;
+		self::at_rows();
+		self::copied();
+		foreach ( array( 'siteurl', 'home' ) as $name ) {
+			self::assertSame( self::address() . '/staging', self::one( "SELECT option_value FROM abs1_options WHERE option_name = '$name'" ) );
+		}
+		self::assertNull( self::one( "SELECT option_id FROM abs1_options WHERE option_name = '{$wpdb->prefix}user_roles'" ) );
+		self::assertNull( self::one( "SELECT umeta_id FROM abs1_usermeta WHERE meta_key LIKE '" . $wpdb->esc_like( $wpdb->prefix ) . "%'" ) );
+		$admin = AB_MCP_IT_Sites::site( 'a' )['admin'];
+		$own   = $wpdb->prefix;
+		try {
+			$wpdb->set_prefix( 'abs1_' );
+			wp_cache_flush();
+			wp_roles()->for_site();
+			$user = wp_authenticate_username_password( null, $admin['login'], $admin['password'] );
+			self::assertInstanceOf( WP_User::class, $user );
+			self::assertSame( array( 'abs1_capabilities', array( 'administrator' ), true ), array( $user->cap_key, $user->roles, $user->has_cap( 'manage_options' ) ) );
+		} finally {
+			$wpdb->set_prefix( $own );
+			wp_cache_flush();
+			wp_roles()->for_site();
+		}
+	}
+
+	public function testAValueThatWouldBeLongerThanItsColumnStaysAsItIs(): void {
+		$url   = self::address();
+		$table = $this->own( 'it_short', '( id INT NOT NULL PRIMARY KEY, a VARCHAR(' . ( strlen( $url ) + 10 ) . ') CHARACTER SET utf8mb4, b TINYTEXT CHARACTER SET utf8mb4 )' );
+		self::sql( "INSERT INTO `$table` VALUES ( 1, '$url/ü', CONCAT( '$url/', REPEAT( 'ü', 100 ) ) ), ( 2, '$url/üü', CONCAT( '$url/', REPEAT( 'ü', 113 ) ) )" );
+		self::at_rows();
+		$figures = self::copied();
+		self::assertSame( array( 'count' => 2, 'table' => $table ), $figures['kept'] );
+		self::assertSame(
+			array( array( "$url/staging/ü", "$url/staging/" . str_repeat( 'ü', 100 ) ), array( "$url/üü", "$url/" . str_repeat( 'ü', 113 ) ) ),
+			$GLOBALS['wpdb']->get_results( 'SELECT a, b FROM abs1_it_short ORDER BY id', ARRAY_N )
+		);
+		self::assertCount( 2, array_filter( self::assert_same(), static fn( array $one ): bool => $table === $one[0] ) );
+	}
+
+	/** Without a name for it, the address of the copy is that of this site: only the names of rights are its own. */
+	public function testWhereTheAddressIsTheSameEveryTableIs(): void {
+		global $wpdb;
+		self::at_rows();
+		self::copied( static fn( array $order, float $until ): array => Rows::run( array( 'name' => '' ) + $order, $until ) );
+		foreach ( self::names( $wpdb->prefix ) as $table ) {
+			if ( ! in_array( $table, array( $wpdb->options, $wpdb->usermeta ), true ) ) {
+				self::assertSame( self::held( $table ), self::held( 'abs1_' . substr( $table, strlen( $wpdb->prefix ) ) ), $table );
+			}
+		}
+		self::assertSame( array( 'option_name', 'meta_key' ), array_values( array_unique( array_column( self::assert_same(), 1 ) ) ) );
+	}
+
+	public function testWhereItsRowsNameTwoAddressesByNowItStops(): void {
+		global $wpdb;
+		self::at_rows();
+		$was          = self::one( "SELECT option_value FROM {$wpdb->options} WHERE option_name = 'home'" );
+		$home         = static fn( string $value ) => $wpdb->update( $wpdb->options, array( 'option_value' => $value ), array( 'option_name' => 'home' ) );
+		$this->undo[] = static fn() => $home( $was );
+		$home( self::address() . '/blog' );
+		self::stops( 'two_addresses' );
+		$home( $was . '/' );
+		self::copied();
+		self::assert_same();
+	}
+
 	/* ------------------------------------------- over more than one request */
 
 	#[TestWith( array( 'PRIMARY KEY (a,b)', 1 ) )]
@@ -278,8 +442,8 @@ final class OwnCopyRowsTest extends TestCase {
 	#[TestWith( array( 'KEY (a)', 1 ) )]
 	#[TestWith( array( 'KEY (a)', 2 ) )]
 	public function testAPieceThatWasWrittenAndNotStoredIsThereOnce( string $key, int $window ): void {
-		$table = $this->own( 'it_many', "( a INT NOT NULL, b INT NOT NULL, t VARCHAR(20), $key )" );
-		self::many( $table, 'n DIV 7, n MOD 7, n' );
+		$table = $this->own( 'it_many', "( a INT NOT NULL, b INT NOT NULL, t VARCHAR(60), $key )" );
+		self::many( $table, "n DIV 7, n MOD 7, CONCAT( '" . self::address() . "/', n )" );
 		$id   = self::at_rows()['id'];
 		$dies = static function ( array $order ) use ( $table, $window ): array {
 			$said = Rows::run( $order, 0.0 );
@@ -304,7 +468,9 @@ final class OwnCopyRowsTest extends TestCase {
 		}
 		$figures = self::copied();
 		self::assertSame( $id, Copy::state()['id'] );
-		self::assert_same();
+		// And the row of the order, which names the address of the copy.
+		self::assertSame( count( self::assert_same() ) + 1, $figures['changed'] );
+		self::assertSame( (string) self::MANY, self::one( "SELECT COUNT(*) FROM abs1_it_many WHERE t LIKE '" . self::address() . "/staging/%'" ) );
 		self::assertGreaterThan( self::MANY, $figures['rows'] );
 		self::assertLessThan( 2 * self::MANY, $figures['rows'], 'a table that begins anew is counted once' );
 	}
