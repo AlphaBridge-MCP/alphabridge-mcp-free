@@ -526,7 +526,9 @@ class AB_MCP_Undo_Terms extends AB_MCP_Undo_Objects {
 	/**
 	 * Run the write of a description that stores it as it was sent, where the
 	 * account may store unfiltered HTML: a new term (wp_create_term) the same
-	 * as a changed one (write()).
+	 * as a changed one (write()). The first description that comes in is the
+	 * one of the write; any other a plugin saves from within its filters or
+	 * its hooks goes through the filter of WordPress as always.
 	 *
 	 * @param callable $write The write.
 	 * @return mixed What it returns.
@@ -536,7 +538,25 @@ class AB_MCP_Undo_Terms extends AB_MCP_Undo_Objects {
 		if ( false === $at ) {
 			return $write();
 		}
-		remove_filter( 'pre_term_description', 'wp_filter_kses', $at );
+		$depth = 0;
+		$kses  = static function ( $on ) use ( $at ) {
+			$on ? add_filter( 'pre_term_description', 'wp_filter_kses', $at ) : remove_filter( 'pre_term_description', 'wp_filter_kses', $at );
+		};
+		$off   = static function () use ( &$in, &$out, $kses ) {
+			remove_filter( 'pre_term_description', $in, PHP_INT_MIN );
+			remove_filter( 'pre_term_description', $out, PHP_INT_MAX );
+			$kses( true );
+		};
+		$in    = static function ( $value ) use ( &$depth, $kses ) {
+			$kses( 0 < $depth++ );
+			return $value;
+		};
+		$out   = static function ( $value ) use ( &$depth, $kses, $off ) {
+			0 === --$depth ? $off() : $kses( 1 < $depth );
+			return $value;
+		};
+		add_filter( 'pre_term_description', $in, PHP_INT_MIN );
+		add_filter( 'pre_term_description', $out, PHP_INT_MAX );
 		try {
 			return $write();
 		} finally {

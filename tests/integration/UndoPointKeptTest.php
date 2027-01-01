@@ -608,6 +608,70 @@ final class UndoPointKeptTest extends TestCase {
 		self::assertSame( array( self::TEXT, 'Of its own' ), array( self::description( $id ), self::description( $other ) ) );
 	}
 
+	public static function accounts(): array {
+		return array(
+			'without unfiltered_html, a new name'        => array( false, array( 'name' => 'Boots' ) ),
+			'with unfiltered_html, a new description'    => array( true, array( 'description' => '<h3>New</h3>' ) ),
+		);
+	}
+
+	/** @dataProvider accounts */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'accounts' )]
+	public function testASecondTermAPluginSavesIsStoredAsWordPressStoresIt( bool $may, array $new ): void {
+		$id    = self::category( self::TEXT );
+		$other = (int) wp_insert_term( 'Hats', 'category' )['term_id'];
+		$third = (int) wp_insert_term( 'Caps', 'category' )['term_id'];
+		// The same text, once from within the filters of the description and
+		// once after the save.
+		$text  = $new['description'] ?? self::TEXT;
+		$in    = static function ( $value ) use ( $other, $text, &$in ) {
+			remove_filter( 'pre_term_description', $in, 1 );
+			wp_update_term( $other, 'category', array( 'description' => wp_slash( $text ) ) );
+			return $value;
+		};
+		$after = static function () use ( $third, $text, &$after ) {
+			remove_action( 'edited_term', $after );
+			wp_update_term( $third, 'category', array( 'description' => wp_slash( $text ) ) );
+		};
+		$caps = static fn( $caps, $cap ) => 'unfiltered_html' === $cap && ! $may ? array( 'do_not_allow' ) : $caps;
+		add_filter( 'map_meta_cap', $caps, 10, 2 );
+		add_filter( 'pre_term_description', $in, 1 );
+		add_action( 'edited_term', $after );
+		$r = AB_MCP_Tools_Taxonomy_Comments::update_term( array( 'term_id' => $id, 'taxonomy' => 'category' ) + $new );
+		remove_action( 'edited_term', $after );
+		remove_filter( 'map_meta_cap', $caps );
+		self::assertIsArray( $r );
+		$plain = wp_unslash( wp_filter_kses( wp_slash( $text ) ) );
+		self::assertNotSame( $text, $plain );
+		self::assertSame( array( $text, $plain, $plain ), array( self::description( $id ), self::description( $other ), self::description( $third ) ) );
+		self::assertSame( 10, has_filter( 'pre_term_description', 'wp_filter_kses' ), 'The filter of WordPress is in place afterwards.' );
+	}
+
+	public function testAnUndoThatCannotReadTheDescriptionTakesNothingFromIt(): void {
+		$id   = self::category( self::TEXT );
+		$caps = static fn( $caps, $cap ) => 'unfiltered_html' === $cap ? array( 'do_not_allow' ) : $caps;
+		add_filter( 'map_meta_cap', $caps, 10, 2 );
+		$r = AB_MCP_Tools_Taxonomy_Comments::update_term( array( 'term_id' => $id, 'taxonomy' => 'category', 'name' => 'Boots' ) );
+		$GLOBALS['wpdb']->suppress_errors( true );
+		// Each of its readings fails once, one run after the other.
+		for ( $nth = 1, $done = false; $nth < 9 && ! $done; $nth++ ) {
+			$reads = 0;
+			$fail  = static function ( $sql ) use ( &$reads, $nth ) {
+				return 0 === strpos( $sql, 'SELECT t.name, t.slug' ) && $nth === ++$reads ? 'SELECT no_such_column FROM ' . $GLOBALS['wpdb']->terms : $sql;
+			};
+			add_filter( 'query', $fail );
+			$u = AB_MCP_Tools_Undo_Core::undo( array( 'token' => $r['undo'] ) );
+			remove_filter( 'query', $fail );
+			$done = is_array( $u ) && $u['consumed'];
+			self::assertSame( self::TEXT, self::description( $id ), "Reading $nth." );
+			self::assertSame( $done ? array() : array( $r['undo'] ), self::tokens() );
+		}
+		$GLOBALS['wpdb']->suppress_errors( false );
+		remove_filter( 'map_meta_cap', $caps );
+		clean_term_cache( $id, 'category' );
+		self::assertSame( array( true, 'Shoes' ), array( $done, get_term( $id )->name ) );
+	}
+
 	public function testATermWhoseDescriptionDoesNotReadIsNotRenamed(): void {
 		$id    = self::category( self::TEXT );
 		$reads = 0;
