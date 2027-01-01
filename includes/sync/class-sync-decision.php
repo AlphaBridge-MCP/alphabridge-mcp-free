@@ -987,9 +987,12 @@ final class AB_MCP_Sync_Decision {
 			if ( 'custom_css' === $item['kind'] && $writes && ( 'create' === $item['action'] || ! self::linked( $item['l'] ) ) ) {
 				$items[ $i ]['locks'][] = self::lock( 'custom_css:create' );
 			}
-			if ( 'post' === $item['kind'] && 'create' === $item['action'] && AB_MCP_Sync_Types::goes( $item['subtype'] ) ) {
-				// An entry goes where this site has it; a new one stays as before.
-				$items[ $i ]['locks'][] = AB_MCP_Sync_Types::lock();
+			if ( 'post' === $item['kind'] && $writes ) {
+				// An entry goes where this site has it, as the type it has here; a new one stays as before, and so does one the copy turned into another type.
+				$types = array( $item['subtype'], $item['s']['identity']['post_type'] ?? $item['subtype'] );
+				if ( ( 'create' === $item['action'] || $types[0] !== $types[1] ) && array() !== array_filter( $types, array( 'AB_MCP_Sync_Types', 'goes' ) ) ) {
+					$items[ $i ]['locks'][] = AB_MCP_Sync_Types::lock();
+				}
 			}
 			if ( 'plugin_settings' === $item['kind'] && 'create' === $item['action'] && ! AB_MCP_Sync_Plugin_Settings::stays( $item['s']['ref'] ?? '' ) ) {
 				$items[ $i ]['locks'][] = self::lock( 'plugin_settings:create' );
