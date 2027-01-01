@@ -167,17 +167,15 @@ final class AB_MCP_Sync_Types {
 	/**
 	 * Whether a taxonomy is one of the entries that go: of a plugin of PLUGINS
 	 * with its type, or made by the person; registered once, by that plugin, and
-	 * only for types that go or that WordPress has.
+	 * for a type that goes.
 	 *
 	 * @param mixed $taxonomy Taxonomy.
 	 * @return bool
 	 */
 	public static function taxonomy( $taxonomy ) {
-		$by = is_string( $taxonomy ) ? self::once( 'taxonomy', $taxonomy ) : '';
-		if ( '' === $by ) {
-			return false;
-		}
-		$types = array_values( array_filter( (array) get_taxonomy( $taxonomy )->object_type, array( __CLASS__, 'goes' ) ) );
+		$by    = is_string( $taxonomy ) ? self::once( 'taxonomy', $taxonomy ) : '';
+		$is    = '' === $by ? false : get_taxonomy( $taxonomy );
+		$types = is_object( $is ) ? array_values( array_filter( (array) $is->object_type, array( __CLASS__, 'goes' ) ) ) : array();
 		if ( array() === $types ) {
 			return false;
 		}
