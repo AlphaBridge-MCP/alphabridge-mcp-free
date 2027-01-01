@@ -896,7 +896,7 @@ e('side-whole', 'side_state(): a line not read whole is not compared', D,
 e('side-line-canon', 'side_state(): a line of another canon is not compared', D,
   "\t\tif ( ( $line['canon'] ?? null ) !== $pair['canon'] ) {", "\t\tif ( false ) {", 'rep', NC)
 e('side-base', 'side_state(): unchanged where its hash is its base', D,
-  "hash_equals( (string) $base, (string) $line['hash'] ) ? 'unchanged' : 'changed'", "'changed'", 'rep', ROWS + ' with data set "row 1: unchanged, unchanged"')
+  "AB_MCP_Sync_Canon::is_at( (string) $base, $line ) ? 'unchanged' : 'changed'", "'changed'", 'rep', ROWS + ' with data set "row 1: unchanged, unchanged"')
 
 # ------------------------------------------------------------ no pair
 e('lone-trash', 'report(): an object without a pair in the trash or an auto-draft stands alone', D,
@@ -1006,7 +1006,7 @@ e('show-status', 'show(): the status of a post', D,
   "\t\t\t$out['post_status'] = $line['post_status'];\n", "", 'itrep', IT_MCP)
 e('show-instances', 'show(): the instances of a widget area', D,
   "\t\tif ( 'widget_area' === $item['kind'] && isset( $line['instances'] ) ) {", "\t\tif ( false ) {", 'rep', WIDGET)
-PL = "\t\tunset( $side['hash'], $side['mapped'], $side['mapped_possible'], $side['complete'], $side['locks'], $side['places'] );"
+PL = "\t\tunset( $side['hash'], $side['before'], $side['mapped'], $side['mapped_possible'], $side['complete'], $side['locks'], $side['places'] );"
 e('plain-hash', 'plain(): no hash of a side of the match', D, PL, "\t\tunset( $side['complete'], $side['locks'], $side['places'] );", 'rep', 'testNewOnBothSidesOfOtherContentOrUncertainArePairedFirst')
 e('plain-places', 'plain(): no places of the references of a side of the match', D, PL, PL.replace(", $side['places']", ''), 'rep', 'testNewOnBothSidesUnderTheObjectOfAPairHereAndAnotherThereIsUncertain')
 e('blocked-count', 'finish(): what is locked with how many entries', D,

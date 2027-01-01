@@ -876,7 +876,7 @@ e('l10-not-beside-all', 'verdict(): the number of a font beside all=true is no c
   "\t\t\treturn self::font_out( $entry, $named && ! $all, $lock );",
   "\t\t\treturn self::font_out( $entry, $named, $lock );", 'wbw', L10)
 e('l10-base-live', 'bound(): a step remove only where the object is as the base of its pair (Codex on F6/F7, 3)', PU,
-  "\t\tif ( 'remove' === $item['op'] && ! hash_equals( (string) $pair['base_live'], (string) $hash ) ) {",
+  "\t\tif ( 'remove' === $item['op'] && ! hash_equals( (string) $pair['base_live'], (string) $hash ) && ! AB_MCP_Sync_Proposal::was_at( $pair['base_live'], $item['kind'], $item['live_ref'] ) ) {",
   "\t\tif ( false ) {", 'wbw', L10)
 e('l10-out-not-beside', 'out_refused(): no post beside the objects the step may take out (Codex on F6/F7, 2)', EN,
   "\t\tif ( array() !== $beside ) {",

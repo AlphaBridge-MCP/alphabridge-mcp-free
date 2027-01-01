@@ -2726,7 +2726,7 @@ return array(
 		'id'      => 'lauf/l10-base-live',
 		'clause'  => 'bound(): a step remove only where the object is as the base of its pair (Codex on F6/F7, 3)',
 		'file'    => $pu,
-		'search'  => "\t\tif ( 'remove' === \$item['op'] && ! hash_equals( (string) \$pair['base_live'], (string) \$hash ) ) {",
+		'search'  => "\t\tif ( 'remove' === \$item['op'] && ! hash_equals( (string) \$pair['base_live'], (string) \$hash ) && ! AB_MCP_Sync_Proposal::was_at( \$pair['base_live'], \$item['kind'], \$item['live_ref'] ) ) {",
 		'replace' => "\t\tif ( false ) {",
 		'run'     => $it( 'SyncWayBackWithoutWriterTest', 'testAFontRemovedOnStagingIsTakenOutOnlyByItsNumberAndItsWayBackLaysItInAgain' ),
 		'expect'  => '/testAFontRemovedOnStagingIsTakenOutOnlyByItsNumberAndItsWayBackLaysItInAgain/',
