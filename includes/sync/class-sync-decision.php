@@ -92,6 +92,7 @@ defined( 'ABSPATH' ) || exit;
 require_once __DIR__ . '/class-sync-proposal.php';
 require_once __DIR__ . '/class-sync-file-kind.php';
 require_once __DIR__ . '/class-sync-forms.php';
+require_once __DIR__ . '/class-sync-languages.php';
 require_once __DIR__ . '/class-sync-single.php';
 require_once __DIR__ . '/class-sync-out.php';
 require_once __DIR__ . '/class-sync-widget-times.php';
@@ -324,9 +325,11 @@ final class AB_MCP_Sync_Decision {
 	 * @param callable|null $forms function( string[] $there, string[] $here ): bool, whether an
 	 *                           object stays for a form it shows (AB_MCP_Sync_Forms::judged()); null: not asked.
 	 * @param array<string,string> $on The plugins of forms the click turns on before what shows them (AB_MCP_Sync_Forms::coming()).
+	 * @param callable|null $language function( array $line, string $kind, string $subtype ): ?string, why a new
+	 *                           object stays for its language (AB_MCP_Sync_Languages::why()); null: not asked.
 	 * @return array entries (numbered), counts, blocked, pairs.
 	 */
-	public static function report( array $staging, array $live, array $pairs, callable $complete, array $b9 = array(), $guarded = array(), $apart = null, $here = null, $given = null, array $out = array(), $running = null, $forms = null, array $on = array() ) {
+	public static function report( array $staging, array $live, array $pairs, callable $complete, array $b9 = array(), $guarded = array(), $apart = null, $here = null, $given = null, array $out = array(), $running = null, $forms = null, array $on = array(), $language = null ) {
 		$ctx   = self::context( $complete, $b9, $pairs );
 		$by    = array(
 			's' => self::index( $staging ),
@@ -407,6 +410,7 @@ final class AB_MCP_Sync_Decision {
 		self::operation_locks( $items, $complete, $running );
 		self::guard_locks( $items, $guarded );
 		self::builder_locks( $items, $apart );
+		self::language_locks( $items, $language );
 		self::form_locks( $items, $forms, $on );
 		self::graph( $items, $pairs );
 		// The verdict of each item as a piece of its own (the run of one
@@ -1184,6 +1188,25 @@ final class AB_MCP_Sync_Decision {
 	}
 
 	/**
+	 * The lock of a new object that would not have its language on this site,
+	 * also beside another one: what its sentence asks for, to create it here by
+	 * hand, is right whatever else holds it. An object with it holds what needs
+	 * it as well (AB_MCP_Sync_Single::place()).
+	 *
+	 * @param array[]       $items    Items (changed in place).
+	 * @param callable|null $language See report().
+	 */
+	private static function language_locks( array &$items, $language ) {
+		foreach ( null === $language ? array() : $items as $i => $item ) {
+			$why = 'create' === $item['action'] && is_array( $item['s'] ) ? $language( $item['s'], (string) $item['kind'], (string) $item['subtype'] ) : null;
+			if ( null !== $why ) {
+				$items[ $i ]['locks'][]  = self::lock( AB_MCP_Sync_Languages::LOCK );
+				$items[ $i ]['language'] = $why;
+			}
+		}
+	}
+
+	/**
 	 * The lock of an object changed or new on the staging site for a form of
 	 * another plugin it shows, before a person is asked; never beside one it
 	 * has already. A form (AB_MCP_Sync_Forms::TYPES) that is created in the same run
@@ -1916,7 +1939,7 @@ final class AB_MCP_Sync_Decision {
 		if ( isset( $item['single'] ) ) {
 			$out['single'] = $item['single'];
 		}
-		foreach ( array( 'trashed', 'gone', 'struck', 'anew', 'back', 'with', 'mixed', 'given', 'form', 'popup', 'plugins', 'silent', 'apart' ) as $field ) {
+		foreach ( array( 'trashed', 'gone', 'struck', 'anew', 'back', 'with', 'mixed', 'given', 'form', 'popup', 'plugins', 'silent', 'apart', 'language' ) as $field ) {
 			if ( isset( $item[ $field ] ) ) {
 				$out[ $field ] = $item[ $field ];
 			}

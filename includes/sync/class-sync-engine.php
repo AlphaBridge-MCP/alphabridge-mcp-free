@@ -1399,6 +1399,7 @@ final class AB_MCP_Sync_Engine {
 		$prepared += array_intersect_key( $item, array( 'over' => true, 'back' => true ) );
 		$ok        = $w::precheck( $prepared, $live_id, (int) $ctx['now'] );
 		$ok        = is_wp_error( $ok ) ? $ok : AB_MCP_Sync_Forms::refusal( $line, (string) $item['kind'], $live_id, $ctx );
+		$ok        = is_wp_error( $ok ) ? $ok : AB_MCP_Sync_Languages::refusal( $line, (string) $item['kind'], $live_id );
 		if ( is_wp_error( $ok ) ) {
 			return self::finding( $item, $ok->get_error_message(), $ok );
 		}
@@ -1883,10 +1884,11 @@ final class AB_MCP_Sync_Engine {
 		$prepared += array_intersect_key( $item, array( 'back' => true ) );
 		$ok        = $w::precheck( $prepared, $live_id, (int) $ctx['now'] );
 		$ok        = is_wp_error( $ok ) ? $ok : AB_MCP_Sync_Forms::refusal( $line, (string) $item['kind'], $live_id, $ctx );
+		$ok        = is_wp_error( $ok ) ? $ok : AB_MCP_Sync_Languages::refusal( $line, (string) $item['kind'], $live_id );
 		if ( is_wp_error( $ok ) ) {
-			// A page that became the home page since the check, or whose form this site does not have any more: the click leaves it and goes on (AB_MCP_Transfer_Held::drafts()).
+			// A page that became the home page since the check, whose form this site does not have any more, or that would not have its language here: the click leaves it and goes on (AB_MCP_Transfer_Held::drafts()).
 			$why  = (array) $ok->get_error_data();
-			$left = 'post:home' === ( $why['lock']['key'] ?? null ) || isset( $why['facts']['form'] );
+			$left = 'post:home' === ( $why['lock']['key'] ?? null ) || isset( $why['facts']['form'] ) || isset( $why['facts']['language'] );
 			return self::fail_step( $run_id, $seq, 'begun', $ok->get_error_message(), $journal, false, $left ? self::finding( $item + array( 'seq' => $seq ), $ok->get_error_message(), $ok ) : null );
 		}
 		$current = null === $live_id ? null : $w::current( $live_id );

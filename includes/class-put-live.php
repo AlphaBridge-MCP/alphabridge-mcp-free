@@ -3609,7 +3609,7 @@ final class AB_MCP_Put_Live {
 	 * What the check before the first write of a run of the entrance refused
 	 * for a reason the list «Stayed on the copy» has a sentence of its own for
 	 * (AB_MCP_Transfer_Held::NAVIGATION, UNPUBLISHED, VERSION and UNOFFERED; a plugin of a form or a
-	 * popup that does not run here, AB_MCP_Sync_Forms::PLUGINS), by key, as why()
+	 * popup that does not run here, AB_MCP_Sync_Forms::PLUGINS; its language, AB_MCP_Sync_Languages), by key, as why()
 	 * there. The settings of the home page go together or not at all, so what
 	 * holds one of them holds the three. Reads only.
 	 *
@@ -3629,11 +3629,12 @@ final class AB_MCP_Put_Live {
 				AB_MCP_Transfer_Held::UNOFFERED   => array( (string) ( $one['staging_ref'] ?? '' ) ),
 			);
 			$refs[ $lock ] = isset( AB_MCP_Sync_Forms::PLUGINS[ $one['facts']['form'] ?? '' ] ) ? array( (string) ( $one['staging_ref'] ?? '' ) ) : $refs[ $lock ] ?? array();
+			$refs[ $lock ] = isset( $one['facts']['language'] ) ? array( (string) ( $one['staging_ref'] ?? '' ) ) : $refs[ $lock ];
 			$refs[ $lock ] = 0 === strpos( $lock, 'plugin_settings:' ) ? array( (string) ( $one['staging_ref'] ?? '' ) ) : $refs[ $lock ];
 			foreach ( $refs[ $lock ] as $ref ) {
 				$out[ self::key( (string) $one['kind'], $ref ) ] = array(
 					'lock'  => $lock,
-					'facts' => array_intersect_key( (array) ( $one['facts'] ?? array() ), array( 'theme' => true, 'form' => true ) ),
+					'facts' => array_intersect_key( (array) ( $one['facts'] ?? array() ), array( 'theme' => true, 'form' => true, 'language' => true, 'of' => true ) ),
 				);
 			}
 		}

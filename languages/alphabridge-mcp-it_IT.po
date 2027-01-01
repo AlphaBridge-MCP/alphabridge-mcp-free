@@ -14260,3 +14260,28 @@ msgstr "Questo plugin non ha ancora salvato impostazioni sul sito di produzione.
 
 msgid "This plugin could not renew the titles it keeps on the live site."
 msgstr "Questo plugin non è riuscito a rinnovare i titoli che conserva sul sito di produzione."
+
+#, php-format
+msgid "“%1$s” stays on the copy, because it is new and not in the main language of the live site. This click cannot give it its language there yet. Create it on the live site yourself, in the same language as on the copy. What needs it waits with it; the other changes go live."
+msgstr "“%1$s” resta sulla copia, perché è nuovo e non è nella lingua principale del sito di produzione. Questo clic non può ancora dargli lì la sua lingua. Crealo tu sul sito di produzione, nella stessa lingua che ha sulla copia. Ciò che ne ha bisogno aspetta con lui; le altre modifiche vanno online."
+
+#, php-format
+msgid "“%1$s” stays on the copy, because no language plugin is running on the live site. Turn on your language plugin there, then create “%1$s” on the live site yourself. What needs it waits with it; the other changes go live."
+msgstr "“%1$s” resta sulla copia, perché sul sito di produzione non è in funzione nessun plugin per le lingue. Attiva lì il tuo plugin per le lingue, poi crea tu “%1$s” sul sito di produzione. Ciò che ne ha bisogno aspetta con lui; le altre modifiche vanno online."
+
+#, php-format
+msgid "“%1$s” stays on the copy, because the live site does not have its language. Add the language in your language plugin there, then create “%1$s” on the live site yourself. What needs it waits with it; the other changes go live."
+msgstr "“%1$s” resta sulla copia, perché il sito di produzione non ha la sua lingua. Aggiungi lì la lingua nel tuo plugin per le lingue, poi crea tu “%1$s” sul sito di produzione. Ciò che ne ha bisogno aspetta con lui; le altre modifiche vanno online."
+
+#, php-format
+msgid "Open %s on the live site"
+msgstr "Apri %s sul sito di produzione"
+
+msgid "Open the list on the live site"
+msgstr "Apri l’elenco sul sito di produzione"
+
+msgid "Open Plugins on the live site"
+msgstr "Apri i plugin del sito di produzione"
+
+msgid "The object is new and would not have its language on this site: a new object gets the main language of this site, and the takeover does not set another one yet. Create it on this site by hand, in the language it has on the staging site."
+msgstr "L’oggetto è nuovo e su questo sito non avrebbe la sua lingua: un oggetto nuovo riceve la lingua principale di questo sito, e il trasferimento non ne imposta ancora un’altra. Crealo a mano su questo sito, nella lingua che ha sul sito di staging."

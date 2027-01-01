@@ -282,6 +282,10 @@ final class AB_MCP_Sync_Kinds {
 			'stage'  => 'Z8d',
 			'reason' => 'A widget area with an instance removed on staging is locked as a whole: writing the rest would not bring it to the staging state.',
 		),
+		'*:language'                   => array(
+			'stage'  => 'Z8',
+			'reason' => 'The object is new and would not have its language on this site: a new object gets the main language of this site, and the takeover does not set another one yet. Create it on this site by hand, in the language it has on the staging site.',
+		),
 		'custom_css:create'            => array(
 			'stage'  => 'Z8d',
 			'reason' => 'Creating Additional CSS sets custom_css_post_id as well, and no way back through the trash undoes it.',

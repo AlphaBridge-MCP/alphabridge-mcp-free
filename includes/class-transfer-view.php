@@ -2929,6 +2929,10 @@ final class AB_MCP_Transfer_View {
 		if ( isset( $one['held']['facts']['silent'] ) ) {
 			return AB_MCP_Transfer_Held::text( $one['held'] );
 		}
+		if ( isset( $one['held']['facts']['language'] ) ) {
+			// A category, by the name the list has for it.
+			return AB_MCP_Transfer_Held::text( $one['held'], self::title_here( 'term' === $one['kind'] ? 0 : (int) $one['live'], (string) $one['name'] ), false, '', $way );
+		}
 		if ( isset( $one['held']['facts']['form'] ) ) {
 			// A widget area, a pattern or a template that shows a form: by the name the list has for it.
 			return AB_MCP_Transfer_Held::text( $one['held'], 'widget_area' === $one['kind'] ? (string) ( $GLOBALS['wp_registered_sidebars'][ (string) $one['ref'] ]['name'] ?? $one['ref'] ) : self::title_here( (int) $one['live'], (string) $one['name'] ), false, '', $way );

@@ -72,6 +72,7 @@
             <file>PutLivePluginSwitchTest.php</file>
             <file>PutLiveNamedButtonTest.php</file>
             <file>PutLivePostButtonTest.php</file>
+            <file>PutLiveLanguagesTest.php</file>
             <file>PutLiveTrashButtonTest.php</file>
             <file>PutLiveWayTest.php</file>
             <file>ClickCoreReleaseTest.php</file>

@@ -382,7 +382,9 @@ final class AB_MCP_Sync_Single {
 				$verdict = 'with';
 			}
 		}
-		$goes = 'with' === $verdict && $piece !== $site['j'] ? self::goes( $items, $site['j'], $piece, $locked, $memo ) : true;
+		// What stays for its language holds what names it as its category or its image as well, and is never left out: without it the piece would be another one here.
+		$held = in_array( $site['class'], array( 'B', 'Z' ), true ) && isset( $locked[ $site['j'] ][ AB_MCP_Sync_Languages::LOCK ] );
+		$goes = ( 'with' === $verdict || ( $held && 0 === $site['case'] ) ) && $piece !== $site['j'] ? self::goes( $items, $site['j'], $piece, $locked, $memo ) : true;
 		if ( is_string( $goes ) ) {
 			return array( self::judge( 12, $site['class'], $site['kind'], $site['subtype'], false ), 12, $goes );
 		}
@@ -393,7 +395,7 @@ final class AB_MCP_Sync_Single {
 			}
 			// Held back by a place of its own (its parent, through each one behind it): that place's why, with the way (1E, Prüfstelle 4).
 			$why[] = is_array( $goes ) ? $goes['why'] : '';
-			return array( self::judge( 9, $site['class'], $site['kind'], $site['subtype'], false ), 9, implode( ' ', array_unique( array_filter( $why ) ) ) );
+			return array( $held ? 'locked' : self::judge( 9, $site['class'], $site['kind'], $site['subtype'], false ), 9, implode( ' ', array_unique( array_filter( $why ) ) ) );
 		}
 		if ( 'locked' === $verdict && 0 === $site['case'] ) {
 			return array( $verdict, 0, sprintf( 'Its target, the %1$s %2$s of the staging site, is new and does not go with this piece: take it over first in a run of its own, then make a new report (wp_site_diff).', (string) $site['kind'], (string) $site['id'] ) );

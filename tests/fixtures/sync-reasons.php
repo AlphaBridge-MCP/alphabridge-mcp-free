@@ -332,6 +332,10 @@ return array(
 			'why'  => 'A meta key that differs between the sides and that no rule of this site refuses still does not go: a right of its plugin the account lacks (Rank Math), or a field or block of ACF the takeover does not bring.',
 			'plan' => 'Entscheid 28',
 		),
+		'*:language'                   => array(
+			'why'  => 'A language plugin gives whatever is made on this site the main language, or the one of the admin bar; the takeover sets no language yet, so a new object in another one would be public in the wrong language.',
+			'plan' => 'Auftrag bau-l7-1 (1a), Regel 2',
+		),
 		'*:meta_refused'               => array(
 			'why'  => 'A rule of this site, a filter or an explicit no refuses the meta key to the account (AB_MCP_Meta_Right::NO), and it differs between the sides; the person can change it on this site only.',
 			'plan' => 'Entscheid 28; Auftrag klick-felder-ohne-regel, Teil 2',
