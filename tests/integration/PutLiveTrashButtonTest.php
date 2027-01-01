@@ -407,6 +407,26 @@ final class PutLiveTrashButtonTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: a page that names a template of another theme keeps that name as the
+	 * button lays it into the trash, and as the other one brings it back.
+	 * Sonst: WordPress stores default, and the page has lost its layout once
+	 * its theme is active again.
+	 */
+	public function testTheTemplateOfAnotherThemeIsKeptBothWays(): void {
+		$page = self::one_with_a_comment( 'Team', array( 'meta_input' => array( '_wp_page_template' => 'templates/breit.php' ) ) );
+		$is   = static function () use ( $page ): array {
+			wp_cache_flush();
+			return array( self::button( 'row', $page )[0], get_post_meta( $page, '_wp_page_template' ) );
+		};
+		self::assertSame( array( 'publish', array( 'templates/breit.php' ) ), $is() );
+		self::with_pro_there();
+		$shown = self::web( 'press', self::web( 'page' ), self::button( 'under', self::COMMENTS ), self::TRASH );
+		self::assertSame( array( 'trash', array( 'templates/breit.php' ) ), $is() );
+		self::web( 'press', $shown, self::SAID, self::RESTORE );
+		self::assertSame( array( 'publish', array( 'templates/breit.php' ) ), $is() );
+	}
+
+	/**
 	 * Prüft: a page the button laid into the trash cannot be brought back, as
 	 * the database refuses it. The answer asks to try again, and the button for
 	 * that stands beside it; once the database saves again, it works.
