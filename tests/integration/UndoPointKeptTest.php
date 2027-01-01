@@ -13,7 +13,10 @@
  *   was recorded before, and the undo asks first about what is not as
  *   before, and is done with what is.
  * - The description of a category with markup stays byte for byte when its
- *   name is changed, and comes back with an undo.
+ *   name is changed, and comes back with an undo; the same with search and
+ *   replace, and for a new category.
+ * - An undo with force keeps what it overwrites as a point of its own first:
+ *   undoing that one leaves every stored column as it was before.
  *
  * @package AlphaBridge_MCP
  */
@@ -26,7 +29,10 @@ use AB_MCP_IT_Process;
 use AB_MCP_IT_Shared_Cache;
 use AB_MCP_IT_Sites;
 use AB_MCP_Tools_Content;
+use AB_MCP_Tools_Options_Settings;
+use AB_MCP_Tools_Plugins_Themes_Manage;
 use AB_MCP_Tools_Search_Bulk;
+use AB_MCP_Tools_Search_Replace;
 use AB_MCP_Tools_Taxonomy_Comments;
 use AB_MCP_Tools_Undo_Core;
 use AB_MCP_Undo;
@@ -34,7 +40,7 @@ use PHPUnit\Framework\TestCase;
 
 final class UndoPointKeptTest extends TestCase {
 
-	private const TOOLS = array( 'content', 'search-bulk', 'taxonomy-comments', 'undo-core' );
+	private const TOOLS = array( 'content', 'search-bulk', 'taxonomy-comments', 'undo-core', 'options-settings', 'search-replace', 'plugins-themes-manage' );
 
 	/** @var object The object cache of WordPress. */
 	private static $cache;
@@ -367,5 +373,158 @@ final class UndoPointKeptTest extends TestCase {
 		} finally {
 			remove_filter( 'map_meta_cap', $may );
 		}
+	}
+
+	public function testSearchAndReplaceInANameLeavesTheFormattedDescription(): void {
+		$id = self::category( self::TEXT );
+		$r  = AB_MCP_Tools_Search_Replace::search_replace( array( 'search' => 'Shoes', 'replace' => 'Boots', 'tables' => array( 'terms' ), 'apply' => true ) );
+		self::assertIsArray( $r, is_wp_error( $r ) ? $r->get_error_message() : '' );
+		self::assertSame( array( 'Boots', self::TEXT ), array( get_term( $id )->name, self::description( $id ) ) );
+	}
+
+	public function testSearchAndReplaceInADescriptionKeepsItsFormatting(): void {
+		$id = self::category( self::TEXT );
+		AB_MCP_Tools_Search_Replace::search_replace( array( 'search' => 'Leder', 'replace' => 'Wolle', 'tables' => array( 'terms' ), 'apply' => true ) );
+		self::assertSame( str_replace( 'Leder', 'Wolle', self::TEXT ), self::description( $id ) );
+	}
+
+	public function testANewTermKeepsTheFormattingOfItsDescription(): void {
+		$a = array( 'taxonomy' => 'category', 'name' => 'Hats', 'description' => self::TEXT );
+		$r = AB_MCP_Tools_Taxonomy_Comments::create_term( $a );
+		self::assertSame( self::TEXT, self::description( $r['term_id'] ) );
+		self::assertArrayNotHasKey( 'saved_differs', $r );
+		self::assertSame( 10, has_filter( 'pre_term_description', 'wp_filter_kses' ), 'The filter of WordPress is in place afterwards.' );
+
+		$may = static fn( $caps, $cap ) => 'unfiltered_html' === $cap ? array( 'do_not_allow' ) : $caps;
+		add_filter( 'map_meta_cap', $may, 10, 2 );
+		$r = AB_MCP_Tools_Taxonomy_Comments::create_term( array( 'name' => 'Caps' ) + $a );
+		remove_filter( 'map_meta_cap', $may );
+		self::assertStringNotContainsString( '<h2', self::description( $r['term_id'] ) );
+	}
+
+	/* ------------------------------------------- what an undo with force keeps */
+
+	/** The stored columns of some posts, but the time of their last save. */
+	private static function rows( array $ids ): array {
+		$out = array();
+		foreach ( $ids as $id ) {
+			$out[ $id ] = array_diff_key( AB_MCP_IT_Sites::rows( 'a', 'posts', array( 'ID' => $id ) )[0], array( 'post_modified' => 1, 'post_modified_gmt' => 1 ) );
+		}
+		return $out;
+	}
+
+	/**
+	 * Undo $token with force; then undo the point that keeps what it
+	 * overwrote, without force.
+	 *
+	 * @param callable $state What is stored now.
+	 */
+	private static function there_and_back( string $token, callable $state ): void {
+		$newer = $state();
+		self::assertSame( 'changed_since', self::undo( $token )['blocked'][0]['reason'], 'Something was changed since.' );
+		$r = self::undo( $token, array( 'force' => true ) );
+		self::assertSame( array( array(), array(), true ), array( $r['blocked'], $r['failed'], $r['consumed'] ) );
+		self::assertNotSame( $newer, $state() );
+		self::assertSame( array( $r['overwritten_token'] ), self::tokens(), 'The one new point is the one the answer names.' );
+		self::assertStringContainsString( 'pass overwritten_token to wp_undo to bring the newer version back', $r['note'] );
+		$back = self::undo( $r['overwritten_token'] );
+		self::assertSame( array( array(), array(), true ), array( $back['blocked'], $back['failed'], $back['consumed'] ), 'It compares like any other.' );
+		self::assertSame( $newer, $state() );
+		self::assertSame( array(), self::tokens(), 'Without force an undo keeps nothing.' );
+	}
+
+	public function testAPostPublishedAndWorkedOnComesBackWithItsDateAndStatus(): void {
+		$id = self::page( 'P0', 'T0', 'draft' );
+		self::assertSame( '0000-00-00 00:00:00', self::stored( $id, 'post_date_gmt' ), 'An undated draft.' );
+		$r = AB_MCP_Tools_Content::update_post( array( 'id' => $id, 'content' => '<p>T1 \\ "1"</p>', 'status' => 'publish' ) );
+		wp_update_post( array( 'ID' => $id, 'post_title' => 'By a person', 'post_content' => wp_slash( '<p>T1 \\ "1" and an hour of work</p>' ), 'post_status' => 'private', 'post_name' => 'by-a-person' ) );
+		self::there_and_back( $r['undo'], static fn() => self::rows( array( $id ) ) );
+	}
+
+	public function testAPostAPersonTookOutOfTheTrashComesBackOutOfIt(): void {
+		$id = self::page( 'P0', 'T0', 'draft' );
+		$a  = AB_MCP_Tools_Content::update_post( array( 'id' => $id, 'status' => 'pending' ) );
+		wp_trash_post( $id );
+		self::there_and_back( $a['undo'], static fn() => self::rows( array( $id ) ) );
+	}
+
+	public function testTheStatusesOfSeveralPostsComeBackEachAsItWas(): void {
+		$ids = array( self::page( 'A' ), self::page( 'B', 'T', 'private' ), self::page( 'C' ), self::page( 'D' ) );
+		$r   = AB_MCP_Tools_Search_Bulk::bulk_update_status( array( 'ids' => $ids, 'status' => 'draft' ) );
+		wp_update_post( array( 'ID' => $ids[0], 'post_status' => 'pending' ) );
+		wp_trash_post( $ids[1] );
+		wp_update_post( array( 'ID' => $ids[2], 'post_status' => 'pending' ) );
+		wp_update_post( array( 'ID' => $ids[3], 'post_status' => 'private' ) );
+		self::there_and_back( $r['undo'], static fn() => self::rows( $ids ) );
+	}
+
+	public function testSettingsAndOptionRowsComeBackAsTheirRowsWere(): void {
+		$rows = static fn() => array_map( static fn( $n ) => AB_MCP_IT_Sites::option_row( 'a', $n )['option_value'], array( 'blogname', 'blogdescription' ) );
+		$r    = AB_MCP_Tools_Options_Settings::update_site_settings( array( 'title' => 'N1', 'tagline' => 'D1' ) );
+		update_option( 'blogname', 'By a person \\ "1"' );
+		update_option( 'blogdescription', 'And this' );
+		$filter = static fn() => 'shown, not stored';
+		add_filter( 'option_blogname', $filter );
+		self::undo( $r['undo'], array( 'dry_run' => true, 'force' => true ) );
+		self::assertSame( array( $r['undo'] ), self::tokens(), 'A dry run keeps nothing.' );
+		remove_filter( 'option_blogname', $filter );
+		self::there_and_back( $r['undo'], $rows );
+
+		add_option( 'ab_it_row', array( 'text' => 'needle 1', 'n' => 3 ), '', false );
+		$r = AB_MCP_Tools_Search_Replace::search_replace( array( 'search' => 'needle', 'replace' => 'thread', 'tables' => array( 'options' ), 'apply' => true ) );
+		self::assertSame( 'thread 1', get_option( 'ab_it_row' )['text'] );
+		update_option( 'ab_it_row', array( 'text' => 'thread 1, by a person', 'n' => 4 ) );
+		$token = AB_MCP_Undo::entries_for()[0]['token'];
+		self::there_and_back( $token, static fn() => array_intersect_key( AB_MCP_IT_Sites::option_row( 'a', 'ab_it_row' ), array( 'option_value' => 1, 'autoload' => 1 ) ) );
+	}
+
+	public function testWhatCannotBeKeptIsNotOverwrittenUnlessThePersonAgrees(): void {
+		$id = self::page( 'P0' );
+		$r  = AB_MCP_Tools_Content::update_post( array( 'id' => $id, 'content' => 'T1' ) );
+		$text = '';
+		for ( $i = 0; $i < 400; $i++ ) {
+			$text .= md5( (string) $i );
+		}
+		wp_update_post( array( 'ID' => $id, 'post_content' => $text ) );
+		$small = static fn() => 2048;
+		add_filter( 'ab_mcp_undo_snapshot_max', $small );
+		try {
+			$no = AB_MCP_Tools_Undo_Core::undo( array( 'token' => $r['undo'], 'force' => true ) );
+			self::assertInstanceOf( \WP_Error::class, $no );
+			self::assertSame( 'ab_mcp_undo_not_kept', $no->get_error_code() );
+			self::assertStringContainsString( 'allow_without_undo=true', $no->get_error_message() );
+			self::assertSame( array( $text, array( $r['undo'] ) ), array( self::stored( $id, 'post_content' ), self::tokens() ) );
+			$yes = self::undo( $r['undo'], array( 'force' => true, 'allow_without_undo' => true ) );
+		} finally {
+			remove_filter( 'ab_mcp_undo_snapshot_max', $small );
+		}
+		self::assertSame( array( true, null ), array( $yes['consumed'], $yes['overwritten_token'] ) );
+		self::assertStringContainsString( 'could not be kept as an undo point and cannot be brought back', $yes['note'] );
+		self::assertSame( array( 'T0', array() ), array( self::stored( $id, 'post_content' ), self::tokens() ) );
+	}
+
+	public function testAnUndoWithForceThatWritesNothingLeavesNoPoint(): void {
+		$id = self::page( 'P0' );
+		$r  = AB_MCP_Tools_Content::update_post( array( 'id' => $id, 'content' => 'T1' ) );
+		wp_update_post( array( 'ID' => $id, 'post_content' => 'T2' ) );
+		$stop = static fn( $sql ) => 0 === strpos( $sql, 'UPDATE `' . $GLOBALS['wpdb']->posts . '`' ) ? 'UPDATE no_such_table SET a = 1' : $sql;
+		$GLOBALS['wpdb']->suppress_errors( true );
+		add_filter( 'query', $stop );
+		$u = self::undo( $r['undo'], array( 'force' => true ) );
+		remove_filter( 'query', $stop );
+		$GLOBALS['wpdb']->suppress_errors( false );
+		self::assertSame( array( array(), $id ), array( $u['restored'], $u['failed'][0]['ref'] ) );
+		self::assertArrayNotHasKey( 'overwritten_token', $u );
+		self::assertSame( array( 'T2', array( $r['undo'] ) ), array( self::stored( $id, 'post_content' ), self::tokens() ) );
+	}
+
+	public function testTheThemeComesBack(): void {
+		$themes = array_values( array_intersect( array( 'twentytwentyfour', 'twentytwentythree', 'twentytwentytwo' ), array_keys( wp_get_themes() ) ) );
+		self::assertCount( 3, $themes );
+		switch_theme( $themes[0] );
+		$r = AB_MCP_Tools_Plugins_Themes_Manage::activate_theme( array( 'theme' => $themes[1] ) );
+		self::assertIsArray( $r, is_wp_error( $r ) ? $r->get_error_message() : '' );
+		switch_theme( $themes[2] );
+		self::there_and_back( $r['undo'], static fn() => array( get_option( 'stylesheet' ), get_option( 'template' ) ) );
 	}
 }

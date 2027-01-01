@@ -49,6 +49,7 @@ function get_post_type( $p ) { return isset( $GLOBALS['t_bulk_posts'][ (int) $p 
 function get_post( $id ) { return isset( $GLOBALS['t_bulk_posts'][ (int) $id ] ) ? (object) ( array( 'ID' => (int) $id ) + $GLOBALS['t_bulk_posts'][ (int) $id ] ) : null; }
 // As WordPress resolves it: a file stored as "inherit" without a parent reads as "publish".
 function get_post_status( $id ) { $p = get_post( $id ); if ( ! $p ) { return false; } return ( 'attachment' === $p->post_type && 'inherit' === $p->post_status && 0 === (int) $p->post_parent ) ? 'publish' : $p->post_status; }
+class AB_MCP_Undo_Terms { public static function write( $id, $tax, array $fields ) { return wp_update_term( $id, $tax, $fields ); } }
 class AB_MCP_Undo {
 	// As the store: a point that replaces another takes its place, and one discarded is gone.
 	public static function record( array $e ) { if ( ! empty( $e['replaces'] ) ) { array_pop( $GLOBALS['t_undo'] ); } $GLOBALS['t_undo'][] = $e; return 'undo-token'; }

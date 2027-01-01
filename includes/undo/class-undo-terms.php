@@ -513,13 +513,29 @@ class AB_MCP_Undo_Terms extends AB_MCP_Undo_Objects {
 			$row = self::row( $id, $tax );
 			return is_array( $row ) ? self::write_with( $id, $tax, $fields, (string) $row['description'] ) : wp_update_term( $id, $tax, $fields );
 		}
+		return self::as_sent(
+			static function () use ( $id, $tax, $fields ) {
+				return wp_update_term( $id, $tax, $fields );
+			}
+		);
+	}
+
+	/**
+	 * Run the write of a description that stores it as it was sent, where the
+	 * account may store unfiltered HTML: a new term (wp_create_term) the same
+	 * as a changed one (write()).
+	 *
+	 * @param callable $write The write.
+	 * @return mixed What it returns.
+	 */
+	public static function as_sent( callable $write ) {
 		$at = current_user_can( 'unfiltered_html' ) ? has_filter( 'pre_term_description', 'wp_filter_kses' ) : false;
 		if ( false === $at ) {
-			return wp_update_term( $id, $tax, $fields );
+			return $write();
 		}
 		remove_filter( 'pre_term_description', 'wp_filter_kses', $at );
 		try {
-			return wp_update_term( $id, $tax, $fields );
+			return $write();
 		} finally {
 			add_filter( 'pre_term_description', 'wp_filter_kses', $at );
 		}

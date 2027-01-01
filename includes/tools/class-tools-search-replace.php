@@ -536,7 +536,10 @@ class AB_MCP_Tools_Search_Replace extends AB_MCP_Tools_Base {
 		$before_slug = (string) $wpdb->get_var( $wpdb->prepare( "SELECT slug FROM {$wpdb->terms} WHERE term_id = %d", $term_id ) );
 		// Slashed, as wp_update_term() expects it (expected_slashed) and
 		// unslashes again for the write.
-		$updated = wp_update_term( $term_id, $taxonomy, array( $field => wp_slash( $value ) ) );
+		// As the tool wp_update_term writes it: a new name leaves a formatted
+		// description as it is, and a new description keeps its formatting
+		// where the account may store it.
+		$updated = AB_MCP_Undo_Terms::write( $term_id, $taxonomy, array( $field => wp_slash( $value ) ) );
 		if ( is_wp_error( $updated ) ) {
 			self::term_note( $res, $term_id, 'WordPress refused this update (' . $updated->get_error_code() . ': ' . $updated->get_error_message() . ')' );
 			return false;

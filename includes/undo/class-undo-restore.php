@@ -262,7 +262,8 @@ class AB_MCP_Undo_Restore {
 	 *
 	 * @param array $entry Index entry.
 	 * @param mixed $data  Decoded snapshot.
-	 * @param array $opts  force (bool): restore what was changed since;
+	 * @param array $opts  force (bool): restore what was changed since (apply() keeps what that writes over);
+	 *                     allow_without_undo (bool): go on where it cannot be kept;
 	 *                     interrupted (bool): an earlier restore did not finish (AB_MCP_Undo::interrupted());
 	 *                     parts (array): decoded snapshots of the point's parts.
 	 * @return array|WP_Error { tool, kind, items[], blocked[], restorable, not_compared[]? }
@@ -459,8 +460,15 @@ class AB_MCP_Undo_Restore {
 		$failed   = array();
 		$probes   = array();
 
-		// A restore must not create an undo point of its own: it would double the
-		// stored snapshots and make the semantics ("undo the undo") confusing.
+		// With force it may write over somebody's work: that goes into an undo
+		// point of its own first, or nothing is written.
+		$kept = empty( $opts['force'] ) ? null : self::keep_overwritten( $entry, $plan, ! empty( $opts['allow_without_undo'] ) );
+		if ( is_wp_error( $kept ) ) {
+			return $kept;
+		}
+
+		// Apart from that a restore creates no undo point: the writes of the
+		// tools it goes through would each record one.
 		$hold = isset( $opts['hold'] ) && is_callable( $opts['hold'] ) ? $opts['hold'] : null;
 		$lost = false;
 		AB_MCP_Undo::suspend();
@@ -504,6 +512,9 @@ class AB_MCP_Undo_Restore {
 			'kind'     => $plan['kind'],
 			'tool'     => $plan['tool'],
 		);
+		if ( null !== $kept ) {
+			$out += self::settle_overwritten( $kept );
+		}
 		if ( $lost ) {
 			$out['taken_over'] = true;
 		}
@@ -672,6 +683,220 @@ class AB_MCP_Undo_Restore {
 		return $out;
 	}
 
+	/* ------------------------------------- what a forced undo writes over */
+
+	/**
+	 * Before a forced undo writes: what its plan is about to write over, as an
+	 * undo point of the same tool and kind, so that undoing the undo leaves
+	 * exactly what was there. It holds the state this undo will leave, so it
+	 * compares like any other. Kinds other than these are left to their own
+	 * undo, and an item that only is done, or that is not there now, has
+	 * nothing to keep.
+	 *
+	 * @param array $entry   Index entry of the point being undone.
+	 * @param array $plan    plan().
+	 * @param bool  $without Go on where it cannot be kept (allow_without_undo).
+	 * @return array|WP_Error|null { token, kind, items, now, left } for
+	 *                             settle_overwritten(); token null where it was
+	 *                             not kept. null: nothing to keep.
+	 */
+	private static function keep_overwritten( array $entry, array $plan, $without ) {
+		$items = array();
+		foreach ( $plan['items'] as $item ) {
+			if ( empty( $item['noop'] ) && ( 'post_fields' !== $plan['kind'] || ! empty( $item['fields'] ) ) ) {
+				$items[] = $item;
+			}
+		}
+		$is = array() === $items ? array() : self::overwritten( $plan['kind'], $items );
+		if ( array() === $is ) {
+			return null;
+		}
+		if ( is_array( $is ) ) {
+			// Read after the plan: what somebody changed in between is not in
+			// what the plan compared, and the write would stop there too.
+			foreach ( $items as $item ) {
+				$at = $is['now'][ (int) ( $item['id'] ?? $item['ref'] ) ] ?? ( $is['now'][0] ?? array() );
+				if ( isset( $item['seen'] ) && array() !== array_diff_assoc( $item['seen'], $at ) ) {
+					return self::changed_meanwhile();
+				}
+			}
+			$token = AB_MCP_Undo::record_result(
+				array(
+					'tool'    => $plan['tool'],
+					'cap'     => (string) ( $entry['cap'] ?? '' ),
+					'kind'    => $plan['kind'],
+					'summary' => 'Before the undo of: ' . ( $entry['summary'] ?? '' ),
+					'items'   => count( $items ),
+					'data'    => $is['data'],
+					'after'   => $is['left'],
+				)
+			);
+		} else {
+			$token = $is;
+		}
+		if ( ! is_string( $token ) && ! $without ) {
+			return new WP_Error(
+				'ab_mcp_undo_not_kept',
+				sprintf(
+					/* translators: %s: why it could not be kept */
+					__( 'Nothing was restored. What is there now would be overwritten, and it could not be kept as an undo point first: %s Tell the person that it would then be gone for good, and ask whether to go on all the same. Only after they have said yes, call wp_undo again with force=true and allow_without_undo=true.', 'alphabridge-mcp' ),
+					is_wp_error( $token ) ? $token->get_error_message() : __( 'It could not be read just now; try the same call once more before you ask.', 'alphabridge-mcp' )
+				),
+				array( 'cause' => is_wp_error( $token ) ? $token->get_error_code() : 'ab_mcp_undo_unreadable' )
+			);
+		}
+		return array(
+			'token' => is_string( $token ) ? $token : null,
+			'kind'  => $plan['kind'],
+			'items' => $items,
+		) + ( is_array( $is ) ? $is : array() );
+	}
+
+	/**
+	 * After the writes: the point of keep_overwritten() gets the state they
+	 * really left, where that is not the one foreseen; where nothing was
+	 * written after all, it goes again.
+	 *
+	 * @param array $kept keep_overwritten().
+	 * @return array { overwritten_token } for the answer, null in it where
+	 *               something was written over without a point; empty where
+	 *               nothing was.
+	 */
+	private static function settle_overwritten( array $kept ) {
+		$is = isset( $kept['now'] ) ? self::overwritten( $kept['kind'], $kept['items'] ) : null;
+		if ( is_array( $is ) && isset( $is['now'] ) && $is['now'] === $kept['now'] ) {
+			if ( null !== $kept['token'] ) {
+				AB_MCP_Undo::discard( $kept['token'] );
+			}
+			return array();
+		}
+		if ( null !== $kept['token'] && is_array( $is ) && isset( $is['now'] ) ) {
+			foreach ( $is['now'] as $number => $state ) {
+				if ( $state !== $kept['now'][ $number ] && $state !== ( $kept['left'][ $number ] ?? ( $kept['left'][0] ?? null ) ) ) {
+					AB_MCP_Undo::set_after( $kept['token'], (int) $number, $state );
+				}
+			}
+		}
+		return array( 'overwritten_token' => $kept['token'] );
+	}
+
+	/**
+	 * What some planned items are about to write over, as a snapshot of their
+	 * kind, with the state it is in and the one the restore is to leave, both
+	 * in the form of "after" (left_state()).
+	 *
+	 * @param string $kind  Kind.
+	 * @param array  $items Planned items that write.
+	 * @return array|WP_Error|null { data, now, left }, empty where there is
+	 *                             nothing to keep; null where it cannot be read.
+	 */
+	private static function overwritten( $kind, array $items ) {
+		$data = array();
+		$now  = array();
+		$left = array();
+		switch ( $kind ) {
+			case 'post_fields':
+				$id   = (int) $items[0]['ref'];
+				$row  = self::fresh_row( $id );
+				$post = self::fresh_post( $id );
+				if ( null === $row || ! $post ) {
+					return null;
+				}
+				// A status moves the date of an undated draft and, with the
+				// trash, the slug: every column goes in, the long texts only
+				// where they are written. What the undo leaves alone stays alone.
+				$row  = array_diff_key( $row, array_diff_key( array_flip( array( 'post_content', 'post_excerpt' ) ), $items[0]['fields'] ) );
+				$data = array(
+					'id'     => $id,
+					'fields' => array_merge( $row, array_map( 'intval', array_intersect_key( $row, array_flip( array( 'post_parent', 'post_author' ) ) ) ) ),
+				);
+				if ( '' !== (string) ( $post->post_password ?? '' ) ) {
+					$data['password_protected'] = true;
+				}
+				$now  = array( $id => AB_MCP_Undo::field_state( $row ) );
+				$left = array( $id => AB_MCP_Undo::field_state( array_merge( $row, $items[0]['fields'] ) ) );
+				break;
+			case 'post_status':
+				$to = array_count_values( array_column( $items, 'to' ) );
+				arsort( $to );
+				$left[0] = AB_MCP_Undo::field_state( array( 'post_status' => (string) key( $to ) ) );
+				foreach ( $items as $item ) {
+					$id   = (int) $item['ref'];
+					$post = self::fresh_post( $id );
+					if ( ! $post ) {
+						return null;
+					}
+					$data[]     = '' === (string) ( $post->post_password ?? '' ) ? array( $id, (string) $post->post_status ) : array( $id, (string) $post->post_status, 'password_protected' );
+					$now[ $id ] = AB_MCP_Undo::field_state( array( 'post_status' => $post->post_status ) );
+					$state      = AB_MCP_Undo::field_state( array( 'post_status' => $item['to'] ) );
+					if ( $state !== $left[0] ) {
+						$left[ $id ] = $state;
+					}
+				}
+				break;
+			case 'site_settings':
+			case 'option_rows':
+				foreach ( $items as $item ) {
+					$name = (string) $item['ref'];
+					$row  = self::stored_option( $name );
+					if ( null === $row ) {
+						return null;
+					}
+					$loc            = AB_MCP_Undo::option_loc( $name );
+					$now[0][ $loc ] = AB_MCP_Undo::fingerprint( $row ? $row['value'] : null );
+					// A row gone since holds nothing to keep, and these kinds
+					// have no form for one.
+					if ( ! $row ) {
+						continue;
+					}
+					$value = maybe_unserialize( $row['value'] );
+					if ( 'site_settings' === $kind ) {
+						$data[ $name ] = $value;
+					} else {
+						$data[] = array(
+							'name'     => $name,
+							'existed'  => true,
+							'value'    => $value,
+							'autoload' => $row['autoload'],
+						);
+					}
+					$left[0][ $loc ] = AB_MCP_Undo::fingerprint( maybe_serialize( $item['value'] ) );
+				}
+				break;
+			case 'theme':
+				$data = array(
+					'stylesheet' => (string) get_stylesheet(),
+					'template'   => (string) get_template(),
+				);
+				$now  = array( 0 => self::theme_state() );
+				$left = array( 0 => array( 'theme:stylesheet' => AB_MCP_Undo::fingerprint( $items[0]['to'] ) ) );
+				break;
+		}
+		return array() === $data ? array() : compact( 'data', 'now', 'left' );
+	}
+
+	/**
+	 * An option as its row holds it, not as a filter on reading shows it.
+	 *
+	 * @param string $name Option name.
+	 * @return array|false|null { value (as stored), autoload }; false: no row, null: not read.
+	 */
+	private static function stored_option( $name ) {
+		global $wpdb;
+		$row = AB_MCP_Undo::option_row( $name );
+		if ( ! is_array( $row ) ) {
+			return $row;
+		}
+		$ran = $wpdb->query( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", $name ) ); // phpcs:ignore WordPress.DB
+		if ( ! $ran || '' !== (string) $wpdb->last_error || ! isset( $wpdb->last_result[0] ) ) {
+			return null;
+		}
+		return array(
+			'value'    => (string) ( $wpdb->last_result[0]->option_value ?? '' ),
+			'autoload' => $row['autoload'],
+		);
+	}
+
 	/* ------------------------------------------------------- the comparison */
 
 	/**
@@ -780,6 +1005,11 @@ class AB_MCP_Undo_Restore {
 			} else {
 				$out[] = __( 'What not_compared lists was restored without a check for newer changes, because this undo point does not hold the state its change left. Tell the person, so that they can check whether newer work was overwritten.', 'alphabridge-mcp' );
 			}
+		}
+		if ( isset( $res['overwritten_token'] ) ) {
+			$out[] = __( 'What this undo overwrote is kept as an undo point of its own: pass overwritten_token to wp_undo to bring the newer version back.', 'alphabridge-mcp' );
+		} elseif ( array_key_exists( 'overwritten_token', $res ) ) {
+			$out[] = __( 'What was there before this undo could not be kept as an undo point and cannot be brought back.', 'alphabridge-mcp' );
 		}
 		return implode( ' ', $out );
 	}

@@ -177,6 +177,7 @@ register_shutdown_function(
 function wp_upload_dir() { return array( 'basedir' => $GLOBALS['ab_upload'], 'baseurl' => 'http://x/u', 'error' => false ); }
 
 function maybe_serialize( $v ) { return is_array( $v ) || is_object( $v ) ? serialize( $v ) : $v; }
+function maybe_unserialize( $v ) { return is_string( $v ) && preg_match( '/^[aO]:/', $v ) ? unserialize( $v, array( 'allowed_classes' => false ) ) : $v; }
 
 /* ---- wpdb for option_row() and the posts table ---- */
 $GLOBALS['ab_dberror']  = array();   // option name => the query runs and errors
@@ -727,9 +728,11 @@ AB_MCP_Undo::clear_all();
 
 $GLOBALS['ab_caps'] = array( 'manage_options' => true );
 $before = count( AB_MCP_Undo::entries_for( 50 ) );
-AB_MCP_Undo_Restore::apply( $entry_set, array( 'blogname' => 'K' ), AB_WHOLE );
-ok( ! AB_MCP_Undo::is_suspended(), 'K1 recording is resumed after a restore' );
+AB_MCP_Undo_Restore::apply( $entry_set, array( 'blogname' => 'K' ), array( 'interrupted' => true ) );
+ok( 'K' === get_option( 'blogname' ) && ! AB_MCP_Undo::is_suspended(), 'K1 recording is resumed after a restore' );
 ok( count( AB_MCP_Undo::entries_for( 50 ) ) === $before, 'K1 the restore itself recorded nothing' );
+AB_MCP_Undo_Restore::apply( $entry_set, array( 'blogname' => 'K2' ), AB_WHOLE );
+ok( count( AB_MCP_Undo::entries_for( 50 ) ) === $before + 1, 'K1 with force it records what it overwrites, once' );
 ok( null !== AB_MCP_Undo::record( ab_set_rec( 'blogname', 'z' ) ), 'K1 and recording works again afterwards' );
 
 /* ============================== L) Token-Scope zaehlt fuer das ORIGINALTOOL */

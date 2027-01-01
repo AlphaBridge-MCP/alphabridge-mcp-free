@@ -18,6 +18,12 @@ es steht ausdrücklich da.
   nur `undo: null`, ohne Grund.
 - Scheitert das Löschen eines Widgets, nachdem es aus der Seitenleiste
   genommen ist, gibt es für diesen halben Schritt keinen Punkt.
+- Suchen und Ersetzen im Namen oder in der Beschreibung eines Begriffs:
+  kein Punkt. Wer es zurückhaben will, ersetzt in der Gegenrichtung oder
+  trägt den alten Text wieder ein.
+- Wirft ein anderes Plugin nach dem Schreiben eines Beitrags eine Ausnahme,
+  nennt die Fehlerantwort den Punkt nicht. Er ist da, `wp_undo_list` zeigt
+  ihn, und «Undo» fragt damit zuerst.
 - Pro, Upload löschen: zuerst löschen, dann der Punkt. Ist die Platte voll,
   ist die Datei weg und `undo: null`; die Beschreibung sagt es vorher.
 
@@ -50,6 +56,21 @@ es steht ausdrücklich da.
   vorher da, und verkaufte Ware wird nochmals angeboten.**
 - Alle Block-Widgets liegen in einer Zeile: Eine Änderung an einem anderen
   Widget sperrt; **`force` nimmt auch sie zurück.**
+
+## Was ein erzwungenes «Undo» aufbewahrt
+
+- Nur bei Beiträgen, Sammelstatus, Einstellungen, Optionen, Theme, Dateien
+  und Snippets entsteht vorher ein Punkt (`overwritten_token`). Bei allen
+  anderen Arten ist mit `force` weg, was seither geändert wurde.
+- Hat jemand eine Zeile seit dem Suchen und Ersetzen gelöscht, legt `force`
+  sie wieder an; dafür gibt es keinen Punkt, überschrieben wird nichts.
+- Setzt das erzwungene «Undo» einen Beitrag mit Passwort auf «privat»,
+  löscht WordPress das Passwort; der Punkt bringt den Status dann nicht
+  zurück (`password_lost`).
+- Von der Angabe, ob WordPress eine Option bei jedem Aufruf lädt, bleibt nur
+  ja oder nein; «automatisch» kommt als ja oder nein zurück.
+- Bricht die Anfrage nach dem ersten Schreiben ab, steht der Punkt in
+  `wp_undo_list` («Before the undo of: …»), die Antwort nennt ihn nicht.
 
 ## Gleichzeitigkeit
 
@@ -90,6 +111,3 @@ es steht ausdrücklich da.
   bis es einmal gespeichert wird.
 - Lässt sich ein Gutschein beim «Undo» nicht laden, gilt er als entfernt,
   obwohl er noch gelten kann.
-- Suchen und Ersetzen im Namen oder in der Beschreibung eines Begriffs
-  schreibt auf dem Weg von WordPress; eine formatierte Beschreibung verliert
-  dabei ihre Formatierung, und es gibt dafür keinen Punkt.

@@ -480,4 +480,56 @@ final class UndoCompareTest extends TestCase {
 		self::assertSame( array( array( 5 ), array( 6 ) ), array( $res['ids'], $res['remaining'] ) );
 		self::assertSame( array( array( 5, 'publish' ) ), AB_MCP_Undo::claim( (string) $res['undo'] )['data'], 'The point names what was changed, not what was planned.' );
 	}
+
+	/* ------------------------------------------- what an undo with force keeps */
+
+	public function testAnUndoWithForceKeepsWhatItOverwrites(): void {
+		$token = self::write( array( 'content' => 'Text V1' ) );
+		wp_update_post( array( 'ID' => 5, 'post_content' => 'Text V1 and an hour of work' ) );
+		$r = self::undo( $token, array( 'force' => true ) );
+		self::assertSame( 'Text V0', get_post( 5 )->post_content );
+		self::assertSame( array( $r['overwritten_token'] ), array_column( get_option( AB_MCP_Undo::OPTION ), 'token' ) );
+		self::assertStringContainsString( 'What this undo overwrote is kept as an undo point of its own: pass overwritten_token to wp_undo to bring the newer version back.', $r['note'] );
+		// It knows the state this undo left, so it asks nobody.
+		$back = self::undo( $r['overwritten_token'] );
+		self::assertSame( array( array(), true ), array( $back['blocked'], $back['consumed'] ) );
+		self::assertSame( 'Text V1 and an hour of work', get_post( 5 )->post_content );
+		self::assertArrayNotHasKey( 'overwritten_token', $back );
+	}
+
+	public function testThePointOfWhatWasOverwrittenRefusesALaterChangeToo(): void {
+		$token = self::write( array( 'content' => 'Text V1' ) );
+		wp_update_post( array( 'ID' => 5, 'post_content' => 'Text V2' ) );
+		$r = self::undo( $token, array( 'force' => true ) );
+		wp_update_post( array( 'ID' => 5, 'post_content' => 'Text V3' ) );
+		self::assertSame( 'changed_since', self::undo( $r['overwritten_token'] )['blocked'][0]['reason'] );
+		self::assertSame( 'Text V3', get_post( 5 )->post_content );
+	}
+
+	public function testWhatCannotBeKeptIsNotOverwritten(): void {
+		$token = self::write( array( 'content' => 'Text V1' ) );
+		wp_update_post( array( 'ID' => 5, 'post_content' => str_repeat( bin2hex( random_bytes( 64 ) ), 60 ) ) );
+		$now = get_post( 5 )->post_content;
+		add_filter( 'ab_mcp_undo_snapshot_max', static fn(): int => 1024 );
+		add_filter( 'ab_mcp_undo_raw_max', static fn(): int => 1024 );
+		$no = AB_MCP_Tools_Undo_Core::undo( array( 'token' => $token, 'force' => true ) );
+		self::assertInstanceOf( \WP_Error::class, $no );
+		self::assertSame( 'ab_mcp_undo_not_kept', $no->get_error_code() );
+		self::assertSame( $now, get_post( 5 )->post_content );
+		self::assertIsArray( AB_MCP_Undo::claim( $token ), 'The point stays.' );
+		$r = self::undo( $token, array( 'force' => true, 'allow_without_undo' => true ) );
+		self::assertSame( array( 'Text V0', null, true ), array( get_post( 5 )->post_content, $r['overwritten_token'], $r['consumed'] ) );
+		self::assertStringContainsString( 'cannot be brought back', $r['note'] );
+	}
+
+	public function testTheNewPointDoesNotPushOutTheUndoThatIsRunning(): void {
+		add_filter( 'ab_mcp_undo_max_entries', static fn(): int => 2 );
+		$token = self::write( array( 'content' => 'Text V1' ) );
+		$other = self::write( array( 'title' => 'V1' ) );
+		wp_update_post( array( 'ID' => 5, 'post_content' => 'Text V2' ) );
+		$r = self::undo( $token, array( 'force' => true ) );
+		self::assertTrue( $r['consumed'] );
+		self::assertSame( 'Text V2', AB_MCP_Undo::claim( $r['overwritten_token'] )['data']['fields']['post_content'] );
+		self::assertInstanceOf( \WP_Error::class, AB_MCP_Undo::claim( $other ), 'It counts like any other.' );
+	}
 }

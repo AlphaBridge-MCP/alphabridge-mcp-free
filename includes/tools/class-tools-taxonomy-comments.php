@@ -56,7 +56,7 @@ class AB_MCP_Tools_Taxonomy_Comments extends AB_MCP_Tools_Base {
 						'taxonomy'    => array( 'type' => 'string', 'description' => 'Taxonomy name, e.g. "category" or "post_tag", as wp_get_taxonomies lists it. An unknown taxonomy is refused.' ),
 						'name'        => array( 'type' => 'string', 'description' => 'Display name of the new term.' ),
 						'slug'        => array( 'type' => 'string', 'description' => 'URL slug. Default: derived from the name. WordPress adds a suffix when the slug is taken.' ),
-						'description' => array( 'type' => 'string', 'description' => 'Term description. Default empty.' ),
+						'description' => array( 'type' => 'string', 'description' => 'Term description. Default empty. HTML is stored as sent where the account may store unfiltered HTML (unfiltered_html); for other accounts WordPress keeps only simple tags such as a, strong, em, code and blockquote and leaves out the rest, such as p, h2, ul and img.' ),
 						'parent'      => array( 'type' => 'integer', 'description' => 'Id of the parent term in the same taxonomy, for hierarchical taxonomies such as categories. Default 0: top level.', 'default' => 0 ),
 					),
 				),
@@ -324,14 +324,18 @@ class AB_MCP_Tools_Taxonomy_Comments extends AB_MCP_Tools_Base {
 		// (since 4.13.0): only a term this call created gets an undo point.
 		list( $res, $made ) = AB_MCP_Undo_Terms::observe(
 			static function () use ( $a, $tax ) {
-				return wp_insert_term(
-					wp_slash( self::s( $a, 'name' ) ),
-					$tax,
-					array(
-						'slug'        => self::s( $a, 'slug', '' ),
-						'description' => wp_slash( self::s( $a, 'description', '' ) ),
-						'parent'      => self::i( $a, 'parent', 0 ),
-					)
+				return AB_MCP_Undo_Terms::as_sent(
+					static function () use ( $a, $tax ) {
+						return wp_insert_term(
+							wp_slash( self::s( $a, 'name' ) ),
+							$tax,
+							array(
+								'slug'        => self::s( $a, 'slug', '' ),
+								'description' => wp_slash( self::s( $a, 'description', '' ) ),
+								'parent'      => self::i( $a, 'parent', 0 ),
+							)
+						);
+					}
 				);
 			}
 		);

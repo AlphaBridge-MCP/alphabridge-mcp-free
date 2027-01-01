@@ -14279,3 +14279,16 @@ msgstr "Se cambió mientras se ejecutaba este deshacer, así que no se ha restau
 #, php-format
 msgid "The old description holds HTML this account may not store; without it these would be missing: %s. Nothing was written. Tell the person what would be missing, and pass force=true only after they have said yes: the description then comes back without it."
 msgstr "La descripción antigua contiene HTML que esta cuenta no puede guardar; sin él faltaría: %s. No se ha escrito nada. Di a la persona qué faltaría y pasa force=true solo cuando haya dicho que sí: la descripción vuelve entonces sin ese HTML."
+
+msgid "What this undo overwrote is kept as an undo point of its own: pass overwritten_token to wp_undo to bring the newer version back."
+msgstr "Lo que este deshacer ha sobrescrito se conserva como un punto de restauración propio: pasa overwritten_token a wp_undo para recuperar la versión más reciente."
+
+#, php-format
+msgid "Nothing was restored. What is there now would be overwritten, and it could not be kept as an undo point first: %s Tell the person that it would then be gone for good, and ask whether to go on all the same. Only after they have said yes, call wp_undo again with force=true and allow_without_undo=true."
+msgstr "No se ha restaurado nada. Lo que hay ahora se sobrescribiría y no se ha podido conservar antes como punto de restauración: %s Di a la persona que se perdería definitivamente y pregúntale si se debe continuar de todos modos. Vuelve a llamar a wp_undo con force=true y allow_without_undo=true solo después de que haya dicho que sí."
+
+msgid "What was there before this undo could not be kept as an undo point and cannot be brought back."
+msgstr "Lo que había antes de este deshacer no se ha podido conservar como punto de restauración y no se puede recuperar."
+
+msgid "It could not be read just now; try the same call once more before you ask."
+msgstr "No se ha podido leer en este momento; repite la misma llamada una vez antes de preguntar a la persona."

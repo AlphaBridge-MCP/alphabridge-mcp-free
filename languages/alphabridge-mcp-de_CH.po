@@ -14279,3 +14279,16 @@ msgstr "Es wurde geändert, während dieses Undo lief, und darum nicht wiederher
 #, php-format
 msgid "The old description holds HTML this account may not store; without it these would be missing: %s. Nothing was written. Tell the person what would be missing, and pass force=true only after they have said yes: the description then comes back without it."
 msgstr "Die alte Beschreibung enthält HTML, das dieses Konto nicht speichern darf; ohne dieses würde fehlen: %s. Nichts wurde geschrieben. Der Person sagen, was fehlen würde, und force=true erst übergeben, nachdem sie zugestimmt hat: Die Beschreibung kommt dann ohne dieses HTML zurück."
+
+msgid "What this undo overwrote is kept as an undo point of its own: pass overwritten_token to wp_undo to bring the newer version back."
+msgstr "Was dieses Undo überschrieben hat, ist als eigener Undo-Punkt aufbewahrt: overwritten_token an wp_undo übergeben, um die neuere Fassung zurückzuholen."
+
+#, php-format
+msgid "Nothing was restored. What is there now would be overwritten, and it could not be kept as an undo point first: %s Tell the person that it would then be gone for good, and ask whether to go on all the same. Only after they have said yes, call wp_undo again with force=true and allow_without_undo=true."
+msgstr "Es wurde nichts wiederhergestellt. Der heutige Stand würde überschrieben, und er liess sich nicht vorher als Undo-Punkt aufbewahren: %s Der Person sagen, dass er dann endgültig weg wäre, und sie fragen, ob es trotzdem weitergehen soll. Erst wenn sie Ja gesagt hat, wp_undo erneut mit force=true und allow_without_undo=true aufrufen."
+
+msgid "What was there before this undo could not be kept as an undo point and cannot be brought back."
+msgstr "Was vor diesem Undo da war, liess sich nicht als Undo-Punkt aufbewahren und lässt sich nicht zurückholen."
+
+msgid "It could not be read just now; try the same call once more before you ask."
+msgstr "Der Stand liess sich gerade nicht lesen; denselben Aufruf noch einmal versuchen, bevor die Person gefragt wird."

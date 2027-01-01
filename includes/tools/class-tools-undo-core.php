@@ -63,7 +63,8 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 					'properties' => array(
 						'token'   => array( 'type' => 'string', 'description' => 'The undo token, e.g. undo_1a2b..., from the undo field of the original result or from wp_undo_list.' ),
 						'dry_run' => array( 'type' => 'boolean', 'description' => 'true returns what the undo would restore and changes nothing. Default false.' ),
-						'force'   => array( 'type' => 'boolean', 'description' => 'true also restores what was changed (or put to use) after the change being undone, which throws that newer work away. Ask the person first and pass it only after they have said yes. Default false: such an item is reported as blocked (changed_since). A coupon that an order has used or holds is never moved to the trash, force or not.' ),
+						'force'   => array( 'type' => 'boolean', 'description' => 'true also restores what was changed (or put to use) after the change being undone, which throws that newer work away. Ask the person first and pass it only after they have said yes. For posts, statuses, settings, options and the theme, what it overwrites is kept as a new undo point first (overwritten_token). Default false: such an item is reported as blocked (changed_since). A coupon that an order has used or holds is never moved to the trash, force or not.' ),
+						'allow_without_undo' => array( 'type' => 'boolean', 'description' => 'true, together with force=true, overwrites what is there now even where it cannot be kept as an undo point first. wp_undo says when that is the case. Ask the person first and pass it only after they have agreed that it will be gone for good. Default false.' ),
 					),
 					'required'   => array( 'token' ),
 				),
@@ -171,10 +172,11 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 
 		$dry  = self::b( $a, 'dry_run', false );
 		$opts = array(
-			'force'       => self::b( $a, 'force', false ),
-			'parts'       => isset( $claim['parts'] ) ? (array) $claim['parts'] : array(),
+			'force'              => self::b( $a, 'force', false ),
+			'allow_without_undo' => self::b( $a, 'allow_without_undo', false ),
+			'parts'              => isset( $claim['parts'] ) ? (array) $claim['parts'] : array(),
 			// Read before the point is reserved, which takes the mark's place.
-			'interrupted' => AB_MCP_Undo::interrupted( $claim['entry'] ),
+			'interrupted'        => AB_MCP_Undo::interrupted( $claim['entry'] ),
 		);
 		if ( $dry ) {
 			$plan = AB_MCP_Undo_Restore::plan( $claim['entry'], $claim['data'], $opts );
@@ -229,7 +231,8 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 			throw $e;
 		}
 		if ( is_wp_error( $res ) ) {
-			AB_MCP_Undo::end_apply( $token, $nonce );
+			// Nothing was written: one that had not finished still has not.
+			AB_MCP_Undo::finish_apply( $token, $nonce, false, $opts['interrupted'] );
 			return $res;
 		}
 		if ( ! empty( $res['taken_over'] ) ) {
@@ -238,6 +241,9 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 			$res             = array_merge( $res, AB_MCP_Undo_Restore::after_restore( $res ) );
 			$res['token']    = $token;
 			$res['consumed'] = false;
+			if ( array_key_exists( 'overwritten_token', $res ) ) {
+				$res['note'] = AB_MCP_Undo_Restore::ask_first( $res, false );
+			}
 			$res['warning']  = __( 'This undo took longer than two minutes, and another request took the undo point over meanwhile; what had not been restored by then was left to that request. Check the result and wp_undo_list before running anything again.', 'alphabridge-mcp' );
 			return $res;
 		}
