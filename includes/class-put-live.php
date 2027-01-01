@@ -3362,8 +3362,11 @@ final class AB_MCP_Put_Live {
 	/**
 	 * The entry with what the check of a closed run of the click found
 	 * (AB_MCP_Transfer_Held::came_to()): unsure; and the first new fatal
-	 * error in the log of this site, at which the click stops with that
-	 * cause, once: where the person lets it go on, a later one is only noted.
+	 * error in the log of this site, or the first page that answered before
+	 * and ends in an error now, at which the click stops with that cause,
+	 * once: where the person lets it go on, a later one is only noted. Of a
+	 * page that is down its end says so as well (check_said()), also where
+	 * nothing more is left to go live.
 	 *
 	 * @param array $e      The entry.
 	 * @param int   $run_id The run.
@@ -3375,8 +3378,10 @@ final class AB_MCP_Put_Live {
 			'fatal'  => false,
 			'unsure' => false,
 		);
+		$down        = ! empty( $came['down'] );
 		$e['unsure'] = $e['unsure'] || $came['unsure'];
-		if ( ! $came['fatal'] ) {
+		$e['fatals'] = $e['fatals'] || $down;
+		if ( ! $came['fatal'] && ! $down ) {
 			return $e;
 		}
 		if ( (int) $e['fatal'] > 0 ) {

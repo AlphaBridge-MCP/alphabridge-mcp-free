@@ -1995,6 +1995,34 @@ final class SyncRunTest extends TestCase {
 		self::assertSame( 'wrong', AB_MCP_Sync_Engine::probe_class( 'new', $rows( 200 ), 200 ) );
 	}
 
+	/**
+	 * Whether a page that answered before the run ends in an error after it
+	 * (goes_down()). Prüft: a fatal error or a status from 500 on of the front
+	 * page where a visitor got it before; of the dashboard only where the run
+	 * kept that it ran through before its first swap. Never one that was down
+	 * before or of which that is not known, nor one the site does not reach.
+	 * Sonst: the click stops for an error that is none of it, or says «Live.»
+	 * over a site that is gone.
+	 */
+	public function testOnlyAPageThatAnsweredBeforeCountsAsDown(): void {
+		$row  = static fn( string $target, string $result, ?int $status = null ): array => array( array( 'target' => $target, 'result' => $result ) + ( null === $status ? array() : array( 'http_status' => $status ) ) );
+		$down = static fn( array $rows, ?int $before, ?array $went = null ): bool => AB_MCP_Sync_Engine::goes_down( $rows, $before, $went );
+		foreach ( array( $row( 'home', 'fatal', 500 ), $row( 'home', 'fatal', 200 ), $row( 'mcp', 'unreachable', 502 ) ) as $rows ) {
+			self::assertTrue( $down( $rows, 200 ) );
+			self::assertTrue( $down( $rows, 200, array( 'home', 'mcp' ) ) );
+			self::assertFalse( $down( $rows, 200, array( 'admin' ) ), 'It did not run through before the first swap.' );
+			foreach ( array( null, 500, 503 ) as $before ) {
+				self::assertFalse( $down( $rows, $before ), 'Down before, or not known.' );
+			}
+		}
+		self::assertTrue( $down( $row( 'admin', 'fatal', 500 ), 200, array( 'home', 'admin' ) ) );
+		self::assertFalse( $down( $row( 'admin', 'fatal', 500 ), 200, array( 'home' ) ) );
+		self::assertFalse( $down( $row( 'admin', 'fatal', 500 ), 200 ), 'Nothing kept of it.' );
+		foreach ( array( $row( 'home', 'unreachable' ), $row( 'home', 'not_probed' ), $row( 'home', 'stopped', 302 ), array() ) as $rows ) {
+			self::assertFalse( $down( $rows, 200, array( 'home' ) ) );
+		}
+	}
+
 	public function testTheSampleOfAPublishedObjectNeedsTheTitleBesides200(): void {
 		// Decision 33: HTTP 200 and the expected string, the title as the page shows it (B4).
 		self::assertNull( AB_MCP_Sync_Engine::sample_finding( 200, '<html><title>Hello &amp; co</title></html>', 'Hello & co' ), 'The title as esc_html() shows it.' );

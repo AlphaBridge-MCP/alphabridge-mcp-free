@@ -1446,7 +1446,13 @@ Ablehnung entsteht, nennt sie den Weg.
   `admin-post.php` und vom Dashboard ist er immer `wrong`. Der
   Lauf schliesst in beiden Fällen `closed_findings`; ob ihn der Klick «Diesen
   Stand live stellen» und die Zeile unter «Übernahme» als erledigt zählen,
-  entscheidet allein `AB_MCP_Transfer_Held::done()`.
+  entscheidet allein `AB_MCP_Transfer_Held::done()`. Endet eine Seite nach
+  dem Lauf mit einem Fehler, die vorher antwortete
+  (`AB_MCP_Sync_Engine::goes_down()`, `down` am Befund), hält der Klick mit dem
+  Satz vom kritischen Fehler an, auch bei einem Lauf von Pro. «Vorher» ist für
+  Startseite und REST-Adresse `visitor_status`, für `admin-post.php` und das
+  Dashboard, was der erste Tausch des Laufs erreichte (`went`); ist das nicht
+  bekannt, hält er deswegen nicht an.
 - Das Fehlerlog (`wp-content/debug.log`) wird nicht mehr ganz gelesen
   (GitHub-Codex 4, P2: `file()` lud die ganze Datei, ein Log von 300 MiB
   beendete Prüfung und Lauf mit einem Fatal Error): die Gesamtvorprüfung

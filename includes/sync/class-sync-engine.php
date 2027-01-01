@@ -4238,8 +4238,11 @@ final class AB_MCP_Sync_Engine {
 		$writes = array();
 		$last   = array();
 		$before = null;
+		$went   = null;
 		foreach ( $steps as $one ) {
 			$before = 'check' === $one['op'] && isset( $one['result']['visitor_status'] ) ? (int) $one['result']['visitor_status'] : $before;
+			// What answered before the first swap of code, where the run of the code keeps it.
+			$went   = $went ?? ( is_array( $one['result']['went'] ?? null ) ? $one['result']['went'] : null );
 			$counts = self::code_counts( $run, $one );
 			if ( is_string( $counts ) ) {
 				// counts() of the entrance gave no bool: a finding of the
@@ -4337,7 +4340,7 @@ final class AB_MCP_Sync_Engine {
 						'key'     => 'sample',
 						'class'   => self::answer_class( $answer['status'], $before, true ),
 						'message' => $finding,
-					);
+					) + ( (int) $answer['status'] >= 500 && self::answered( $before ) ? array( 'down' => true ) : array() );
 				}
 			}
 			$result['stage'] = 'probe';
@@ -4356,13 +4359,14 @@ final class AB_MCP_Sync_Engine {
 				$result['probe'] = 'unavailable';
 			}
 			if ( 'passed' !== $result['probe'] ) {
+				$targets              = is_array( $probe ) ? (array) ( $probe['targets'] ?? array() ) : array();
 				$result['findings'][] = array(
 					'seq'     => 0,
 					'key'     => 'probe',
-					'class'   => self::probe_class( $result['probe'], is_array( $probe ) ? (array) ( $probe['targets'] ?? array() ) : array(), $before ),
+					'class'   => self::probe_class( $result['probe'], $targets, $before ),
 					/* translators: %s: the result of the PHP probe, as the tools name it (partial, unreachable, unavailable). */
 					'message' => 'fatal' === $result['probe'] ? __( 'The PHP probe of the site found a fatal error after the run.', 'alphabridge-mcp' ) : sprintf( __( 'The PHP probe of the site did not pass whole after the run (%s): open the site and wp-admin in the browser; wp_site_health shows the probe.', 'alphabridge-mcp' ), $result['probe'] ),
-				);
+				) + ( self::goes_down( $targets, $before, $went ) ? array( 'down' => true ) : array() );
 			}
 			$result['stage'] = 'log';
 		}
@@ -4581,6 +4585,43 @@ final class AB_MCP_Sync_Engine {
 			}
 		}
 		return in_array( $result, array( 'partial', 'unreachable', 'unavailable' ), true ) ? 'unchecked' : 'wrong';
+	}
+
+	/**
+	 * Whether a page of the site that answered before the run ends in an error
+	 * after it (run_verify(), down of its finding; the click «Put this state
+	 * live» stops for it, AB_MCP_Put_Live::judged()): a fatal error, or a
+	 * status from 500 on. One that did not answer before, or of which that is
+	 * not known, is none: the front page and the REST address by what a visitor
+	 * got before; admin-post.php and the dashboard only where the run of the
+	 * code kept what its test requests before its first swap reached. A page
+	 * the site does not reach says nothing.
+	 *
+	 * @param array[]       $targets The rows of the PHP probe (AB_MCP_Php_Probe::run()).
+	 * @param int|null      $before  As answer_class().
+	 * @param string[]|null $went    The targets that ran through before the first swap; null where none kept it.
+	 * @return bool
+	 */
+	public static function goes_down( array $targets, $before, $went ) {
+		foreach ( $targets as $row ) {
+			$name = (string) ( $row['target'] ?? '' );
+			$ends = 'fatal' === ( $row['result'] ?? null ) || (int) ( $row['http_status'] ?? 0 ) >= 500;
+			$did  = in_array( $name, array( 'home', 'mcp' ), true ) ? self::answered( $before ) : null !== $went;
+			if ( $ends && $did && ( null === $went || in_array( $name, $went, true ) ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether a visitor got a page, as the check before the first write kept it.
+	 *
+	 * @param int|null $before As answer_class().
+	 * @return bool
+	 */
+	private static function answered( $before ) {
+		return null !== $before && (int) $before >= 200 && (int) $before < 500;
 	}
 
 	/**
