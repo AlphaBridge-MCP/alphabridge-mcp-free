@@ -122,6 +122,9 @@ final class AB_MCP_Sync_Engine {
 	/** Seconds the check and the verification keep for one more object; with less left, the next call goes on. */
 	const RESERVE = AB_MCP_Sync_Resources::WORK_RESERVE;
 
+	/** Seconds before the check after the run asks a page once more that a fault of the server may have kept (asked_again()). */
+	const PAUSE = 2;
+
 	/** Seconds a page a visitor asked for may still take once a position of a menu moved (pages_end()). */
 	const PAGE_SECONDS = 2;
 
@@ -4325,6 +4328,11 @@ final class AB_MCP_Sync_Engine {
 			if ( is_array( $result['sample'] ) ) {
 				$live_id = (int) $result['sample']['live_ref'];
 				$answer  = self::probe( get_permalink( $live_id ) );
+				if ( (int) $answer['status'] >= 500 && self::answered( $before ) && $left() > self::PAUSE + self::RESERVE ) {
+					sleep( self::PAUSE );
+					$again  = self::probe( get_permalink( $live_id ) );
+					$answer = null === $again['status'] ? $answer : $again;
+				}
 				$title   = (string) $result['sample']['title'];
 				if ( '' === $title ) {
 					$row   = AB_MCP_Sync_Rows::post( $live_id );
@@ -4354,7 +4362,8 @@ final class AB_MCP_Sync_Engine {
 			$probe  = null;
 			if ( class_exists( 'AB_MCP_Php_Probe' ) ) {
 				// Past the first fatal error where a page before the dashboard had not run through before the run: it says nothing of the others.
-				$probe           = AB_MCP_Php_Probe::run( array(), null === $went || array() === array_diff( array( 'home', 'mcp', 'admin_post' ), $went ), array( 'until' => microtime( true ) + max( 1.0, (float) $left() ) ) );
+				$until           = microtime( true ) + max( 1.0, (float) $left() );
+				$probe           = self::asked_again( AB_MCP_Php_Probe::run( array(), null === $went || array() === array_diff( array( 'home', 'mcp', 'admin_post' ), $went ), array( 'until' => $until ) ), $until );
 				$result['probe'] = is_array( $probe ) && isset( $probe['result'] ) ? (string) $probe['result'] : 'unreachable';
 			} else {
 				$result['probe'] = 'unavailable';
@@ -4586,6 +4595,35 @@ final class AB_MCP_Sync_Engine {
 			}
 		}
 		return in_array( $result, array( 'partial', 'unreachable', 'unavailable' ), true ) ? 'unchecked' : 'wrong';
+	}
+
+	/**
+	 * The answer of the PHP probe after the run, each page that answered with a
+	 * status from 500 on and without a sign of WordPress (a proxy, PHP that
+	 * starts anew) asked once more after PAUSE, where the time of the call holds
+	 * it: what it answers then counts. A fatal error WordPress or PHP reports
+	 * stands at once, and so does the first answer where the second is none.
+	 *
+	 * @param mixed $probe AB_MCP_Php_Probe::run().
+	 * @param float $until When its requests have to be over (microtime()).
+	 * @return mixed
+	 */
+	private static function asked_again( $probe, $until ) {
+		$rows  = is_array( $probe ) ? (array) ( $probe['targets'] ?? array() ) : array();
+		$short = static fn( $row ): bool => ! empty( $row['no_report'] ) && (int) ( $row['http_status'] ?? 0 ) >= 500;
+		$names = array_column( array_filter( $rows, $short ), 'target' );
+		if ( array() === $names || $until - microtime( true ) <= self::PAUSE + 1 ) {
+			return $probe;
+		}
+		sleep( self::PAUSE );
+		$again = array_column( (array) ( AB_MCP_Php_Probe::run( $names, false, array( 'until' => $until ) )['targets'] ?? array() ), null, 'target' );
+		foreach ( $rows as $i => $row ) {
+			$rows[ $i ] = $short( $row ) && isset( $again[ $row['target'] ]['http_status'] ) ? $again[ $row['target'] ] : $row;
+		}
+		return array(
+			'result'  => AB_MCP_Php_Probe::verdict( $rows ),
+			'targets' => $rows,
+		) + $probe;
 	}
 
 	/**
