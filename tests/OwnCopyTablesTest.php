@@ -13,6 +13,7 @@ declare( strict_types = 1 );
 namespace AlphaBridge\Tests;
 
 use AB_MCP_Own_Copy_Db as Db;
+use AB_MCP_Own_Copy_Tables as Tables;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -20,6 +21,7 @@ use RuntimeException;
 require_once __DIR__ . '/sync-run-stubs.php';
 require_once __DIR__ . '/../includes/copy/class-own-copy.php';
 require_once __DIR__ . '/../includes/copy/class-own-copy-db.php';
+require_once __DIR__ . '/../includes/copy/class-own-copy-tables.php';
 
 final class OwnCopyTablesTest extends TestCase {
 
@@ -72,6 +74,7 @@ final class OwnCopyTablesTest extends TestCase {
 	#[TestWith( array( 'abs1_', self::ID, 'abs1xposts' ) )]
 	#[TestWith( array( 'abs1_', self::ID, 'ABS1_posts' ) )]
 	#[TestWith( array( 'abs1_', self::ID, 'abs1_ab_mcp_copy' ) )]
+	#[TestWith( array( 'abs1_', self::ID, 'abs1_AB_Mcp_Copy' ) )]
 	#[TestWith( array( 'abs1_', self::ID, 'abs1_people' ) )]
 	#[TestWith( array( 'abs1_', '', 'abs1_posts' ) )]
 	#[TestWith( array( 'abs1_', "' OR 1 -- ", 'abs1_posts' ) )]
@@ -101,5 +104,48 @@ final class OwnCopyTablesTest extends TestCase {
 		$db = new Db( array( 'id' => $id, 'prefix' => $prefix ) );
 		self::assertSame( 'outside', $db->create( $table, 'wp_posts' ) );
 		self::assertSame( 'outside', $db->drop( $table ) );
+	}
+
+	/** On a server that tells upper from lower case, the prefix of this site may stand there in both. */
+	public function testTwoTablesWithOneNameInTheCopyStopTheOrderBeforeAnyIsMade(): void {
+		$GLOBALS['wpdb'] = new class( self::ID ) {
+			public $prefix      = 'wp_';
+			public $base_prefix = 'wp_';
+			public $users       = 'wp_users';
+			public $usermeta    = 'wp_usermeta';
+			public $last_result = array();
+			private $badge;
+
+			public function __construct( string $badge ) {
+				$this->badge = $badge;
+			}
+
+			public function suppress_errors( $suppress = true ) {
+				return false;
+			}
+
+			public function prepare( $query, ...$args ) {
+				return $query;
+			}
+
+			public function get_var( $query = null ) {
+				return $this->badge;
+			}
+
+			public function query( $query ) {
+				if ( 0 !== strpos( $query, 'SELECT TABLE_' ) ) {
+					throw new RuntimeException( $query );
+				}
+				$this->last_result = array();
+				foreach ( array( 'wp_options', 'wp_posts', 'WP_posts', 'wp_Posts' ) as $name ) {
+					$this->last_result[] = (object) array( 'name' => $name, 'engine' => 'InnoDB', 'bytes' => '1' );
+				}
+				return 4;
+			}
+		};
+		self::assertSame(
+			array( 'done' => false, 'at' => array( 'taken' => true, 'table' => 'WP_posts' ), 'code' => 'twice' ),
+			Tables::run( array( 'id' => self::ID, 'prefix' => 'abs1_', 'at' => array( 'taken' => true ) ), INF )
+		);
 	}
 }

@@ -406,6 +406,23 @@ final class OwnCopyTablesTest extends TestCase {
 		self::assertSame( $before, self::live() );
 	}
 
+	public function testWhereAnotherInstallationStandsUnderThePrefixNothingGoes(): void {
+		self::at_tables();
+		self::made_all();
+		foreach ( array( 'options', 'orders', 'posts', 'term_taxonomy' ) as $name ) {
+			$this->table( 'abs1_shop_' . $name );
+		}
+		$before = self::live( 'none' );
+		self::assertSame(
+			array( 'outside', array( 'table' => 'abs1_shop_options', 'error' => 0 ) ),
+			self::locked( static fn( Db $db ): array => array( $db->drop_all(), $db->refused() ) )
+		);
+		self::assertSame( $before, self::live( 'none' ) );
+		self::sql( 'DROP TABLE abs1_shop_term_taxonomy' );
+		self::assertSame( '', self::locked( static fn( Db $db ): string => $db->drop_all() ), 'a plugin of this site may have the other two' );
+		self::assertSame( array(), self::names( 'abs' ) );
+	}
+
 	public function testOneTableOfTheCopyGoesAndNoOther(): void {
 		global $wpdb;
 		$this->table( $wpdb->prefix . 'it_plugin' );

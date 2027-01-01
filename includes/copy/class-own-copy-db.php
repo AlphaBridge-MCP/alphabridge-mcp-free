@@ -40,6 +40,7 @@
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/class-own-copy-place.php';
+require_once __DIR__ . '/class-own-copy-check.php';
 
 /**
  * Class AB_MCP_Own_Copy_Db
@@ -121,7 +122,7 @@ final class AB_MCP_Own_Copy_Db {
 	 * @return string Code.
 	 */
 	public function create( $table, $like ) {
-		if ( $this->prefix . self::BADGE === $table ) {
+		if ( $this->is_badge( $table ) ) {
 			return 'outside';
 		}
 		return $this->write( 'CREATE TABLE IF NOT EXISTS ' . self::quoted( $table ) . ' LIKE ' . self::quoted( $like ), $table, 'create', $this->id );
@@ -135,24 +136,35 @@ final class AB_MCP_Own_Copy_Db {
 	 * @return string Code.
 	 */
 	public function drop( $table ) {
-		return $this->prefix . self::BADGE === $table ? 'outside' : $this->remove( $table );
+		return $this->is_badge( $table ) ? 'outside' : $this->remove( $table );
 	}
 
 	/**
 	 * Remove every table of the copy, the badge last, and only once nothing
 	 * else is left: what stands under the prefix without it would be
-	 * nobody's.
+	 * nobody's. Nothing goes where another WordPress has come to stand under
+	 * the prefix (abs1_shop_options beside abs1_options): outside, and
+	 * refused() names a table of it.
 	 *
 	 * @return string Code.
 	 */
 	public function drop_all() {
-		$badge = $this->prefix . self::BADGE;
 		foreach ( array( true, false ) as $remove ) {
 			$names = $this->names();
 			if ( null === $names ) {
 				return 'unread';
 			}
-			foreach ( array_diff( array_filter( $names, array( $this, 'inside' ) ), array( $badge ) ) as $name ) {
+			foreach ( AB_MCP_Own_Copy_Check::other_installations( $names, $this->prefix ) as $other ) {
+				$this->refused = array(
+					'table' => $other . 'options',
+					'error' => 0,
+				);
+				return 'outside';
+			}
+			foreach ( array_filter( $names, array( $this, 'inside' ) ) as $name ) {
+				if ( $this->is_badge( $name ) ) {
+					continue;
+				}
 				$code = $remove ? $this->remove( $name ) : 'drop';
 				if ( '' !== $code ) {
 					$this->refused['table'] = $name;
@@ -160,7 +172,7 @@ final class AB_MCP_Own_Copy_Db {
 				}
 			}
 		}
-		return $this->remove( $badge );
+		return $this->remove( $this->prefix . self::BADGE );
 	}
 
 	/**
@@ -189,6 +201,17 @@ final class AB_MCP_Own_Copy_Db {
 			&& ! AB_MCP_Own_Copy_Place::overlaps( $this->prefix, (string) $wpdb->base_prefix )
 			&& 0 === strpos( $table, $this->prefix )
 			&& ! in_array( strtolower( $table ), array( strtolower( $wpdb->users ), strtolower( $wpdb->usermeta ) ), true );
+	}
+
+	/**
+	 * Whether this is the name of the badge, in upper or lower case: a server
+	 * may take both for the same table.
+	 *
+	 * @param string $table Table.
+	 * @return bool
+	 */
+	private function is_badge( $table ) {
+		return 0 === strcasecmp( $this->prefix . self::BADGE, $table );
 	}
 
 	/**

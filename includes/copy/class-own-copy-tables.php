@@ -18,6 +18,8 @@
  *  - no_place: no prefix is free;
  *  - engine: a table is neither InnoDB nor MyISAM nor Aria (any more), such
  *    as a MERGE table, which would write into tables of this site (table);
+ *  - twice: another table has the same name in the copy, as wp_posts and
+ *    WP_posts have on a server that tells upper from lower case (table);
  *  - name_long: its name in the copy has more characters than a name may
  *    have (table);
  *  - create: the database does not make a table: no right, no room, or
@@ -66,6 +68,9 @@ final class AB_MCP_Own_Copy_Tables {
 		foreach ( $new as $name => $table ) {
 			if ( ! in_array( strtolower( $table['engine'] ), AB_MCP_Own_Copy_Check::ENGINES, true ) ) {
 				return self::said( true, 'engine', array( 'table' => $table['name'] ) );
+			}
+			if ( isset( $table['twice'] ) ) {
+				return self::said( true, 'twice', array( 'table' => $table['name'] ) );
 			}
 			if ( mb_strlen( $name, 'UTF-8' ) > self::NAME_MAX ) {
 				return self::said( true, 'name_long', array( 'table' => $table['name'] ) );
@@ -125,7 +130,8 @@ final class AB_MCP_Own_Copy_Tables {
 	 *
 	 * @param array[] $own    AB_MCP_Own_Copy_Check::own_tables().
 	 * @param string  $prefix The prefix of the copy.
-	 * @return array<string,array>
+	 * @return array<string,array> Each as own_tables() gives it, with twice
+	 *                             where another one has this name too.
 	 */
 	private static function names( array $own, $prefix ) {
 		global $wpdb;
@@ -138,7 +144,7 @@ final class AB_MCP_Own_Copy_Tables {
 			$is   = $accounts[ strtolower( $table['name'] ) ] ?? null;
 			$rest = $is ?? substr( $table['name'], strlen( $wpdb->prefix ) );
 			if ( null !== $is || ! in_array( strtolower( $rest ), array( 'users', 'usermeta', AB_MCP_Own_Copy_Db::BADGE ), true ) ) {
-				$names[ $prefix . $rest ] = $table;
+				$names[ $prefix . $rest ] = $table + ( isset( $names[ $prefix . $rest ] ) ? array( 'twice' => true ) : array() );
 			}
 		}
 		return $names;
