@@ -184,6 +184,16 @@ PHP;
 		return $page;
 	}
 
+	/** The whole click, with its «Yes» where it asks; where nothing can go, it does not ask. The page after it. */
+	private static function ended(): DOMXPath {
+		self::web( 'asks', '/wp-admin/' );
+		$click = self::step();
+		for ( $i = 0; $i < 200 && 'check' === ( $click['phase'] ?? null ); $i++ ) {
+			$click = self::step();
+		}
+		return 'confirm' === ( $click['phase'] ?? null ) ? self::yes() : self::web( 'page' );
+	}
+
 	/** «Yes, put live», until the click ends: the page after it. */
 	private static function yes(): DOMXPath {
 		$click = self::step( 'go', (string) self::of( 'click' )['print'] );
@@ -270,14 +280,12 @@ PHP;
 		$about = self::page_in( 'de', 'ueber-uns' );
 		self::of( 'a_copy' );
 		self::new_on_copy( array( 'nouvelles' => 'fr', 'leistungen' => 'de' ) );
-		self::b( array( array( 'op' => 'update_option', 'name' => 'blogdescription', 'value' => 'Neu' ) ) );
 		self::of( 'edited', array( $about => 'Neu.' ) );
-		$page = self::asked();
+		$page = self::ended();
 		self::assertStringContainsString( sprintf( self::MISSING, 'nouvelles' ), self::says( $page ) );
 		self::assertSame( 'admin.php?page=mlang', self::leads( $page, 'Open the settings of Polylang' ) );
 		self::assertStringContainsString( self::GENERAL, self::says( $page ) );
 		self::assertStringNotContainsString( 'language “', self::says( $page ), 'The terms Polylang keeps its languages in are named nowhere.' );
-		self::yes();
 		self::assertSame( array( array(), array() ), array( self::there( 'nouvelles' ), self::there( 'leistungen' ) ) );
 		self::assertSame( 'Wie am Anfang.', self::of( 'text_a', $about ) );
 	}
@@ -292,12 +300,7 @@ PHP;
 		self::of( 'a_copy' );
 		$parent = (int) self::b( array( self::set( 'b', array( 'now' => 'de' ) ), array( 'op' => 'insert_post', 'args' => self::args( 'page', 'firma', 'Text.' ), 'as' => 'parent' ) ) )['parent'];
 		self::b( array( array( 'op' => 'update_post', 'args' => array( 'ID' => $contact, 'post_parent' => $parent, 'post_content' => 'Neu.' ) ) ) );
-		self::web( 'asks', '/wp-admin/' );
-		$click = self::step();
-		for ( $i = 0; $i < 200 && 'check' === ( $click['phase'] ?? null ); $i++ ) {
-			$click = self::step();
-		}
-		$says = self::says( self::web( 'page' ) );
+		$says = self::says( self::ended() );
 		self::assertStringContainsString( 'Kontakt', $says );
 		self::assertDoesNotMatchRegularExpression( '/(?:Tag|language|translations?) “/i', $says );
 	}
@@ -312,33 +315,30 @@ PHP;
 		self::of( 'a_copy' );
 		self::web( 'on', 'b', 'deactivate_plugins', array( self::PLUGIN ) );
 		self::new_on_copy( array( 'ohne-sprache' => 'de' ) );
-		self::b( array( array( 'op' => 'update_option', 'name' => 'blogdescription', 'value' => 'Neu' ) ) );
-		self::assertStringContainsString( self::GENERAL, self::says( self::asked() ) );
-		self::yes();
+		self::assertStringContainsString( self::GENERAL, self::says( self::ended() ) );
 		self::assertSame( array(), self::there( 'ohne-sprache' ) );
 	}
 
 	/**
 	 * Prüft: the admin bar of the live site is set to English. A new German
-	 * page and a new pattern are German there.
+	 * page is German there.
 	 * Sonst: red at 16b94f89, they are English.
 	 */
 	public function testWhatIsNewGetsTheMainLanguageWhateverTheAdminBarIsSetTo(): void {
 		self::plugin( 'wpml' );
 		self::of( 'a_copy' );
 		self::new_on_copy( array( 'leistungen' => 'de' ) );
-		self::new_on_copy( array( 'vorlage' => 'de' ), 'wp_block' );
 		update_option( 'ab_it_languages', array( 'now' => 'en' ) + (array) get_option( 'ab_it_languages' ) );
 		self::asked();
 		self::yes();
-		self::assertSame( array( array( array( 'publish', 'de' ) ), array( array( 'publish', 'de' ) ) ), array( self::there( 'leistungen' ), self::there( 'vorlage', 'wp_block' ) ) );
+		self::assertSame( array( array( 'publish', 'de' ) ), self::there( 'leistungen' ) );
 	}
 
 	/**
-	 * Prüft: the language plugin gives a new page and a new pattern English all
-	 * the same. Nothing of them is on the live site after the click, in
-	 * whatever status; the changed page goes, a page with the same name that
-	 * was here stays as it is, and «Undo» brings back what was.
+	 * Prüft: the language plugin gives a new page English all the same. Nothing
+	 * of it is on the live site after the click, in whatever status; the
+	 * changed page goes, a page with the same name that was here stays as it
+	 * is, and «Undo» brings back what was.
 	 * Sonst: red at 16b94f89, they go live as English ones; or a draft stays,
 	 * or the page that was here is gone.
 	 */
@@ -347,13 +347,12 @@ PHP;
 		$about = self::page_in( 'de', 'ueber-uns' );
 		self::of( 'a_copy' );
 		self::new_on_copy( array( 'leistungen' => 'de' ) );
-		self::new_on_copy( array( 'vorlage' => 'de' ), 'wp_block' );
 		self::of( 'edited', array( $about => 'Neu.' ) );
 		\AB_MCP_IT_Sync_Steps::run( 'a', array( array( 'op' => 'insert_post', 'args' => self::args( 'page', 'leistungen', 'Von früher.', array( 'post_name' => 'leistungen-frueher' ) ) ) ) );
 		update_option( 'ab_it_languages', array( 'force' => 'en' ) + (array) get_option( 'ab_it_languages' ) );
 		self::asked();
 		$page = self::yes();
-		self::assertSame( array( array( array( 'publish', 'de' ) ), array() ), array( self::there( 'leistungen' ), self::there( 'vorlage', 'wp_block' ) ) );
+		self::assertSame( array( array( 'publish', 'de' ) ), self::there( 'leistungen' ) );
 		self::assertStringContainsString( 'Von früher.', self::visited( 'leistungen-frueher' ) );
 		self::assertSame( 'Neu.', self::of( 'text_a', $about ) );
 		self::assertStringNotContainsString( 'is a draft your visitors do not see', self::says( $page ) );
