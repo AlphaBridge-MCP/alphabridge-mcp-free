@@ -133,6 +133,8 @@ final class PutLivePopupsTest extends TestCase {
 			'navigation'  => '<!-- wp:navigation --><!-- wp:navigation-link {"label":"Ansehen","url":"#popmake-' . $popup . '","kind":"custom"} /--><!-- /wp:navigation -->',
 			'blockfeld'   => self::button( '{"openPopupId":"' . $popup . '"}' ),
 			'shortcode'   => self::code( '[popup_trigger id="' . $popup . '" tag="button"]Ansehen[/popup_trigger]' ),
+			'eigene-nr'   => self::code( '[popup_trigger id="custom" custom_id="' . $popup . '"]Ansehen[/popup_trigger]' ),
+			'newsletter'  => self::code( '[pum_sub_form openpopup="1" openpopup_id="' . $popup . '"]' ),
 		);
 	}
 
@@ -143,7 +145,7 @@ final class PutLivePopupsTest extends TestCase {
 			'andere-namen' => self::para( '<span class="popmake-umfrage popmake-' . $popup . '-gross mein-popmake-' . $popup . ' popmake-0">Ansehen</span>' ),
 			'andere-links' => self::para( '<a href="#popmake-' . $popup . '-mehr">Eins</a> <a href="/popmake-' . $popup . '/">Zwei</a> <a href="#popmake-umfrage">Drei</a> <span data-ziel="#popmake-' . $popup . '">Vier</span>' ),
 			'ohne-nummer'  => self::button( '{"openPopupId":""}' ) . self::button( '{"openPopupId":0}' ),
-			'andere-codes' => self::code( '[popup_trigger id="custom" custom_id="' . $popup . '"]Ansehen[/popup_trigger][popup_trigger]Ansehen[/popup_trigger][popup id="' . $popup . '"]Text[/popup][popup_close]Zu[/popup_close][popup_cookie name="a" expires="1 day"][pum_sub_form openpopup="1" openpopup_id="' . $popup . '"]' ),
+			'andere-codes' => self::code( '[popup_trigger id="custom"]Ansehen[/popup_trigger][popup_trigger]Ansehen[/popup_trigger][popup id="' . $popup . '"]Text[/popup][popup_close]Zu[/popup_close][popup_cookie name="a" expires="1 day"][pum_sub_form openpopup_id="' . $popup . '"][pum_sub_form openpopup="1" openpopup_id="0"]' ),
 			'als-text'     => "<!-- wp:code -->\n<pre class=\"wp-block-code\"><code>&lt;a class=\"popmake-$popup\" href=\"#popmake-$popup\"&gt; &#91;popup_trigger id=\"$popup\"]</code></pre>\n<!-- /wp:code -->\n\n" . self::para( "So geht es: [[popup_trigger id=\"$popup\"]], popmake-$popup, openPopupId" ),
 		);
 	}

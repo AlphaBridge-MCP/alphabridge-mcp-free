@@ -185,7 +185,7 @@ final class AB_MCP_Sync_Forms {
 		self::POPUPS   => array(
 			'name'       => 'Popup Maker',
 			'files'      => array( 'popup-maker/popup-maker.php' ),
-			'shortcodes' => array( 'popup_trigger' ),
+			'shortcodes' => array( 'popup_trigger', 'pum_sub_form' ),
 			'marks'      => array( 'popmake-', 'openPopupId' ),
 			'type'       => 'popup',
 		),
@@ -1087,7 +1087,7 @@ final class AB_MCP_Sync_Forms {
 				foreach ( is_string( $chunk ) ? AB_MCP_Sync_Refs::shortcode_units( $chunk ) : array() as $unit ) {
 					foreach ( $unit['escaped'] ? array() : self::PLUGINS as $plugin => $of ) {
 						if ( self::POPUPS === $plugin && in_array( $unit['tag'], $of['shortcodes'], true ) ) {
-							self::opened( $out, null, null, $unit['atts']['id'] ?? null );
+							self::opened( $out, null, null, self::number( $unit ) );
 						} elseif ( in_array( $unit['tag'], $of['shortcodes'], true ) ) {
 							$old = self::CF7_OLD === $unit['tag'];
 							self::add( $out, $plugin, $old ? '~' . (int) reset( $unit['atts'] ) : $unit['atts']['id'] ?? '', self::CF7 === $plugin && ! $old ? $unit['atts']['title'] ?? '' : '' );
@@ -1119,8 +1119,8 @@ final class AB_MCP_Sync_Forms {
 	/**
 	 * The popups an element or a block opens by their numbers, as the script of
 	 * Popup Maker 1.25.1 finds them: a class popmake-<number>, an address that
-	 * ends in #popmake-<number>, or the number alone (openPopupId, the id of
-	 * its shortcode). One that goes on after the number opens none. One with the
+	 * ends in #popmake-<number>, or the number alone (openPopupId, number()).
+	 * One that goes on after the number opens none. One with the
 	 * name of a popup opens it, and is not read (GRENZEN-INHALTE.md).
 	 *
 	 * @param array $out     Calls by key().
@@ -1138,6 +1138,22 @@ final class AB_MCP_Sync_Forms {
 		foreach ( preg_grep( '/^[1-9][0-9]{0,18}\z/', $numbers ) as $number ) {
 			self::add( $out, self::POPUPS, $number, '' );
 		}
+	}
+
+	/**
+	 * The number of the popup a shortcode of Popup Maker 1.25.1 opens: of
+	 * popup_trigger its id, or custom_id where that is the word custom; of
+	 * pum_sub_form openpopup_id, where its form opens one (openpopup).
+	 *
+	 * @param array $unit A shortcode of AB_MCP_Sync_Refs::shortcode_units().
+	 * @return mixed As written, null for none.
+	 */
+	private static function number( array $unit ) {
+		$atts = $unit['atts'];
+		if ( 'pum_sub_form' === $unit['tag'] ) {
+			return '' === (string) ( $atts['openpopup'] ?? '' ) ? null : $atts['openpopup_id'] ?? null;
+		}
+		return $atts[ 'custom' === ( $atts['id'] ?? null ) ? 'custom_id' : 'id' ] ?? null;
 	}
 
 	/**

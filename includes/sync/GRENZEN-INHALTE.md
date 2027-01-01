@@ -1415,10 +1415,11 @@ Zusätzlich muss das Popup dort veröffentlicht und eingeschaltet sein (`opens()
 
 - **Aufrufe über die Nummer** (`opened()`): Klasse `popmake-<Nummer>` an einem Element oder in `className` eines Blocks, ein
   Link, dessen Adresse auf `#popmake-<Nummer>` endet (auch der einer Navigation), `openPopupId` an jedem Block, `id` des
-  Shortcodes `popup_trigger`.
+  Shortcodes `popup_trigger` (steht dort `custom`, dann `custom_id`) und `openpopup_id` von `pum_sub_form`, wenn
+  `openpopup` gesetzt ist (`number()`).
 - **Nicht erkannt**, die Seite geht wie bisher: die Klasse mit dem Namen des Popups statt der Nummer, eine eigene
-  CSS-Auswahl im Auslöser des Popups, `openpopup_id` im Newsletter-Formular von Popup Maker. Ebenso Knöpfe in Elementor und
-  in Feldern von ACF, `id="custom"` und HTML, das mitten in einem Tag endet.
+  CSS-Auswahl im Auslöser des Popups. Ebenso Knöpfe in Elementor und in Feldern von ACF und HTML, das mitten in einem Tag
+  endet.
 - Ein Popup, das von selbst öffnet, hält keine Seite auf: In der Seite zeigt nichts auf das Popup.
 - Ein Knopf zu einem Popup, das es auf der Kopie nicht (mehr) gibt, hält die Seite wie einer zu einem neuen.
 - Fehlt ein Popup und ist ein zweites ausgeschaltet, steht der Satz zum fehlenden; zeigt die Seite auch ein Formular, das
