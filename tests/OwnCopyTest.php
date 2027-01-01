@@ -148,6 +148,7 @@ namespace AlphaBridge\Tests {
 
 		protected function setUp(): void {
 			ab_test_reset();
+			self::token( '' );
 			$GLOBALS['ab_test_can'] = static fn( string $cap ): bool => 'manage_options' === $cap;
 			wp_set_current_user( 7 );
 			update_option( 'siteurl', 'https://example.test' );
