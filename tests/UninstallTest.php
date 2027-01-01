@@ -27,6 +27,7 @@ use ReflectionClass;
 use AB_MCP_Audit_Log;
 use AB_MCP_Connect_Notice;
 use AB_MCP_OAuth;
+use AB_MCP_Own_Copy;
 use AB_MCP_Review_Notice;
 use AB_MCP_Settings;
 
@@ -105,7 +106,7 @@ final class UninstallTest extends TestCase {
 		// Every class the plugin ships, not only the ones the bootstrap needs:
 		// an option declared in a class no other test loads must count too.
 		$root = dirname( __DIR__ );
-		foreach ( array_merge( glob( $root . '/includes/*.php' ), glob( $root . '/includes/tools/*.php' ), glob( $root . '/includes/undo/*.php' ), glob( $root . '/includes/lifecycle/*.php' ), glob( $root . '/includes/sync/*.php' ) ) as $file ) {
+		foreach ( array_merge( glob( $root . '/includes/*.php' ), glob( $root . '/includes/tools/*.php' ), glob( $root . '/includes/undo/*.php' ), glob( $root . '/includes/lifecycle/*.php' ), glob( $root . '/includes/sync/*.php' ), glob( $root . '/includes/copy/*.php' ) ) as $file ) {
 			// The upgraders extend WordPress's, loaded only with them, and so
 			// does the reader of HTML of the takeover (WP_HTML_Tag_Processor);
 			// they declare no option.
@@ -225,6 +226,7 @@ final class UninstallTest extends TestCase {
 			AB_MCP_OAuth::OPT_CLIENTS,
 			AB_MCP_Review_Notice::OPTION,
 			AB_MCP_Review_Notice::OPTION_DISMISSED,
+			AB_MCP_Own_Copy::OPTION,
 		) as $known ) {
 			self::assertContains( $known, $declared );
 		}
