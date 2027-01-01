@@ -36,6 +36,7 @@ use AB_MCP_Tools_Search_Replace;
 use AB_MCP_Tools_Taxonomy_Comments;
 use AB_MCP_Tools_Undo_Core;
 use AB_MCP_Undo;
+use AB_MCP_Undo_Terms;
 use PHPUnit\Framework\TestCase;
 
 final class UndoPointKeptTest extends TestCase {
@@ -475,7 +476,7 @@ final class UndoPointKeptTest extends TestCase {
 	}
 
 	public function testAnAccountWithoutTheRightReadsFirstWhatWouldBeMissing(): void {
-		$code = '<p onclick="x()">Map</p><iframe src="/map"></iframe>';
+		$code = '<p onclick="x()">Map</p><iframe src="/map" allowfullscreen></iframe> or <a href="/way">the way &amp; back</a>';
 		$id   = self::category( $code );
 		$may  = static fn( $caps, $cap ) => 'unfiltered_html' === $cap ? array( 'do_not_allow' ) : $caps;
 		add_filter( 'map_meta_cap', $may, 10, 2 );
@@ -489,12 +490,16 @@ final class UndoPointKeptTest extends TestCase {
 			$r = $tool::update_term( array( 'term_id' => $id, 'taxonomy' => 'category', 'description' => 'Plain' ) );
 			foreach ( array( true, false ) as $dry ) {
 				$blocked = self::undo( $r['undo'], array( 'dry_run' => $dry ) )['blocked'];
-				self::assertSame( array( 'html_not_allowed', array( 'onclick', 'iframe', 'src' ) ), array( $blocked[0]['reason'], $blocked[0]['lost'] ) );
+				self::assertSame( array( 'html_not_allowed', array( 'p', 'onclick', 'iframe', 'src', 'allowfullscreen' ) ), array( $blocked[0]['reason'], $blocked[0]['lost'] ) );
 				self::assertSame( 'Plain', self::description( $id ) );
 			}
 			self::assertTrue( self::undo( $r['undo'], array( 'force' => true ) )['consumed'] );
-			self::assertSame( '<p>Map</p>', self::description( $id ) );
+			self::assertSame( 'Map or <a href="/way">the way &amp; back</a>', self::description( $id ), 'What a change by this account stores, and no more.' );
 
+			// What WordPress lets it store comes back without a question.
+			$r = $tool::update_term( array( 'term_id' => $id, 'taxonomy' => 'category', 'description' => 'Plain' ) );
+			self::assertTrue( self::undo( $r['undo'] )['consumed'] );
+			self::assertSame( 'Map or <a href="/way">the way &amp; back</a>', self::description( $id ) );
 		} finally {
 			remove_filter( 'map_meta_cap', $may );
 		}
@@ -525,6 +530,40 @@ final class UndoPointKeptTest extends TestCase {
 		$r = AB_MCP_Tools_Taxonomy_Comments::create_term( array( 'name' => 'Caps' ) + $a );
 		remove_filter( 'map_meta_cap', $may );
 		self::assertStringNotContainsString( '<h2', self::description( $r['term_id'] ) );
+	}
+
+	public function testATermSavedFromWithinKeepsItsOwnDescription(): void {
+		$id    = self::category( self::TEXT );
+		$other = (int) wp_insert_term( 'Hats', 'category' )['term_id'];
+		$once  = static function ( $text ) use ( $other, &$once ) {
+			remove_filter( 'pre_term_description', $once, 1 );
+			wp_update_term( $other, 'category', array( 'description' => 'Of its own' ) );
+			return $text;
+		};
+		add_filter( 'pre_term_description', $once, 1 );
+		$r = AB_MCP_Tools_Taxonomy_Comments::update_term( array( 'term_id' => $id, 'taxonomy' => 'category', 'name' => 'Boots' ) );
+		self::assertIsArray( $r );
+		self::assertSame( array( self::TEXT, 'Of its own' ), array( self::description( $id ), self::description( $other ) ) );
+	}
+
+	public function testATermWhoseDescriptionDoesNotReadIsNotRenamed(): void {
+		$id    = self::category( self::TEXT );
+		$reads = 0;
+		// The tool reads the term itself before the write; here the reading
+		// right before it fails.
+		$fail  = static function ( $sql ) use ( &$reads ) {
+			return 0 === strpos( $sql, 'SELECT t.name, t.slug' ) && 2 === ++$reads ? 'SELECT no_such_column FROM ' . $GLOBALS['wpdb']->terms : $sql;
+		};
+		$GLOBALS['wpdb']->suppress_errors( true );
+		add_filter( 'query', $fail );
+		$r = AB_MCP_Undo_Terms::write( $id, 'category', array( 'name' => 'First' ) ) instanceof \WP_Error ? 'refused' : 'written';
+		$s = AB_MCP_Undo_Terms::write( $id, 'category', array( 'name' => 'Second' ) );
+		remove_filter( 'query', $fail );
+		$GLOBALS['wpdb']->suppress_errors( false );
+		clean_term_cache( $id, 'category' );
+		self::assertSame( 'written', $r );
+		self::assertInstanceOf( \WP_Error::class, $s );
+		self::assertSame( array( 'First', self::TEXT ), array( get_term( $id )->name, self::description( $id ) ) );
 	}
 
 	/* ------------------------------------------- what an undo with force keeps */

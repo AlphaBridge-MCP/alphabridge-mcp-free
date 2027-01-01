@@ -511,7 +511,10 @@ class AB_MCP_Undo_Terms extends AB_MCP_Undo_Objects {
 	public static function write( $id, $tax, array $fields ) {
 		if ( ! array_key_exists( 'description', $fields ) ) {
 			$row = self::row( $id, $tax );
-			return is_array( $row ) ? self::write_with( $id, $tax, $fields, (string) $row['description'] ) : wp_update_term( $id, $tax, $fields );
+			if ( null === $row ) {
+				return new WP_Error( 'ab_mcp_term_unread', __( 'It could not be read just now; try the same call once more before you ask.', 'alphabridge-mcp' ) );
+			}
+			return $row ? self::write_with( $id, $tax, $fields, (string) $row['description'] ) : wp_update_term( $id, $tax, $fields );
 		}
 		return self::as_sent(
 			static function () use ( $id, $tax, $fields ) {
@@ -542,9 +545,9 @@ class AB_MCP_Undo_Terms extends AB_MCP_Undo_Objects {
 	}
 
 	/**
-	 * wp_update_term() with this description, byte for byte. The filters that
-	 * say so answer once, for this term: another one a plugin writes in the
-	 * same save keeps its own.
+	 * wp_update_term() with this description, byte for byte. Known by the
+	 * text as it comes in, before any filter, and put back after the last
+	 * one: another term a plugin writes in the same save keeps its own.
 	 *
 	 * @param int    $id     Term.
 	 * @param string $tax    Taxonomy.
@@ -553,29 +556,33 @@ class AB_MCP_Undo_Terms extends AB_MCP_Undo_Objects {
 	 * @return array|WP_Error
 	 */
 	private static function write_with( $id, $tax, array $fields, $text ) {
-		$hooks = array( 'pre_term_description', 'pre_' . $tax . '_description' );
-		$once  = static function () use ( &$once, $text ) {
-			remove_filter( current_filter(), $once, PHP_INT_MAX );
-			return wp_slash( $text );
-		};
-		foreach ( $hooks as $hook ) {
-			add_filter( $hook, $once, PHP_INT_MAX );
-		}
-		$fields['description'] = wp_slash( $text );
-		try {
-			return wp_update_term( $id, $tax, $fields );
-		} finally {
-			foreach ( $hooks as $hook ) {
-				remove_filter( $hook, $once, PHP_INT_MAX );
+		$text = wp_slash( $text );
+		$ours = array();
+		$in   = static function ( $value, $of ) use ( &$ours, $tax, $text ) {
+			if ( $of === $tax ) {
+				$ours[] = $value === $text;
 			}
+			return $value;
+		};
+		$out  = static function ( $value ) use ( &$ours, $text ) {
+			return array_pop( $ours ) ? $text : $value;
+		};
+		add_filter( 'pre_term_description', $in, PHP_INT_MIN, 2 );
+		add_filter( 'pre_' . $tax . '_description', $out, PHP_INT_MAX );
+		try {
+			return wp_update_term( $id, $tax, array( 'description' => $text ) + $fields );
+		} finally {
+			remove_filter( 'pre_term_description', $in, PHP_INT_MIN );
+			remove_filter( 'pre_' . $tax . '_description', $out, PHP_INT_MAX );
 		}
 	}
 
 	/**
 	 * The tags and attributes of the description before the change that this
-	 * account may not store and that would be missing once it is back. None
-	 * where the account has unfiltered_html, where a post of it could hold
-	 * the text, or where the description still is the one of before.
+	 * account may not store and that would be missing once it is back, told by
+	 * the very filters WordPress stores it through (expected()). None where
+	 * the account has unfiltered_html, or where the description still is the
+	 * one of before.
 	 *
 	 * @param array $snap Snapshot.
 	 * @return string[]
@@ -587,7 +594,8 @@ class AB_MCP_Undo_Terms extends AB_MCP_Undo_Objects {
 			return array();
 		}
 		$parts = static function ( $html ) {
-			preg_match_all( '/<([a-z][a-z0-9-]*)|\s([a-z][a-z0-9-]*)\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', $html, $m, PREG_SET_ORDER );
+			// A word of the text counts as an attribute without a value; it is in both.
+			preg_match_all( '/<([a-z][a-z0-9-]*)|\s([a-z][a-z0-9-]*)(?:\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+))?/i', $html, $m, PREG_SET_ORDER );
 			$out = array();
 			foreach ( $m as $one ) {
 				$name  = strtolower( '' !== $one[1] ? $one[1] : $one[2] );
@@ -595,7 +603,7 @@ class AB_MCP_Undo_Terms extends AB_MCP_Undo_Objects {
 			}
 			return $out;
 		};
-		$left  = array_count_values( array_column( $parts( wp_kses_post( $text ) ), 1 ) );
+		$left  = array_count_values( array_column( $parts( self::expected( 'description', $text, (int) $snap['id'], (string) $snap['taxonomy'] ) ), 1 ) );
 		$lost  = array();
 		foreach ( $parts( $text ) as $one ) {
 			if ( empty( $left[ $one[1] ] ) ) {
@@ -719,21 +727,22 @@ class AB_MCP_Undo_Terms extends AB_MCP_Undo_Objects {
 			return true;
 		}
 		$f = (array) $snap['fields'];
-		// Only with force (plan()): without the HTML this account may not store.
-		if ( array() !== self::html_lost( $snap ) ) {
-			$f['description'] = wp_kses_post( (string) $f['description'] );
-		}
-		$done = self::write_with(
-			$id,
-			$tax,
-			array(
-				// wp_update_term() unslashes the name, not the slug.
-				'name'   => wp_slash( (string) $f['name'] ),
-				'slug'   => (string) $f['slug'],
-				'parent' => (int) $f['parent'],
-			),
-			(string) $f['description']
+		$text   = (string) $f['description'];
+		$fields = array(
+			// wp_update_term() unslashes the name, not the slug.
+			'name'   => wp_slash( (string) $f['name'] ),
+			'slug'   => (string) $f['slug'],
+			'parent' => (int) $f['parent'],
 		);
+		$now    = self::row( $id, $tax );
+		if ( current_user_can( 'unfiltered_html' ) || ( is_array( $now ) && $now['description'] === $text ) ) {
+			$done = self::write_with( $id, $tax, $fields, $text );
+		} else {
+			// The way every description of this account goes: what it may not
+			// store is not there afterwards, and plan() has asked about it.
+			$f['description'] = self::expected( 'description', $text, $id, $tax );
+			$done             = wp_update_term( $id, $tax, $fields + array( 'description' => wp_slash( $text ) ) );
+		}
 		if ( is_wp_error( $done ) ) {
 			return new WP_Error(
 				'ab_mcp_undo_write_failed',
