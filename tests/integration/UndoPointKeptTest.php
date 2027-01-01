@@ -412,6 +412,18 @@ final class UndoPointKeptTest extends TestCase {
 		self::assertSame( 2, $ahead, 'The statuses are read ahead in one question, and each once more right before its write.' );
 	}
 
+	public function testAStatusForManyWritesNothingWhereTheStatusesDoNotRead(): void {
+		$ids  = array( self::page( 'A' ), self::page( 'B' ) );
+		$fail = static fn( $sql ) => 0 === strpos( $sql, 'SELECT ID, post_status, post_password' ) ? 'SELECT no_such_column FROM ' . $GLOBALS['wpdb']->posts : $sql;
+		$GLOBALS['wpdb']->suppress_errors( true );
+		add_filter( 'query', $fail );
+		$r = AB_MCP_Tools_Search_Bulk::bulk_update_status( array( 'ids' => $ids, 'status' => 'draft' ) );
+		remove_filter( 'query', $fail );
+		$GLOBALS['wpdb']->suppress_errors( false );
+		self::assertSame( array( 'publish', 'publish' ), array( self::stored( $ids[0], 'post_status' ), self::stored( $ids[1], 'post_status' ) ) );
+		self::assertSame( array( 0, $ids, array( 'unreadable', 'unreadable' ) ), array( $r['updated'], array_column( $r['failed'], 'id' ), array_column( $r['failed'], 'error' ) ) );
+	}
+
 	public function testARefusedWriteOfAStatusAndAnExcerptLeavesNoPoint(): void {
 		$id   = self::page( 'P0' );
 		$stop = static fn( $sql ) => 0 === strpos( $sql, 'UPDATE `' . $GLOBALS['wpdb']->posts . '`' ) ? 'UPDATE no_such_table SET a = 1' : $sql;

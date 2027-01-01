@@ -171,6 +171,13 @@ class AB_MCP_Tools_Search_Bulk extends AB_MCP_Tools_Base {
 		$ahead = array();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL -- The stored statuses, in one question; numbers only.
 		$rows = array() === $ids ? array() : $wpdb->get_results( "SELECT ID, post_status, post_password FROM {$wpdb->posts} WHERE ID IN ( " . implode( ', ', $ids ) . ' )', ARRAY_A );
+		if ( array() !== $ids && '' !== (string) $wpdb->last_error ) {
+			// Unread, no post could go into the undo point: none is written.
+			foreach ( $ids as $id ) {
+				self::add_failure( $failed, $failed_omitted, $id, null, 'unreadable' );
+			}
+			$ids = array();
+		}
 		foreach ( (array) $rows as $row ) {
 			$id    = (int) $row['ID'];
 			$entry = self::status_entry( $id, $row );
