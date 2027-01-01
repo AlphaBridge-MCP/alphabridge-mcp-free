@@ -14285,3 +14285,10 @@ msgstr "Plugins der Live-Website öffnen"
 
 msgid "The object is new and would not have its language on this site: a new object gets the main language of this site, and the takeover does not set another one yet. Create it on this site by hand, in the language it has on the staging site."
 msgstr "Das Objekt ist neu und hätte auf dieser Website nicht seine Sprache: Ein neues Objekt bekommt die Hauptsprache dieser Website, und die Übernahme setzt noch keine andere. Legen Sie es auf dieser Website von Hand an, in der Sprache, die es auf der Staging-Website hat."
+
+#, php-format
+msgid "“%1$s” stays on the copy, because it has another language there than on the live site. Give it the same language on both sites, then click Put this state live again."
+msgstr "„%1$s“ bleibt auf der Kopie, weil es dort eine andere Sprache hat als auf der Live-Website. Geben Sie ihm auf beiden Websites dieselbe Sprache und klicken Sie dann nochmals auf „Diesen Stand live stellen“."
+
+msgid "The object has another language on the staging site than on this site. Give it the same language on both sites, then make a new report (wp_site_diff)."
+msgstr "Das Objekt hat auf der Staging-Website eine andere Sprache als auf dieser Website. Geben Sie ihm auf beiden Websites dieselbe Sprache und erstellen Sie dann einen neuen Bericht (wp_site_diff)."

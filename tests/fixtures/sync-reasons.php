@@ -336,6 +336,10 @@ return array(
 			'why'  => 'A language plugin gives whatever is made on this site the main language, or the one of the admin bar; the takeover sets no language yet, so a new object in another one would be public in the wrong language.',
 			'plan' => 'Auftrag bau-l7-1 (1a), Regel 2',
 		),
+		'*:language_apart'             => array(
+			'why'  => 'The pair names one object whose language a person changed on one site only: its contents would be written over those of the other language.',
+			'plan' => 'Auftrag bau-l7-1 (1a), Regel 7',
+		),
 		'*:meta_refused'               => array(
 			'why'  => 'A rule of this site, a filter or an explicit no refuses the meta key to the account (AB_MCP_Meta_Right::NO), and it differs between the sides; the person can change it on this site only.',
 			'plan' => 'Entscheid 28; Auftrag klick-felder-ohne-regel, Teil 2',

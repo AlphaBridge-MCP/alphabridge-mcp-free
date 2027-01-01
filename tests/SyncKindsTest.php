@@ -265,6 +265,7 @@ final class SyncKindsTest extends TestCase {
 			'menu:remove_item'             => array( array( 'menu' ), 'remove_item', 'Z8d' ),
 			'widget_area:remove_instance'  => array( array( 'widget_area' ), 'remove_instance', 'Z8d' ),
 			'*:language'                   => array( array( 'post', 'term' ), 'language', 'Z8' ),
+			'*:language_apart'             => array( array( 'post', 'term', 'attachment' ), 'language_apart', 'Z8' ),
 			'custom_css:create'            => array( array( 'custom_css' ), 'create', 'Z8d' ),
 			'term:create_with_meta'        => array( array( 'term' ), 'create_with_meta', 'Z8d' ),
 			'post:create_with_object_meta' => array( array( 'post' ), 'create_with_object_meta', 'Z8d' ),

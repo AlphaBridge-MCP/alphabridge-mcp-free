@@ -30,14 +30,21 @@ final class AB_MCP_Sync_Languages {
 	/** The lock of what is new and would not have its language here. */
 	const LOCK = '*:language';
 
+	/** The lock of what is on both sites, in another language on each. */
+	const LOCK_APART = '*:language_apart';
+
 	/** The kinds whose new objects are asked for their language. */
 	const KINDS = array( 'post', 'term' );
 
-	/** Why one stays: this site has its language, but it is not the main one; no language plugin runs here; the one that runs does not have it; its language, or what runs here, is not clear. */
+	/** The terms Polylang keeps its languages and translations in: its own, no change of a person. */
+	const TAXONOMIES = array( 'language', 'post_translations', 'term_language', 'term_translations' );
+
+	/** Why one stays: this site has its language, but it is not the main one; no language plugin runs here; the one that runs does not have it; its language, or what runs here, is not clear; it has another language on each site. */
 	const OTHER   = 'other';
 	const OFF     = 'off';
 	const MISSING = 'missing';
 	const UNCLEAR = 'unclear';
+	const APART   = 'apart';
 
 	/** The plugins. */
 	const POLYLANG = 'polylang';
@@ -109,6 +116,24 @@ final class AB_MCP_Sync_Languages {
 	}
 
 	/**
+	 * Whether an object has another language on each of the two sites: then the
+	 * change of one would be written over the translation of the other. Where a
+	 * side names none, or more than one, it goes as before; a page, a post or
+	 * an image where Polylang runs stays anyway, and this would promise more.
+	 *
+	 * @param mixed  $there The language on the staging site.
+	 * @param mixed  $now   That here.
+	 * @param string $kind  Kind of the object.
+	 * @param array  $here  here().
+	 * @return bool
+	 */
+	public static function apart( $there, $now, $kind, array $here ) {
+		$codes = array( self::code( $there ), self::code( $now ) );
+		return in_array( $kind, array( 'post', 'attachment', 'term' ), true ) && array() === array_intersect( $codes, array( '', '?' ) ) && $codes[0] !== $codes[1]
+			&& ( 'term' === $kind || ! in_array( $here['runs'], array( self::POLYLANG, '?' ), true ) );
+	}
+
+	/**
 	 * Whether the plugin that runs here gives objects of a type a language:
 	 * Polylang says so; of WPML a row of that type does.
 	 *
@@ -142,16 +167,17 @@ final class AB_MCP_Sync_Languages {
 	 * @return WP_Error|null
 	 */
 	public static function refusal( array $line, $kind, $live_id ) {
-		if ( null !== $live_id || ! in_array( $kind, self::KINDS, true ) ) {
-			return null;
-		}
 		$type = (string) ( $line['identity'][ 'term' === $kind ? 'taxonomy' : 'post_type' ] ?? '' );
-		$why  = self::why( $line, $kind, $type, self::here() );
+		$why  = null === $live_id ? self::why( $line, $kind, $type, self::here() ) : null;
+		if ( null !== $live_id && isset( $line['identity']['language'] ) ) {
+			$term = 'term' === $kind ? get_term( (int) $live_id, $type ) : null;
+			$why  = self::apart( $line['identity']['language'], AB_MCP_Sync_Rows::language_now( (int) $live_id, $term instanceof WP_Term ? (int) $term->term_taxonomy_id : 0 ), $kind, self::here() ) ? self::APART : null;
+		}
 		if ( null === $why ) {
 			return null;
 		}
 		$row = (array) ( $line['content']['row'] ?? array() );
-		return AB_MCP_Sync_Post_Writer::locked( self::LOCK, self::text( AB_MCP_Sync_Post_Writer::bytes( $row['post_title'] ?? $row['name'] ?? $line['ref'] ?? '' ), $why ), self::facts( $why, $kind, $type ) );
+		return AB_MCP_Sync_Post_Writer::locked( self::APART === $why ? self::LOCK_APART : self::LOCK, self::text( AB_MCP_Sync_Post_Writer::bytes( $row['post_title'] ?? $row['name'] ?? $line['ref'] ?? '' ), $why ), self::facts( $why, $kind, $type ) );
 	}
 
 	/**
@@ -280,6 +306,9 @@ final class AB_MCP_Sync_Languages {
 			case self::MISSING:
 				/* translators: %1$s: the name of the page, post or category, twice. */
 				return sprintf( __( '“%1$s” stays on the copy, because the live site does not have its language. Add the language in your language plugin there, then create “%1$s” on the live site yourself. What needs it waits with it; the other changes go live.', 'alphabridge-mcp' ), $name );
+			case self::APART:
+				/* translators: %1$s: the name of the page, post or category. «Put this state live» is the button of this page. */
+				return sprintf( __( '“%1$s” stays on the copy, because it has another language there than on the live site. Give it the same language on both sites, then click Put this state live again.', 'alphabridge-mcp' ), $name );
 		}
 		return '';
 	}

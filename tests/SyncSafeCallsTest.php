@@ -348,7 +348,7 @@ final class SyncSafeCallsTest extends TestCase {
 			'update_post_meta'    => array( 1, 'begin(): the edit lock _edit_lock of a covered post, so an editor sees it taken (decision 19); excluded from every comparison.' ),
 		),
 		'class-sync-said.php' => array(
-			'__' => array( 320, 'text(): the reasons of the report, the locks of the environment among them, of the proposal of the pairs, the words and notes of the results and of the environment and the messages of AB_MCP_Outbound, said to a person in the language of the site where they are set into a refusal or a note or the copy of an answer (shown()); the stored English text is only the key, and the locale of the site and its bundled translation are read, no value the takeover compares or hashes (branch 13 text/z8, Codex rounds 2, 3 and 5; SyncSaidScanTest finds every such text).' ),
+			'__' => array( 321, 'text(): the reasons of the report, the locks of the environment among them, of the proposal of the pairs, the words and notes of the results and of the environment and the messages of AB_MCP_Outbound, said to a person in the language of the site where they are set into a refusal or a note or the copy of an answer (shown()); the stored English text is only the key, and the locale of the site and its bundled translation are read, no value the takeover compares or hashes (branch 13 text/z8, Codex rounds 2, 3 and 5; SyncSaidScanTest finds every such text).' ),
 			'_x' => array( 8, 'kind(): the word of a kind of an object in a note of the journal, as the page «Staging» says it; the locale of the site and its bundled translation are read, no value the takeover compares or hashes (branch 13 text/z8, Codex round 2, B1).' ),
 		),
 		'class-sync-resources.php' => array(
@@ -518,11 +518,11 @@ final class SyncSafeCallsTest extends TestCase {
 		),
 		// What of the copy keeps its own language on this site.
 		'class-sync-languages.php' => array(
-			'__' => array( 3, 'text(): why an object stays on the copy for its language, for the person and the refusal of its write, in the language of the site as it is made; no value the takeover compares or hashes.' ),
+			'__' => array( 4, 'text(): why an object stays on the copy for its language, for the person and the refusal of its write, in the language of the site as it is made; no value the takeover compares or hashes.' ),
 			'apply_filters' => array( 3, 'here(): the main language and all of them, as WPML gives them, and in_main(): the one the person had chosen; they decide whether an object stays, and go into no form.' ),
 			'do_action' => array( 2, 'in_main(): tells WPML the language a new object is made in, and then the one the person had.' ),
 			'get_locale' => array( 1, 'why(): the language of a site without a language plugin, whose own new pages have it; only compared with that of an object.' ),
-			'get_term' => array( 1, 'wrong(): the number of a term in its taxonomy, by which WPML names it.' ),
+			'get_term' => array( 2, 'wrong() and refusal(): the number of a term in its taxonomy, by which WPML names it.' ),
 			'pll_default_language' => array( 1, 'here(): the main language, as Polylang gives it; only compared with that of an object.' ),
 			'pll_get_term_language' => array( 1, 'in_main(): the language Polylang gave a new category; only compared with the main one.' ),
 			'pll_languages_list' => array( 1, 'here(): all languages, as Polylang gives them; likewise.' ),

@@ -42,6 +42,7 @@ final class AB_MCP_Transfer_Held {
 		'*:reference_spelling',
 		'*:unread_reference',
 		'*:language',
+		'*:language_apart',
 		'post:create_with_object_meta',
 		'post:reference_unmapped',
 		'post:field_unmapped',
@@ -515,10 +516,11 @@ final class AB_MCP_Transfer_Held {
 	 */
 	public static function of_entry( array $entry ) {
 		$keys = array_column( (array) ( $entry['locks'] ?? array() ), 'key' );
-		if ( isset( $entry['language'] ) && AB_MCP_Sync_Languages::UNCLEAR !== $entry['language'] ) {
-			// To create it here by hand is right whatever else holds it.
+		$apart = AB_MCP_Sync_Languages::APART === ( $entry['language'] ?? null );
+		if ( isset( $entry['language'] ) && AB_MCP_Sync_Languages::UNCLEAR !== $entry['language'] && ( ! $apart || 1 === count( $keys ) ) ) {
+			// To create it here by hand is right whatever else holds it; the same language on both sites lets it go only where nothing else does.
 			return array(
-				'lock'  => AB_MCP_Sync_Languages::LOCK,
+				'lock'  => $apart ? AB_MCP_Sync_Languages::LOCK_APART : AB_MCP_Sync_Languages::LOCK,
 				'facts' => AB_MCP_Sync_Languages::facts( $entry['language'], (string) $entry['kind'], (string) ( $entry['subtype'] ?? '' ) ),
 			);
 		}

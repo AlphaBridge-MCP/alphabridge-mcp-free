@@ -325,8 +325,8 @@ final class AB_MCP_Sync_Decision {
 	 * @param callable|null $forms function( string[] $there, string[] $here ): bool, whether an
 	 *                           object stays for a form it shows (AB_MCP_Sync_Forms::judged()); null: not asked.
 	 * @param array<string,string> $on The plugins of forms the click turns on before what shows them (AB_MCP_Sync_Forms::coming()).
-	 * @param callable|null $language function( array $line, string $kind, string $subtype ): ?string, why a new
-	 *                           object stays for its language (AB_MCP_Sync_Languages::why()); null: not asked.
+	 * @param callable|null $language function( array $line, string $kind, string $subtype, ?array $live ): ?string, why an
+	 *                           object stays for its language, live null for a new one (AB_MCP_Sync_Languages::why(), apart()); null: not asked.
 	 * @return array entries (numbered), counts, blocked, pairs.
 	 */
 	public static function report( array $staging, array $live, array $pairs, callable $complete, array $b9 = array(), $guarded = array(), $apart = null, $here = null, $given = null, array $out = array(), $running = null, $forms = null, array $on = array(), $language = null ) {
@@ -1191,16 +1191,17 @@ final class AB_MCP_Sync_Decision {
 	 * The lock of a new object that would not have its language on this site,
 	 * also beside another one: what its sentence asks for, to create it here by
 	 * hand, is right whatever else holds it. An object with it holds what needs
-	 * it as well (AB_MCP_Sync_Single::place()).
+	 * it as well (AB_MCP_Sync_Single::place()). And the lock of one that is on
+	 * both sites, in another language on each.
 	 *
 	 * @param array[]       $items    Items (changed in place).
 	 * @param callable|null $language See report().
 	 */
 	private static function language_locks( array &$items, $language ) {
 		foreach ( null === $language ? array() : $items as $i => $item ) {
-			$why = 'create' === $item['action'] && is_array( $item['s'] ) ? $language( $item['s'], (string) $item['kind'], (string) $item['subtype'] ) : null;
+			$why = in_array( $item['action'], array( 'create', 'take_over', 'choose' ), true ) && is_array( $item['s'] ) ? $language( $item['s'], (string) $item['kind'], (string) $item['subtype'], 'create' === $item['action'] ? null : (array) $item['l'] ) : null;
 			if ( null !== $why ) {
-				$items[ $i ]['locks'][]  = self::lock( AB_MCP_Sync_Languages::LOCK );
+				$items[ $i ]['locks'][]  = self::lock( AB_MCP_Sync_Languages::APART === $why ? AB_MCP_Sync_Languages::LOCK_APART : AB_MCP_Sync_Languages::LOCK );
 				$items[ $i ]['language'] = $why;
 			}
 		}

@@ -696,8 +696,11 @@ final class AB_MCP_Sync_Report {
 			array( 'AB_MCP_Sync_Forms', 'judged' ),
 			AB_MCP_Sync_Forms::coming( $environment['entries'] ),
 			// The languages of this site, read once as well.
-			static function ( array $line, $kind, $subtype ) use ( &$lang ) {
+			static function ( array $line, $kind, $subtype, $here ) use ( &$lang ) {
 				$lang = $lang ?? AB_MCP_Sync_Languages::here();
+				if ( null !== $here ) {
+					return AB_MCP_Sync_Languages::apart( $line['identity']['language'] ?? '', $here['identity']['language'] ?? '', $kind, $lang ) ? AB_MCP_Sync_Languages::APART : null;
+				}
 				return AB_MCP_Sync_Languages::why( $line, $kind, $subtype, $lang );
 			}
 		);

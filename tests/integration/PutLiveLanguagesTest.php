@@ -39,6 +39,7 @@ final class PutLiveLanguagesTest extends TestCase {
 	private const OTHER   = '“%1$s” stays on the copy, because it is new and not in the main language of the live site. This click cannot give it its language there yet. Create it on the live site yourself, in the same language as on the copy. What needs it waits with it; the other changes go live.';
 	private const OFF     = '“%1$s” stays on the copy, because no language plugin is running on the live site. Turn on your language plugin there, then create “%1$s” on the live site yourself. What needs it waits with it; the other changes go live.';
 	private const MISSING = '“%1$s” stays on the copy, because the live site does not have its language. Add the language in your language plugin there, then create “%1$s” on the live site yourself. What needs it waits with it; the other changes go live.';
+	private const APART   = '“%1$s” stays on the copy, because it has another language there than on the live site. Give it the same language on both sites, then click Put this state live again.';
 	private const GENERAL = 'This page does not go live with the click, because it contains something a click does not take over. The other changes are not affected. Please add or change this page directly on the live site.';
 
 	/** A step of the click in a request to A, over the address of the copy: what the click said. */
@@ -255,9 +256,10 @@ PHP;
 	/**
 	 * Prüft: Polylang on both sites. A new page in a language the live site
 	 * does not have stays, with the button to the languages; a changed page
-	 * stays as well.
-	 * Sonst: red at 16b94f89, the new page names a term of Polylang it waits
-	 * for.
+	 * stays with the general sentence, and nothing names the terms Polylang
+	 * keeps its languages in.
+	 * Sonst: red at 16b94f89, both pages name such a term they wait for, and
+	 * the list has it as a change of the person.
 	 */
 	public function testALanguageTheLiveSiteDoesNotHaveIsNamed(): void {
 		self::plugin( 'polylang' );
@@ -269,6 +271,8 @@ PHP;
 		$page = self::asked();
 		self::assertStringContainsString( sprintf( self::MISSING, 'nouvelles' ), self::says( $page ) );
 		self::assertSame( 'admin.php?page=mlang', self::leads( $page, 'Open the settings of Polylang' ) );
+		self::assertStringContainsString( self::GENERAL, self::says( $page ) );
+		self::assertStringNotContainsString( 'language “', self::says( $page ), 'The terms Polylang keeps its languages in are named nowhere.' );
 		self::yes();
 		self::assertSame( array( array(), array() ), array( self::there( 'nouvelles' ), self::there( 'leistungen' ) ) );
 		self::assertSame( 'Wie am Anfang.', self::of( 'text_a', $about ) );
@@ -331,5 +335,35 @@ PHP;
 		self::assertStringNotContainsString( 'is a draft your visitors do not see', self::says( $page ) );
 		self::web( 'press', $page, self::CARD, 'Undo' );
 		self::assertSame( 'Wie am Anfang.', self::of( 'text_a', $about ) );
+	}
+
+	/**
+	 * Prüft: the person gave a page another language on the live site since the
+	 * copy was made. Its change stays on the copy, with its sentence and the
+	 * button to the page; once both have the same language, the next click
+	 * takes it.
+	 * Sonst: red at 16b94f89, the German text stands on the English page.
+	 */
+	public function testAPageWithAnotherLanguageOnEachSiteStaysUntilTheyAgree(): void {
+		global $wpdb;
+		self::plugin( 'wpml' );
+		$about = self::page_in( 'de', 'ueber-uns' );
+		$other = self::page_in( 'de', 'kontakt' );
+		self::of( 'a_copy' );
+		self::of( 'edited', array( $other => 'Neu.' ) );
+		self::asked();
+		self::yes();
+		$to = static fn( string $code ) => $wpdb->update( $wpdb->prefix . 'icl_translations', array( 'language_code' => $code ), array( 'element_type' => 'post_page', 'element_id' => $about ) ); // phpcs:ignore WordPress.DB
+		$to( 'en' );
+		self::of( 'edited', array( $about => 'Neu.', $other => 'Nochmals neu.' ) );
+		$page = self::asked();
+		self::assertStringContainsString( sprintf( self::APART, 'Ueber-uns' ), self::says( $page ) );
+		self::assertSame( "post.php?post=$about&action=edit", self::leads( $page, 'Open it on the live site' ) );
+		self::yes();
+		self::assertSame( array( 'Wie am Anfang.', 'Nochmals neu.' ), array( self::of( 'text_a', $about ), self::of( 'text_a', $other ) ) );
+		$to( 'de' );
+		self::asked();
+		self::yes();
+		self::assertSame( 'Neu.', self::of( 'text_a', $about ) );
 	}
 }

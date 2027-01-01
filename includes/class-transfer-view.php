@@ -4341,6 +4341,11 @@ final class AB_MCP_Transfer_View {
 		if ( is_array( $refused ) ) {
 			return self::look_again();
 		}
+		$own = static fn( $site ): bool => 'term' === ( $site['kind'] ?? null ) && in_array( $site['subtype'] ?? null, AB_MCP_Sync_Languages::TAXONOMIES, true );
+		if ( array() !== (array) $piece['held'] && array() === array_filter( (array) $piece['held'], static fn( $site ): bool => ! $own( $site ) ) ) {
+			// Held by nothing but the terms Polylang keeps its languages in: no word a person knows.
+			return AB_MCP_Transfer_Held::text( array(), '', false, '', $way );
+		}
 		$names   = array();
 		$pair    = array();
 		$unclear = array();

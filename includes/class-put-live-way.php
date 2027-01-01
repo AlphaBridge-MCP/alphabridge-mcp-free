@@ -103,13 +103,17 @@ final class AB_MCP_Put_Live_Way {
 	 * The way of the sentence of what stays on the copy for its language
 	 * (AB_MCP_Sync_Languages::text()): to all of its kind here, where the
 	 * language plugin offers to create one in each language; to the plugins,
-	 * where none runs; or to the languages of the one that runs.
+	 * where none runs; to the languages of the one that runs; or to the thing
+	 * itself, where it has another language on each site.
 	 *
 	 * @param mixed $why One of the reasons there.
 	 * @param mixed $of  Its kind and its type, with a colon between them.
 	 * @return string '' for no way.
 	 */
 	public static function language( $why, $of ) {
+		if ( AB_MCP_Sync_Languages::APART === $why ) {
+			return self::PIECE;
+		}
 		if ( AB_MCP_Sync_Languages::MISSING === $why ) {
 			return AB_MCP_Sync_Languages::POLYLANG === AB_MCP_Sync_Languages::here()['runs'] ? self::SETTINGS . 'polylang' : '';
 		}
