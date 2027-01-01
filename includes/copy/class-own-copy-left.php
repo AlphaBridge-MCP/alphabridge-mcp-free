@@ -96,6 +96,11 @@ final class AB_MCP_Own_Copy_Left {
 		self::OPTIONS,
 		// Which tools are switched off.
 		'ab_mcp_tool_state',
+		// What a person chose for the abilities of other plugins, here and in AlphaBridge MCP Pro: what is off here is not on there.
+		'ab_mcp_abilities_on',
+		'ab_mcp_pro_abilities_off',
+		'ab_mcp_pro_ability_allowlist',
+		'ab_mcp_pro_ability_blocklist',
 		// What the copy reports to this site with, and what tells it that it is a copy, of which site and until when (AB_MCP_Sync_Copy).
 		'ab_mcp_sync_copy',
 		'ab_mcp_sync_copy_mark',

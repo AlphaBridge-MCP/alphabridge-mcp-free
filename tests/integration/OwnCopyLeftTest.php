@@ -321,13 +321,17 @@ final class OwnCopyLeftTest extends TestCase {
 	public function testWhatTheCopyNeedsToRunIsThere(): void {
 		global $wpdb;
 		$this->option( AB_MCP_Settings::OPT_TOOLSTATE, serialize( array( 'wp_delete_post' => false ) ) );
+		$abilities = array( 'ab_mcp_abilities_on', 'ab_mcp_pro_abilities_off', 'ab_mcp_pro_ability_allowlist', 'ab_mcp_pro_ability_blocklist' );
+		foreach ( $abilities as $name ) {
+			$this->option( $name, serialize( array( 'it/' . $name ) ) );
+		}
 		$settings = array( 'rate_limit_per_min' => 77, 'audit_enabled' => false, 'connector_url_auth_enabled' => true, 'modern_protocol' => false, 'oauth_cimd' => false, 'oauth_enabled' => false, 'own_abilities' => true, 'staging_first' => 'require', 'tool_state_legacy' => true );
 		$of_live  = array( 'staging' => array( 'role' => array( 'value' => 'production' ), 'bind' => 'x', 'site' => AB_MCP_Settings::this_site_mark() ), 'preview_protection' => array( 'on' => true, 'hash' => 'x' ), 'full_confirmation' => array( 'user_id' => 1 ), 'of_a_later_version' => 'x' );
 		$this->option( AB_MCP_Settings::OPT_OPTIONS, serialize( $of_live + array( 'site_mode' => 'full' ) + $settings ) );
 		wp_cache_flush();
 		self::at_rows();
 		self::copied();
-		foreach ( array( 'active_plugins', 'template', 'stylesheet', 'blogname', 'permalink_structure', 'db_version', 'ab_mcp_tool_state' ) as $name ) {
+		foreach ( array_merge( array( 'active_plugins', 'template', 'stylesheet', 'blogname', 'permalink_structure', 'db_version', 'ab_mcp_tool_state' ), $abilities ) as $name ) {
 			self::assertSame( (string) self::one( "SELECT option_value FROM {$wpdb->options} WHERE option_name = '$name'" ), self::there( $name ), $name );
 		}
 		self::assertSame( array( self::address() . '/staging', self::address() . '/staging' ), array( self::there( 'siteurl' ), self::there( 'home' ) ) );
