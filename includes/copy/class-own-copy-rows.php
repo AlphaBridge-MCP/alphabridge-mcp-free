@@ -3,12 +3,15 @@
  * The rows of a staging copy this site makes of itself (AB_MCP_Own_Copy, step
  * rows): afterwards every table of the copy holds what that of this site
  * holds, byte for byte, but for the address, the folder and the prefix, which
- * are its own (AB_MCP_Own_Copy_Values). This site is only read, by plain
- * SELECTs without a lock; what is written, AB_MCP_Own_Copy_Db writes.
+ * are its own (AB_MCP_Own_Copy_Values), and without what belongs to this site
+ * alone (AB_MCP_Own_Copy_Left). This site is only read, by plain SELECTs
+ * without a lock; what is written, AB_MCP_Own_Copy_Db writes.
  *
  * Table by table in the order of their names, and in each window by window:
  * first the sizes of the next ROWS rows, then as many of them as WINDOW bytes
- * hold, at least one. A piece ends after WINDOW bytes, or with the time.
+ * hold, at least one. A piece ends after WINDOW bytes, or with the time. What
+ * stays away never stops the copy: its size does not count, of its values only
+ * the one that tells is read, and a table of which no row goes is not read.
  *
  * WHERE A WINDOW BEGINS: after the last key of the one before, where the
  * table has a unique key that orders its rows (key()). Else by the number of
@@ -29,15 +32,16 @@
  * at: after (the name in the copy of the last table that is done), table (the
  * one of this site it stands in, where it does), here (where it stands there:
  * as, what the table was like; rows and bytes; key, in hex; count, for a
- * table without a key), rows and bytes (of all tables), changed (how many
- * values say something else in the copy), and, each with count (the values)
+ * table without a key), rows (read, of all tables) and bytes (of those that
+ * went), left (how many of these rows stayed away), changed (how many values
+ * say something else in the copy), and, each with count (the values)
  * and table (the first one): kept, where one stayed that has the address or
  * the folder of this site (AB_MCP_Own_Copy_Values), and replaced, where a text
  * had bytes its character set does not know (mended()). Done, it holds the
- * last five.
+ * last six.
  *
  * What stops the order; with the first three the whole copy goes at once,
- * before the order is stored, and left says where it did not:
+ * before the order is stored, and stands says where it did not:
  *
  *  - write: the database does not take a row (table, and error, its number);
  *  - row_big: a row is larger than what it takes at once (table, size);
@@ -55,6 +59,7 @@ defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/class-own-copy-check.php';
 require_once __DIR__ . '/class-own-copy-db.php';
+require_once __DIR__ . '/class-own-copy-left.php';
 require_once __DIR__ . '/class-own-copy-tables.php';
 require_once __DIR__ . '/class-own-copy-values.php';
 
@@ -72,8 +77,14 @@ final class AB_MCP_Own_Copy_Rows {
 	/** Bytes counted for each value beside those of a text: what holds it takes them. */
 	const VALUE = 16;
 
-	/** What is counted of the values of a row. */
-	const COUNTS = array( 'changed', 'kept', 'replaced' );
+	/** What is counted of the rows and their values. */
+	const COUNTS = array( 'left', 'changed', 'kept', 'replaced' );
+
+	/** Bytes of names of rows that stay away in one statement, in hex; less where the database takes less. */
+	const NAMES = 262144;
+
+	/** A column that holds more than this is not read of a row that stays away. */
+	const SHORT = 255;
 
 	/** The types of a number. */
 	const NUMBERS = array( 'tinyint', 'smallint', 'mediumint', 'int', 'bigint', 'decimal' );
@@ -94,6 +105,9 @@ final class AB_MCP_Own_Copy_Rows {
 	/** @var AB_MCP_Own_Copy_Db The one place that writes. */
 	private $db;
 
+	/** @var AB_MCP_Own_Copy_Left What stays away. */
+	private $left;
+
 	/** @var AB_MCP_Own_Copy_Values What a value says in the copy. */
 	private $values;
 
@@ -108,10 +122,11 @@ final class AB_MCP_Own_Copy_Rows {
 	 */
 	private function __construct( array $order ) {
 		$this->db = new AB_MCP_Own_Copy_Db( $order );
-		$this->at = array_diff_key( $order['at'], array_flip( array( 'error', 'size', 'left' ) ) ) + array(
+		$this->at = array_diff_key( $order['at'], array_flip( array( 'error', 'size', 'stands' ) ) ) + array(
 			'after'   => '',
 			'rows'    => 0,
 			'bytes'   => 0,
+			'left'    => 0,
 			'changed' => 0,
 		);
 	}
@@ -142,7 +157,9 @@ final class AB_MCP_Own_Copy_Rows {
 		}
 		$tables = AB_MCP_Own_Copy_Tables::names( AB_MCP_Own_Copy_Check::own_tables( $all ), $order['prefix'] );
 		ksort( $tables, SORT_STRING );
-		$rows->values = self::values( $address, $order );
+		$site         = self::site( $address );
+		$rows->left   = new AB_MCP_Own_Copy_Left( $site, $order['name'] );
+		$rows->values = new AB_MCP_Own_Copy_Values( $site, $order['name'], $order['prefix'] );
 		return AB_MCP_Own_Copy_Db::as_stored(
 			static function () use ( $rows, $tables, $all, $until ) {
 				return $rows->tables( $tables, array_column( $all, 'name' ), $until );
@@ -151,24 +168,20 @@ final class AB_MCP_Own_Copy_Rows {
 	}
 
 	/**
-	 * What this site is called in its values, and the copy of an order.
+	 * What this site is called in its values.
 	 *
 	 * @param string $address The address of this site.
-	 * @param array  $order   Order.
-	 * @return AB_MCP_Own_Copy_Values
+	 * @return array As AB_MCP_Own_Copy_Values and AB_MCP_Own_Copy_Left take it.
 	 */
-	private static function values( $address, array $order ) {
+	private static function site( $address ) {
 		global $wpdb;
-		return new AB_MCP_Own_Copy_Values(
-			array(
-				'address'  => $address,
-				'folders'  => array_unique( array( untrailingslashit( ABSPATH ), (string) realpath( ABSPATH ) ) ),
-				'prefix'   => $wpdb->prefix,
-				'options'  => $wpdb->options,
-				'usermeta' => $wpdb->usermeta,
-			),
-			$order['name'],
-			$order['prefix']
+		return array(
+			'address'  => $address,
+			'folders'  => array_unique( array( untrailingslashit( ABSPATH ), (string) realpath( ABSPATH ) ) ),
+			'prefix'   => $wpdb->prefix,
+			'options'  => $wpdb->options,
+			'usermeta' => $wpdb->usermeta,
+			'users'    => $wpdb->users,
 		);
 	}
 
@@ -183,7 +196,7 @@ final class AB_MCP_Own_Copy_Rows {
 	private function tables( array $tables, array $there, $until ) {
 		$full = $this->at['bytes'] + self::WINDOW;
 		foreach ( $tables as $copy => $table ) {
-			if ( strcmp( $copy, $this->at['after'] ) <= 0 ) {
+			if ( strcmp( $copy, $this->at['after'] ) <= 0 || $this->left->whole( $table['name'] ) ) {
 				continue;
 			}
 			if ( ( $this->at['table'] ?? '' ) !== $table['name'] ) {
@@ -246,7 +259,7 @@ final class AB_MCP_Own_Copy_Rows {
 	 * @return array{done:bool,at:array,code:string}
 	 */
 	private function ends( $code, array $more ) {
-		return $this->said( $code, $more + ( '' === $this->db->drop_all() ? array() : array( 'left' => true ) ) );
+		return $this->said( $code, $more + ( '' === $this->db->drop_all() ? array() : array( 'stands' => true ) ) );
 	}
 
 	/* --------------------------------------------------------- one window */
@@ -304,31 +317,46 @@ final class AB_MCP_Own_Copy_Rows {
 	 * @return string Code.
 	 */
 	private function copied( $name, $copy, array $columns, array $key ) {
-		$from  = self::from( $name, $columns, $key, $this->at['here'] );
-		$sizes = self::read( 'SELECT ' . implode( ' + ', array_column( $columns, 'size' ) ) . $from[0] . self::ROWS . $from[1] );
-		if ( null === $sizes ) {
+		$from = self::from( $name, $columns, $key, $this->at['here'] );
+		$by   = array_search( $this->left->column( $name ), array_column( $columns, 'name' ), true );
+		$room = AB_MCP_Own_Copy_Db::room();
+		if ( null === $room ) {
 			return 'unread';
 		}
-		$sizes = array_map( 'intval', array_column( $sizes, 0 ) );
-		$room  = AB_MCP_Own_Copy_Db::room();
-		if ( null === $room ) {
+		$sizes = self::read( 'SELECT ' . implode( ' + ', array_column( $columns, 'size' ) ) . ' AS size' . ( false === $by ? '' : ', ' . $columns[ $by ]['read'] . ' AS says' ) . $from[0] . self::ROWS . $from[1] );
+		if ( null === $sizes ) {
 			return 'unread';
 		}
 		$bytes = 0;
 		$count = 0;
-		foreach ( $sizes as $size ) {
+		$names = array();
+		$long  = 0;
+		foreach ( $sizes as $row ) {
+			$says = (string) ( $row[1] ?? '' );
+			if ( false !== $by && $this->left->stays( $name, $says ) ) {
+				if ( ! isset( $names[ $says ] ) ) {
+					$names[ $says ] = "X'" . bin2hex( $says ) . "'";
+					$long          += strlen( $names[ $says ] ) + 2;
+				}
+				++$count;
+				if ( $long > min( self::NAMES, $room / 4 ) ) {
+					break;
+				}
+				continue;
+			}
+			$size = (int) $row[0];
 			// Longer than this it would come as NULL; in hex it takes twice as much.
 			$text = $size - self::VALUE * count( $columns );
 			if ( 2 * $text > $room && 0 === $count ) {
 				return $this->db->row_big( $copy, $text );
 			}
-			if ( 2 * $text > $room || ( $count > 0 && $bytes + $size > self::WINDOW ) ) {
+			if ( 2 * $text > $room || ( $bytes > 0 && $bytes + $size > self::WINDOW ) ) {
 				break;
 			}
 			$bytes += $size;
 			++$count;
 		}
-		$rows = 0 === $count ? array() : self::read( 'SELECT ' . implode( ', ', array_column( $columns, 'read' ) ) . $from[0] . $count . $from[1] );
+		$rows = 0 === $count ? array() : self::read( 'SELECT ' . self::values_of( $columns, $key, $by, $names ) . $from[0] . $count . $from[1] );
 		if ( null === $rows ) {
 			return 'unread';
 		}
@@ -339,6 +367,7 @@ final class AB_MCP_Own_Copy_Rows {
 			foreach ( $rows as $n => $row ) {
 				$rows[ $n ] = $this->as_copied( $name, $columns, $row, $counted );
 			}
+			$rows = array_values( array_filter( $rows ) );
 			$code = $this->db->fill( $copy, $columns, $rows );
 			if ( 'write' === $code && AB_MCP_Own_Copy_Db::NO_TEXT === $this->db->refused()['error'] ) {
 				$counted['replaced'] = self::mended( $columns, $rows );
@@ -362,24 +391,36 @@ final class AB_MCP_Own_Copy_Rows {
 	}
 
 	/**
-	 * THE ONE PLACE every row goes through between this site and its copy.
+	 * THE ONE PLACE every row goes through between this site and its copy:
+	 * whether it goes, without what of it is of this site alone, and what it
+	 * says there.
 	 *
 	 * @param string  $name    Its table, by its name on this site.
 	 * @param array[] $columns columns().
 	 * @param array   $row     The bytes of each value, or null.
 	 * @param array   $count   Counted on (COUNTS).
-	 * @return array
+	 * @return array|null Null where it stays away.
 	 */
 	private function as_copied( $name, array $columns, array $row, array &$count ) {
-		return $this->values->row( $name, $columns, $row, $count );
+		$row = $this->left->row( $name, $columns, $row );
+		if ( null !== $row ) {
+			$with = $count;
+			$row  = $this->values->row( $name, $columns, $row, $with );
+			if ( ! $this->left->elsewhere( $name, $columns, $row ) ) {
+				$count = $with;
+				return $row;
+			}
+		}
+		++$count['left'];
+		return null;
 	}
 
 	/* ------------------------------------------------------ where it stands */
 
 	/**
-	 * @param array<string,int> $more Rows and bytes copied, and what is
-	 *                                counted of their values (COUNTS); below
-	 *                                zero for a table that begins anew.
+	 * @param array<string,int> $more Rows read and bytes copied, and what is
+	 *                                counted of them (COUNTS); below zero for
+	 *                                a table that begins anew.
 	 * @return void
 	 */
 	private function count_on( array $more ) {
@@ -501,7 +542,7 @@ final class AB_MCP_Own_Copy_Rows {
 				'number'  => $number,
 				'max'     => $begins[ $column['COLUMN_NAME'] ] ?? $column['CHARACTER_MAXIMUM_LENGTH'],
 				'size'    => self::VALUE . ( $short ? '' : " + IFNULL( LENGTH( $name ), 0 )" ),
-				'read'    => $read . ' AS v' . count( $columns ),
+				'read'    => $read,
 			);
 		}
 		return $columns;
@@ -582,6 +623,26 @@ final class AB_MCP_Own_Copy_Rows {
 			}
 		}
 		return array( $from . ( '' === $after ? '' : " WHERE $after" ) . ' ORDER BY ' . implode( ', ', $names ) . ' LIMIT ', '' );
+	}
+
+	/**
+	 * What is read of each row: its values, and of one that stays away only
+	 * the short ones. Which one that is, the statement asks itself, as rows
+	 * can come or go on this site since their sizes were read.
+	 *
+	 * @param array[]   $columns columns().
+	 * @param int[]     $key     key().
+	 * @param int|false $by      The place of the column that tells.
+	 * @param string[]  $names   What it says of those that stay away, as it stands in a statement.
+	 * @return string
+	 */
+	private static function values_of( array $columns, array $key, $by, array $names ) {
+		$values = array();
+		foreach ( $columns as $n => $column ) {
+			$long     = array() !== $names && $n !== $by && ! in_array( $n, $key, true ) && (int) $column['max'] > self::SHORT;
+			$values[] = ( $long ? "IF( {$columns[ $by ]['read']} IN ( " . implode( ', ', $names ) . " ), NULL, {$column['read']} )" : $column['read'] ) . " AS v$n";
+		}
+		return implode( ', ', $values );
 	}
 
 	/**

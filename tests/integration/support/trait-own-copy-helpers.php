@@ -15,11 +15,13 @@ namespace AlphaBridge\Tests\Integration;
 
 use AB_MCP_IT_Sites;
 use AB_MCP_Own_Copy as Copy;
+use AB_MCP_Own_Copy_Rows as Rows;
 use AB_MCP_Own_Copy_Tables as Tables;
 use wpdb;
 
 require_once AB_MCP_DIR . 'includes/copy/class-own-copy.php';
 require_once AB_MCP_DIR . 'includes/copy/class-own-copy-tables.php';
+require_once AB_MCP_DIR . 'includes/copy/class-own-copy-rows.php';
 
 trait OwnCopyHelpers {
 
@@ -104,6 +106,70 @@ trait OwnCopyHelpers {
 	private static function go( ?callable $tables = null, ?callable $rows = null ): array {
 		$done = static fn(): array => array( 'done' => true, 'at' => array(), 'code' => '' );
 		return Copy::go_on( Copy::state()['id'], array_filter( array( 'check' => $done, 'prepare' => $done, 'tables' => $tables ?? array( Tables::class, 'run' ), 'rows' => $rows ) ) );
+	}
+
+	/** A table of this site with this name after the prefix. */
+	private function own( string $name, string $rest ): string {
+		$name = $GLOBALS['wpdb']->prefix . $name;
+		$this->table( $name, $rest );
+		return $name;
+	}
+
+	/** An order at the step rows: the copy has its tables, empty. */
+	private static function at_rows(): array {
+		self::at_tables();
+		self::assertSame( 'no_worker', self::go()['code'] );
+		self::assertSame( 'rows', Copy::state()['step'] );
+		return Copy::state();
+	}
+
+	/** The worker for rows, or $rows, goes on and stops with the code. */
+	private static function stops( string $code, ?callable $rows = null ): array {
+		self::assertSame( array( 'state' => 'stopped', 'code' => $code ), self::go( null, $rows ?? array( Rows::class, 'run' ) ) );
+		return Copy::state()['at'];
+	}
+
+	/** The worker for rows, or $rows, gets to its end: what it counted. */
+	private static function copied( ?callable $rows = null ): array {
+		self::stops( 'no_worker', $rows );
+		self::assertSame( 'config', Copy::state()['step'] );
+		return Copy::state()['figures']['rows'];
+	}
+
+	/** One window a piece; $before is called with what the order says before each. */
+	private static function slowly( callable $before ): callable {
+		return static function ( array $order ) use ( $before ): array {
+			$before( $order['at'] );
+			return Rows::run( $order, 0.0 );
+		};
+	}
+
+	private static function address(): string {
+		return AB_MCP_IT_Sites::url( 'a' );
+	}
+
+	/** The one value a question finds. */
+	private static function one( string $sql ): ?string {
+		return $GLOBALS['wpdb']->get_var( $sql ); // phpcs:ignore WordPress.DB -- a statement of this file.
+	}
+
+	/** The requests from here on have another connection, as it begins now. */
+	private function connect_anew(): void {
+		$own    = $GLOBALS['wpdb'];
+		$second = self::another();
+		$second->set_prefix( $own->prefix );
+		$this->undo[] = static function () use ( $own, $second ): void {
+			$GLOBALS['wpdb'] = $own;
+			$second->close();
+		};
+		$GLOBALS['wpdb'] = $second;
+	}
+
+	/** A setting of the server for connections that begin from here on. */
+	private function server( string $name, string $value ): void {
+		$was          = $GLOBALS['wpdb']->get_var( "SELECT @@GLOBAL.$name" ); // phpcs:ignore WordPress.DB -- a name of this file.
+		$this->undo[] = static fn() => self::sql( "SET GLOBAL $name = $was" );
+		self::sql( "SET GLOBAL $name = $value" );
 	}
 
 	private static function another(): wpdb {
