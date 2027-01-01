@@ -1893,40 +1893,51 @@ class AB_MCP_Undo_Restore {
 	}
 
 	/**
-	 * Put columns of one post back, and only those: WordPress stores the
-	 * title and the texts anew with every save, through what the account may
-	 * store, and would take from a text that is not restored what another
-	 * account was allowed to put there.
+	 * Run one save of a post that writes only what it means to: WordPress
+	 * stores the title and the texts anew with every save, through what the
+	 * account may store, and would take from a text that is not restored what
+	 * another account was allowed to put there. For this one save: the filter
+	 * is gone before its hooks run, where a plugin may save the same post.
+	 *
+	 * @param int      $id     Post.
+	 * @param array    $fields What the save writes, by column.
+	 * @param callable $save   The save.
+	 * @return mixed What it returns.
+	 */
+	private static function save_only( $id, array $fields, callable $save ) {
+		$cols = array_diff( array( 'post_title', 'post_excerpt', 'post_content' ), array_keys( $fields ) );
+		if ( in_array( 'post_content', $cols, true ) ) {
+			$cols[] = 'post_content_filtered';
+		}
+		$off  = static function () use ( &$keep ) {
+			remove_filter( 'wp_insert_post_data', $keep, PHP_INT_MAX );
+			remove_filter( 'wp_insert_attachment_data', $keep, PHP_INT_MAX );
+		};
+		$keep = static function ( $data, $post ) use ( $id, $cols, $off ) {
+			global $wpdb;
+			if ( (int) ( $post['ID'] ?? 0 ) !== $id ) {
+				return $data;
+			}
+			$off();
+			$row = array() === $cols ? null : $wpdb->get_row( $wpdb->prepare( 'SELECT ' . implode( ', ', $cols ) . " FROM {$wpdb->posts} WHERE ID = %d", $id ), ARRAY_A ); // phpcs:ignore WordPress.DB -- the row as it is now, right before the save; column names from above.
+			return is_array( $row ) ? array_merge( $data, wp_slash( $row ) ) : $data;
+		};
+		add_filter( 'wp_insert_post_data', $keep, PHP_INT_MAX, 2 );
+		add_filter( 'wp_insert_attachment_data', $keep, PHP_INT_MAX, 2 );
+		try {
+			return $save();
+		} finally {
+			$off();
+		}
+	}
+
+	/**
+	 * Put columns of one post back, and only those (save_only()).
 	 *
 	 * @param array $item Item.
 	 * @return true|WP_Error
 	 */
 	protected static function restore_post_fields( array $item ) {
-		$id   = (int) $item['ref'];
-		$cols = array_diff( array( 'post_title', 'post_excerpt', 'post_content' ), array_keys( (array) ( $item['fields'] ?? array() ) ) );
-		if ( in_array( 'post_content', $cols, true ) ) {
-			$cols[] = 'post_content_filtered';
-		}
-		$keep = static function ( $data, $post ) use ( $id, $cols ) {
-			global $wpdb;
-			$row = (int) ( $post['ID'] ?? 0 ) === $id && array() !== $cols
-				? $wpdb->get_row( $wpdb->prepare( 'SELECT ' . implode( ', ', $cols ) . " FROM {$wpdb->posts} WHERE ID = %d", $id ), ARRAY_A ) // phpcs:ignore WordPress.DB -- the row as it is now, right before the save; column names from above.
-				: null;
-			return is_array( $row ) ? array_merge( $data, wp_slash( $row ) ) : $data;
-		};
-		add_filter( 'wp_insert_post_data', $keep, PHP_INT_MAX, 2 );
-		try {
-			return self::write_post_fields( $item );
-		} finally {
-			remove_filter( 'wp_insert_post_data', $keep, PHP_INT_MAX );
-		}
-	}
-
-	/**
-	 * @param array $item Item.
-	 * @return true|WP_Error
-	 */
-	private static function write_post_fields( array $item ) {
 		$id     = (int) $item['ref'];
 		$fields = isset( $item['fields'] ) && is_array( $item['fields'] ) ? $item['fields'] : array();
 		if ( empty( $fields ) ) {
@@ -1982,14 +1993,14 @@ class AB_MCP_Undo_Restore {
 		// pre_untrash_post filter can turn into anything — so a refused move
 		// leaves nothing half-restored on a post that is still live.
 		if ( 'trash' === $status && 'trash' !== self::fresh_status( $id ) ) {
-			AB_MCP_Post_Status::trash_post( $id );
+			self::save_only( $id, array(), static fn() => AB_MCP_Post_Status::trash_post( $id ) );
 			if ( 'trash' !== self::fresh_status( $id ) ) {
 				return new WP_Error( 'ab_mcp_undo_trash_failed', __( 'The post could not be moved to the trash; nothing was restored. Try again, or move it in wp-admin.', 'alphabridge-mcp' ) );
 			}
 		}
 		if ( '' !== $status && 'trash' !== $status ) {
 			if ( 'trash' === self::fresh_status( $id ) ) {
-				self::untrash_for_restore( $id, $status );
+				self::save_only( $id, array(), static fn() => self::untrash_for_restore( $id, $status ) );
 				$now = self::fresh_status( $id );
 				if ( '' === $now || 'trash' === $now ) {
 					return new WP_Error( 'ab_mcp_undo_untrash_failed', __( 'The post could not be taken out of the trash; nothing was restored. Try again, or restore it from the trash in wp-admin.', 'alphabridge-mcp' ) );
@@ -2052,7 +2063,7 @@ class AB_MCP_Undo_Restore {
 			// before the hooks. Without it, it falls back to the default
 			// template and finishes the save; 0 means nothing was written, and
 			// the read-back below reports what the site stored.
-			$res = wp_update_post( wp_slash( array_merge( array( 'ID' => $id ), $write ) ) );
+			$res = self::save_only( $id, $write, static fn() => wp_update_post( wp_slash( array_merge( array( 'ID' => $id ), $write ) ) ) );
 			if ( ! $res || is_wp_error( $res ) ) {
 				return new WP_Error( 'ab_mcp_undo_write_failed', __( 'WordPress did not save the post; nothing was restored for it. Try again; wp_get_post shows how it is now.', 'alphabridge-mcp' ) );
 			}

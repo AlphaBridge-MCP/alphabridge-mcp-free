@@ -459,6 +459,47 @@ final class UndoPointKeptTest extends TestCase {
 		}
 	}
 
+	public function testWhatAPluginSavesAfterTheUndoOfATitleStays(): void {
+		$id   = self::page( 'P0' );
+		$r    = AB_MCP_Tools_Content::update_post( array( 'id' => $id, 'title' => 'P1' ) );
+		$make = static function ( $post_id, $post ) use ( $id, &$make ) {
+			if ( $post_id === $id ) {
+				remove_action( 'save_post', $make );
+				wp_update_post( array( 'ID' => $id, 'post_excerpt' => 'About ' . $post->post_title ) );
+			}
+		};
+		add_action( 'save_post', $make, 10, 2 );
+		self::assertTrue( self::undo( $r['undo'] )['consumed'] );
+		remove_action( 'save_post', $make );
+		self::assertSame( array( 'P0', 'About P0' ), array( self::stored( $id, 'post_title' ), self::stored( $id, 'post_excerpt' ) ) );
+	}
+
+	public function testTheUndoOfTheTitleOfAFileLeavesItsDescription(): void {
+		global $wpdb;
+		$id = (int) wp_insert_attachment( array( 'post_title' => 'F0', 'post_mime_type' => 'image/png', 'post_status' => 'inherit' ), 'f.png' );
+		$r  = AB_MCP_Undo::record_result(
+			array(
+				'tool'    => 'wp_update_post',
+				'cap'     => 'edit_posts',
+				'kind'    => 'post_fields',
+				'summary' => 'F0',
+				'items'   => 1,
+				'data'    => array( 'id' => $id, 'fields' => array( 'post_title' => 'F0' ) ),
+				'after'   => array( $id => AB_MCP_Undo::field_state( array( 'post_title' => 'F1' ) ) ),
+			)
+		);
+		$form = '<form action="/go"><input name="a"></form>';
+		$wpdb->update( $wpdb->posts, array( 'post_title' => 'F1', 'post_content' => $form ), array( 'ID' => $id ) );
+		clean_post_cache( $id );
+		kses_init_filters();
+		try {
+			self::assertTrue( self::undo( (string) $r )['consumed'] );
+		} finally {
+			kses_remove_filters();
+		}
+		self::assertSame( array( 'F0', $form ), array( self::stored( $id, 'post_title' ), self::stored( $id, 'post_content' ) ) );
+	}
+
 	/* --------------------------------------------- the formatted description */
 
 	private const TEXT = '<h2 class="x">Schuhe &amp; mehr</h2><p>Alle "Modelle" \\ 50%.<br/></p><ul><li>Leder</li></ul><img src="/a.jpg" alt="a">';
