@@ -55,7 +55,7 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 		$r->register(
 			'wp_undo',
 			array(
-				'description' => 'Reverse one earlier change using its undo token (from the "undo" field of the original result, or from wp_undo_list): the fields of a post changed with wp_update_post, the statuses wp_bulk_update_status set, the site settings changed with wp_update_site_settings, the page-builder pages wp_update_builder_element and wp_search_replace changed, the posts a plugin\'s ability changed through wp_run_ability, the theme wp_activate_theme switched from (also through wp_install_theme_zip with activate), a meta key of a post, term or user and the alt text, title and caption of a file (wp_update_post_meta, wp_update_term_meta, wp_update_user_meta, wp_update_media), a term, menu or menu item created (wp_create_term, wp_create_menu, wp_add_menu_item: deleted again), the name, slug, description and parent of a term (wp_update_term), the widgets of a widget type and the widgets per sidebar (wp_update_widget, wp_add_widget, wp_delete_widget: the option rows byte for byte), the SEO fields of a post (wp_seo_set), the status of a comment (wp_moderate_comment, and wp_delete_comment into the trash: out of the trash and spam the way WordPress takes a comment out, a top-level note with its reply notes), a comment added (wp_reply_comment: deleted again), the regular price, sale price, sale period and status of a WooCommerce product (wp_wc_update_product: set again through WooCommerce; its stock is no part of the undo), or a coupon created (wp_wc_create_coupon: moved into the trash, which frees its code). dry_run=true shows exactly what would be restored and what refused, without changing anything; wp_undo_discard drops a point without restoring it. Undoing needs the same permission as the original action, and each item is re-checked against the CURRENT state, so a post this account may no longer edit is reported as blocked rather than restored. An undo of a page-builder change (wp_update_builder_element, wp_search_replace) or of a plugin\'s ability (wp_run_ability) puts every stored copy of the page back byte for byte and refuses a page that someone has changed since — restoring would throw that newer work away — unless force=true; an undo of a meta tool does the same with every stored row of the key, removes a key the change created, and asks the key rules of the tool again; an undo of a term, menu, menu item, widget, comment, product or coupon refuses one changed or put to use since in the same way, and asks the rights of the tool again on it. An undo of a product leaves its stock as it is, so the orders since are not lost, and its prices count as one (regular and sale price and the sale period, not the price WooCommerce derives from them), so a sale price set since is a change of them. A coupon an order has used or holds is blocked (in_use, with a note on what to do instead), also with force=true, and on a site whose trash is turned off (no_trash), since the trash would delete it for good. A fully successful undo consumes the token. A partial one consumes it too and returns rest_token, a new undo point with only what did not come back, so a later call retries just that; where nothing came back, the token is kept. A theme is switched back the way wp_activate_theme switches, with the same test requests: probe lists their result, and where the site does worse with the previous theme, the theme active before the undo is put back in the same call, the item is listed under failed with the reason, and the token is kept. Afterwards the page caches of the supported caching plugins are asked to purge the restored posts, and after an undo of site settings or of a theme every page of this site; page_cache_purged lists them, page_cache_skipped names a cache left out on a multisite network and why.',
+				'description' => 'Reverse one earlier change using its undo token (from the "undo" field of the original result, or from wp_undo_list): the fields of a post changed with wp_update_post, the statuses wp_bulk_update_status set, the site settings changed with wp_update_site_settings, the page-builder pages wp_update_builder_element and wp_search_replace changed, the posts a plugin\'s ability changed through wp_run_ability, the theme wp_activate_theme switched from (also through wp_install_theme_zip with activate), a meta key of a post, term or user and the alt text, title and caption of a file (wp_update_post_meta, wp_update_term_meta, wp_update_user_meta, wp_update_media), a term, menu or menu item created (wp_create_term, wp_create_menu, wp_add_menu_item: deleted again), the name, slug, description and parent of a term (wp_update_term), the widgets of a widget type and the widgets per sidebar (wp_update_widget, wp_add_widget, wp_delete_widget: the option rows byte for byte), the SEO fields of a post (wp_seo_set), the status of a comment (wp_moderate_comment, and wp_delete_comment into the trash: out of the trash and spam the way WordPress takes a comment out, a top-level note with its reply notes), a comment added (wp_reply_comment: deleted again), the regular price, sale price, sale period and status of a WooCommerce product (wp_wc_update_product: set again through WooCommerce; its stock is no part of the undo), or a coupon created (wp_wc_create_coupon: moved into the trash, which frees its code). dry_run=true shows exactly what would be restored and what refused, without changing anything; wp_undo_discard drops a point without restoring it. Undoing needs the same permission as the original action, and each item is re-checked against the CURRENT state, so a post this account may no longer edit is reported as blocked rather than restored. Every undo first compares what the site holds now with what the change left: what is still as the change left it goes back, what is already as it was before is left alone, and what was changed since is not written but reported as blocked (changed_since, with locs naming the parts). Ask the person before you repeat such a call with force=true. not_compared names what could not be compared, because its undo point does not hold that state; it is not written without force=true either. An undo of a page-builder change (wp_update_builder_element, wp_search_replace) or of a plugin\'s ability (wp_run_ability) puts every stored copy of the page back byte for byte and refuses a page that someone has changed since — restoring would throw that newer work away — unless force=true; an undo of a meta tool does the same with every stored row of the key, removes a key the change created, and asks the key rules of the tool again; an undo of a term, menu, menu item, widget, comment, product or coupon refuses one changed or put to use since in the same way, and asks the rights of the tool again on it. An undo of a product leaves its stock as it is, so the orders since are not lost, and its prices count as one (regular and sale price and the sale period, not the price WooCommerce derives from them), so a sale price set since is a change of them. A coupon an order has used or holds is blocked (in_use, with a note on what to do instead), also with force=true, and on a site whose trash is turned off (no_trash), since the trash would delete it for good. A fully successful undo consumes the token. A partial one consumes it too and returns rest_token, a new undo point with only what did not come back, so a later call retries just that; where nothing came back, the token is kept. A theme is switched back the way wp_activate_theme switches, with the same test requests: probe lists their result, and where the site does worse with the previous theme, the theme active before the undo is put back in the same call, the item is listed under failed with the reason, and the token is kept. Afterwards the page caches of the supported caching plugins are asked to purge the restored posts, and after an undo of site settings or of a theme every page of this site; page_cache_purged lists them, page_cache_skipped names a cache left out on a multisite network and why.',
 				'open_world'  => true, // restores published content and settings.
 				'capability'  => 'read',
 				'inputSchema' => array(
@@ -63,7 +63,8 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 					'properties' => array(
 						'token'   => array( 'type' => 'string', 'description' => 'The undo token, e.g. undo_1a2b..., from the undo field of the original result or from wp_undo_list.' ),
 						'dry_run' => array( 'type' => 'boolean', 'description' => 'true returns what the undo would restore and changes nothing. Default false.' ),
-						'force'   => array( 'type' => 'boolean', 'description' => 'Page-builder, meta, term, menu, widget, comment, product and coupon undo points only: true restores a page, a meta key, a file\'s fields, a term, a menu or menu item, a widget row, a comment, the prices and status of a product or a coupon even where they were changed (or put to use) after the change being undone, which throws that later change away. A coupon that an order has used or holds is never moved to the trash, force or not. Default false: such an item is reported as blocked (changed_since).' ),
+						'force'   => array( 'type' => 'boolean', 'description' => 'true also restores what was changed (or put to use) after the change being undone, which throws that newer work away. Ask the person first and pass it only after they have said yes. For posts, statuses, settings, options and the theme, what it overwrites is kept as a new undo point first (overwritten_token). Default false: such an item is reported as blocked (changed_since). A coupon that an order has used or holds is never moved to the trash, force or not.' ),
+						'allow_without_undo' => array( 'type' => 'boolean', 'description' => 'true, together with force=true, overwrites what is there now even where it cannot be kept as an undo point first. wp_undo says when that is the case. Ask the person first and pass it only after they have agreed that it will be gone for good. Default false.' ),
 					),
 					'required'   => array( 'token' ),
 				),
@@ -171,15 +172,19 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 
 		$dry  = self::b( $a, 'dry_run', false );
 		$opts = array(
-			'force' => self::b( $a, 'force', false ),
-			'parts' => isset( $claim['parts'] ) ? (array) $claim['parts'] : array(),
+			'force'              => self::b( $a, 'force', false ),
+			// The consent to a loss for good: true itself, nothing that only reads like it.
+			'allow_without_undo' => true === ( $a['allow_without_undo'] ?? false ),
+			'parts'              => isset( $claim['parts'] ) ? (array) $claim['parts'] : array(),
+			// Read before the point is reserved, which takes the mark's place.
+			'interrupted'        => AB_MCP_Undo::interrupted( $claim['entry'] ),
 		);
 		if ( $dry ) {
 			$plan = AB_MCP_Undo_Restore::plan( $claim['entry'], $claim['data'], $opts );
 			if ( is_wp_error( $plan ) ) {
 				return $plan;
 			}
-			return array(
+			$out = array(
 				'dry_run'    => true,
 				'token'      => $token,
 				'tool'       => $plan['tool'],
@@ -187,8 +192,12 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 				'summary'    => $claim['entry']['summary'],
 				'would_undo' => $plan['restorable'],
 				'blocked'    => $plan['blocked'],
-				'note'       => __( 'Nothing was changed. Call wp_undo again without dry_run to apply this.', 'alphabridge-mcp' ),
+				'note'       => trim( __( 'Nothing was changed. Call wp_undo again without dry_run to apply this.', 'alphabridge-mcp' ) . ' ' . AB_MCP_Undo_Restore::ask_first( $plan, true ) ),
 			);
+			if ( ! empty( $plan['not_compared'] ) ) {
+				$out['not_compared'] = $plan['not_compared'];
+			}
+			return $out;
 		}
 
 		// Reserve the point before touching anything. Two wp_undo calls racing on
@@ -219,11 +228,12 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 		} catch ( \Throwable $e ) {
 			// \Throwable, not \Exception: a TypeError inside a restore callback
 			// must release the reservation just like any other failure.
-			AB_MCP_Undo::end_apply( $token, $nonce );
+			AB_MCP_Undo::finish_apply( $token, $nonce, false, true );
 			throw $e;
 		}
 		if ( is_wp_error( $res ) ) {
-			AB_MCP_Undo::end_apply( $token, $nonce );
+			// Nothing was written: one that had not finished still has not.
+			AB_MCP_Undo::finish_apply( $token, $nonce, false, $opts['interrupted'] );
 			return $res;
 		}
 		if ( ! empty( $res['taken_over'] ) ) {
@@ -232,6 +242,9 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 			$res             = array_merge( $res, AB_MCP_Undo_Restore::after_restore( $res ) );
 			$res['token']    = $token;
 			$res['consumed'] = false;
+			if ( array_key_exists( 'overwritten_token', $res ) ) {
+				$res['note'] = AB_MCP_Undo_Restore::ask_first( $res, false );
+			}
 			$res['warning']  = __( 'This undo took longer than two minutes, and another request took the undo point over meanwhile; what had not been restored by then was left to that request. Check the result and wp_undo_list before running anything again.', 'alphabridge-mcp' );
 			return $res;
 		}
@@ -248,6 +261,9 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 		$complete   = empty( $res['blocked'] ) && empty( $res['failed'] );
 		$consume    = $complete;
 		$rest_token = null;
+		// Failed on the way and nothing left for the person to decide: the
+		// next call continues it (interrupted()).
+		$halfway = ! empty( $res['failed'] ) && empty( $res['blocked'] );
 		if ( ! $complete ) {
 			$rest = AB_MCP_Undo_Restore::remaining( $claim['entry'], $claim['data'], $res, $opts['parts'] );
 			if ( null !== $rest ) {
@@ -262,6 +278,7 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 					'expires_at' => AB_MCP_Undo::expires_of( $e ),
 					'created_at' => (int) $e['created_at'],
 					'replaces'   => $token,
+					'halfway'    => $halfway,
 				);
 				if ( ! empty( $rest['after'] ) ) {
 					$rec['after'] = $rest['after'];
@@ -296,7 +313,7 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 				if ( is_wp_error( $made ) ) {
 					$res['warning'] = sprintf(
 						/* translators: %s: why the rest could not be kept */
-						__( 'Partially restored, but what did not come back could not be kept as an undo point of its own (%s). This undo point was kept: running it again would also put back what came back now, over any change since. Discard it with wp_undo_discard unless nothing has changed since.', 'alphabridge-mcp' ),
+						__( 'Partially restored, but what did not come back could not be kept as an undo point of its own (%s). This undo point was kept: run it again once the cause is fixed. What came back now is then left as it is, and what somebody has changed by then is not overwritten but reported as changed_since.', 'alphabridge-mcp' ),
 						$made->get_error_message()
 					);
 				} else {
@@ -305,7 +322,7 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 				}
 			}
 		}
-		$fin = AB_MCP_Undo::finish_apply( $token, $nonce, $consume );
+		$fin = AB_MCP_Undo::finish_apply( $token, $nonce, $consume, $halfway );
 		if ( $consume && is_wp_error( $fin ) ) {
 			// The restore has HAPPENED — only the bookkeeping failed. Try once
 			// more; if the point still cannot be taken out, the reservation is
@@ -319,7 +336,7 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 				AB_MCP_Undo::extend_apply( $token, $nonce );
 				if ( null !== $rest_token ) {
 					// The rest point is right; the old one is what has to go.
-					$res['warning'] = __( 'Partially restored. What did not come back is kept as a new undo point (rest_token), but this one could not be removed. It stays blocked for two minutes — discard it with wp_undo_discard, and do NOT run it again: it would also put back what came back now.', 'alphabridge-mcp' );
+					$res['warning'] = __( 'Partially restored. What did not come back is kept as a new undo point: pass rest_token to wp_undo once the cause is fixed. This undo point could not be removed and stays blocked for two minutes; discard it after that with wp_undo_discard.', 'alphabridge-mcp' );
 				} else {
 					$res['warning'] = __( 'Restored in full, but the undo point could not be removed. It stays blocked for two minutes — discard it with wp_undo_discard, and do NOT run this undo again.', 'alphabridge-mcp' );
 				}
@@ -347,6 +364,11 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 			}
 		}
 
+		$ask = AB_MCP_Undo_Restore::ask_first( $res, false );
+		if ( '' !== $ask ) {
+			$res['note'] = trim( ( $res['note'] ?? '' ) . ' ' . $ask );
+		}
+
 		return $res;
 	}
 
@@ -368,14 +390,10 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 		if ( self::b( $a, 'all', false ) ) {
 			$skipped = 0;
 			$n       = AB_MCP_Undo::clear_for_user(
-				function ( $entry ) use ( &$skipped ) {
-					$tool = isset( $entry['tool'] ) ? (string) $entry['tool'] : '';
-					if ( is_wp_error( AB_MCP_Undo_Restore::may_touch( $tool ) ) ) {
-						$skipped++;
-						return false;
-					}
-					return true;
-				}
+				static function ( $entry ) {
+					return ! is_wp_error( AB_MCP_Undo_Restore::may_touch( (string) ( $entry['tool'] ?? '' ) ) );
+				},
+				$skipped
 			);
 			if ( is_wp_error( $n ) ) {
 				return $n;

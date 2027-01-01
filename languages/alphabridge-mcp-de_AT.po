@@ -2615,8 +2615,8 @@ msgid "The widget was not removed: the list of widgets per sidebar was not store
 msgstr "Das Widget wurde nicht entfernt: Die Liste der Widgets je Seitenleiste wurde nicht gespeichert (ein Filter oder die Datenbank hat das Schreiben abgelehnt); seine Einstellungen blieben, wie sie sind. Es in wp-admin unter Design → Widgets entfernen."
 
 #, php-format
-msgid "Partially restored, but what did not come back could not be kept as an undo point of its own (%s). This undo point was kept: running it again would also put back what came back now, over any change since. Discard it with wp_undo_discard unless nothing has changed since."
-msgstr "Teilweise wiederhergestellt, aber der nicht wiederhergestellte Rest ließ sich nicht als eigener Undo-Punkt speichern (%s). Dieser Undo-Punkt wurde behalten: Erneut ausgeführt, würde er auch das bereits Wiederhergestellte nochmals setzen und Änderungen seither überschreiben. Mit wp_undo_discard verwerfen, außer seither hat sich nichts geändert."
+msgid "Partially restored, but what did not come back could not be kept as an undo point of its own (%s). This undo point was kept: run it again once the cause is fixed. What came back now is then left as it is, and what somebody has changed by then is not overwritten but reported as changed_since."
+msgstr "Teilweise wiederhergestellt, aber der nicht wiederhergestellte Rest ließ sich nicht als eigener Undo-Punkt speichern (%s). Dieser Undo-Punkt wurde behalten: ihn erneut ausführen, sobald die Ursache behoben ist. Was jetzt wiederhergestellt wurde, bleibt dann, wie es ist, und was bis dahin jemand geändert hat, wird nicht überschrieben, sondern als changed_since gemeldet."
 
 msgid "Partially restored. This undo point has been used up; what did not come back is kept as a new one: pass rest_token to wp_undo once the cause is fixed."
 msgstr "Teilweise wiederhergestellt. Dieser Undo-Punkt ist verbraucht; der Rest liegt in einem neuen: rest_token an wp_undo übergeben, sobald die Ursache behoben ist."
@@ -2624,8 +2624,8 @@ msgstr "Teilweise wiederhergestellt. Dieser Undo-Punkt ist verbraucht; der Rest 
 msgid "Nothing was restored. The undo point was kept so you can retry once the cause is fixed."
 msgstr "Nichts wurde wiederhergestellt. Der Undo-Punkt wurde behalten, damit sich das Undo nach Behebung der Ursache erneut versuchen lässt."
 
-msgid "Partially restored. What did not come back is kept as a new undo point (rest_token), but this one could not be removed. It stays blocked for two minutes — discard it with wp_undo_discard, and do NOT run it again: it would also put back what came back now."
-msgstr "Teilweise wiederhergestellt. Der Rest liegt in einem neuen Undo-Punkt (rest_token), aber dieser hier ließ sich nicht entfernen. Er bleibt zwei Minuten gesperrt – mit wp_undo_discard verwerfen und NICHT erneut ausführen: Er würde auch das bereits Wiederhergestellte nochmals setzen."
+msgid "Partially restored. What did not come back is kept as a new undo point: pass rest_token to wp_undo once the cause is fixed. This undo point could not be removed and stays blocked for two minutes; discard it after that with wp_undo_discard."
+msgstr "Teilweise wiederhergestellt. Der Rest liegt in einem neuen Undo-Punkt: rest_token an wp_undo übergeben, sobald die Ursache behoben ist. Dieser Undo-Punkt ließ sich nicht entfernen und bleibt zwei Minuten gesperrt; ihn danach mit wp_undo_discard verwerfen."
 
 msgid "The undo window of this undo point has already passed, so no undo point was recorded. Check the result of the change before relying on an undo."
 msgstr "Das Undo-Fenster dieses Undo-Punkts ist bereits abgelaufen, darum wurde kein Undo-Punkt erstellt. Das Ergebnis der Änderung prüfen, bevor man sich auf ein Undo verlässt."
@@ -14295,3 +14295,37 @@ msgstr "Das Objekt hat auf der Staging-Website eine andere Sprache als auf diese
 
 msgid "Translations made with TranslatePress stay on the copy. On the translated pages of the live site, a new or changed text can therefore appear in its original language, or translated differently than on the copy, until you translate it there."
 msgstr "Übersetzungen aus TranslatePress bleiben auf der Kopie. Auf den übersetzten Seiten der Live-Website kann ein neuer oder geänderter Text darum in der Originalsprache stehen oder anders übersetzt sein als auf der Kopie, bis du ihn dort übersetzt."
+msgid "What blocked lists as changed_since was changed after the change you are undoing, and it was left as it is: restoring it would throw that newer work away. Tell the person what was changed since and ask whether the older version should replace it. Call wp_undo again with force=true only after the person has said yes."
+msgstr "Was blocked mit changed_since aufführt, wurde nach der Änderung geändert, die jetzt rückgängig gemacht werden soll, und blieb, wie es ist: Die Wiederherstellung würde diese neuere Arbeit verwerfen. Der Person sagen, was seither geändert wurde, und sie fragen, ob die ältere Fassung es ersetzen soll. wp_undo erst dann mit force=true erneut aufrufen, wenn die Person Ja gesagt hat."
+
+msgid "What not_compared lists could not be checked for newer changes, because this undo point does not hold the state its change left. Ask the person whether anyone has worked on it since before you run this undo: it would overwrite that work."
+msgstr "Was not_compared aufführt, ließ sich nicht auf neuere Änderungen prüfen, weil dieser Undo-Punkt den Stand nicht enthält, den seine Änderung hinterlassen hat. Vor diesem Undo die Person fragen, ob seither jemand daran gearbeitet hat: Es würde diese Arbeit überschreiben."
+
+msgid "What not_compared lists was not restored: it could not be checked for newer changes, because this undo point does not hold the state its change left. Ask the person whether anyone has worked on it since. Call wp_undo again with force=true only after they have said that the older version should replace what is there now."
+msgstr "Was not_compared aufführt, wurde nicht wiederhergestellt: Es ließ sich nicht auf neuere Änderungen prüfen, weil dieser Undo-Punkt den Stand nicht enthält, den seine Änderung hinterlassen hat. Die Person fragen, ob seither jemand daran gearbeitet hat. wp_undo erst dann mit force=true erneut aufrufen, wenn sie gesagt hat, dass die ältere Fassung den heutigen Stand ersetzen soll."
+
+msgid "What not_compared lists was restored without a check for newer changes, because this undo point does not hold the state its change left. Tell the person, so that they can check whether newer work was overwritten."
+msgstr "Was not_compared aufführt, wurde ohne Prüfung auf neuere Änderungen wiederhergestellt, weil dieser Undo-Punkt den Stand nicht enthält, den seine Änderung hinterlassen hat. Der Person das sagen, damit sie prüfen kann, ob neuere Arbeit überschrieben wurde."
+
+msgid "It was changed while this undo was running, so it was not restored. Call wp_undo with dry_run=true to see how it stands now, and ask the person before you use force=true."
+msgstr "Es wurde geändert, während dieses Undo lief, und darum nicht wiederhergestellt. wp_undo mit dry_run=true aufrufen, um den heutigen Stand zu sehen, und die Person fragen, bevor force=true verwendet wird."
+
+#, php-format
+msgid "The old description holds HTML this account may not store; without it these would be missing: %s. Nothing was written. Tell the person what would be missing, and pass force=true only after they have said yes: the description then comes back without it."
+msgstr "Die alte Beschreibung enthält HTML, das dieses Konto nicht speichern darf; ohne dieses würde fehlen: %s. Nichts wurde geschrieben. Der Person sagen, was fehlen würde, und force=true erst übergeben, nachdem sie zugestimmt hat: Die Beschreibung kommt dann ohne dieses HTML zurück."
+
+msgid "What this undo overwrote is kept as an undo point of its own: pass overwritten_token to wp_undo to bring the newer version back."
+msgstr "Was dieses Undo überschrieben hat, ist als eigener Undo-Punkt aufbewahrt: overwritten_token an wp_undo übergeben, um die neuere Fassung zurückzuholen."
+
+#, php-format
+msgid "Nothing was restored. What is there now would be overwritten, and it could not be kept as an undo point first: %s Tell the person that it would then be gone for good, and ask whether to go on all the same. Only after they have said yes, call wp_undo again with force=true and allow_without_undo=true."
+msgstr "Es wurde nichts wiederhergestellt. Der heutige Stand würde überschrieben, und er ließ sich nicht vorher als Undo-Punkt aufbewahren: %s Der Person sagen, dass er dann endgültig weg wäre, und sie fragen, ob es trotzdem weitergehen soll. Erst wenn sie Ja gesagt hat, wp_undo erneut mit force=true und allow_without_undo=true aufrufen."
+
+msgid "What was there before this undo could not be kept as an undo point and cannot be brought back."
+msgstr "Was vor diesem Undo da war, ließ sich nicht als Undo-Punkt aufbewahren und lässt sich nicht zurückholen."
+
+msgid "It could not be read just now; try the same call once more before you ask."
+msgstr "Der Stand ließ sich gerade nicht lesen; denselben Aufruf noch einmal versuchen, bevor die Person gefragt wird."
+
+msgid "The term could not be read from the database just now, so nothing was changed. Try again."
+msgstr "Der Begriff ließ sich gerade nicht aus der Datenbank lesen, darum wurde nichts geändert. Bitte erneut versuchen."

@@ -176,6 +176,9 @@ register_shutdown_function(
 );
 function wp_upload_dir() { return array( 'basedir' => $GLOBALS['ab_upload'], 'baseurl' => 'http://x/u', 'error' => false ); }
 
+function maybe_serialize( $v ) { return is_array( $v ) || is_object( $v ) ? serialize( $v ) : $v; }
+function maybe_unserialize( $v ) { return is_string( $v ) && preg_match( '/^[aO]:/', $v ) ? unserialize( $v, array( 'allowed_classes' => false ) ) : $v; }
+
 /* ---- wpdb for option_row() and the posts table ---- */
 $GLOBALS['ab_dberror']  = array();   // option name => the query runs and errors
 $GLOBALS['ab_dbdown']   = array();   // option name => the query never runs at all
@@ -197,7 +200,7 @@ $GLOBALS['wpdb'] = new class {
 		$this->last_error = isset( $GLOBALS['ab_dbsloppy'][ $name ] ) ? 'Lost connection during query' : '';
 		$stored = ab_row_name( $name );
 		if ( null !== $stored && array_key_exists( $stored, $GLOBALS['ab_autoload'] ) ) {
-			$this->last_result = array( (object) array( 'option_name' => $stored, 'autoload' => $GLOBALS['ab_autoload'][ $stored ] ) );
+			$this->last_result = array( (object) array( 'option_name' => $stored, 'autoload' => $GLOBALS['ab_autoload'][ $stored ], 'option_value' => (string) maybe_serialize( $GLOBALS['ab_opts'][ $stored ] ?? '' ) ) );
 		}
 		return count( $this->last_result );
 	}
@@ -289,6 +292,42 @@ class AB_Test_Restore extends AB_MCP_Undo_Restore {
 	}
 }
 
+/* The cases that call plan() and apply() themselves are about rights, refusals and writes: every field is written,
+ * whatever the site holds. What an undo compares first has cases of its own (UndoCompareTest). */
+/** What wp_undo gets for a point whose change left what is there now: an ordinary undo, without force. */
+function ab_left( $entry, $data ) {
+	if ( ! is_array( $entry ) || isset( $entry['after'] ) || ! is_array( $data ) ) {
+		return array( $entry, $data );
+	}
+	$after = array();
+	switch ( $entry['kind'] ?? '' ) {
+		case 'post_fields':
+			$row   = get_object_vars( (object) get_post( (int) ( $data['id'] ?? 0 ) ) );
+			$after = array( (int) ( $data['id'] ?? 0 ) => AB_MCP_Undo::field_state( array_intersect_key( $row, (array) ( $data['fields'] ?? array() ) ) ) );
+			break;
+		case 'post_status':
+			foreach ( $data as $pair ) {
+				$row = get_post( (int) ( ( (array) $pair )[0] ?? 0 ) );
+				if ( $row ) { $after[ (int) $pair[0] ] = AB_MCP_Undo::field_state( array( 'post_status' => ( (array) $row )['post_status'] ) ); }
+			}
+			break;
+		case 'site_settings':
+			$after = array( AB_MCP_Undo::option_state( array_map( 'strval', array_keys( $data ) ) ) );
+			break;
+		case 'option_rows':
+			$after = array( AB_MCP_Undo::option_state( array_column( $data, 'name' ) ) );
+			break;
+		case 'option':
+			$row   = AB_MCP_Undo::stored_option( (string) ( $data['name'] ?? '' ) );
+			$after = array( (string) ( $data['name'] ?? '' ) => is_array( $row ) ? hash( 'sha256', $row['value'] ) : null );
+			break;
+		case 'theme':
+			$after = array( array( 'theme:stylesheet' => AB_MCP_Undo::fingerprint( (string) get_stylesheet() ) ) );
+			break;
+	}
+	return array( array() !== $after ? $entry + array( 'after' => $after ) : $entry, $data );
+}
+
 $pass = 0;
 $fail = 0;
 function ok( $c, $label ) {
@@ -301,7 +340,7 @@ function ab_msg( $r ) { return is_wp_error( $r ) ? (string) $r->get_error_messag
 
 // A point of this plugin's own: wp_update_site_settings, inline when small.
 function ab_set_rec( $name, $value = 'v' ) {
-	return array( 'tool' => 'wp_update_site_settings', 'cap' => 'manage_options', 'kind' => 'site_settings', 'summary' => $name, 'items' => 1, 'data' => array( $name => $value ) );
+	return array( 'tool' => 'wp_update_site_settings', 'cap' => 'manage_options', 'kind' => 'site_settings', 'summary' => $name, 'items' => 1, 'data' => array( $name => $value ), 'after' => array( 0 => (array) AB_MCP_Undo::option_state( array( $name ) ) ) );
 }
 // A point of Pro's in the same store: its file tool, always a payload file.
 function ab_pro_file_rec( $rel, $bytes ) {
@@ -453,7 +492,7 @@ $GLOBALS['ab_caps']                 = array( 'manage_options' => true );
 $tok_f = AB_MCP_Undo::record( ab_set_rec( 'blogname', 'Alt' ) );
 $cf    = AB_MCP_Undo::claim( $tok_f );
 ok( ! is_wp_error( $cf ) && array( 'blogname' => 'Alt' ) === $cf['data'], 'E5 a site_settings snapshot round-trips' );
-$rf = AB_MCP_Undo_Restore::apply( $cf['entry'], $cf['data'] );
+$rf = AB_MCP_Undo_Restore::apply( ...ab_left( $cf['entry'], $cf['data'] ) );
 ok( is_array( $rf ) && 1 === $rf['undone'] && 'Alt' === get_option( 'blogname' ), 'E5 and the option really holds the old value again' );
 AB_MCP_Undo::discard( $tok_f );
 
@@ -552,7 +591,7 @@ ok( is_string( $f9_tok2 ) && array( 'home' => $sha_a, 'siteurl' => $sha_b ) === 
 $f9_count = count( get_option( AB_MCP_Undo::OPTION, array() ) );
 $f9_bad   = AB_MCP_Undo::record_result( ab_pro_opt_rec( 'default_role' ) + array( 'after' => array( 5 => array( 'meta:x' => $sha_a ) ) ) );
 ok( is_wp_error( $f9_bad ) && 'ab_mcp_undo_bad_after' === $f9_bad->get_error_code() && count( get_option( AB_MCP_Undo::OPTION, array() ) ) === $f9_count, 'F9 the builder form on an option point is refused, nothing kept' );
-$f9_bad2 = AB_MCP_Undo::record_result( ab_set_rec( 'blogname' ) + array( 'after' => array( 'blogname' => $sha_a ) ) );
+$f9_bad2 = AB_MCP_Undo::record_result( array( 'after' => array( 'blogname' => $sha_a ) ) + ab_set_rec( 'blogname' ) );
 ok( is_wp_error( $f9_bad2 ) && 'ab_mcp_undo_bad_after' === $f9_bad2->get_error_code(), 'F9 and the options form on a kind of this plugin' );
 AB_MCP_Undo::discard( $f9_tok );
 AB_MCP_Undo::discard( $f9_tok2 );
@@ -563,15 +602,15 @@ $GLOBALS['ab_opts'][ AB_MCP_Undo::OPTION ] = array();
 $GLOBALS['ab_caps'] = array();
 $entry_bulk = array( 'tool' => 'wp_bulk_update_status', 'kind' => 'post_status', 'cap' => 'edit_others_posts' );
 $entry_set  = array( 'tool' => 'wp_update_site_settings', 'kind' => 'site_settings', 'cap' => 'manage_options' );
-ok( 'ab_mcp_undo_forbidden' === ab_code( AB_MCP_Undo_Restore::plan( $entry_bulk, array( array( 1, 'draft' ) ) ) ), 'G1 restore needs the original tool capability' );
-ok( 'ab_mcp_undo_forbidden' === ab_code( AB_MCP_Undo_Restore::plan( $entry_set, array( 'blogname' => 'x' ) ) ), 'G1 also for the site settings (manage_options)' );
-$g1m = AB_MCP_Undo_Restore::plan( $entry_set, array( 'blogname' => 'x' ) );
+ok( 'ab_mcp_undo_forbidden' === ab_code( AB_MCP_Undo_Restore::plan( ...ab_left( $entry_bulk, array( array( 1, 'draft' ) ) ) ) ), 'G1 restore needs the original tool capability' );
+ok( 'ab_mcp_undo_forbidden' === ab_code( AB_MCP_Undo_Restore::plan( ...ab_left( $entry_set, array( 'blogname' => 'x' ) ) ) ), 'G1 also for the site settings (manage_options)' );
+$g1m = AB_MCP_Undo_Restore::plan( ...ab_left( $entry_set, array( 'blogname' => 'x' ) ) );
 ok( false !== strpos( ab_msg( $g1m ), 'manage_options' ) && false !== strpos( ab_msg( $g1m ), 'users.php' ), 'G1 the refusal names the permission and the way (Users)' );
-ok( 'ab_mcp_undo_unknown_tool' === ab_code( AB_MCP_Undo_Restore::plan( array( 'tool' => 'wp_made_up', 'kind' => 'sql' ), array() ) ), 'G2 a tool nobody has is refused as unknown' );
-ok( 'ab_mcp_undo_unknown_tool' === ab_code( AB_MCP_Undo_Restore::plan( array( 'tool' => '', 'kind' => 'post_fields' ), array() ) ), 'G2 an empty tool name too' );
+ok( 'ab_mcp_undo_unknown_tool' === ab_code( AB_MCP_Undo_Restore::plan( ...ab_left( array( 'tool' => 'wp_made_up', 'kind' => 'sql' ), array() ) ) ), 'G2 a tool nobody has is refused as unknown' );
+ok( 'ab_mcp_undo_unknown_tool' === ab_code( AB_MCP_Undo_Restore::plan( ...ab_left( array( 'tool' => '', 'kind' => 'post_fields' ), array() ) ) ), 'G2 an empty tool name too' );
 $GLOBALS['ab_caps']['manage_options'] = true;
-ok( 'ab_mcp_undo_kind_mismatch' === ab_code( AB_MCP_Undo_Restore::plan( array( 'tool' => 'wp_update_site_settings', 'kind' => 'option' ), array( 'blogname' => 'x' ) ) ), 'G3 a kind that does not match its tool is refused' );
-ok( 'ab_mcp_undo_kind_mismatch' === ab_code( AB_MCP_Undo_Restore::plan( array( 'tool' => 'wp_update_post', 'kind' => 'post_status' ), array( array( 1, 'draft' ) ) ) ), 'G3 also between this plugin\'s own kinds' );
+ok( 'ab_mcp_undo_kind_mismatch' === ab_code( AB_MCP_Undo_Restore::plan( ...ab_left( array( 'tool' => 'wp_update_site_settings', 'kind' => 'option' ), array( 'blogname' => 'x' ) ) ) ), 'G3 a kind that does not match its tool is refused' );
+ok( 'ab_mcp_undo_kind_mismatch' === ab_code( AB_MCP_Undo_Restore::plan( ...ab_left( array( 'tool' => 'wp_update_post', 'kind' => 'post_status' ), array( array( 1, 'draft' ) ) ) ) ), 'G3 also between this plugin\'s own kinds' );
 ok( array( 'wp_bulk_update_status', 'wp_update_site_settings', 'wp_update_post', 'wp_activate_theme', 'wp_update_builder_element', 'wp_search_replace', 'wp_run_ability', 'wp_update_post_meta', 'wp_update_term_meta', 'wp_update_user_meta', 'wp_update_media', 'wp_create_term', 'wp_update_term', 'wp_create_menu', 'wp_add_menu_item', 'wp_update_widget', 'wp_add_widget', 'wp_delete_widget', 'wp_seo_set', 'wp_moderate_comment', 'wp_reply_comment', 'wp_delete_comment', 'wp_wc_update_product', 'wp_wc_create_coupon' ) === array_keys( AB_MCP_Undo_Restore::policy() ), 'G4 the policy names exactly the twenty-four tools of this plugin that record undo points (two of them since 4.10.0, wp_activate_theme since 4.11.0, wp_run_ability since 4.12.0, the four meta tools and the seven of terms, menus and widgets since 4.13.0, wp_seo_set, the three comment tools and two of the shop since 4.14.0)' );
 ok( array( 'comment:moderate_comments', 'comment:moderate_comments', 'comment:moderate_comments' ) === array_map( static fn( $p ) => $p['kind'] . ':' . $p['cap'], array_values( array_slice( AB_MCP_Undo_Restore::policy(), 19, 3 ) ) ), 'G4 the comment tools (4.14.0): kind comment, with the capability the tools ask' );
 ok( array( 'wc_product:manage_woocommerce', 'wc_coupon:manage_woocommerce' ) === array_map( static fn( $p ) => $p['kind'] . ':' . $p['cap'], array_values( array_slice( AB_MCP_Undo_Restore::policy(), 22, 2 ) ) ) && ! isset( AB_MCP_Undo_Restore::policy()['wp_wc_update_order_status'] ), 'G4 the shop (4.14.0): a product and a coupon, with the capability the tools ask; the status of an order records none' );
@@ -582,7 +621,7 @@ ok( array( 'term:manage_categories', 'term:manage_categories', 'term:edit_theme_
 
 $GLOBALS['ab_caps']  = array( 'edit_others_posts' => true, 'edit_post:10' => true, 'edit_post:11' => false, 'delete_post:12' => true );
 $GLOBALS['ab_posts'] = array( 10 => 'draft', 11 => 'draft', 12 => 'draft' );
-$plan = AB_MCP_Undo_Restore::plan( $entry_bulk, array( array( 10, 'pending' ), array( 11, 'pending' ), array( 12, 'trash' ), array( 99, 'draft' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( ...ab_left( $entry_bulk, array( array( 10, 'pending' ), array( 11, 'pending' ), array( 12, 'trash' ), array( 99, 'draft' ) ) ) );
 ok( ! is_wp_error( $plan ), 'H1 plan builds' );
 ok( 2 === $plan['restorable'], 'H1 only the permitted posts are restorable' );
 $refs = array_map( function ( $i ) { return $i['ref']; }, $plan['items'] );
@@ -591,96 +630,96 @@ $blocked = array_column( $plan['blocked'], 'reason', 'ref' );
 ok( 'forbidden' === ( $blocked[11] ?? '' ), 'H2 post 11 is blocked (no edit_post)' );
 ok( 'gone' === ( $blocked[99] ?? '' ), 'H2 a post that is gone is blocked, not silently skipped' );
 $GLOBALS['ab_caps']['publish_posts'] = false;
-$plan_pub = AB_MCP_Undo_Restore::plan( $entry_bulk, array( array( 10, 'publish' ) ) );
+$plan_pub = AB_MCP_Undo_Restore::plan( ...ab_left( $entry_bulk, array( array( 10, 'publish' ) ) ) );
 ok( 0 === $plan_pub['restorable'] && 'forbidden' === $plan_pub['blocked'][0]['reason'], 'H3 publishing also needs publish_posts' );
-$plan_priv = AB_MCP_Undo_Restore::plan( $entry_bulk, array( array( 10, 'private' ) ) );
+$plan_priv = AB_MCP_Undo_Restore::plan( ...ab_left( $entry_bulk, array( array( 10, 'private' ) ) ) );
 ok( 0 === $plan_priv['restorable'], 'H3 and so does private' );
 $GLOBALS['ab_caps']['publish_posts'] = true;
-$res = AB_MCP_Undo_Restore::apply( $entry_bulk, array( array( 10, 'publish' ), array( 12, 'trash' ) ) );
+$res = AB_MCP_Undo_Restore::apply( ...ab_left( $entry_bulk, array( array( 10, 'publish' ), array( 12, 'trash' ) ) ) );
 ok( 2 === $res['undone'] && array( 10, 12 ) === $res['restored'], 'H4 apply restores both' );
 ok( 'publish' === $GLOBALS['ab_posts'][10] && 'trash' === $GLOBALS['ab_posts'][12], 'H4 statuses are actually back' );
 ok( 'post_status' === $res['kind'] && 'wp_bulk_update_status' === $res['tool'], 'H4 the answer names kind and tool' );
 $GLOBALS['ab_posts']            = array( 10 => 'trash' );
 $GLOBALS['ab_untrash_previous'] = 'publish';
 $GLOBALS['ab_untrash_stored']   = array();
-$res = AB_MCP_Undo_Restore::apply( $entry_bulk, array( array( 10, 'pending' ) ) );
+$res = AB_MCP_Undo_Restore::apply( ...ab_left( $entry_bulk, array( array( 10, 'pending' ) ) ) );
 ok( 1 === $res['undone'] && array( 'draft' ) === $GLOBALS['ab_untrash_stored'] && 'pending' === $GLOBALS['ab_posts'][10], 'H5 a post taken out of the trash passes through "draft", not through the status the site would give back' );
 ok( empty( $GLOBALS['ab_hooked']['wp_untrash_post_status'][ PHP_INT_MAX ] ), 'H5 and the filter that sees to it is gone again' );
 $GLOBALS['ab_untrash_previous'] = null;
 $GLOBALS['ab_posts']            = array( 10 => 'draft' );
 $GLOBALS['ab_meta_store'][10]   = array( '_wp_trash_meta_status' => array( 'publish' ), '_wp_trash_meta_time' => array( '1700000000' ) );
 $GLOBALS['ab_caps']['delete_post:10'] = true;
-$res = AB_MCP_Undo_Restore::apply( $entry_bulk, array( array( 10, 'trash' ) ) );
+$res = AB_MCP_Undo_Restore::apply( ...ab_left( $entry_bulk, array( array( 10, 'trash' ) ) ) );
 ok( 1 === $res['undone'] && 'trash' === $GLOBALS['ab_posts'][10] && ! isset( $GLOBALS['ab_meta_store'][10]['_wp_trash_meta_status'] ), 'H6 back into the trash through AB_MCP_Post_Status::trash_post(), old trash notes cleared first' );
 // A pair in a shape the tool does not write: skipped, or the whole point refused.
 $GLOBALS['ab_posts'] = array( 10 => 'draft' );
-$h7 = AB_MCP_Undo_Restore::plan( $entry_bulk, array( array( 10 ), array( 10, 'pending', 'password_protected', 'x' ), 'kaputt' ) );
+$h7 = AB_MCP_Undo_Restore::plan( ...ab_left( $entry_bulk, array( array( 10 ), array( 10, 'pending', 'password_protected', 'x' ), 'kaputt' ) ) );
 ok( ! is_wp_error( $h7 ) && 0 === $h7['restorable'] && array() === $h7['blocked'], 'H7 pairs of another length are not restored' );
-ok( 'ab_mcp_undo_corrupt' === ab_code( AB_MCP_Undo_Restore::plan( $entry_bulk, array( array( 10, 'pending', 'dropped' ) ) ) ), 'H7 a third entry other than the password note refuses the point' );
-ok( 'ab_mcp_undo_corrupt' === ab_code( AB_MCP_Undo_Restore::plan( $entry_bulk, array( array( 10, 'PENDING' ) ) ) ), 'H7 a status WordPress would rewrite refuses the point' );
-ok( 'ab_mcp_undo_corrupt' === ab_code( AB_MCP_Undo_Restore::plan( $entry_bulk, 'kaputt' ) ), 'H7 a snapshot that is no list is refused' );
-$h8 = AB_MCP_Undo_Restore::plan( $entry_bulk, array( array( 10, 'unregistered' ) ) );
+ok( 'ab_mcp_undo_corrupt' === ab_code( AB_MCP_Undo_Restore::plan( ...ab_left( $entry_bulk, array( array( 10, 'pending', 'dropped' ) ) ) ) ), 'H7 a third entry other than the password note refuses the point' );
+ok( 'ab_mcp_undo_corrupt' === ab_code( AB_MCP_Undo_Restore::plan( ...ab_left( $entry_bulk, array( array( 10, 'PENDING' ) ) ) ) ), 'H7 a status WordPress would rewrite refuses the point' );
+ok( 'ab_mcp_undo_corrupt' === ab_code( AB_MCP_Undo_Restore::plan( ...ab_left( $entry_bulk, 'kaputt' ) ) ), 'H7 a snapshot that is no list is refused' );
+$h8 = AB_MCP_Undo_Restore::plan( ...ab_left( $entry_bulk, array( array( 10, 'unregistered' ) ) ) );
 ok( ! is_wp_error( $h8 ) && 'unknown_status' === ( $h8['blocked'][0]['reason'] ?? '' ), 'H8 a status this site does not know is not restored on a guess' );
 
 /* ============================== I) site_settings: nur die fuenf, jeder Wert gelesen */
 
 $GLOBALS['ab_caps'] = array( 'manage_options' => true );
 ok( array( 'blogname', 'blogdescription', 'admin_email', 'timezone_string', 'posts_per_page' ) === AB_MCP_Undo_Restore::SITE_SETTINGS, 'I1 the five options wp_update_site_settings writes' );
-$pi = AB_MCP_Undo_Restore::plan( $entry_set, array( 'blogname' => 'Alt', 'siteurl' => 'http://evil.test', 'ab_mcp_tokens' => array(), 'BLOGNAME' => 'x', ' blogdescription' => 'y', 'active_plugins' => array( 'evil/evil.php' ) ) );
+$pi = AB_MCP_Undo_Restore::plan( ...ab_left( $entry_set, array( 'blogname' => 'Alt', 'siteurl' => 'http://evil.test', 'ab_mcp_tokens' => array(), 'BLOGNAME' => 'x', ' blogdescription' => 'y', 'active_plugins' => array( 'evil/evil.php' ) ) ) );
 $pib = is_wp_error( $pi ) ? array() : array_column( $pi['blocked'], 'reason', 'ref' );
 ok( ! is_wp_error( $pi ) && 1 === $pi['restorable'] && 'blogname' === $pi['items'][0]['ref'], 'I1 of a hand-edited point only the option of the tool is planned' );
 ok( array( 'siteurl' => 'protected_now', 'ab_mcp_tokens' => 'protected_now', 'BLOGNAME' => 'protected_now', ' blogdescription' => 'protected_now', 'active_plugins' => 'protected_now' ) === $pib, 'I1 every other row is blocked as protected_now — another spelling of a name included' );
 $GLOBALS['ab_opts']['siteurl']     = 'http://site.test';
 $GLOBALS['ab_autoload']['siteurl'] = 'yes';
 $GLOBALS['ab_opts']['blogname']    = 'Neu';
-$ri = AB_MCP_Undo_Restore::apply( $entry_set, array( 'blogname' => 'Alt', 'siteurl' => 'http://evil.test' ) );
+$ri = AB_MCP_Undo_Restore::apply( ...ab_left( $entry_set, array( 'blogname' => 'Alt', 'siteurl' => 'http://evil.test' ) ) );
 ok( 1 === $ri['undone'] && 'Alt' === get_option( 'blogname' ) && 'http://site.test' === get_option( 'siteurl' ), 'I2 apply writes the setting back and leaves the protected row alone' );
 ok( 'site_settings' === $ri['kind'] && 1 === count( $ri['blocked'] ), 'I2 and reports what it left out' );
 foreach ( array( 'not an array' => 'kaputt', 'empty' => array(), 'nameless' => array( '' => 'x' ) ) as $why => $bad ) {
-	ok( 'ab_mcp_undo_corrupt' === ab_code( AB_MCP_Undo_Restore::plan( $entry_set, $bad ) ), "I3 a snapshot that is $why is refused" );
+	ok( 'ab_mcp_undo_corrupt' === ab_code( AB_MCP_Undo_Restore::plan( ...ab_left( $entry_set, $bad ) ) ), "I3 a snapshot that is $why is refused" );
 }
 // The setting is gone: added again.
 unset( $GLOBALS['ab_opts']['blogdescription'], $GLOBALS['ab_autoload']['blogdescription'] );
 AB_Test_Restore::$codes = array();
-$ri4 = AB_Test_Restore::apply( $entry_set, array( 'blogdescription' => 'Tag alt' ) );
+$ri4 = AB_Test_Restore::apply( ...ab_left( $entry_set, array( 'blogdescription' => 'Tag alt' ) ) );
 ok( 1 === $ri4['undone'] && 'Tag alt' === get_option( 'blogdescription' ) && array( true ) === AB_Test_Restore::$codes, 'I4 a setting that is missing is added again' );
 // A filter that rewrites the value: failed, not restored.
 $GLOBALS['ab_opts']['blogname']     = 'Neu';
 $GLOBALS['ab_optfilter']['blogname'] = function ( $v, $old ) { return 'etwas-anderes'; };
 AB_Test_Restore::$codes = array();
-$ri5 = AB_Test_Restore::apply( $entry_set, array( 'blogname' => 'Alt' ) );
+$ri5 = AB_Test_Restore::apply( ...ab_left( $entry_set, array( 'blogname' => 'Alt' ) ) );
 ok( 0 === $ri5['undone'] && 1 === count( $ri5['failed'] ) && array( 'ab_mcp_undo_option_failed' ) === AB_Test_Restore::$codes, 'I5 a filter that rewrites the value makes the restore fail, not succeed' );
 ok( 'blogname' === $ri5['failed'][0]['ref'] && false !== strpos( $ri5['failed'][0]['reason'], 'wp_get_site_settings' ), 'I5 the failure names the setting and the way to look' );
 $GLOBALS['ab_optfilter']['blogname'] = function ( $v, $old ) { return $old; };
 AB_Test_Restore::$codes = array();
-$ri6 = AB_Test_Restore::apply( $entry_set, array( 'blogname' => 'Alt' ) );
+$ri6 = AB_Test_Restore::apply( ...ab_left( $entry_set, array( 'blogname' => 'Alt' ) ) );
 ok( 0 === $ri6['undone'] && array( 'ab_mcp_undo_option_failed' ) === AB_Test_Restore::$codes && 'etwas-anderes' === get_option( 'blogname' ), 'I6 a filter that rejects the write is failed too, and the option keeps what the site holds' );
 unset( $GLOBALS['ab_optfilter']['blogname'] );
 // A hook that deletes the row right after the write: gone is failed.
 $GLOBALS['ab_optafter']['blogname'] = function ( $k ) { delete_option( $k ); };
 AB_Test_Restore::$codes = array();
-$ri7 = AB_Test_Restore::apply( $entry_set, array( 'blogname' => 'Alt' ) );
+$ri7 = AB_Test_Restore::apply( ...ab_left( $entry_set, array( 'blogname' => 'Alt' ) ) );
 ok( 0 === $ri7['undone'] && array( 'ab_mcp_undo_option_failed' ) === AB_Test_Restore::$codes, 'I7 a row a hook deletes again is failed, not restored' );
 // ... also when a default filter answers for it with the very value asked for.
 $GLOBALS['ab_opts']['blogname']     = 'Neu';
 $GLOBALS['ab_autoload']['blogname'] = 'yes';
 $GLOBALS['ab_optdefault']['blogname'] = 'Alt';
 AB_Test_Restore::$codes = array();
-$ri8 = AB_Test_Restore::apply( $entry_set, array( 'blogname' => 'Alt' ) );
+$ri8 = AB_Test_Restore::apply( ...ab_left( $entry_set, array( 'blogname' => 'Alt' ) ) );
 ok( 0 === $ri8['undone'] && array( 'ab_mcp_undo_option_failed' ) === AB_Test_Restore::$codes, 'I8 a deleted row a default filter answers for is not passed off as restored' );
 unset( $GLOBALS['ab_optafter']['blogname'], $GLOBALS['ab_optdefault']['blogname'] );
 // A missing setting whose add lands another value: failed.
 unset( $GLOBALS['ab_opts']['blogname'], $GLOBALS['ab_autoload']['blogname'] );
 $GLOBALS['ab_optfilter']['blogname'] = function ( $v, $old ) { return 'etwas-anderes'; };
 AB_Test_Restore::$codes = array();
-$ri9 = AB_Test_Restore::apply( $entry_set, array( 'blogname' => 'Alt' ) );
+$ri9 = AB_Test_Restore::apply( ...ab_left( $entry_set, array( 'blogname' => 'Alt' ) ) );
 ok( 0 === $ri9['undone'] && array( 'ab_mcp_undo_option_failed' ) === AB_Test_Restore::$codes, 'I9 an add that lands a different value is failed' );
 unset( $GLOBALS['ab_optfilter']['blogname'] );
 // WordPress stores scalars as strings: 5 back as '5' is restored.
 $GLOBALS['ab_opts']['posts_per_page']     = '10';
 $GLOBALS['ab_autoload']['posts_per_page'] = 'yes';
 $GLOBALS['ab_optfilter']['posts_per_page'] = function ( $v, $old ) { return (string) $v; };
-$ri10 = AB_MCP_Undo_Restore::apply( $entry_set, array( 'posts_per_page' => 5 ) );
+$ri10 = AB_MCP_Undo_Restore::apply( ...ab_left( $entry_set, array( 'posts_per_page' => 5 ) ) );
 ok( 1 === $ri10['undone'] && '5' === get_option( 'posts_per_page' ), 'I10 a number stored back as text still counts as restored' );
 unset( $GLOBALS['ab_optfilter']['posts_per_page'] );
 $GLOBALS['ab_opts']['blogname']     = 'Alt';
@@ -698,10 +737,10 @@ ok( ! is_wp_error( $it ) && true === $it['updated'] && array( 'title', 'tagline'
 ok( ! isset( $it['adjusted'] ) && ! isset( $it['failed'] ), 'IT1 nothing adjusted, nothing failed' );
 ok( 'Titel neu' === get_option( 'blogname' ) && '' === get_option( 'blogdescription' ) && 7 === get_option( 'posts_per_page' ) && 'alt@example.test' === get_option( 'admin_email' ), 'IT1 the site holds the new values; admin_email is untouched' );
 $ct = AB_MCP_Undo::claim( (string) $it['undo'] );
-ok( ! is_wp_error( $ct ) && array( 'blogname' => 'Titel alt', 'blogdescription' => 'Tag alt', 'posts_per_page' => 10 ) === $ct['data'], 'IT2 the undo point keeps the old values of exactly the fields written' );
+ok( ! is_wp_error( $ct ) && array( 'blogname' => 'Titel alt', 'blogdescription' => 'Tag alt', 'posts_per_page' => '10' ) === $ct['data'], 'IT2 the undo point keeps the old values of exactly the fields written, as their rows hold them' );
 ok( ! is_wp_error( $ct ) && 'wp_update_site_settings' === $ct['entry']['tool'] && 'site_settings' === $ct['entry']['kind'] && 'manage_options' === $ct['entry']['cap'] && 3 === (int) $ct['entry']['items'], 'IT2 recorded for the tool, its kind and capability' );
 $ut = AB_MCP_Tools_Undo_Core::undo( array( 'token' => (string) $it['undo'] ) );
-ok( ! is_wp_error( $ut ) && 3 === $ut['undone'] && true === $ut['consumed'] && 'Titel alt' === get_option( 'blogname' ) && 'Tag alt' === get_option( 'blogdescription' ) && 10 === get_option( 'posts_per_page' ), 'IT3 wp_undo puts the three back and consumes the token' );
+ok( ! is_wp_error( $ut ) && 3 === $ut['undone'] && true === $ut['consumed'] && 'Titel alt' === get_option( 'blogname' ) && 'Tag alt' === get_option( 'blogdescription' ) && '10' === get_option( 'posts_per_page' ), 'IT3 wp_undo puts the three back and consumes the token' );
 ok( ! is_wp_error( $ut ) && array() === $ut['page_cache_purged'] && in_array( 'ab_mcp_after_restore', $GLOBALS['ab_actions_fired'], true ), 'IT3 and asks the page caches (none here) and announces the restore' );
 ok( 'ab_mcp_undo_not_found' === ab_code( AB_MCP_Undo::claim( (string) $it['undo'] ) ), 'IT3 the token is used up' );
 // adjusted: a filter stores another value; failed: one rejects the write.
@@ -721,9 +760,11 @@ AB_MCP_Undo::clear_all();
 
 $GLOBALS['ab_caps'] = array( 'manage_options' => true );
 $before = count( AB_MCP_Undo::entries_for( 50 ) );
-AB_MCP_Undo_Restore::apply( $entry_set, array( 'blogname' => 'K' ) );
-ok( ! AB_MCP_Undo::is_suspended(), 'K1 recording is resumed after a restore' );
+AB_MCP_Undo_Restore::apply( ...ab_left( $entry_set, array( 'blogname' => 'K' ) ) );
+ok( 'K' === get_option( 'blogname' ) && ! AB_MCP_Undo::is_suspended(), 'K1 recording is resumed after a restore' );
 ok( count( AB_MCP_Undo::entries_for( 50 ) ) === $before, 'K1 the restore itself recorded nothing' );
+AB_MCP_Undo_Restore::apply( $entry_set, array( 'blogname' => 'K2' ), array( 'force' => true ) );
+ok( count( AB_MCP_Undo::entries_for( 50 ) ) === $before + 1, 'K1 with force it records what it overwrites, once' );
 ok( null !== AB_MCP_Undo::record( ab_set_rec( 'blogname', 'z' ) ), 'K1 and recording works again afterwards' );
 
 /* ============================== L) Token-Scope zaehlt fuer das ORIGINALTOOL */
@@ -731,14 +772,14 @@ ok( null !== AB_MCP_Undo::record( ab_set_rec( 'blogname', 'z' ) ), 'K1 and recor
 $GLOBALS['ab_caps']  = array( 'manage_options' => true, 'edit_others_posts' => true, 'edit_post:10' => true );
 $GLOBALS['ab_posts'] = array( 10 => 'draft' );
 $GLOBALS['ab_scope'] = 'content';
-$l1 = AB_MCP_Undo_Restore::plan( $entry_set, array( 'blogname' => 'v' ) );
+$l1 = AB_MCP_Undo_Restore::plan( ...ab_left( $entry_set, array( 'blogname' => 'v' ) ) );
 ok( 'ab_mcp_undo_scope' === ab_code( $l1 ), 'L1 a content token cannot undo a site settings change' );
 ok( is_wp_error( $l1 ) && false !== strpos( $l1->get_error_message(), 'wp_update_site_settings' ) && false !== strpos( $l1->get_error_message(), 'ab-connections' ), 'L1 the refusal names the tool and leads to the connections' );
-ok( ! is_wp_error( AB_MCP_Undo_Restore::plan( $entry_bulk, array( array( 10, 'draft' ) ) ) ), 'L2 but it can undo a post-status change' );
+ok( ! is_wp_error( AB_MCP_Undo_Restore::plan( ...ab_left( $entry_bulk, array( array( 10, 'draft' ) ) ) ) ), 'L2 but it can undo a post-status change' );
 $GLOBALS['ab_caps']['edit_posts'] = true;
-ok( ! is_wp_error( AB_MCP_Undo_Restore::plan( array( 'tool' => 'wp_update_post', 'kind' => 'post_fields' ), array( 'id' => 10, 'fields' => array( 'post_title' => 'x' ) ) ) ), 'L2 and a post change' );
+ok( ! is_wp_error( AB_MCP_Undo_Restore::plan( ...ab_left( array( 'tool' => 'wp_update_post', 'kind' => 'post_fields' ), array( 'id' => 10, 'fields' => array( 'post_title' => 'x' ) ) ) ) ), 'L2 and a post change' );
 $GLOBALS['ab_scope'] = 'read';
-ok( 'ab_mcp_undo_scope' === ab_code( AB_MCP_Undo_Restore::plan( $entry_bulk, array( array( 10, 'draft' ) ) ) ), 'L3 a read-only token cannot undo anything' );
+ok( 'ab_mcp_undo_scope' === ab_code( AB_MCP_Undo_Restore::plan( ...ab_left( $entry_bulk, array( array( 10, 'draft' ) ) ) ) ), 'L3 a read-only token cannot undo anything' );
 $GLOBALS['ab_scope'] = 'full';
 
 /* ============================== M) Aufzeichnung folgt dem Tool-Schalter */
@@ -895,10 +936,10 @@ ok( ! is_wp_error( $cp ) && 2 === count( $cp['parts'] ) && '[2]' === $cp['parts'
 ok( ! is_wp_error( AB_MCP_Undo::claim( $tp_file ) ) && ! is_wp_error( AB_MCP_Undo::claim( $tp_opt ) ), 'PRO2 and the file and option points' );
 foreach ( array( $tp_file => 'wp_write_plugin_file', $tp_opt => 'wp_update_option', $tp_bld => 'wp_save_php_snippet' ) as $tok => $tool ) {
 	$cx   = AB_MCP_Undo::claim( $tok );
-	$px   = AB_MCP_Undo_Restore::plan( $cx['entry'], $cx['data'] );
+	$px   = AB_MCP_Undo_Restore::plan( ...ab_left( $cx['entry'], $cx['data'] ) );
 	ok( 'ab_mcp_undo_needs_pro' === ab_code( $px ), "PRO3 plan refuses the point of $tool with ab_mcp_undo_needs_pro" );
 	ok( is_wp_error( $px ) && false !== strpos( $px->get_error_message(), $tool ) && false !== strpos( $px->get_error_message(), 'wp_undo_list' ), "PRO3 naming the tool and the way ($tool)" );
-	ok( 'ab_mcp_undo_needs_pro' === ab_code( AB_MCP_Undo_Restore::apply( $cx['entry'], $cx['data'] ) ), "PRO3 apply refuses it too ($tool)" );
+	ok( 'ab_mcp_undo_needs_pro' === ab_code( AB_MCP_Undo_Restore::apply( ...ab_left( $cx['entry'], $cx['data'] ) ) ), "PRO3 apply refuses it too ($tool)" );
 	ok( 'ab_mcp_undo_needs_pro' === ab_code( AB_MCP_Undo_Restore::may_touch( $tool ) ), "PRO3 and may_touch ($tool)" );
 }
 $GLOBALS['ab_caps'] = array( 'manage_options' => true, 'edit_plugins' => true, 'edit_others_posts' => true, 'edit_posts' => true, 'read' => true );
