@@ -540,14 +540,15 @@ class AB_MCP_Undo_Terms extends AB_MCP_Undo_Objects {
 		try {
 			return $write();
 		} finally {
-			add_filter( 'pre_term_description', 'wp_filter_kses', $at );
+			$off();
 		}
 	}
 
 	/**
 	 * wp_update_term() with this description, byte for byte. Known by the
 	 * text as it comes in, before any filter, and put back after the last
-	 * one: another term a plugin writes in the same save keeps its own.
+	 * one, once: another term a plugin writes in the same save is stored as
+	 * WordPress stores it, also with the same text.
 	 *
 	 * @param int    $id     Term.
 	 * @param string $tax    Taxonomy.
@@ -560,20 +561,27 @@ class AB_MCP_Undo_Terms extends AB_MCP_Undo_Objects {
 		$ours = array();
 		$in   = static function ( $value, $of ) use ( &$ours, $tax, $text ) {
 			if ( $of === $tax ) {
-				$ours[] = $value === $text;
+				$ours[] = $value === $text && ! in_array( true, $ours, true );
 			}
 			return $value;
 		};
-		$out  = static function ( $value ) use ( &$ours, $text ) {
-			return array_pop( $ours ) ? $text : $value;
+		$off  = static function () use ( &$in, &$out, $tax ) {
+			remove_filter( 'pre_term_description', $in, PHP_INT_MIN );
+			remove_filter( 'pre_' . $tax . '_description', $out, PHP_INT_MAX );
+		};
+		$out  = static function ( $value ) use ( &$ours, $text, $off ) {
+			if ( ! array_pop( $ours ) ) {
+				return $value;
+			}
+			$off();
+			return $text;
 		};
 		add_filter( 'pre_term_description', $in, PHP_INT_MIN, 2 );
 		add_filter( 'pre_' . $tax . '_description', $out, PHP_INT_MAX );
 		try {
 			return wp_update_term( $id, $tax, array( 'description' => $text ) + $fields );
 		} finally {
-			remove_filter( 'pre_term_description', $in, PHP_INT_MIN );
-			remove_filter( 'pre_' . $tax . '_description', $out, PHP_INT_MAX );
+			$off();
 		}
 	}
 
@@ -735,6 +743,9 @@ class AB_MCP_Undo_Terms extends AB_MCP_Undo_Objects {
 			'parent' => (int) $f['parent'],
 		);
 		$now    = self::row( $id, $tax );
+		if ( null === $now ) {
+			return new WP_Error( 'ab_mcp_term_unread', __( 'The term could not be read from the database just now, so nothing was changed. Try again.', 'alphabridge-mcp' ) );
+		}
 		if ( current_user_can( 'unfiltered_html' ) || ( is_array( $now ) && $now['description'] === $text ) ) {
 			$done = self::write_with( $id, $tax, $fields, $text );
 		} else {
