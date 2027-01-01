@@ -134,7 +134,7 @@ class AB_MCP_Undo_Builder {
 		 */
 		$derived = (array) apply_filters( 'ab_mcp_pro_builder_derived_meta', self::DERIVED_META );
 		foreach ( $derived as $key ) {
-			if ( is_string( $key ) && '' !== $key && self::meta_rows( (int) $post->ID, $key ) ) {
+			if ( is_string( $key ) && '' !== $key && self::read_loc( (int) $post->ID, 'meta:' . $key )['existed'] ) {
 				$locs[] = 'meta:' . $key;
 			}
 		}
@@ -182,11 +182,14 @@ class AB_MCP_Undo_Builder {
 	 * @return array
 	 */
 	public static function snapshot_of( $post_id, array $locs, $builder = '' ) {
-		$id  = (int) $post_id;
-		$out = array();
+		$id     = (int) $post_id;
+		$out    = array();
+		$unread = array();
 		foreach ( $locs as $loc ) {
 			if ( self::valid_loc( $loc ) ) {
-				$out[ (string) $loc ] = self::encode_state( self::read_loc( $id, (string) $loc ) );
+				$state                = self::read_loc( $id, (string) $loc );
+				$out[ (string) $loc ] = self::encode_state( $state );
+				$unread              += array_intersect_key( $state, array( 'unread' => true ) );
 			}
 		}
 		ksort( $out, SORT_STRING );
@@ -194,7 +197,7 @@ class AB_MCP_Undo_Builder {
 			'id'      => $id,
 			'builder' => (string) $builder,
 			'locs'    => $out,
-		);
+		) + $unread;
 	}
 
 	/**
@@ -223,6 +226,10 @@ class AB_MCP_Undo_Builder {
 	 * @return string|WP_Error The token.
 	 */
 	public static function record( $tool, $scope, array $items, $token = null, $summary = '' ) {
+		if ( array() !== array_column( $items, 'unread' ) ) {
+			// No snapshot: an undo would take the unread for missing, and delete it.
+			return AB_MCP_Undo::record_result( array() );
+		}
 		$policy = class_exists( 'AB_MCP_Undo_Restore' ) ? AB_MCP_Undo_Restore::policy() : array();
 		$rec    = array(
 			'tool'    => (string) $tool,
@@ -247,7 +254,7 @@ class AB_MCP_Undo_Builder {
 	 * @return true|WP_Error
 	 */
 	public static function check_size( $scope, array $items ) {
-		return AB_MCP_Undo::check_size( self::KIND, self::data( $scope, $items ) );
+		return AB_MCP_Undo::check_size( self::KIND, array() === array_column( $items, 'unread' ) ? self::data( $scope, $items ) : null );
 	}
 
 	/**
@@ -282,11 +289,13 @@ class AB_MCP_Undo_Builder {
 				// missing row (class-wpdb.php:3044); only the row tells them
 				// apart. An empty post_content_filtered is the rule, and a
 				// snapshot calling it missing would be refused by its restore.
-				$row = $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE ID = %d", $post_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$fail = ! empty( $wpdb->last_error );
+				$row  = $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE ID = %d", $post_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$fail = $fail || ! empty( $wpdb->last_error );
 				return array(
-					'existed' => null !== $row,
+					'existed' => $fail || null !== $row,
 					'value'   => '',
-				);
+				) + ( $fail ? array( 'unread' => true ) : array() );
 			}
 			return array(
 				'existed' => true,
@@ -294,10 +303,12 @@ class AB_MCP_Undo_Builder {
 			);
 		}
 		$rows = self::meta_rows( $post_id, substr( (string) $loc, 5 ) );
+		// What could not be asked for is not missing.
+		$fail = ! empty( $wpdb->last_error );
 		return array(
-			'existed' => array() !== $rows,
+			'existed' => $fail || array() !== $rows,
 			'rows'    => $rows,
-		);
+		) + ( $fail ? array( 'unread' => true ) : array() );
 	}
 
 	/**

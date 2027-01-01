@@ -57,7 +57,7 @@ class AB_MCP_Tools_Search_Bulk extends AB_MCP_Tools_Base {
 		$r->register(
 			'wp_bulk_update_status',
 			array(
-				'description' => 'Change the status of many posts at once by id list (posts, pages, other post types and media files alike) to publish, draft, pending, private or trash; at most 500 ids per call (over_limit counts the rest, which are not touched). Suited to batches; one post\'s status and other fields change with wp_update_post. Unknown ids are skipped, posts already in the status are left as they are and an id given twice counts once, so a repeated call changes nothing more, except where WordPress stores another form than asked (stored_as below): those posts are written again. Publishing makes posts public at once. On a site without a trash, "trash" is refused, since WordPress would delete for good. A media file set to draft, pending or publish becomes "inherit" (shown wherever its parent is published, everywhere without one), which needs the right to publish. Returns updated (the count); ids, the posts that have the status now, with stored_as where WordPress stores a form of its own ("future" for a post dated ahead, "inherit" for a file); failed, each with the status it has (null if unreadable) and, where telling, an error: update_failed, trash_refused or untrash_refused (refused by WordPress or a plugin), unreadable (nothing written) or unverified (written, not readable back); forbidden, the posts the account may not change (edit right per post, delete right for trash). failed and forbidden list 100 each; failed_omitted and forbidden_omitted count the rest. undo is the token of an undo point with the previous statuses, for wp_undo (null when none was recorded). A call begins no further post once the request has run 60 seconds (the first post is always handled, and one already begun is finished), so a long list is answered in parts; remaining lists the ids it did not reach, in their order (empty when it reached all), and those ids, sent in a further call, continue where it stopped, with an undo point of their own. Needs edit_others_posts.',
+				'description' => 'Change the status of many posts at once by id list (posts, pages, other post types and media files alike) to publish, draft, pending, private or trash; at most 500 ids per call (over_limit counts the rest, which are not touched). Suited to batches; one post\'s status and other fields change with wp_update_post. Unknown ids are skipped, posts already in the status are left as they are and an id given twice counts once, so a repeated call changes nothing more, except where WordPress stores another form than asked (stored_as below): those posts are written again. Publishing makes posts public at once. On a site without a trash, "trash" is refused, since WordPress would delete for good. A media file set to draft, pending or publish becomes "inherit" (shown wherever its parent is published, everywhere without one), which needs the right to publish. Returns updated (the count); ids, the posts that have the status now, with stored_as where WordPress stores a form of its own ("future" for a post dated ahead, "inherit" for a file); failed, each with the status it has (null if unreadable) and, where telling, an error: update_failed, trash_refused or untrash_refused (refused by WordPress or a plugin), unreadable (nothing written) or unverified (written, not readable back); forbidden, the posts the account may not change (edit right per post, delete right for trash). failed and forbidden list 100 each; failed_omitted and forbidden_omitted count the rest. undo is the token of an undo point with the previous statuses, for wp_undo (null when none was recorded). The undo point is recorded before the first change, so a call that breaks off leaves one too: wp_undo_list shows it. A call begins no further post once the request has run 60 seconds, or half the site\'s max_execution_time where that is shorter (the first post is always handled, and one already begun is finished), so a long list is answered in parts; remaining lists the ids it did not reach, in their order (empty when it reached all), and those ids, sent in a further call, continue where it stopped, with an undo point of their own. Needs edit_others_posts.',
 				'capability'  => 'edit_others_posts',
 				'dangerous'   => true,
 				'inputSchema' => array(
@@ -159,17 +159,45 @@ class AB_MCP_Tools_Search_Bulk extends AB_MCP_Tools_Base {
 		$failed_omitted    = 0;
 		$stored_as         = array();
 		$before            = array();
+		$left              = array();
 		$remaining         = array();
 		// From the start of the request, not of the loop: WordPress has spent
 		// its own seconds on loading by then, and they count for the client too.
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- a number.
 		$started = isset( $_SERVER['REQUEST_TIME_FLOAT'] ) ? (float) $_SERVER['REQUEST_TIME_FLOAT'] : self::budget_clock();
+		// The undo point is there before the first change, with every post this
+		// call is about to change: one that breaks off leaves it too. At the
+		// end it is narrowed to what was changed.
+		$ahead = array();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL -- The stored statuses, in one question; numbers only.
+		$rows = array() === $ids ? array() : $wpdb->get_results( "SELECT ID, post_status, post_password FROM {$wpdb->posts} WHERE ID IN ( " . implode( ', ', $ids ) . ' )', ARRAY_A );
+		if ( array() !== $ids && '' !== (string) $wpdb->last_error ) {
+			// Unread, no post could go into the undo point: none is written.
+			foreach ( $ids as $id ) {
+				self::add_failure( $failed, $failed_omitted, $id, null, 'unreadable' );
+			}
+			$ids = array();
+		}
+		foreach ( (array) $rows as $row ) {
+			$id    = (int) $row['ID'];
+			$entry = self::status_entry( $id, $row );
+			if ( null !== $entry && $entry[1] !== $status && get_post( $id ) && AB_MCP_Post_Status::can_set_status( $id, $status ) ) {
+				$ahead[] = $entry;
+			}
+			// Loaded for the question only: not kept for 500 posts.
+			wp_cache_delete( $id, 'posts' );
+		}
+		$ahead = array() === $ahead ? null : self::record_statuses( $ahead, $status );
+		$limit = self::status_budget();
 		foreach ( $ids as $n => $id ) {
 			// The first post is always handled, so every call gets on.
-			if ( $n > 0 && self::budget_clock() - $started >= self::STATUS_BUDGET ) {
+			if ( $n > 0 && self::budget_clock() - $started >= $limit ) {
 				$remaining = array_slice( $ids, $n );
 				break;
 			}
+			// As the table has it now: WordPress writes back every column of the
+			// post it has loaded, and somebody may have saved this one since.
+			wp_cache_delete( $id, 'posts' );
 			if ( ! get_post( $id ) ) {
 				continue;
 			}
@@ -181,18 +209,13 @@ class AB_MCP_Tools_Search_Bulk extends AB_MCP_Tools_Base {
 				}
 				continue;
 			}
-			// The previous status is read right before the change, so the undo
-			// snapshot describes what actually happened rather than what was
-			// requested — posts that were skipped never enter it. It is read as
-			// the table has it: get_post_status() gives a file stored as
-			// "inherit" its parent's status, or "publish" when it has none, and
-			// runs a filter — the undo would put back a status the post never had.
-			// The password is read along, never kept: only whether the post
-			// has one counts (below).
+			// Read again right before the change, so the undo snapshot describes
+			// what actually happened rather than what was requested — posts that
+			// were skipped never enter it.
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The stored status, right before it is changed.
-			$row  = $wpdb->get_row( $wpdb->prepare( "SELECT post_status, post_password FROM {$wpdb->posts} WHERE ID = %d", $id ), ARRAY_A );
-			$prev = is_array( $row ) && isset( $row['post_status'] ) ? (string) $row['post_status'] : '';
-			if ( '' === $prev ) {
+			$entry = self::status_entry( $id, $wpdb->get_row( $wpdb->prepare( "SELECT post_status, post_password FROM {$wpdb->posts} WHERE ID = %d", $id ), ARRAY_A ) );
+			$prev  = null === $entry ? '' : $entry[1];
+			if ( null === $entry ) {
 				// Unread, a change could not go into the undo point: not written.
 				self::add_failure( $failed, $failed_omitted, $id, null, 'unreadable' );
 				continue;
@@ -245,15 +268,12 @@ class AB_MCP_Tools_Search_Bulk extends AB_MCP_Tools_Base {
 			// the call answered: the pair is kept, and the undo judges the post
 			// again as it finds it.
 			if ( null === $stored || $stored !== $prev ) {
-				$entry = array( $id, $prev );
-				// The undo point keeps no password, but notes that the post had
-				// one: WordPress drops the password of a post it saves as
-				// private, in this call or a later one, and the undo then puts
-				// back no status that could show the post without it.
-				if ( isset( $row['post_password'] ) && '' !== (string) $row['post_password'] ) {
-					$entry[] = 'password_protected';
-				}
 				$before[] = $entry;
+				// The state it was left in, where that is not the one asked
+				// for (below); unread, it cannot be compared.
+				if ( $stored !== $status ) {
+					$left[ $id ] = null === $stored ? array() : AB_MCP_Undo::field_state( array( 'post_status' => $stored ) );
+				}
 			}
 			if ( null !== $stored && self::stored_as_asked( $status, $stored, $after ) ) {
 				$done[] = $id;
@@ -271,19 +291,23 @@ class AB_MCP_Tools_Search_Bulk extends AB_MCP_Tools_Base {
 
 		$undo = null;
 		if ( ! empty( $before ) ) {
-			$undo = AB_MCP_Undo::record(
+			// In the place of the one recorded ahead, with what the change
+			// left: one state for all (0), and the posts that hold another.
+			// Where it could not be recorded, the one ahead stays, and the undo
+			// asks first.
+			$undo = self::record_statuses(
+				$before,
+				$status,
 				array(
-					'tool'    => 'wp_bulk_update_status',
-					'cap'     => 'edit_others_posts',
-					'kind'    => 'post_status',
-					/* translators: 1: number of posts, 2: status asked for */
-					// Neutral: the point also holds posts whose status after the
-					// write could not be read back, so a change is not claimed.
-					'summary' => sprintf( '%1$d post(s): bulk status change (asked for "%2$s")', count( $before ), $status ),
-					'items'   => count( $before ),
-					'data'    => $before,
+					'after'    => array( 0 => AB_MCP_Undo::field_state( array( 'post_status' => $status ) ) ) + $left,
+					'replaces' => (string) $ahead,
 				)
 			);
+		}
+		if ( null === $undo && ! empty( $before ) ) {
+			$undo = $ahead;
+		} elseif ( null !== $ahead ) {
+			AB_MCP_Undo::discard( $ahead );
 		}
 
 		return array(
@@ -296,11 +320,74 @@ class AB_MCP_Tools_Search_Bulk extends AB_MCP_Tools_Base {
 			'forbidden'         => $forbidden,
 			'forbidden_omitted' => $forbidden_omitted,
 			// Beyond the first 500 ids nothing is touched; said, not dropped.
-			'over_limit'        => count( $all ) - count( $ids ),
+			'over_limit'        => max( 0, count( $all ) - 500 ),
 			// Not reached within STATUS_BUDGET, untouched, in the order given.
 			'remaining'         => $remaining,
 			'undo'              => $undo,
 		);
+	}
+
+	/**
+	 * A post and its status for the undo point: [ id, status ], with
+	 * 'password_protected' as a third where the post has a password. Read as
+	 * the table has it: get_post_status() gives a file stored as "inherit" its
+	 * parent's status, or "publish" when it has none, and runs a filter — the
+	 * undo would put back a status the post never had.
+	 *
+	 * The undo point keeps no password, but notes that the post had one:
+	 * WordPress drops the password of a post it saves as private, in this call
+	 * or a later one, and the undo then puts back no status that could show
+	 * the post without it.
+	 *
+	 * @param int   $id  Post id.
+	 * @param mixed $row post_status and post_password, as the table has them.
+	 * @return array|null null where it could not be read.
+	 */
+	private static function status_entry( $id, $row ) {
+		if ( ! is_array( $row ) || ! isset( $row['post_status'] ) || '' === (string) $row['post_status'] ) {
+			return null;
+		}
+		$entry = array( $id, (string) $row['post_status'] );
+		if ( isset( $row['post_password'] ) && '' !== (string) $row['post_password'] ) {
+			$entry[] = 'password_protected';
+		}
+		return $entry;
+	}
+
+	/**
+	 * Record the undo point of some statuses.
+	 *
+	 * @param array[] $before Entries of status_before().
+	 * @param string  $status Status asked for.
+	 * @param array   $more   after, replaces.
+	 * @return string|null Token.
+	 */
+	private static function record_statuses( array $before, $status, array $more = array() ) {
+		return AB_MCP_Undo::record(
+			array(
+				'tool'    => 'wp_bulk_update_status',
+				'cap'     => 'edit_others_posts',
+				'kind'    => 'post_status',
+				/* translators: 1: number of posts, 2: status asked for */
+				// Neutral: the point also holds posts whose status after the
+				// write could not be read back, so a change is not claimed.
+				'summary' => sprintf( '%1$d post(s): bulk status change (asked for "%2$s")', count( $before ), $status ),
+				'items'   => count( $before ),
+				'data'    => $before,
+			) + $more
+		);
+	}
+
+	/**
+	 * The seconds wp_bulk_update_status may spend: STATUS_BUDGET, or half of
+	 * what PHP allows a request where that is less, so the answer, its undo
+	 * point and the post begun last still fit.
+	 *
+	 * @return float
+	 */
+	private static function status_budget() {
+		$max = (int) ini_get( 'max_execution_time' );
+		return $max > 0 ? min( (float) self::STATUS_BUDGET, $max / 2 ) : (float) self::STATUS_BUDGET;
 	}
 
 	/**

@@ -32,8 +32,8 @@ require_once __DIR__ . '/../includes/class-option-guard.php';
 require_once __DIR__ . '/../includes/undo/class-undo.php';
 
 /**
- * The options table as MySQL answers AB_MCP_Undo::option_row(): the stored
- * spelling of the row the given name lands on.
+ * The options table as MySQL answers AB_MCP_Undo::option_row() and
+ * stored_option(): the row the given name lands on, in its stored spelling.
  */
 final class FoldingOptionsWpdb {
 	public $options     = 'wp_options';
@@ -63,7 +63,7 @@ final class FoldingOptionsWpdb {
 			$this->asked[] = $name;
 			foreach ( array_keys( $GLOBALS['ab_test_options'] ) as $stored ) {
 				if ( $this->fold( (string) $stored ) === $this->fold( $name ) ) {
-					$this->last_result = array( (object) array( 'option_name' => (string) $stored, 'autoload' => 'yes' ) );
+					$this->last_result = array( (object) array( 'option_name' => (string) $stored, 'option_value' => (string) maybe_serialize( $GLOBALS['ab_test_options'][ $stored ] ), 'autoload' => 'yes' ) );
 					break;
 				}
 			}

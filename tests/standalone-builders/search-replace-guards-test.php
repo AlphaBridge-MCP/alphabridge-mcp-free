@@ -46,14 +46,19 @@ function get_the_title( $p ) { return 'Post ' . $p; }
 function sanitize_key( $k ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $k ) ); }
 function get_post_type( $p ) { return isset( $GLOBALS['t_bulk_posts'][ (int) $p ]['post_type'] ) ? $GLOBALS['t_bulk_posts'][ (int) $p ]['post_type'] : 'post'; }
 /* The posts the bulk status tool is called on, as rows. */
+function wp_cache_delete( $key, $group = '' ) { return true; }
 function get_post( $id ) { return isset( $GLOBALS['t_bulk_posts'][ (int) $id ] ) ? (object) ( array( 'ID' => (int) $id ) + $GLOBALS['t_bulk_posts'][ (int) $id ] ) : null; }
 // As WordPress resolves it: a file stored as "inherit" without a parent reads as "publish".
 function get_post_status( $id ) { $p = get_post( $id ); if ( ! $p ) { return false; } return ( 'attachment' === $p->post_type && 'inherit' === $p->post_status && 0 === (int) $p->post_parent ) ? 'publish' : $p->post_status; }
+class AB_MCP_Undo_Terms { public static function write( $id, $tax, array $fields ) { return wp_update_term( $id, $tax, $fields ); } }
 class AB_MCP_Undo {
-	public static function record( array $e ) { $GLOBALS['t_undo'][] = $e; return 'undo-token'; }
+	// As the store: a point that replaces another takes its place, and one discarded is gone.
+	public static function record( array $e ) { if ( ! empty( $e['replaces'] ) ) { array_pop( $GLOBALS['t_undo'] ); } $GLOBALS['t_undo'][] = $e; return 'undo-token'; }
+	public static function keep_options( $t, array $n ) {}
+	public static function field_state( array $f ) { return array_map( static fn( $v ) => hash( 'sha256', (string) $v ), $f ); }
 	public static function option_snapshot( $n ) { return array( 'name' => $n, 'value' => 'foo', 'autoload' => 'yes', 'existed' => true ); }
 	public static function record_result( array $r ) { $r['writes_before'] = count( $GLOBALS['t_opt'] ); $GLOBALS['t_undo_rows'][] = $r; if ( isset( $GLOBALS['t_undo_fail'] ) ) { return new WP_Error( $GLOBALS['t_undo_fail'], 'no room' ); } if ( isset( $GLOBALS['t_undo_fail_next'] ) && count( $GLOBALS['t_undo_rows'] ) > 1 ) { return new WP_Error( $GLOBALS['t_undo_fail_next'], 'no room' ); } return 1 === count( $GLOBALS['t_undo_rows'] ) ? 'undo_opt' : 'undo_opt' . count( $GLOBALS['t_undo_rows'] ); }
-	public static function discard( $t ) { $GLOBALS['t_undo_discarded'][] = $t; return isset( $GLOBALS['t_discard_fail'] ) ? new WP_Error( $GLOBALS['t_discard_fail'], 'busy' ) : true; }
+	public static function discard( $t ) { if ( 'undo-token' === $t && ! isset( $GLOBALS['t_undo'][ count( $GLOBALS['t_undo'] ) - 1 ]['after'] ) ) { array_pop( $GLOBALS['t_undo'] ); } $GLOBALS['t_undo_discarded'][] = $t; return isset( $GLOBALS['t_discard_fail'] ) ? new WP_Error( $GLOBALS['t_discard_fail'], 'busy' ) : true; }
 }
 function get_current_user_id() { return 7; }
 function registered_meta_key_exists( $type, $key, $subtype = '' ) { return false; }
@@ -399,6 +404,14 @@ class AB_Test_WPDB {
 	// and would otherwise see the same rows again).
 	public function get_results( $q, $mode = null ) {
 		$this->queries[] = $q;
+		// The bulk status tool reads its posts ahead in one question; an unreadable one is not in the answer.
+		if ( preg_match( '/^SELECT ID, post_status, post_password FROM wp_posts WHERE ID IN \( ([\d, ]+) \)$/', $q, $m ) ) {
+			$rows = array();
+			foreach ( array_map( 'intval', explode( ',', $m[1] ) ) as $id ) {
+				if ( isset( $GLOBALS['t_bulk_posts'][ $id ] ) && empty( $GLOBALS['t_bulk_knobs'][ $id ]['unreadable'] ) ) { $rows[] = array( 'ID' => (string) $id, 'post_status' => $GLOBALS['t_bulk_posts'][ $id ]['post_status'], 'post_password' => $GLOBALS['t_bulk_posts'][ $id ]['post_password'] ?? '' ); }
+			}
+			return $rows;
+		}
 		foreach ( array( 'posts' => 'post_excerpt FROM wp_posts', 'postmeta' => 'FROM wp_postmeta pm', 'options' => 'option_value FROM wp_options', 'names' => 'FROM wp_terms t ', 'descriptions' => 'FROM wp_term_taxonomy tt', 'termmeta' => 'FROM wp_termmeta tm' ) as $kind => $needle ) {
 			if ( false === strpos( $q, $needle ) ) { continue; }
 			if ( 'names' === $kind && $this->dupes ) {
