@@ -1524,7 +1524,7 @@ final class AB_MCP_Sync_Export {
 	 * ids (instances), the names of the elements of a page of Elementor
 	 * (builder) and the forms of other plugins it shows
 	 * (forms, AB_MCP_Sync_Forms::named()), the title of a form that sends
-	 * no messages (silent, AB_MCP_Sync_Forms::quiet()), and its hash as the
+	 * no messages (silent, AB_MCP_Sync_Forms::quiet()), and its hashes as the
 	 * version before read it (before, AB_MCP_Sync_Canon::is_at()). Of its content
 	 * nothing: a possible reference only by its place, never its value;
 	 * what the inventory adds later is not in it until it stands on this

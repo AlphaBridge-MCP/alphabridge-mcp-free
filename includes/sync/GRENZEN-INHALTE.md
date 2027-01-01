@@ -1541,11 +1541,23 @@ AlphaBridge Pro, das seinen Schreiber für diese Typen anmeldet.
 - **Felder, die diese Fassung anders liest als die davor** (die zwei Zähler von Visual Portfolio an jeder Seite, Felder
   von ACF an diesen Typen, die Galerie von Radius Team): Ein Beitrag mit einem solchen Feld nennt daneben seine
   Prüfsumme nach der Regel davor (`before`, `AB_MCP_Sync_Canon::is_at()`). Gleicht sie dem Stand, mit dem die Kopie
-  begann, gilt er als unverändert; was nur auf Live geändert wurde, bleibt dort. Auf einer solchen Kopie zählen die
-  Besuche bis zum ersten Klick, der den Beitrag mitnimmt, noch mit: Hat Visual Portfolio auf Live seither gezählt und
-  die Kopie denselben Beitrag geändert, nennt ihn die Frage auch als auf Live geändert.
+  begann, gilt er als unverändert; was nur auf Live geändert wurde, bleibt dort. Wurde der Beitrag auf der Kopie nur
+  geöffnet, rechnet sie bis zu 20 Besuche zurück (`VISITS`); nach mehr Besuchen nennt ihn die Frage als auf beiden
+  geändert, und nach «Yes» gilt die Kopie. Auf Live werden keine Besuche zurückgerechnet: Hat Visual Portfolio dort
+  seither gezählt und die Kopie denselben Beitrag geändert, nennt ihn die Frage auch als auf Live geändert. Beides gilt
+  nur für Kopien von vor dieser Fassung, bis zum ersten Klick, der den Beitrag mitnimmt.
 - In einem Paket, das ein Assistent holt, steht diese Prüfsumme nicht, weil eine ältere Live-Website es sonst ablehnt:
   Dort heisst ein solcher Beitrag einmal «auf beiden geändert», und jemand entscheidet.
+- Hat die Kopie einen Eintrag in einen anderen Typ gewechselt, bleibt er dort; auf Live behält er seinen Typ.
+- Fehlt auf Live nur die Datei eines Bildes, das dort noch in der Mediathek steht, gilt das Bild als vorhanden: Der
+  Eintrag geht mit und zeigt dort so wenig ein Bild wie vorher.
+- Die eigenen Kategorien werden nach Taxonomie und Plugin geprüft, nicht je Typ: Gehört eine Taxonomie auf Live
+  inzwischen nur noch zu einem anderen Typ, wird die Kategorie dem Eintrag trotzdem zugewiesen; zu sehen ist sie nicht.
+- Gezählt werden die Anmeldungen nach dem Laden von AlphaBridge. Hat ein MU-Plugin oder ein früher geladenes Plugin
+  denselben Namen schon beim Laden angemeldet, zählt diese erste nicht. Ist `debug_backtrace()` auf dem Server
+  abgeschaltet, ist von keinem Typ das Plugin bekannt, und alle bleiben.
+- Laufen auf den zwei Websites verschiedene, noch nie veröffentlichte Fassungen, von denen eine Formulare kennt und
+  diese Typen nicht, kann ein Eintrag ohne Paar zweimal dastehen, als neu auf der Kopie und als neu auf Live.
 - Gemessen an den Fassungen, die in `PLUGINS` stehen; Inhalte aus einem Page Builder in diesen Typen und mehrere
   Sprachen sind nicht gemessen.
 

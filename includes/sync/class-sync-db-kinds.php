@@ -539,7 +539,9 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 	 * (before), only where that is another one: where it has a field that
 	 * version compared and this one does not
 	 * (AB_MCP_Sync_Exclusions::COMPARED_BEFORE), the gallery of Radius Team, or
-	 * fields of ACF at a type of its own.
+	 * fields of ACF at a type of its own. A copy says besides which it had with
+	 * fewer visits (with_fewer_visits()): who only opened a post there did not
+	 * change it.
 	 *
 	 * @param array $object canonical_of().
 	 * @param int   $id     Post id.
@@ -555,7 +557,37 @@ class AB_MCP_Sync_Kind_Post extends AB_MCP_Sync_Db_Kind {
 			return $object;
 		}
 		$was = AB_MCP_Sync_Forms::as_before( static fn() => self::canonical_of( $id, $rows, $source ) );
-		return is_array( $was ) && ! empty( $was['complete'] ) && $was['hash'] !== $object['hash'] ? $object + array( 'before' => $was['hash'] ) : $object;
+		if ( ! is_array( $was ) || empty( $was['complete'] ) || $was['hash'] === $object['hash'] ) {
+			return $object;
+		}
+		return $object + array( 'before' => array_merge( array( $was['hash'] ), AB_MCP_Sync_Types::$answers ? self::with_fewer_visits( $was['form'] ) : array() ) );
+	}
+
+	/** How many visits of a post on the copy with_fewer_visits() takes back. */
+	const VISITS = 20;
+
+	/**
+	 * The hashes a post had before its last visits, one for each, as Visual
+	 * Portfolio counts them: from 1, and without the field before the first.
+	 *
+	 * @param array $form Its canonical form as the version before read it.
+	 * @return string[]
+	 */
+	private static function with_fewer_visits( array $form ) {
+		$out = array();
+		foreach ( $form['meta'] as $i => $node ) {
+			$now = AB_MCP_Sync_Exclusions::COMPARED_BEFORE[0] === $node[0] && is_string( $node[1] ) ? (int) AB_MCP_Sync_Canon::id_spelling( $node[1] ) : 0;
+			for ( $less = $now - 1; $less >= max( 0, $now - self::VISITS ); $less-- ) {
+				$was = $form;
+				if ( $less > 0 ) {
+					$was['meta'][ $i ][1] = (string) $less;
+				} else {
+					array_splice( $was['meta'], $i, 1 );
+				}
+				$out[] = AB_MCP_Sync_Canon::hash( $was );
+			}
+		}
+		return $out;
 	}
 
 	/**

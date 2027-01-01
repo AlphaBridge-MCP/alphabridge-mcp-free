@@ -141,7 +141,7 @@ final class AB_MCP_Sync_Import {
 	 */
 	const LINE_FIELDS = array(
 		'b9'              => 'names',
-		'before'          => 'hash',
+		'before'          => 'hashes',
 		'builder'         => 'names',
 		'canon'           => 'canon',
 		'complete'        => 'bool',

@@ -137,7 +137,7 @@ final class SyncTypesTest extends TestCase {
 	 */
 	public function testAnObjectIsUnchangedWhereTheVersionBeforeReadItAsItsBase(): void {
 		require_once dirname( __DIR__ ) . '/includes/sync/class-sync-decision.php';
-		$line  = static fn( string $hash, ?string $before ): array => array( 'post_status' => 'publish', 'complete' => true, 'canon' => AB_MCP_Sync_Canon::VERSION, 'hash' => str_repeat( $hash, 64 ) ) + ( null === $before ? array() : array( 'before' => str_repeat( $before, 64 ) ) );
+		$line  = static fn( string $hash, ?string $before ): array => array( 'post_status' => 'publish', 'complete' => true, 'canon' => AB_MCP_Sync_Canon::VERSION, 'hash' => str_repeat( $hash, 64 ) ) + ( null === $before ? array() : array( 'before' => array( str_repeat( 'd', 64 ), str_repeat( $before, 64 ) ) ) );
 		$state = static fn( array $line, string $side ): string => AB_MCP_Sync_Decision::side_state( $side, $line, array( 'kind' => 'post', 'canon' => AB_MCP_Sync_Canon::VERSION ), str_repeat( 'a', 64 ), array(), 'page' )[0];
 		foreach ( array( 's', 'l' ) as $side ) {
 			self::assertSame( array( 'unchanged', 'unchanged', 'changed', 'changed' ), array( $state( $line( 'a', null ), $side ), $state( $line( 'b', 'a' ), $side ), $state( $line( 'b', 'c' ), $side ), $state( $line( 'b', null ), $side ) ) );
