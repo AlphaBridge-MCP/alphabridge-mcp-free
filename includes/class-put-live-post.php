@@ -184,10 +184,10 @@ final class AB_MCP_Put_Live_Post {
 		$slug   = (string) get_post_meta( $id, '_wp_desired_post_slug', true );
 		$from   = self::status( $id );
 		$errors = count( (array) ( $GLOBALS['EZSQL_ERROR'] ?? array() ) );
-		if ( self::TRASH === $what ) {
-			$said = self::trash( $id );
+		if ( self::PUBLISH === $what ) {
+			$said = self::publish( $id );
 		} else {
-			$said = self::PUBLISH === $what ? self::publish( $id ) : AB_MCP_Post_Status::untrash_as( $id, self::before( $id ) );
+			$said = self::with_template( $id, static fn() => self::TRASH === $what ? self::trash( $id ) : AB_MCP_Post_Status::untrash_as( $id, self::before( $id ) ) );
 		}
 		$now  = self::status( $id );
 		$done = self::TRASH === $what ? in_array( $now, array( 'trash', '' ), true ) : ( self::PUBLISH === $what ? 'draft' : 'trash' ) !== $now;
@@ -249,6 +249,26 @@ final class AB_MCP_Put_Live_Post {
 			);
 		}
 		return wp_update_post( $post, true );
+	}
+
+	/**
+	 * Lay a post into the trash or take it out, and keep the template it names:
+	 * WordPress saves it on both ways, and stores default for one the active
+	 * theme does not have (AB_MCP_Sync_Post_Writer::trash_out()).
+	 *
+	 * @param int      $id The post.
+	 * @param callable $do The step.
+	 * @return mixed What the step answers.
+	 */
+	private static function with_template( $id, callable $do ) {
+		$key  = '_wp_page_template';
+		$was  = AB_MCP_Sync_Post_Writer::meta_values_now( $id, $key );
+		$said = $do();
+		$is   = AB_MCP_Sync_Post_Writer::meta_values_now( $id, $key );
+		if ( is_array( $was ) && array( 'default' ) === $is ) {
+			AB_MCP_Sync_Post_Writer::restore_meta( $id, $key, $was, AB_MCP_Sync_Post_Writer::meta_hash( $is ) );
+		}
+		return $said;
 	}
 
 	/**
