@@ -751,7 +751,8 @@ final class AB_MCP_Protected_Store {
 	/**
 	 * Whose folder it is: own (owns()); foreign, where its manifest is there and
 	 * read and is not this installation's, or is surely not there; unread, where
-	 * that could not be read now: such a folder is never taken for another
+	 * that could not be read now, or not whole, or the file system says both of
+	 * it: such a folder is never taken for another
 	 * installation's, which would give this one a new id and leave its backups
 	 * behind (decide()).
 	 *
@@ -765,14 +766,16 @@ final class AB_MCP_Protected_Store {
 			return 'foreign';
 		}
 		if ( ! is_file( $file ) ) {
-			return is_file( $dir ) || file_exists( $file ) || self::absent( $file ) ? 'foreign' : 'unread';
+			return is_file( $dir ) || is_dir( $file ) || ( ! file_exists( $file ) && self::absent( $file ) ) ? 'foreign' : 'unread';
 		}
+		clearstatcache( true, $file );
 		$size = @filesize( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 		if ( $size > 4096 ) {
 			return 'foreign';
 		}
-		$text = @file_get_contents( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-		if ( false === $text || '' === $text ) {
+		// Fewer bytes than the file holds are no manifest of another installation.
+		$text = self::calls()->read( $file, 4096 );
+		if ( ! is_string( $text ) || '' === $text || strlen( $text ) !== $size ) {
 			return 'unread';
 		}
 		$found = json_decode( $text, true );

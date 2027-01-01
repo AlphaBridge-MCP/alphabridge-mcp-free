@@ -494,6 +494,8 @@ final class ProtectedStoreTest extends TestCase {
 	public static function unread_manifests(): array {
 		return array(
 			'the file gives nothing'      => array( 'empty' ),
+			'the file gives its beginning' => array( 'part' ),
+			'it is there and is no file'  => array( 'fifo' ),
 			'the file may not be read'    => array( 'file' ),
 			'the folder may not be read'  => array( 'folder' ),
 			'the address of this site'    => array( 'address' ),
@@ -524,6 +526,16 @@ final class ProtectedStoreTest extends TestCase {
 		$none = static fn() => '';
 		if ( 'empty' === $case ) {
 			file_put_contents( $file, '' );
+		} elseif ( 'part' === $case ) {
+			$half = new class() {
+				public function __call( $name, $args ) {
+					$said = ( new \AB_MCP_Protected_Store_Calls() )->$name( ...$args );
+					return 'read' === $name && 'owner.json' === basename( $args[0] ) ? substr( $said, 0, 40 ) : $said;
+				}
+			};
+			( new \ReflectionProperty( AB_MCP_Protected_Store::class, 'naht_protected_store' ) )->setValue( null, $half );
+		} elseif ( 'fifo' === $case ) {
+			self::assertTrue( unlink( $file ) && posix_mkfifo( $file, 0600 ) );
 		} elseif ( 'address' === $case ) {
 			add_filter( 'option_home', $none, 99 );
 			add_filter( 'home_url', $none, 99 );
@@ -538,8 +550,9 @@ final class ProtectedStoreTest extends TestCase {
 		} finally {
 			remove_filter( 'option_home', $none, 99 );
 			remove_filter( 'home_url', $none, 99 );
+			( new \ReflectionProperty( AB_MCP_Protected_Store::class, 'naht_protected_store' ) )->setValue( null, null );
 			chmod( dirname( $file ), 0700 );
-			chmod( $file, 0600 );
+			'fifo' === $case ? unlink( $file ) : chmod( $file, 0600 );
 			file_put_contents( $file, $text );
 			clearstatcache();
 		}
