@@ -1558,6 +1558,10 @@ AlphaBridge Pro, das seinen Schreiber für diese Typen anmeldet.
   abgeschaltet, ist von keinem Typ das Plugin bekannt, und alle bleiben.
 - Laufen auf den zwei Websites verschiedene, noch nie veröffentlichte Fassungen, von denen eine Formulare kennt und
   diese Typen nicht, kann ein Eintrag ohne Paar zweimal dastehen, als neu auf der Kopie und als neu auf Live.
+- **«Undo», während das Plugin des Typs auf Live aus ist**, nimmt den Eintrag nicht zurück: Er bleibt, wie der Klick
+  ihn brachte, alles andere geht zurück, und die Karte sagt, dass eine Änderung nicht ganz zurückging. Ist das Plugin
+  wieder an, holt dasselbe «Undo» ihn zurück. Meldet inzwischen ein anderes Plugin der Tabelle denselben Namen an, legt
+  «Undo» die Zeilen von vorher trotzdem zurück (gelesen, nicht gefahren).
 - Gemessen an den Fassungen, die in `PLUGINS` stehen; Inhalte aus einem Page Builder in diesen Typen und mehrere
   Sprachen sind nicht gemessen.
 
