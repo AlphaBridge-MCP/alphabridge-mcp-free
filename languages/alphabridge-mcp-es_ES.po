@@ -9522,10 +9522,10 @@ msgstr[0] "Los objetos de este sitio se han leído; su entorno (plugins, temas, 
 msgstr[1] "Los objetos de este sitio se han leído; su entorno (plugins, temas, archivos, tablas, el hosting) se ha leído hasta donde llega una llamada (%d partes hasta ahora)."
 
 #, php-format
-msgid "The way back of run %1$d goes on: the step the interruption left begun stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d step of the way back is still to go, none added."
-msgid_plural "The way back of run %1$d goes on: the step the interruption left begun stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d steps of the way back are still to go, none added."
-msgstr[0] "La vuelta atrás de la ejecución %1$d continúa: el paso que la interrupción dejó empezado se queda como está (incierto, su par incierto; no se restaura nada de él otra vez), y queda %2$d paso de la vuelta atrás, sin añadir ninguno."
-msgstr[1] "La vuelta atrás de la ejecución %1$d continúa: el paso que la interrupción dejó empezado se queda como está (incierto, su par incierto; no se restaura nada de él otra vez), y quedan %2$d pasos de la vuelta atrás, sin añadir ninguno."
+msgid "The way back of run %1$d goes on: the step the interruption left begun is tried once more where it takes back a plugin, a theme or a file; any other one stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d step of the way back is still to go, none added."
+msgid_plural "The way back of run %1$d goes on: the step the interruption left begun is tried once more where it takes back a plugin, a theme or a file; any other one stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d steps of the way back are still to go, none added."
+msgstr[0] "La vuelta atrás de la ejecución %1$d continúa: el paso que la interrupción dejó empezado se intenta una vez más cuando revierte un plugin, un tema o un archivo; cualquier otro se queda como está (incierto, su par incierto; no se restaura nada de él otra vez), y queda %2$d paso de la vuelta atrás, sin añadir ninguno."
+msgstr[1] "La vuelta atrás de la ejecución %1$d continúa: el paso que la interrupción dejó empezado se intenta una vez más cuando revierte un plugin, un tema o un archivo; cualquier otro se queda como está (incierto, su par incierto; no se restaura nada de él otra vez), y quedan %2$d pasos de la vuelta atrás, sin añadir ninguno."
 
 #, php-format
 msgid "The way back has %d step and nothing is written yet."

@@ -9522,10 +9522,10 @@ msgstr[0] "Die Objekte dieser Website sind gelesen; ihre Umgebung (Plugins, Them
 msgstr[1] "Die Objekte dieser Website sind gelesen; ihre Umgebung (Plugins, Themes, Dateien, Tabellen, der Host) ist so weit gelesen, wie ein Aufruf reicht (bisher %d Teile)."
 
 #, php-format
-msgid "The way back of run %1$d goes on: the step the interruption left begun stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d step of the way back is still to go, none added."
-msgid_plural "The way back of run %1$d goes on: the step the interruption left begun stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d steps of the way back are still to go, none added."
-msgstr[0] "Der Rückweg von Lauf %1$d geht weiter: Der Schritt, den die Unterbrechung begonnen hinterlassen hat, bleibt, wie er ist (unklar, sein Paar unklar; nichts davon wird erneut zurückgesetzt), und %2$d Schritt des Rückwegs steht noch aus, keiner kommt hinzu."
-msgstr[1] "Der Rückweg von Lauf %1$d geht weiter: Der Schritt, den die Unterbrechung begonnen hinterlassen hat, bleibt, wie er ist (unklar, sein Paar unklar; nichts davon wird erneut zurückgesetzt), und %2$d Schritte des Rückwegs stehen noch aus, keiner kommt hinzu."
+msgid "The way back of run %1$d goes on: the step the interruption left begun is tried once more where it takes back a plugin, a theme or a file; any other one stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d step of the way back is still to go, none added."
+msgid_plural "The way back of run %1$d goes on: the step the interruption left begun is tried once more where it takes back a plugin, a theme or a file; any other one stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d steps of the way back are still to go, none added."
+msgstr[0] "Der Rückweg von Lauf %1$d geht weiter: Der Schritt, den die Unterbrechung begonnen hinterlassen hat, wird noch einmal versucht, wo er ein Plugin, ein Theme oder eine Datei zurücknimmt; jeder andere bleibt, wie er ist (unklar, sein Paar unklar; nichts davon wird erneut zurückgesetzt), und %2$d Schritt des Rückwegs steht noch aus, keiner kommt hinzu."
+msgstr[1] "Der Rückweg von Lauf %1$d geht weiter: Der Schritt, den die Unterbrechung begonnen hinterlassen hat, wird noch einmal versucht, wo er ein Plugin, ein Theme oder eine Datei zurücknimmt; jeder andere bleibt, wie er ist (unklar, sein Paar unklar; nichts davon wird erneut zurückgesetzt), und %2$d Schritte des Rückwegs stehen noch aus, keiner kommt hinzu."
 
 #, php-format
 msgid "The way back has %d step and nothing is written yet."
