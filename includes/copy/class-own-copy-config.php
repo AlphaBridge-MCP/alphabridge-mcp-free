@@ -17,7 +17,8 @@
  *
  * WHAT THE COPY RUNS WITH:
  *  - the database of this site, under the prefix of the copy, asked before
- *    anything is made whether these values lead to it (reaches());
+ *    anything is made whether these values lead to it
+ *    (AB_MCP_Own_Copy_Db::reached());
  *  - keys and salts of its own, so nothing signed here counts there;
  *  - WP_ENVIRONMENT_TYPE staging, and no task that waits: wp-cron.php ends
  *    here whoever calls it, and no visit starts it;
@@ -94,11 +95,12 @@ final class AB_MCP_Own_Copy_Config {
 		$dir = new AB_MCP_Own_Copy_Dir( $order );
 		$its = self::settings( $order );
 		if ( ! $dir->owns() ) {
-			$owns = ( new AB_MCP_Own_Copy_Db( $order ) )->owns();
+			$db   = new AB_MCP_Own_Copy_Db( $order );
+			$owns = $db->owns();
 			if ( true !== $owns ) {
 				return self::says( null === $owns ? 'unread' : 'not_ours', $order['at'] );
 			}
-			if ( ! self::reaches( $order ) ) {
+			if ( ! $db->reached() ) {
 				return self::says( 'db_other', $order['at'] );
 			}
 			if ( ! isset( $order['at']['making'] ) ) {
@@ -439,34 +441,5 @@ PHP;
 			}
 		}
 		return false === strpbrk( $value, '/\\' );
-	}
-
-	/* ------------------------------------------------------- the database */
-
-	/**
-	 * Whether the values of this site lead to the tables of the copy, over a
-	 * connection of its own that is made as WordPress makes one
-	 * (wpdb::db_connect()): a db.php of this site may use others.
-	 *
-	 * @param array $order Order.
-	 * @return bool
-	 */
-	private static function reaches( array $order ) {
-		global $wpdb;
-		try {
-			list( $host, $port, $socket, $ipv6 ) = $wpdb->parse_db_host( DB_HOST ) ?: array( DB_HOST, null, null, false );
-			$link = new mysqli(); // phpcs:ignore WordPress.DB.RestrictedClasses.mysql__mysqli -- wpdb ends the request where it does not connect.
-			$link->options( MYSQLI_OPT_CONNECT_TIMEOUT, 10 );
-			if ( ! @$link->real_connect( $ipv6 && extension_loaded( 'mysqlnd' ) ? "[$host]" : $host, DB_USER, DB_PASSWORD, DB_NAME, $port, $socket, defined( 'MYSQL_CLIENT_FLAGS' ) ? MYSQL_CLIENT_FLAGS : 0 ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- no is an answer.
-				return false;
-			}
-			$rows  = $link->query( "SELECT TABLE_COMMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '" . $link->real_escape_string( $order['prefix'] . AB_MCP_Own_Copy_Db::BADGE ) . "'" );
-			$badge = $rows ? $rows->fetch_row() : null;
-			$link->close();
-			return $order['id'] === ( $badge[0] ?? null );
-		} catch ( Throwable $e ) {
-			// A constant that is not there, or mysqli where it throws.
-			return false;
-		}
 	}
 }

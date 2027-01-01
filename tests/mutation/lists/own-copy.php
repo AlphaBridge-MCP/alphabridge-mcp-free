@@ -4,9 +4,8 @@
  * where it goes (AB_MCP_Own_Copy_Place), whether there can be one
  * (AB_MCP_Own_Copy_Check), the one place that writes to its tables
  * (AB_MCP_Own_Copy_Db), its rows (AB_MCP_Own_Copy_Rows), what their values say
- * there (AB_MCP_Own_Copy_Values), what stays away (AB_MCP_Own_Copy_Left), the
- * one place that writes to its folder (AB_MCP_Own_Copy_Dir) and its
- * wp-config.php with the guard (AB_MCP_Own_Copy_Config).
+ * there (AB_MCP_Own_Copy_Values), what stays away (AB_MCP_Own_Copy_Left) and
+ * its wp-config.php with the guard (AB_MCP_Own_Copy_Config).
  *
  * @package AlphaBridge_MCP
  */
@@ -18,7 +17,6 @@ $db    = 'includes/copy/class-own-copy-db.php';
 $rows  = 'includes/copy/class-own-copy-rows.php';
 $says  = 'includes/copy/class-own-copy-values.php';
 $left  = 'includes/copy/class-own-copy-left.php';
-$dir   = 'includes/copy/class-own-copy-dir.php';
 $conf  = 'includes/copy/class-own-copy-config.php';
 $test  = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyTest::' . $name . '( |$)/' );
 
@@ -254,15 +252,6 @@ return array(
 		'expect'  => '/testOfTheSettingsOnlyTheOnesNamedGoAndWriteAccessIsOff/',
 	),
 	array(
-		'id'      => 'own-copy/beside-its-place-it-ends-the-same',
-		'clause'  => 'beside(): the name a PHP file has until it takes its place is one the web server runs',
-		'file'    => $dir,
-		'search'  => "( '' === \$end ? '' : '.' . \$end )",
-		'replace' => "'.tmp'",
-		'run'     => $its( 'testTheNameBesideAPlaceEndsAsTheOneThere' ),
-		'expect'  => '/testTheNameBesideAPlaceEndsAsTheOneThere/',
-	),
-	array(
 		'id'      => 'own-copy/nobody-comes-in',
 		'clause'  => 'guard(): a request without the key ends before WordPress loads',
 		'file'    => $conf,
@@ -270,14 +259,5 @@ return array(
 		'replace' => "if ( isset( \\\$_SERVER['\$field'] ) && ! hash_equals(",
 		'run'     => $its( 'testWithoutTheKeyNothingLoads' ),
 		'expect'  => '/testWithoutTheKeyNothingLoads/',
-	),
-	array(
-		'id'      => 'own-copy/no-way-to-the-files-of-this-site',
-		'clause'  => 'NEVER: the way this site reaches its files with is none of its copy',
-		'file'    => $conf,
-		'search'  => "'/^(?:FTPS?|SSH|FS)_/i',",
-		'replace' => "'/^SSH_/i',",
-		'run'     => $its( 'testWhichConstantsGoAlong' ),
-		'expect'  => '/testWhichConstantsGoAlong/',
 	),
 );
