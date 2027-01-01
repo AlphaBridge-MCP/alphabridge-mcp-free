@@ -43,6 +43,19 @@ es steht ausdrücklich da.
 - Konto ohne `unfiltered_html`: Den Code eines Administrators im alten Text
   eines Beitrags filtert WordPress beim «Undo»; die Antwort meldet es, der
   Probelauf nicht. Bei der Beschreibung eines Begriffs sagt es der Probelauf.
+- Scheitert beim «Undo» eines Titels die eine Abfrage unmittelbar vor dem
+  Speichern, filtert WordPress bei einem solchen Konto auch den Inhalt, den
+  das «Undo» gar nicht anfasst.
+- Hatte eine Einstellung keine eigene Zeile und ihren Text nur aus dem
+  Standardwert eines Plugins, steht nach dem «Undo» ein leerer Wert da.
+- Ein undatierter Entwurf, den der Sammelstatus veröffentlicht, ist nach dem
+  «Undo» wieder Entwurf, behält aber das Datum der Veröffentlichung.
+- Pro, WPCode: Scheitert beim Aufzeichnen nur die Abfrage der Einstellungen
+  oder Zuordnungen eines Snippets, hält der Punkt sie als leer, und «Undo»
+  nimmt dem Snippet, was es dort hatte.
+- Pro: Hat die Person die Rechte einer Datei eingeschränkt und «Undo» legt
+  die Datei neu an, gelten die üblichen Rechte der Website; andere Konten auf
+  demselben Server können sie dann lesen.
 
 ## Wann «Undo» zuerst fragt, ohne dass jemand etwas geändert hat
 
@@ -67,6 +80,18 @@ es steht ausdrücklich da.
 - Setzt das erzwungene «Undo» einen Beitrag mit Passwort auf «privat»,
   löscht WordPress das Passwort; der Punkt bringt den Status dann nicht
   zurück (`password_lost`).
+- Hat die Person den Beitrag seither in den Papierkorb gelegt, bringt der
+  Punkt ihn dorthin zurück, aber mit dem Status des erzwungenen «Undo» als
+  früherem. Gibt ein Plugin beim Herausholen den früheren Status zurück, ist
+  der Beitrag dann veröffentlicht statt Entwurf.
+- Spielt eine zweite Verbindung desselben Kontos den neuen Punkt zurück,
+  bevor das erzwungene «Undo» geschrieben hat, ist er verbraucht: Die Antwort
+  nennt ihn noch, und das Überschriebene ist weg.
+- Sind alle 50 Plätze belegt und weist die Website das erzwungene «Undo» erst
+  beim Schreiben ab, ist der älteste Punkt trotzdem weg.
+- Hat die Person seither einen Zugangsschlüssel in die Sammeloption eines
+  Plugins eingetragen, liegt er bis zum Ablauf auch im neuen Punkt auf der
+  Website; gesperrt sind nur Optionen, deren Name nach einem Schlüssel klingt.
 - Von der Angabe, ob WordPress eine Option bei jedem Aufruf lädt, bleibt nur
   ja oder nein; «automatisch» kommt als ja oder nein zurück.
 - Bricht die Anfrage nach dem ersten Schreiben ab, steht der Punkt in
@@ -85,6 +110,9 @@ es steht ausdrücklich da.
   sie. Hat inzwischen eine andere geschrieben, liest sie den Index neu, bis zu
   dreimal; danach heisst es «kein Punkt», und beim Verwerfen kann die
   Punktdatei schon weg sein.
+- Fragt ein Plugin aus einem Filter der Undo-Punkte deren Speicherverbrauch
+  ab, während genau das geschieht, kann der Punkt der anderen Anfrage
+  verschwinden, obwohl er zugesagt war.
 - Läuft auf derselben Website noch eine ältere Fassung von Pro oder Free,
   kann ein Punkt verschwinden, den die KI eben zugesagt hat: Die ältere liest
   den Index weiter aus ihrem Speicher.
@@ -125,6 +153,15 @@ es steht ausdrücklich da.
   als leer: Ihre Punkte sind verloren, neue entstehen wieder.
 - «Alle verwerfen» zählt, was es aus den Dateien löscht, auch wenn der Index
   danach nicht geschrieben wurde.
+- Beim Verwerfen und nach einem «Undo» geht die Punktdatei vor dem Eintrag:
+  Verweigert die Datenbank das Schreiben, steht der Punkt noch in der Liste,
+  lässt sich aber nicht mehr zurückspielen.
+- Speichert ein Plugin in seinem Filter für Beschreibungen von Begriffen
+  selbst etwas, geschieht das schon im Probelauf, und die Antwort sagt
+  trotzdem «nichts geändert».
+- Lässt sich eine Einstellung unmittelbar vor oder nach dem Schreiben nicht
+  lesen, kann `wp_update_site_settings` sie als geändert melden, obwohl sie
+  gleich blieb.
 - Die Zusammenfassung ist nach 200 Bytes geschnitten, auch mitten in einem
   Zeichen; bei langen japanischen oder chinesischen Texten kann der Punkt
   daran scheitern, und die Seite wird nicht geschrieben.
