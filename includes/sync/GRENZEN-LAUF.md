@@ -1455,7 +1455,11 @@ Ablehnung entsteht, nennt sie den Weg.
   REST-Adresse `visitor_status`, und wegen `admin-post.php` und des Dashboards
   hält er dann nicht an. War eine Adresse davor schon kaputt, fragt die Probe
   über den ersten Fehler hinaus weiter. Eine Antwort ab 500 ohne Zeichen von
-  WordPress wird nach `PAUSE` einmal nochmals gefragt (`asked_again()`).
+  WordPress wird nach `PAUSE` einmal nochmals gefragt (`asked_again()`,
+  `sample_asked()`); die zweite zählt nur, wenn die Seite danach läuft
+  (`settles()`). Antwortet dann eine Sperre, ein Cache ohne den Testbericht
+  oder eine Seite ohne den Titel, hält der Klick an, auch wenn die Störung
+  kurz war; «Put this state live» geht danach weiter.
   Für die veröffentlichte Seite (`sample`) gilt weiter die Startseite: Gab
   dieser eine Beitrag schon vor dem Klick 500, hält der Klick trotzdem an und
   sagt, der Fehler müsse nichts mit den Änderungen zu tun haben; «Put this

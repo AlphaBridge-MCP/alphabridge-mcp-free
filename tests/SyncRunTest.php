@@ -2025,6 +2025,50 @@ final class SyncRunTest extends TestCase {
 		}
 	}
 
+	/**
+	 * What a page asked once more says after an error of the server without a
+	 * sign of WordPress (settles(), sample_asked()). Prüft: the second answer
+	 * counts only where the page runs by it, or WordPress reports a fatal
+	 * error; a refusal, a page of a firewall, a redirect of the REST address
+	 * and no answer leave the first; and the published page is not asked again
+	 * where WordPress or PHP says itself that it ended in an error.
+	 * Sonst: the click says «Live.» over a site that is down.
+	 */
+	public function testASecondAnswerCountsOnlyWhereThePageRunsByIt(): void {
+		$is = static fn( string $target, string $result, ?int $status ): bool => AB_MCP_Sync_Engine::settles( array( 'target' => $target, 'result' => $result ) + ( null === $status ? array() : array( 'http_status' => $status ) ) );
+		foreach ( array( array( 'home', 'ok', 200 ), array( 'mcp', 'ok', 401 ), array( 'home', 'stopped', 302 ), array( 'admin', 'fatal', 500 ) ) as $row ) {
+			self::assertTrue( $is( ...$row ), implode( ' ', $row ) );
+		}
+		foreach ( array( array( 'mcp', 'stopped', 403 ), array( 'mcp', 'stopped', 302 ), array( 'admin', 'stopped', 403 ), array( 'admin', 'not_probed', 302 ), array( 'home', 'unreachable', 403 ), array( 'home', 'unreachable', 200 ), array( 'home', 'unreachable', null ) ) as $row ) {
+			self::assertFalse( $is( ...$row ), implode( ' ', $row ) );
+		}
+		self::assertFalse( AB_MCP_Sync_Engine::settles( array() ) );
+
+		require_once dirname( __DIR__ ) . '/includes/lifecycle/class-php-probe.php';
+		$asked = new ReflectionMethod( AB_MCP_Sync_Engine::class, 'sample_asked' );
+		$page  = static fn( ?int $status, string $body, ?string $finding ): array => array( 'status' => $status, 'body' => $body, 'finding' => $finding );
+		$runs  = $page( 200, 'Hello', null );
+		$gets  = static function ( array $first, array $second, bool $may = true ) use ( $asked ): array {
+			$answers = array( $first, $second );
+			$said    = $asked->invoke(
+				null,
+				static function () use ( &$answers ) {
+					return array_shift( $answers );
+				},
+				static fn(): bool => $may
+			);
+			return array( $said, count( $answers ) );
+		};
+		foreach ( array( '<html><body id="error-page"><p>There has been a critical error on this website.</p></body></html>', "<br />\n<b>Fatal error</b>:  Uncaught Error: x in /a/b.php:3" ) as $body ) {
+			$down = $page( 500, $body, 'down' );
+			self::assertSame( array( $down, 1 ), $gets( $down, $runs ), 'Proven: at once.' );
+		}
+		$gate = $page( 502, '<h1>Bad Gateway</h1>', 'down' );
+		self::assertSame( array( $gate, 1 ), $gets( $gate, $runs, false ), 'No time left.' );
+		self::assertSame( array( $runs, 0 ), $gets( $gate, $runs ) );
+		self::assertSame( array( $gate, 0 ), $gets( $gate, $page( 403, 'Blocked', 'refused' ) ) );
+	}
+
 	public function testTheSampleOfAPublishedObjectNeedsTheTitleBesides200(): void {
 		// Decision 33: HTTP 200 and the expected string, the title as the page shows it (B4).
 		self::assertNull( AB_MCP_Sync_Engine::sample_finding( 200, '<html><title>Hello &amp; co</title></html>', 'Hello & co' ), 'The title as esc_html() shows it.' );

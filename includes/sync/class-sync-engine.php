@@ -4327,18 +4327,18 @@ final class AB_MCP_Sync_Engine {
 			$worked = true;
 			if ( is_array( $result['sample'] ) ) {
 				$live_id = (int) $result['sample']['live_ref'];
-				$answer  = self::probe( get_permalink( $live_id ) );
-				if ( (int) $answer['status'] >= 500 && self::answered( $before ) && $left() > self::PAUSE + self::RESERVE ) {
-					sleep( self::PAUSE );
-					$again  = self::probe( get_permalink( $live_id ) );
-					$answer = null === $again['status'] ? $answer : $again;
-				}
 				$title   = (string) $result['sample']['title'];
 				if ( '' === $title ) {
 					$row   = AB_MCP_Sync_Rows::post( $live_id );
 					$title = is_array( $row ) ? (string) $row['post_title'] : '';
 				}
-				$finding                      = self::sample_finding( $answer['status'], $answer['body'], $title, (string) ( $result['sample']['kind'] ?? 'post' ), $live_id );
+				$kind    = (string) ( $result['sample']['kind'] ?? 'post' );
+				$ask     = static function () use ( $live_id, $title, $kind ) {
+					$answer = self::probe( get_permalink( $live_id ) );
+					return $answer + array( 'finding' => self::sample_finding( $answer['status'], $answer['body'], $title, $kind, $live_id ) );
+				};
+				$answer  = self::sample_asked( $ask, static fn(): bool => self::answered( $before ) && $left() > self::PAUSE + self::RESERVE );
+				$finding                      = $answer['finding'];
 				$result['sample']['status']   = $answer['status'];
 				$result['sample']['asked']    = true;
 				$result['sample']['finding']  = $finding;
@@ -4601,8 +4601,9 @@ final class AB_MCP_Sync_Engine {
 	 * The answer of the PHP probe after the run, each page that answered with a
 	 * status from 500 on and without a sign of WordPress (a proxy, PHP that
 	 * starts anew) asked once more after PAUSE, where the time of the call holds
-	 * it: what it answers then counts. A fatal error WordPress or PHP reports
-	 * stands at once, and so does the first answer where the second is none.
+	 * it: what it answers then counts where it says that the page runs
+	 * (settles()), else the first. A fatal error WordPress or PHP reports stands
+	 * at once.
 	 *
 	 * @param mixed $probe AB_MCP_Php_Probe::run().
 	 * @param float $until When its requests have to be over (microtime()).
@@ -4618,12 +4619,47 @@ final class AB_MCP_Sync_Engine {
 		sleep( self::PAUSE );
 		$again = array_column( (array) ( AB_MCP_Php_Probe::run( $names, false, array( 'until' => $until ) )['targets'] ?? array() ), null, 'target' );
 		foreach ( $rows as $i => $row ) {
-			$rows[ $i ] = $short( $row ) && isset( $again[ $row['target'] ]['http_status'] ) ? $again[ $row['target'] ] : $row;
+			$rows[ $i ] = $short( $row ) && self::settles( $again[ $row['target'] ] ?? array() ) ? $again[ $row['target'] ] : $row;
 		}
 		return array(
 			'result'  => AB_MCP_Php_Probe::verdict( $rows ),
 			'targets' => $rows,
 		) + $probe;
+	}
+
+	/**
+	 * Whether the second answer of a page (asked_again()) takes the place of
+	 * its first, an error of the server: where the page runs by it, or
+	 * WordPress reports a fatal error. A redirect is one of the page itself,
+	 * never of the REST address; a refusal, a page of a firewall or a cache and
+	 * no answer say nothing of the page, so the first stands.
+	 *
+	 * @param array $again Its row at the second request; empty for none.
+	 * @return bool
+	 */
+	public static function settles( array $again ) {
+		$is = $again['result'] ?? null;
+		return in_array( $is, array( 'ok', 'fatal' ), true ) || ( 'stopped' === $is && 'mcp' !== $again['target'] && (int) $again['http_status'] < 400 );
+	}
+
+	/**
+	 * The answer of the published object after the run, by the same rule as
+	 * asked_again(): asked once more only for a status from 500 on without a
+	 * sign of WordPress or PHP, and the second answer counts only where
+	 * nothing is found in it.
+	 *
+	 * @param callable $ask The request: status, body and finding (sample_finding()).
+	 * @param callable $may Whether it may be asked again, after the first answer.
+	 * @return array What $ask answered.
+	 */
+	private static function sample_asked( callable $ask, callable $may ) {
+		$answer = $ask();
+		if ( (int) $answer['status'] < 500 || ! $may() || ! class_exists( 'AB_MCP_Php_Probe' ) || AB_MCP_Php_Probe::names_error( $answer['body'] ) ) {
+			return $answer;
+		}
+		sleep( self::PAUSE );
+		$again = $ask();
+		return null === $again['finding'] ? $again : $answer;
 	}
 
 	/**

@@ -811,6 +811,18 @@ class AB_MCP_Php_Probe {
 	}
 
 	/**
+	 * Whether the body of an error, asked for without a test key, comes from
+	 * WordPress or PHP itself: the error page of WordPress (wp_die(), also of
+	 * its fatal error handler), or a fatal error PHP printed.
+	 *
+	 * @param string $body The body of an answer with a status from 500 on.
+	 * @return bool
+	 */
+	public static function names_error( $body ) {
+		return false !== strpos( (string) $body, '<body id="error-page">' ) || null !== self::php_error_in( wp_strip_all_tags( (string) $body ) );
+	}
+
+	/**
 	 * The last fatal error PHP wrote into a text, as it prints and logs it:
 	 * "Fatal error: <message> in <file> on line <n>", for an uncaught
 	 * exception "… in <file>:<n>" with "thrown in <file> on line <n>" after
