@@ -1570,6 +1570,35 @@ AlphaBridge Pro, das seinen Schreiber für diese Typen anmeldet.
 - Gemessen an den Fassungen, die in `PLUGINS` stehen; Inhalte aus einem Page Builder in diesen Typen und mehrere
   Sprachen sind nicht gemessen.
 
+## Sprachen (`AB_MCP_Sync_Languages`)
+
+Neues geht nur in der Hauptsprache dieser Website live; alles andere Neue bleibt auf der Kopie, mit Satz und Knopf
+(Sperre `*:language`), und mit Pro bleibt mit, was es als Kategorie braucht. Ein Objekt, das auf den zwei Websites
+verschiedene Sprachen hat, bleibt ebenso (`*:language_apart`). Gefragt wird im Bericht und nochmals unmittelbar vor dem
+Schreiben.
+
+- Neues in der Hauptsprache kommt ohne Verknüpfung zu seiner Übersetzung an: Das Paket nennt keine Gruppe.
+- Läuft auf Live kein Sprach-Plugin, entscheidet die Sprache der Website: Neues in dieser Sprache geht, anderes bleibt.
+- Legt die Person eine wartende Kategorie auf Live von Hand an, hält AlphaBridge die zwei nicht von selbst für dieselbe;
+  der Beitrag sagt das mit dem vorhandenen Satz.
+- Eine neue deutsche Kategorie unter einer neuen englischen wird mit ihr gehalten, trägt aber selbst keine Sperre; ein
+  Beitrag mit ihr geht wie bisher ohne sie live.
+- Ohne Pro legt ein Klick keine Kategorie an: Ein Beitrag mit einer neuen Kategorie in einer anderen Sprache geht wie
+  bisher ohne sie live.
+- Wechselt eine Seite auf Live ihre Sprache nach dem Kopieren, aber vor dem ersten Klick, gibt es kein Paar (oben,
+  «Wechselt eine Seite auf Live …»), und `*:language_apart` greift nicht: Die Rückfrage nennt sie als neu, und sie bleibt
+  auf der Kopie, weil ihre Adresse auf Live vergeben ist. Die Seite auf Live bleibt, wie sie ist.
+- Neue Bilder gehen wie bisher: Mit WPML kann ein Bild in der Mediathek von Live unter der falschen Sprache stehen; ein
+  Besucher sieht das nicht.
+- Was Live eben in einer anderen Sprache angelegt hat, kommt im selben Aufruf endgültig weg, bevor das Journal seine
+  Nummer kennt. Bricht der Server genau dazwischen ab, bleibt ein Entwurf oder eine Kategorie liegen, wie bei jedem
+  Abbruch.
+- Findet erst die Frage vor dem Schreiben etwas und ist Pro älter, hält der Klick dort an, statt weiterzugehen.
+- Ein Link auf eine Sprach-Subdomain der Kopie (`https://en.…`) steht unverändert auf Live; Menüs und Startseite je Sprache
+  gehen nicht mit.
+- TranslatePress: Die Übersetzungen gehen nicht mit, die Rückfrage sagt es, wo Live in mehr als einer Sprache erscheint.
+  Läuft TranslatePress nur auf der Kopie, sagt sie nichts.
+
 ## Nicht als Mutation geführt
 
 - Die Weiche in `AB_MCP_Sync_Kind_Term::export()`, die eine andere Art von
