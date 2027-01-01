@@ -76,6 +76,9 @@ function apply_filters( $tag, $value, ...$args ) {
 	return $value;
 }
 function has_filter( $tag, $cb = false ) { return array_key_exists( $tag, $GLOBALS['ab_filters'] ); }
+// The term writes below filter nothing; UndoPointKeptTest holds the description against the filters of WordPress.
+function add_filter( $tag, $cb, $priority = 10, $args = 1 ) { return true; }
+function remove_filter( $tag, $cb, $priority = 10 ) { return true; }
 $GLOBALS['ab_actions'] = array();
 function add_action( $tag, $cb, $prio = 10, $n = 1 ) { $GLOBALS['ab_actions'][ $tag ][] = $cb; return true; }
 function remove_action( $tag, $cb, $prio = 10 ) {
@@ -1342,7 +1345,9 @@ $res = AB_MCP_Tools_Taxonomy_Comments::create_term( array( 'taxonomy' => 'catego
 ok( true === $res['created'] && null === $res['undo'] && false !== strpos( $res['undo_note'], 'could not be read from the database' ), 'H3 a new term whose rows could not be read: no point on a guess' );
 $id  = ab_add_term( 'category', 'A' );
 $res = AB_MCP_Tools_Taxonomy_Comments::update_term( array( 'taxonomy' => 'category', 'term_id' => $id, 'name' => 'B' ) );
-ok( true === $res['updated'] && null === $res['undo'] && false !== strpos( $res['undo_note'], 'could not be read' ) && 'B' === get_term( $id, 'category' )->name, 'H4 nor for a changed term' );
+ok( is_wp_error( $res ) && 'ab_mcp_term_unread' === $res->get_error_code() && 'A' === get_term( $id, 'category' )->name, 'H4 a term whose description could not be read is not renamed: WordPress would store the description anew' );
+$res = AB_MCP_Tools_Taxonomy_Comments::update_term( array( 'taxonomy' => 'category', 'term_id' => $id, 'name' => 'B', 'description' => 'New' ) );
+ok( true === $res['updated'] && null === $res['undo'] && false !== strpos( $res['undo_note'], 'could not be read' ) && 'B' === get_term( $id, 'category' )->name, 'H4 with a description of its own it is, without a point' );
 $GLOBALS['ab_db_down'] = false;
 AB_MCP_Tools_Menus_Users::create_menu( array( 'name' => 'M' ) );
 $GLOBALS['ab_db_down'] = true;

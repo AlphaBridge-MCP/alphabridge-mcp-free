@@ -1446,7 +1446,24 @@ Ablehnung entsteht, nennt sie den Weg.
   `admin-post.php` und vom Dashboard ist er immer `wrong`. Der
   Lauf schliesst in beiden Fällen `closed_findings`; ob ihn der Klick «Diesen
   Stand live stellen» und die Zeile unter «Übernahme» als erledigt zählen,
-  entscheidet allein `AB_MCP_Transfer_Held::done()`.
+  entscheidet allein `AB_MCP_Transfer_Held::done()`. Endet eine Seite nach
+  dem Lauf mit einem Fehler, die vorher antwortete
+  (`AB_MCP_Sync_Engine::goes_down()`, `down` am Befund), hält der Klick mit dem
+  Satz vom kritischen Fehler an, auch bei einem Lauf von Pro. «Vorher» ist für
+  jede Adresse, was sie selbst vor dem ersten Tausch des Laufs antwortete
+  (`went`); hat der Lauf das nicht festgehalten, für Startseite und
+  REST-Adresse `visitor_status`, und wegen `admin-post.php` und des Dashboards
+  hält er dann nicht an. War eine Adresse davor schon kaputt, fragt die Probe
+  über den ersten Fehler hinaus weiter. Eine Antwort ab 500 ohne Zeichen von
+  WordPress wird nach `PAUSE` einmal nochmals gefragt (`asked_again()`,
+  `sample_asked()`); die zweite zählt nur, wenn die Seite danach läuft
+  (`settles()`). Antwortet dann eine Sperre, ein Cache ohne den Testbericht
+  oder eine Seite ohne den Titel, hält der Klick an, auch wenn die Störung
+  kurz war; «Put this state live» geht danach weiter.
+  Für die veröffentlichte Seite (`sample`) gilt weiter die Startseite: Gab
+  dieser eine Beitrag schon vor dem Klick 500, hält der Klick trotzdem an und
+  sagt, der Fehler müsse nichts mit den Änderungen zu tun haben; «Put this
+  state live» geht danach weiter.
 - Das Fehlerlog (`wp-content/debug.log`) wird nicht mehr ganz gelesen
   (GitHub-Codex 4, P2: `file()` lud die ganze Datei, ein Log von 300 MiB
   beendete Prüfung und Lauf mit einem Fatal Error): die Gesamtvorprüfung

@@ -85,40 +85,6 @@ class AB_MCP_Tools_Options_Settings extends AB_MCP_Tools_Base {
 	}
 
 	/**
-	 * Does the option now hold this value?
-	 *
-	 * The one honest success signal for an option write — update_option's
-	 * return value cannot distinguish "failed" from "already that value".
-	 * Shared with the restore path, which proved this logic first; the
-	 * comparison rules live here so the two cannot drift.
-	 *
-	 * @param string $name  Option name.
-	 * @param mixed  $value Expected value.
-	 * @return bool
-	 */
-	public static function option_value_matches( $name, $value ) {
-		// Read back against a default nothing can equal. With null as the
-		// default, a row a hook deleted again would read back as "null, just
-		// as asked for" — the vanished write reported as a stored one.
-		$missing = new stdClass();
-		$back    = get_option( $name, $missing );
-		if ( $missing === $back ) {
-			return false;
-		}
-		// WordPress stores scalars as strings, so an option written as the
-		// integer 5 reads back as '5' and a null as '' — compare scalars (null
-		// among them) loosely and only structures strictly, or a successful
-		// write would be reported as a failure. Arrays stay strict: they are
-		// serialised whole, so the inner types come back unchanged and
-		// array( '5' ) is not array( 5 ).
-		$back_flat  = is_scalar( $back ) || null === $back;
-		$value_flat = is_scalar( $value ) || null === $value;
-		return ( $back_flat && $value_flat )
-			? (string) $back === (string) $value
-			: $back === $value;
-	}
-
-	/**
 	 * Update site settings.
 	 *
 	 * @param array $a Args.
@@ -153,18 +119,16 @@ class AB_MCP_Tools_Options_Settings extends AB_MCP_Tools_Base {
 		}
 		$changed = array_values( $field );
 
-		$undo          = null;
-		$before_values = array();
-		if ( ! empty( $writes ) ) {
-			$before  = array();
-			$missing = new stdClass();
-			foreach ( array_keys( $writes ) as $opt ) {
-				$before[ $opt ] = get_option( $opt );
-				// Kept apart from the snapshot: the snapshot is what an undo
-				// writes back, this is what the read-back compares against,
-				// and it has to tell an absent row from a stored false.
-				$before_values[ $opt ] = get_option( $opt, $missing );
-			}
+		$undo   = null;
+		$before = array();
+		$rows   = array();
+		foreach ( array_keys( $writes ) as $opt ) {
+			// From the row, before, after and in wp_undo alike: a filter on
+			// reading shows a translated title, and the undo would store that.
+			$rows[ $opt ]   = AB_MCP_Undo::stored_option( $opt );
+			$before[ $opt ] = is_array( $rows[ $opt ] ) ? maybe_unserialize( $rows[ $opt ]['value'] ) : false;
+		}
+		if ( ! empty( $writes ) && ! in_array( null, $rows, true ) ) {
 			$undo = AB_MCP_Undo::record(
 				array(
 					'tool'    => 'wp_update_site_settings',
@@ -186,25 +150,22 @@ class AB_MCP_Tools_Options_Settings extends AB_MCP_Tools_Base {
 		$adjusted = array();
 		$failed   = array();
 		foreach ( $writes as $opt => $value ) {
-			update_option( $opt, $value );
-			if ( self::option_value_matches( $opt, $value ) ) {
+			if ( AB_MCP_Undo::write_option( $opt, $value ) ) {
 				$stored[] = $field[ $opt ];
 				continue;
 			}
-			$missing = new stdClass();
-			$now     = get_option( $opt, $missing );
-			$was     = array_key_exists( $opt, $before_values ) ? $before_values[ $opt ] : $missing;
-			$unmoved = ( $missing === $now && $missing === $was )
-				|| ( $missing !== $now && $missing !== $was && self::option_value_matches( $opt, $was ) );
-			if ( $unmoved ) {
+			$now = AB_MCP_Undo::stored_option( $opt );
+			if ( ( $now['value'] ?? null ) === ( $rows[ $opt ]['value'] ?? null ) ) {
 				$failed[] = $field[ $opt ];
 				continue;
 			}
 			// Stored, but not as asked: sanitize_option and the filters may
 			// rewrite. That is a store with a caveat, not a failure.
 			$stored[]                    = $field[ $opt ];
-			$adjusted[ $field[ $opt ] ] = ( $missing === $now ) ? null : $now;
+			$adjusted[ $field[ $opt ] ] = is_array( $now ) ? maybe_unserialize( $now['value'] ) : null;
 		}
+		// What the change left, for the comparison of wp_undo.
+		AB_MCP_Undo::keep_options( $undo, array_keys( $writes ) );
 
 		// "changed" now names what the site REALLY holds, not what was
 		// attempted — the old list said the latter and called it the former.

@@ -184,8 +184,10 @@ final class AB_MCP_Transfer_Held {
 	 *
 	 * @param array        $run   The run.
 	 * @param array[]|null $steps Its steps; null to read them.
-	 * @return array{is:string,fatal:bool,unsure:bool} is; fatal, whether a new
-	 *               fatal error is among its findings, whatever is; unsure,
+	 * @return array{is:string,fatal:bool,down?:bool,unsure:bool} is; fatal, whether a new
+	 *               fatal error is among its findings, whatever is; down, only
+	 *               where a page that answered before the run ends in an error after
+	 *               it (AB_MCP_Sync_Engine::goes_down()), whatever is; unsure,
 	 *               whether the check did not run whole (ordinary new lines of
 	 *               the log are read, so they alone say nothing of that), also
 	 *               where the run left a draft (draft()) or objects its check
@@ -224,6 +226,9 @@ final class AB_MCP_Transfer_Held {
 		}
 		$unsure       = array() !== array_diff( $keys, array( 'log_lines' ) );
 		$out['fatal'] = in_array( 'log_fatal', $wrong, true );
+		if ( in_array( true, array_column( array_filter( $found, 'is_array' ), 'down' ), true ) ) {
+			$out['down'] = true;
+		}
 		if ( ! $whole || array() === $found || isset( $check['stage'] ) || (int) ( $check['writes'] ?? 0 ) < 1 || (int) ( $check['written'] ?? 0 ) !== (int) $check['writes'] || array() !== array_diff( $wrong, array( 'log_fatal' ) ) ) {
 			$out['unsure'] = $draft && $unsure;
 			return $out;

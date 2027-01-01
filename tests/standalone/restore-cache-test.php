@@ -75,6 +75,7 @@ function do_action( $tag, ...$args ) {
 	}
 }
 function add_filter( $tag, $cb, $prio = 10, $args = 1 ) { $GLOBALS['ab_filters'][ $tag ][] = $cb; return true; }
+function remove_filter( $tag, $cb, $prio = 10 ) { $GLOBALS['ab_filters'][ $tag ] = array_filter( $GLOBALS['ab_filters'][ $tag ] ?? array(), static function ( $f ) use ( $cb ) { return $f !== $cb; } ); return true; }
 function remove_all_filters( $tag ) { unset( $GLOBALS['ab_filters'][ $tag ] ); return true; }
 function apply_filters( $tag, $value, ...$args ) {
 	foreach ( $GLOBALS['ab_filters'][ $tag ] ?? array() as $cb ) {
@@ -151,6 +152,7 @@ $GLOBALS['wpdb'] = new class {
 };
 $GLOBALS['ab_opts']       = array( 'blogname' => 'New' );
 $GLOBALS['ab_opt_refuse'] = false;   // true: the site keeps the value it has (a pre_update_option filter)
+function maybe_serialize( $v ) { return is_array( $v ) || is_object( $v ) ? serialize( $v ) : $v; }
 function get_option( $k, $d = false ) { return array_key_exists( $k, $GLOBALS['ab_opts'] ) ? $GLOBALS['ab_opts'][ $k ] : $d; }
 function update_option( $k, $v, $autoload = null ) {
 	if ( ! empty( $GLOBALS['ab_opt_refuse'] ) ) { return false; }
@@ -269,7 +271,11 @@ class AB_MCP_Undo {
 	public static function enabled() { return true; }
 	public static function suspend() {}
 	public static function resume() {}
-	public static function claim( $token ) { return array( 'entry' => self::$entry, 'data' => self::$data ); }
+	// The comparison is not the matter here: the change left what is there now.
+	public static function claim( $token ) {
+		$left = self::option_state( array_keys( $GLOBALS['ab_opts'] ) ) + self::field_state( array( 'post_title' => $GLOBALS['ab_titles'][5] ) ) + array( 'theme:stylesheet' => self::fingerprint( get_stylesheet() ) );
+		return array( 'entry' => self::$entry + array( 'after' => array( $left ) ), 'data' => self::$data );
+	}
 	public static function begin_apply( $token ) { ab_log( 'begin_apply' ); return 'nonce'; }
 	public static function end_apply( $token, $nonce ) { ab_log( 'end_apply' ); }
 	public static $finish_fails = false;   // true: the bookkeeping fails, as a lost write would
@@ -279,6 +285,14 @@ class AB_MCP_Undo {
 	}
 	public static function extend_apply( $token, $nonce ) {}
 	public static function hold_apply( $token, $nonce ) { return true; }
+	// One that is continued writes every item, what is as before too (judge()).
+	public static function interrupted( $entry ) { return true; }
+	public static function fingerprint( $v ) { return hash( 'sha256', (string) $v ); }
+	public static function field_state( $fields ) { $out = array(); foreach ( $fields as $k => $v ) { $out[ 'field:' . $k ] = self::fingerprint( $v ); } return $out; }
+	public static function option_loc( $name ) { return 'option:' . $name; }
+	public static function option_state( $names ) { $out = array(); foreach ( $names as $n ) { $out[ self::option_loc( $n ) ] = self::fingerprint( $GLOBALS['ab_opts'][ $n ] ?? null ); } return $out; }
+	public static function write_option( $name, $value ) { update_option( $name, $value ); return self::option_holds( $name, $value ); }
+	public static function option_holds( $name, $value ) { return ( $GLOBALS['ab_opts'][ $name ] ?? null ) === $value; }
 	// The row of a WordPress option is there (the settings of the tool always are).
 	public static function option_autoload( $name ) { return array_key_exists( $name, $GLOBALS['ab_opts'] ) ? 'yes' : null; }
 }
