@@ -1997,10 +1997,11 @@ final class SyncRunTest extends TestCase {
 
 	/**
 	 * Whether a page that answered before the run ends in an error after it
-	 * (goes_down()). Prüft: a fatal error or a status from 500 on of the front
-	 * page where a visitor got it before; of the dashboard only where the run
-	 * kept that it ran through before its first swap. Never one that was down
-	 * before or of which that is not known, nor one the site does not reach.
+	 * (goes_down()). Prüft: a fatal error or a status from 500 on of a page that
+	 * ran through before the first swap, where the run kept that, whatever a
+	 * visitor got for the front page; else of the front page where a visitor got
+	 * it before. Never one that was down before or of which that is not known,
+	 * nor one the site does not reach.
 	 * Sonst: the click stops for an error that is none of it, or says «Live.»
 	 * over a site that is gone.
 	 */
@@ -2013,6 +2014,7 @@ final class SyncRunTest extends TestCase {
 			self::assertFalse( $down( $rows, 200, array( 'admin' ) ), 'It did not run through before the first swap.' );
 			foreach ( array( null, 500, 503 ) as $before ) {
 				self::assertFalse( $down( $rows, $before ), 'Down before, or not known.' );
+				self::assertTrue( $down( $rows, $before, array( 'home', 'mcp' ) ), 'It ran through right before the first swap.' );
 			}
 		}
 		self::assertTrue( $down( $row( 'admin', 'fatal', 500 ), 200, array( 'home', 'admin' ) ) );

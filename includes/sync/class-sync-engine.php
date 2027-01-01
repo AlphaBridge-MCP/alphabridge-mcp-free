@@ -4353,7 +4353,8 @@ final class AB_MCP_Sync_Engine {
 			$worked = true;
 			$probe  = null;
 			if ( class_exists( 'AB_MCP_Php_Probe' ) ) {
-				$probe           = AB_MCP_Php_Probe::run( array(), true, array( 'until' => microtime( true ) + max( 1.0, (float) $left() ) ) );
+				// Past the first fatal error where a page before the dashboard had not run through before the run: it says nothing of the others.
+				$probe           = AB_MCP_Php_Probe::run( array(), null === $went || array() === array_diff( array( 'home', 'mcp', 'admin_post' ), $went ), array( 'until' => microtime( true ) + max( 1.0, (float) $left() ) ) );
 				$result['probe'] = is_array( $probe ) && isset( $probe['result'] ) ? (string) $probe['result'] : 'unreachable';
 			} else {
 				$result['probe'] = 'unavailable';
@@ -4592,10 +4593,10 @@ final class AB_MCP_Sync_Engine {
 	 * after it (run_verify(), down of its finding; the click «Put this state
 	 * live» stops for it, AB_MCP_Put_Live::judged()): a fatal error, or a
 	 * status from 500 on. One that did not answer before, or of which that is
-	 * not known, is none: the front page and the REST address by what a visitor
-	 * got before; admin-post.php and the dashboard only where the run of the
-	 * code kept what its test requests before its first swap reached. A page
-	 * the site does not reach says nothing.
+	 * not known, is none: each page by what itself answered to the test requests
+	 * before the first swap, where the run of the code kept that; else the front
+	 * page and the REST address by what a visitor got before, the others not at
+	 * all. A page the site does not reach says nothing.
 	 *
 	 * @param array[]       $targets The rows of the PHP probe (AB_MCP_Php_Probe::run()).
 	 * @param int|null      $before  As answer_class().
@@ -4606,8 +4607,8 @@ final class AB_MCP_Sync_Engine {
 		foreach ( $targets as $row ) {
 			$name = (string) ( $row['target'] ?? '' );
 			$ends = 'fatal' === ( $row['result'] ?? null ) || (int) ( $row['http_status'] ?? 0 ) >= 500;
-			$did  = in_array( $name, array( 'home', 'mcp' ), true ) ? self::answered( $before ) : null !== $went;
-			if ( $ends && $did && ( null === $went || in_array( $name, $went, true ) ) ) {
+			$did  = null === $went ? in_array( $name, array( 'home', 'mcp' ), true ) && self::answered( $before ) : in_array( $name, $went, true );
+			if ( $ends && $did ) {
 				return true;
 			}
 		}
