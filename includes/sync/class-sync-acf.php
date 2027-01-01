@@ -92,13 +92,14 @@ final class AB_MCP_Sync_Acf {
 
 	/**
 	 * Whether the fields of a type of post are read so: of TYPES, or of a type
-	 * of its own that goes like a page (AB_MCP_Sync_Types).
+	 * of its own that goes like a page (AB_MCP_Sync_Types), also where nothing
+	 * here writes one yet: what is read then is compared later.
 	 *
 	 * @param mixed $type Post type.
 	 * @return bool
 	 */
 	public static function reads( $type ) {
-		return in_array( $type, self::TYPES, true ) || AB_MCP_Sync_Types::goes( $type );
+		return in_array( $type, self::TYPES, true ) || '' !== AB_MCP_Sync_Types::of( $type );
 	}
 
 	/**

@@ -274,7 +274,7 @@ Grenzen:
 
 ## Zähler der Seitenaufrufe
 
-`AB_MCP_Sync_Exclusions` lässt die Zähler von vier Plugins aus (dort mit Fassung und Datei): nie verglichen, nie
+`AB_MCP_Sync_Exclusions` lässt die Zähler von fünf Plugins aus (dort mit Fassung und Datei): nie verglichen, nie
 geschrieben, Live behält seinen Stand. `views` zählt nur auf einer Website mit einer Option von WP-PostViews
 (`VIEWS_OPTIONS`); überall sonst ist es ein gewöhnliches Feld und geht mit.
 
@@ -286,6 +286,8 @@ geschrieben, Live behält seinen Stand. `views` zählt nur auf einer Website mit
   Menüpunkte in Pro), lässt sein Stück liegen.
 - The Post Grid lässt seinen Feldnamen einstellen; erkannt wird nur der ab Werk.
 - Ein selbst geschriebener Zähler in einem Theme, meist `post_views_count`, ist nicht erfasst; er geht mit wie jedes Feld.
+- Visual Portfolio zählt an jedem Beitrag und jeder Seite neben den Besuchen auch die Wörter, bei jedem Speichern;
+  beides bleibt je Website.
 - Was Popup Maker beim Öffnen, Klicken und Absenden an einem Popup zählt (`COUNTS`), zählt nur dort nicht als Änderung;
   dasselbe Feld an einer Seite ist ein gewöhnliches. Der Schalter `enabled` und `data_version` werden verglichen, auch wo
   das Plugin sie selbst ergänzt.
@@ -1515,6 +1517,29 @@ Seite stehen, und die Liste nennt beide.
   weiter aus, mit den zurückgelegten Einstellungen.
 - Ein Bild, das nur als Logo in diesen Zeilen steht, gilt beim Aufräumen der
   Medien weiter als vielleicht verwendet, nicht als sicher verwendet.
+
+## Eigene Inhaltstypen (`AB_MCP_Sync_Types`)
+
+Ein Eintrag eines Portfolios, eines Teams oder eines selbst angelegten Typs geht mit wie eine Seite, wenn es ihn auf
+beiden Websites gibt. Welche Typen das sind, sagt eine Stelle, nach Typ **und** Plugin: eine kurze Tabelle gemessener
+Plugins (`PLUGINS`) und was die Person in Custom Post Type UI oder Advanced Custom Fields selbst angelegt hat (`MADE`),
+je auf beiden Websites vom selben Plugin, genau einmal angemeldet und für Besucher zu öffnen. Geschrieben wird nur mit
+AlphaBridge Pro, das seinen Schreiber für diese Typen anmeldet.
+
+- Alles andere bleibt auf der Kopie, mit dem Satz von vorher: Typen anderer Plugins und Themes, ein Name, den zwei
+  Plugins anmelden, ein Typ aus einer Datei von ACF (`acf-json`), Einträge, die ein Besucher einsandte
+  (`submit_date` von Strong Testimonials), das Portfolio von Phlox.
+- Neue Einträge, Einträge im Papierkorb und neue oder geänderte Kategorien dieser Typen gehen noch nicht mit. Eine
+  Kategorie hat nur ein Paar, damit der Eintrag sie auf der anderen Website findet.
+- Ganz oder gar nicht: Fehlt auf Live das Beitragsbild oder eine Kategorie, bleibt der ganze Eintrag. Bei Seiten und
+  Beiträgen fällt beides einzeln weg. Ein neues Bild der Kopie geht mit demselben Klick.
+- Wer einen Typ in Custom Post Type UI samt Einträgen umbenennt, hat auf beiden Websites verschiedene Typen; der Eintrag
+  bleibt.
+- Eine Kopie, die vor dieser Fassung abgeholt wurde, bekommt ihre Paare beim nächsten Abholen aus dem Stand, mit dem sie
+  begann. Hat ein Eintrag dort Felder von ACF, liest diese Fassung sie anders als jene: Die Frage nennt ihn dann auch
+  als auf Live geändert, obwohl er es nicht ist.
+- Gemessen an den Fassungen, die in `PLUGINS` stehen; Inhalte aus einem Page Builder in diesen Typen und mehrere
+  Sprachen sind nicht gemessen.
 
 ## Nicht als Mutation geführt
 

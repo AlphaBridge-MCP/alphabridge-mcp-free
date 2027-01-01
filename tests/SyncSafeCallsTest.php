@@ -674,6 +674,12 @@ final class SyncSafeCallsTest extends TestCase {
 			'maybe_unserialize'     => array( 1, 'row(): the rows of this class as WordPress stored them, read past every cache (AB_MCP_Sync_Order::row_read()); ids, counts and codes, never written back.' ),
 			'update_option'         => array( 3, 'note(): where the noting stands (no content, no autoload); bind(): the copy the state holds for; note_of(): what was removed on that copy before its first fetching, and what no click may read and was named (kind, number, the SHA-256 of the identity and the time this site had saved it, no content).' ),
 		),
+		// Which content types of other plugins go like a page.
+		'class-sync-types.php' => array(
+			'get_taxonomy'          => array( 1, 'taxonomy(): the types a taxonomy is registered for in this request, no stored value.' ),
+			'is_post_type_viewable' => array( 1, 'of(): whether a type has a page visitors can open; the types registered in this request, no stored value.' ),
+			'plugin_basename'       => array( 1, 'caller(): the folder of the plugin whose file registers a type; a path of this request, no stored value.' ),
+		),
 		// What was deleted for good out of the trash of the staging copy (L1).
 		'class-sync-gone.php' => array(
 			'AB_MCP_Settings::get'   => array( 1, 'copy(): the record of the role and the pair of this site, and the id of a copy cloned anew, whose notes are its own; no value the takeover compares or hashes.' ),

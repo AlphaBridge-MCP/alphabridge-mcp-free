@@ -298,6 +298,8 @@ final class AB_MCP_Sync_Types {
 			return '';
 		}
 		if ( ! isset( self::$made[ $what ][ $of ] ) ) {
+			// Only here: this file is loaded with every request.
+			require_once __DIR__ . '/class-sync-canon.php';
 			self::$made[ $what ][ $of ] = array_fill_keys( 'custom-post-type-ui' === $of ? self::in_option( self::ROWS[ $what ][0] ) : self::in_posts( self::ROWS[ $what ][1], self::ROWS[ $what ][2] ), true );
 		}
 		return isset( self::$made[ $what ][ $of ][ $name ] ) ? $of : '';
@@ -310,8 +312,9 @@ final class AB_MCP_Sync_Types {
 	 * @return string[]
 	 */
 	private static function in_option( $option ) {
-		$rows = get_option( $option, array() );
-		return array_values( array_filter( array_map( static fn( $one ) => is_array( $one ) && is_string( $one['name'] ?? null ) ? $one['name'] : '', is_array( $rows ) ? $rows : array() ), 'strlen' ) );
+		$row  = AB_MCP_Sync_Rows::option( $option );
+		$rows = is_array( $row ) ? AB_MCP_Sync_Canon::unserialized( $row['value'] )['value'] : null;
+		return array_values( array_filter( array_column( is_array( $rows ) ? $rows : array(), 'name' ), 'is_string' ) );
 	}
 
 	/**
@@ -323,13 +326,10 @@ final class AB_MCP_Sync_Types {
 	 */
 	private static function in_posts( $type, $key ) {
 		global $wpdb;
-		$out = array();
+		$made = array();
 		foreach ( (array) $wpdb->get_col( $wpdb->prepare( "SELECT post_content FROM {$wpdb->posts} WHERE post_type = %s AND post_status = 'publish'", $type ) ) as $content ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- read once in a request, as it stands now.
-			$made = is_serialized( $content ) ? @unserialize( trim( $content ), array( 'allowed_classes' => false ) ) : null; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- a row of another plugin, no classes.
-			if ( is_array( $made ) && is_string( $made[ $key ] ?? null ) ) {
-				$out[] = $made[ $key ];
-			}
+			$made[] = AB_MCP_Sync_Canon::unserialized( $content )['value'];
 		}
-		return $out;
+		return array_values( array_filter( array_column( array_filter( $made, 'is_array' ), $key ), 'is_string' ) );
 	}
 }
