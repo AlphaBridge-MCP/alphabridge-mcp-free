@@ -456,9 +456,10 @@ class AB_MCP_Undo_Restore {
 			return $plan;
 		}
 
-		$restored = array();
-		$failed   = array();
-		$probes   = array();
+		$restored  = array();
+		$failed    = array();
+		$meanwhile = array();
+		$probes    = array();
 
 		// With force it may write over somebody's work: that goes into an undo
 		// point of its own first, or nothing is written.
@@ -486,6 +487,9 @@ class AB_MCP_Undo_Restore {
 						'ref'    => $item['ref'],
 						'reason' => $res->get_error_message(),
 					);
+					if ( in_array( $res->get_error_code(), array( 'ab_mcp_undo_changed_since', 'ab_mcp_undo_post_changed' ), true ) ) {
+						$meanwhile[] = $item['ref'];
+					}
 					continue;
 				}
 				$restored[] = $item['ref'];
@@ -513,7 +517,7 @@ class AB_MCP_Undo_Restore {
 			'tool'     => $plan['tool'],
 		);
 		if ( null !== $kept ) {
-			$out += self::settle_overwritten( $kept );
+			$out += self::settle_overwritten( $kept, $meanwhile );
 		}
 		if ( $lost ) {
 			$out['taken_over'] = true;
@@ -757,13 +761,25 @@ class AB_MCP_Undo_Restore {
 	 * really left, where that is not the one foreseen; where nothing was
 	 * written after all, it goes again.
 	 *
-	 * @param array $kept keep_overwritten().
+	 * @param array $kept      keep_overwritten().
+	 * @param array $meanwhile Items not written because somebody changed them
+	 *                         during this undo: theirs, not what it left.
 	 * @return array { overwritten_token } for the answer, null in it where
 	 *               something was written over without a point; empty where
 	 *               nothing was.
 	 */
-	private static function settle_overwritten( array $kept ) {
+	private static function settle_overwritten( array $kept, array $meanwhile ) {
 		$is = isset( $kept['now'] ) ? self::overwritten( $kept['kind'], $kept['items'] ) : null;
+		foreach ( is_array( $is ) && isset( $is['now'] ) ? $meanwhile : array() as $ref ) {
+			$loc = AB_MCP_Undo::option_loc( $ref );
+			if ( is_int( $ref ) ) {
+				unset( $is['now'][ $ref ] );
+			} elseif ( isset( $kept['now'][0][ $loc ] ) ) {
+				$is['now'][0][ $loc ] = $kept['now'][0][ $loc ];
+			} else {
+				$is['now'] = $kept['now']; // The one item of its kind.
+			}
+		}
 		if ( is_array( $is ) && isset( $is['now'] ) && $is['now'] === $kept['now'] ) {
 			if ( null !== $kept['token'] ) {
 				AB_MCP_Undo::discard( $kept['token'] );

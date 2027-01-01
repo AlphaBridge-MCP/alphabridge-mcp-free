@@ -875,6 +875,34 @@ final class UndoPointKeptTest extends TestCase {
 		self::assertSame( array( 'T0', array() ), array( self::stored( $id, 'post_content' ), self::tokens() ) );
 	}
 
+	public function testOnlyTrueItselfAgreesToGoOnWithoutAPoint(): void {
+		$r = AB_MCP_Tools_Options_Settings::update_site_settings( array( 'title' => 'N1' ) );
+		$long = implode( '', array_map( static fn( $i ) => md5( (string) $i ), range( 1, 400 ) ) );
+		update_option( 'blogname', $long );
+		$small = static fn() => 2048;
+		add_filter( 'ab_mcp_undo_snapshot_max', $small );
+		foreach ( array( array( false ), 'true', 1 ) as $value ) {
+			$no = AB_MCP_Tools_Undo_Core::undo( array( 'token' => $r['undo'], 'force' => true, 'allow_without_undo' => $value ) );
+			self::assertSame( 'ab_mcp_undo_not_kept', is_wp_error( $no ) ? $no->get_error_code() : $no );
+		}
+		remove_filter( 'ab_mcp_undo_snapshot_max', $small );
+		self::assertSame( $long, AB_MCP_IT_Sites::option_row( 'a', 'blogname' )['option_value'] );
+	}
+
+	public function testWhatWasChangedDuringAnUndoWithForceIsNotInItsPoint(): void {
+		$rows = static fn() => array_map( static fn( $n ) => AB_MCP_IT_Sites::option_row( 'a', $n )['option_value'], array( 'blogname', 'blogdescription' ) );
+		$r    = AB_MCP_Tools_Options_Settings::update_site_settings( array( 'title' => 'N1', 'tagline' => 'D1' ) );
+		update_option( 'blogname', 'N2' );
+		update_option( 'blogdescription', 'D2' );
+		$else = static fn() => update_option( 'blogdescription', 'By a person' );
+		add_action( 'update_option_blogname', $else );
+		$u = self::undo( $r['undo'], array( 'force' => true ) );
+		remove_action( 'update_option_blogname', $else );
+		self::assertSame( array( array( 'blogname' ), 'blogdescription' ), array( $u['restored'], $u['failed'][0]['ref'] ) );
+		self::undo( $u['overwritten_token'] );
+		self::assertSame( array( 'N2', 'By a person' ), $rows() );
+	}
+
 	public function testAnUndoWithForceThatWritesNothingLeavesNoPoint(): void {
 		$id = self::page( 'P0' );
 		$r  = AB_MCP_Tools_Content::update_post( array( 'id' => $id, 'content' => 'T1' ) );

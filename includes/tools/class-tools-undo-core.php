@@ -173,7 +173,8 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 		$dry  = self::b( $a, 'dry_run', false );
 		$opts = array(
 			'force'              => self::b( $a, 'force', false ),
-			'allow_without_undo' => self::b( $a, 'allow_without_undo', false ),
+			// The consent to a loss for good: true itself, nothing that only reads like it.
+			'allow_without_undo' => true === ( $a['allow_without_undo'] ?? false ),
 			'parts'              => isset( $claim['parts'] ) ? (array) $claim['parts'] : array(),
 			// Read before the point is reserved, which takes the mark's place.
 			'interrupted'        => AB_MCP_Undo::interrupted( $claim['entry'] ),
