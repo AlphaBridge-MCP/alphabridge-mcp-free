@@ -45,6 +45,12 @@ final class OwnCopyRowsTest extends TestCase {
 		self::sql( "INSERT INTO `$table` SELECT $values FROM ( SELECT a.d + 10 * b.d + 100 * c.d + 1000 * e.d AS n FROM $ten a, $ten b, $ten c, $ten e ) AS numbers WHERE n < $count ORDER BY n" );
 	}
 
+	/** Whether the database is MySQL, from this version on. */
+	private static function is_mysql( int $from = 0 ): bool {
+		$version = (string) self::one( 'SELECT VERSION()' );
+		return false === stripos( $version, 'mariadb' ) && (int) $version >= $from;
+	}
+
 	/** The rows an order says it has of this table, null where it is at another. */
 	private static function rows_of( array $at, string $table ): ?int {
 		return $table === ( $at['table'] ?? '' ) ? $at['here']['rows'] ?? null : null;
@@ -156,7 +162,9 @@ final class OwnCopyRowsTest extends TestCase {
 	public function testTextAndBytesAreTheSameInEveryCharacterSet(): void {
 		$table = $this->own( 'it_größe', "( id INT NOT NULL PRIMARY KEY, `größe 日` TEXT CHARACTER SET latin1, `a``b` LONGTEXT CHARACTER SET utf8mb4, `50% %s 'of' \"it\" \\\\` VARCHAR(20) CHARACTER SET ucs2, old TEXT CHARACTER SET ascii, kanji VARCHAR(20) CHARACTER SET sjis, three TEXT CHARACTER SET utf8mb3, b LONGBLOB, c BINARY(8), d VARBINARY(20), e CHAR(6) )" );
 		$every = implode( '', array_map( static fn( int $n ): string => sprintf( '%02x', $n ), range( 0, 255 ) ) );
-		self::sql( "INSERT INTO `$table` VALUES ( 1, _latin1 X'$every', _utf8mb4 X'f09f98805c2725220a0d00eda080', _ucs2 X'006100fc', _ascii X'80ff00', _sjis X'955c', _utf8mb3 X'c3bce697a5', X'$every', X'6100', X'00ff00', 'ab  ' )" );
+		// Half a pair of UTF-16 in UTF-8: MariaDB and MySQL 5.7 take it, MySQL 8 does not.
+		$half  = self::is_mysql( 8 ) ? '' : 'eda080';
+		self::sql( "INSERT INTO `$table` VALUES ( 1, _latin1 X'$every', _utf8mb4 X'f09f98805c2725220a0d00$half', _ucs2 X'006100fc', _ascii X'80ff00', _sjis X'955c', _utf8mb3 X'c3bce697a5', X'$every', X'6100', X'00ff00', 'ab  ' )" );
 		self::sql( "INSERT INTO `$table` VALUES ( 2, '', '', '', '', '', '', '', '', '', '' ), ( 3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL )" );
 		self::at_rows();
 		self::copied();
@@ -167,7 +175,7 @@ final class OwnCopyRowsTest extends TestCase {
 		global $wpdb;
 		$table = $this->own(
 			'it_kinds',
-			"( id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, js JSON, twice BIGINT UNSIGNED GENERATED ALWAYS AS ( id DIV 2 ) VIRTUAL, fl FLOAT, db DOUBLE, de DECIMAL(40,20), bi BIT(12), bb BIT(64),
+			"( id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, js JSON, twice INT GENERATED ALWAYS AS ( ye + 1 ) VIRTUAL, fl FLOAT, db DOUBLE, de DECIMAL(40,20), bi BIT(12), bb BIT(64),
 				da DATE, dt DATETIME(6), ts TIMESTAMP(3) NULL, ti TIME(3), ye YEAR, text VARCHAR(50) GENERATED ALWAYS AS ( CONCAT( de, 'ü' ) ) STORED, en ENUM('a','ü','2'), se SET('a','b','c'), ge GEOMETRY, tx TEXT, nn VARCHAR(5) NOT NULL DEFAULT 'x' )"
 		);
 		$other = self::another();
@@ -231,7 +239,9 @@ final class OwnCopyRowsTest extends TestCase {
 		$bytes = $this->own( 'zz_bytes', "( id INT NOT NULL, t LONGBLOB, $key ) ENGINE=MyISAM" );
 		self::sql( "INSERT INTO `$bytes` VALUES ( 1, REPEAT( 'a', 600000 ) ), ( 2, REPEAT( 'b', 600000 ) ), ( 3, X'61ff62' ), ( 4, X'f09f9880c3bc' ), ( 5, X'e282c3bceda080' )" );
 		self::sql( "FLUSH TABLES `$table`, `$bytes`" );
-		$dir = $GLOBALS['wpdb']->get_var( 'SELECT @@datadir' ) . DB_NAME . '/';
+		// In CI the database runs in a container, and its folder is that one of the machine.
+		$dir = rtrim( (string) ( getenv( 'AB_IT_DB_FILES' ) ?: $GLOBALS['wpdb']->get_var( 'SELECT @@datadir' ) ), '/' ) . '/' . DB_NAME . '/';
+		self::assertTrue( is_writable( $dir ), 'AB_IT_DB_FILES names the folder of the database' );
 		foreach ( array( '.MYD', '.MYI' ) as $end ) {
 			self::assertTrue( copy( $dir . $bytes . $end, $dir . $table . $end ) );
 		}
@@ -526,6 +536,9 @@ final class OwnCopyRowsTest extends TestCase {
 	/* ---------------------------------------------------- what stops it */
 
 	public function testWhereTheDatabaseRefusesARowTheWholeCopyGoesAtOnce(): void {
+		if ( self::is_mysql() ) {
+			self::markTestSkipped( 'MySQL has no setting that lets a row in against a rule of its table.' );
+		}
 		$table = $this->own( 'it_rule', '( n INT NOT NULL PRIMARY KEY, CHECK ( n < 3 ) )' );
 		self::sql( 'SET SESSION check_constraint_checks = 0' );
 		self::many( $table, 'n', 5 );
