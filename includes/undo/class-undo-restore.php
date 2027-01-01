@@ -55,6 +55,15 @@ class AB_MCP_Undo_Restore {
 	private const SCHEDULE_LEAD = 300;
 
 	/**
+	 * The kinds whose restore compares what the site holds now with the state
+	 * the change left (judge()) and that AlphaBridge MCP Pro has of its own as
+	 * well. A Pro that finds this constant hands their undo points to this
+	 * class, so the comparison stands in one place; under a core without it,
+	 * it compares itself.
+	 */
+	const COMPARES = array( 'post_fields', 'post_status', 'site_settings', 'option_rows', 'theme' );
+
+	/**
 	 * The options wp_update_site_settings writes, and so the only ones an
 	 * undo point of it may write back (AB_MCP_Tools_Options_Settings).
 	 */
@@ -253,9 +262,10 @@ class AB_MCP_Undo_Restore {
 	 *
 	 * @param array $entry Index entry.
 	 * @param mixed $data  Decoded snapshot.
-	 * @param array $opts  force (bool): restore pages or meta changed since (builder_data, meta);
+	 * @param array $opts  force (bool): restore what was changed since;
+	 *                     interrupted (bool): an earlier restore did not finish (AB_MCP_Undo::interrupted());
 	 *                     parts (array): decoded snapshots of the point's parts.
-	 * @return array|WP_Error { tool, kind, items[], blocked[], restorable }
+	 * @return array|WP_Error { tool, kind, items[], blocked[], restorable, not_compared[]? }
 	 */
 	public static function plan( array $entry, $data, array $opts = array() ) {
 		$policy = self::policy();
@@ -275,13 +285,13 @@ class AB_MCP_Undo_Restore {
 
 		switch ( $kind ) {
 			case 'post_status':
-				return self::plan_post_status( $tool, $data );
+				return self::plan_post_status( $tool, $data, $entry, $opts );
 			case 'site_settings':
-				return self::plan_site_settings( $tool, $data );
+				return self::plan_site_settings( $tool, $data, $entry, $opts );
 			case 'theme':
-				return self::plan_theme( $tool, $data );
+				return self::plan_theme( $tool, $data, $entry, $opts );
 			case 'post_fields':
-				return self::plan_post_fields( $tool, $data );
+				return self::plan_post_fields( $tool, $data, $entry, $opts );
 			case 'builder_data':
 				if ( ! class_exists( 'AB_MCP_Undo_Builder' ) ) {
 					require_once dirname( __DIR__ ) . '/builders/write/load.php';
@@ -294,7 +304,7 @@ class AB_MCP_Undo_Restore {
 					! empty( $opts['force'] )
 				);
 			case 'option_rows':
-				return self::plan_option_rows( $tool, $data );
+				return self::plan_option_rows( $tool, $data, $entry, $opts );
 			case 'meta':
 				return self::plan_meta( $tool, $data, ! empty( $opts['force'] ) );
 			case 'term':
@@ -335,6 +345,8 @@ class AB_MCP_Undo_Restore {
 		if ( array() === $restored || array() === $open || ! is_array( $data ) ) {
 			return null;
 		}
+		// The rest keeps the state the change left, so it is compared as well.
+		$left = isset( $entry['after'] ) ? array( 'after' => $entry['after'] ) : array();
 		switch ( isset( $entry['kind'] ) ? (string) $entry['kind'] : '' ) {
 			case 'post_status':
 				$rest = array_values(
@@ -345,17 +357,17 @@ class AB_MCP_Undo_Restore {
 						}
 					)
 				);
-				return array() !== $rest ? array( 'data' => $rest, 'items' => count( $rest ) ) : null;
+				return array() !== $rest ? array( 'data' => $rest, 'items' => count( $rest ) ) + $left : null;
 			case 'site_settings':
 				$rest = array_diff_key( $data, array_flip( $restored ) );
-				return array() !== $rest ? array( 'data' => $rest, 'items' => count( $rest ) ) : null;
+				return array() !== $rest ? array( 'data' => $rest, 'items' => count( $rest ) ) + $left : null;
 			case 'post_fields':
 				if ( ! isset( $data['id'], $data['fields'] ) || ! is_array( $data['fields'] ) ) {
 					return null;
 				}
 				$id = (string) (int) $data['id'];
 				if ( ! in_array( $id, $restored, true ) ) {
-					return array( 'data' => $data, 'items' => 1 );
+					return array( 'data' => $data, 'items' => 1 ) + $left;
 				}
 				$keep = array();
 				foreach ( $open as $ref ) {
@@ -373,7 +385,7 @@ class AB_MCP_Undo_Restore {
 				}
 				$rest           = $data;
 				$rest['fields'] = $fields;
-				return array( 'data' => $rest, 'items' => 1 );
+				return array( 'data' => $rest, 'items' => 1 ) + $left;
 			case 'option_rows':
 				$rest = array_values(
 					array_filter(
@@ -383,7 +395,7 @@ class AB_MCP_Undo_Restore {
 						}
 					)
 				);
-				return array() !== $rest ? array( 'data' => $rest, 'items' => count( $rest ) ) : null;
+				return array() !== $rest ? array( 'data' => $rest, 'items' => count( $rest ) ) + $left : null;
 			case 'builder_data':
 				if ( ! class_exists( 'AB_MCP_Undo_Builder' ) ) {
 					return null;
@@ -494,6 +506,11 @@ class AB_MCP_Undo_Restore {
 		);
 		if ( $lost ) {
 			$out['taken_over'] = true;
+		}
+		// Only what was written or is left over the missing state.
+		$unsure = array_values( array_intersect( (array) ( $plan['not_compared'] ?? array() ), array_merge( $restored, array_column( $plan['blocked'], 'ref' ) ) ) );
+		if ( array() !== $unsure ) {
+			$out['not_compared'] = $unsure;
 		}
 		if ( 'builder_data' === $plan['kind'] && class_exists( 'AB_MCP_Undo_Builder' ) ) {
 			$warnings = AB_MCP_Undo_Builder::take_warnings();
@@ -655,20 +672,190 @@ class AB_MCP_Undo_Restore {
 		return $out;
 	}
 
+	/* ------------------------------------------------------- the comparison */
+
+	/**
+	 * The state the change left one item in (the point's "after"): loc =>
+	 * fingerprint. Kept under the number of a post, or under 0 for what has
+	 * none and for every post without an entry of its own. Empty where the
+	 * point does not hold it: a point of an earlier version, or a state that
+	 * could not be read.
+	 *
+	 * @param array $entry  Index entry.
+	 * @param int   $number Post, or 0.
+	 * @return array<string,string>
+	 */
+	private static function left_state( array $entry, $number = 0 ) {
+		$after = isset( $entry['after'] ) && is_array( $entry['after'] ) ? $entry['after'] : array();
+		return (array) ( $after[ (int) $number ] ?? ( $after[0] ?? array() ) );
+	}
+
+	/**
+	 * Compare one item with the change being undone, part by part. As it was
+	 * before the change: nothing to write. As the change left it: goes back.
+	 * Where the change left a part as it was, whatever it holds now came from
+	 * elsewhere and stays. Anything else was changed since: the item is
+	 * blocked, unless forced. So is one whose point does not say what the
+	 * change left (not_compared).
+	 *
+	 * An earlier restore that did not come to its end (interrupted) is
+	 * continued: what it may have left half done ($midway) is its own doing,
+	 * and what it has written is written once more, with the hooks and caches
+	 * it may not have reached.
+	 *
+	 * @param int|string $ref    Item.
+	 * @param array      $before State before the change: loc => fingerprint.
+	 * @param array      $left   State the change left (left_state()).
+	 * @param array      $now    State now.
+	 * @param array      $opts   force, interrupted.
+	 * @param string[]   $midway Locs that hold a step of the restore itself.
+	 * @return array { write: string[], blocked: array|null, compared: bool, apart: string[] (left alone by the change, changed since) }
+	 */
+	private static function judge( $ref, array $before, array $left, array $now, array $opts, array $midway = array() ) {
+		$write   = array();
+		$changed = array();
+		$apart   = array();
+		$again   = ! empty( $opts['interrupted'] );
+		foreach ( $before as $loc => $was ) {
+			$is = $now[ $loc ] ?? '';
+			if ( $is === $was ) {
+				if ( $again ) {
+					$write[] = $loc;
+				}
+				continue;
+			}
+			$then = $left[ $loc ] ?? '';
+			if ( $then === $was ) {
+				$apart[] = $loc;
+				continue;
+			}
+			$write[] = $loc;
+			if ( $is !== $then && ! ( $again && in_array( $loc, $midway, true ) ) ) {
+				$changed[] = $loc;
+			}
+		}
+		$out = array(
+			'write'    => $write,
+			'blocked'  => null,
+			'compared' => array() !== $left || array() === $changed,
+			'apart'    => $apart,
+		);
+		if ( array() === $changed || ! empty( $opts['force'] ) ) {
+			return $out;
+		}
+		if ( $out['compared'] ) {
+			$out['blocked'] = array(
+				'ref'    => $ref,
+				'reason' => 'changed_since',
+				'locs'   => $changed,
+			);
+		} elseif ( ! $again ) {
+			$out['blocked'] = array(
+				'ref'    => $ref,
+				'reason' => 'not_compared',
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * What the answer of wp_undo says to the assistant about items that were
+	 * changed since or could not be compared: it asks the person first.
+	 *
+	 * @param array $res Plan or result: blocked, not_compared.
+	 * @param bool  $dry Whether it is a dry run.
+	 * @return string '' where there is nothing to say.
+	 */
+	public static function ask_first( array $res, $dry ) {
+		$why = array_column( (array) ( $res['blocked'] ?? array() ), 'reason' );
+		$out = array();
+		if ( in_array( 'changed_since', $why, true ) ) {
+			$out[] = __( 'What blocked lists as changed_since was changed after the change you are undoing, and it was left as it is: restoring it would throw that newer work away. Tell the person what was changed since and ask whether the older version should replace it. Call wp_undo again with force=true only after the person has said yes.', 'alphabridge-mcp' );
+		}
+		if ( ! empty( $res['not_compared'] ) ) {
+			if ( $dry ) {
+				$out[] = __( 'What not_compared lists could not be checked for newer changes, because this undo point does not hold the state its change left. Ask the person whether anyone has worked on it since before you run this undo: it would overwrite that work.', 'alphabridge-mcp' );
+			} elseif ( in_array( 'not_compared', $why, true ) ) {
+				$out[] = __( 'What not_compared lists was not restored: it could not be checked for newer changes, because this undo point does not hold the state its change left. Ask the person whether anyone has worked on it since. Call wp_undo again with force=true only after they have said that the older version should replace what is there now.', 'alphabridge-mcp' );
+			} else {
+				$out[] = __( 'What not_compared lists was restored without a check for newer changes, because this undo point does not hold the state its change left. Tell the person, so that they can check whether newer work was overwritten.', 'alphabridge-mcp' );
+			}
+		}
+		return implode( ' ', $out );
+	}
+
+	/**
+	 * The theme active now, as a state.
+	 *
+	 * @return array<string,string>
+	 */
+	private static function theme_state() {
+		return array( 'theme:stylesheet' => AB_MCP_Undo::fingerprint( (string) get_stylesheet() ) );
+	}
+
+	/**
+	 * Changed between the plan and the write of one item: not written.
+	 *
+	 * @return WP_Error
+	 */
+	private static function changed_meanwhile() {
+		return new WP_Error( 'ab_mcp_undo_changed_since', __( 'It was changed while this undo was running, so it was not restored. Call wp_undo with dry_run=true to see how it stands now, and ask the person before you use force=true.', 'alphabridge-mcp' ) );
+	}
+
+	/**
+	 * Right before the write of an option or a theme: nothing to do where it
+	 * already is as before, and no write where it no longer holds what the
+	 * plan compared.
+	 *
+	 * @param array      $item Planned item.
+	 * @param array|null $now  State now, null where it could not be read.
+	 * @return true|WP_Error|null null: write.
+	 */
+	private static function settled( array $item, $now ) {
+		if ( ! empty( $item['noop'] ) ) {
+			return true;
+		}
+		return isset( $item['seen'] ) && $now !== $item['seen'] ? self::changed_meanwhile() : null;
+	}
+
+	/**
+	 * Which fields of a post an interrupted restore may have left on the way:
+	 * it takes a post out of the trash as a draft first, and WordPress adds
+	 * "__trashed" to the slug in the trash and takes it off outside of it.
+	 *
+	 * @param array $left State the change left.
+	 * @param array $row  Columns of the post now.
+	 * @return string[]
+	 */
+	private static function post_midway( array $left, array $row ) {
+		$out = array();
+		if ( 'draft' === ( $row['post_status'] ?? '' ) && ( $left['field:post_status'] ?? '' ) === AB_MCP_Undo::fingerprint( 'trash' ) ) {
+			$out[] = 'field:post_status';
+		}
+		$slug = (string) ( $row['post_name'] ?? '' );
+		if ( in_array( $left['field:post_name'] ?? '', array( AB_MCP_Undo::fingerprint( $slug . '__trashed' ), AB_MCP_Undo::fingerprint( preg_replace( '/__trashed$/', '', $slug ) ) ), true ) ) {
+			$out[] = 'field:post_name';
+		}
+		return $out;
+	}
+
 	/* ------------------------------------------------------------------ plans */
 
 	/**
 	 * @param string $tool Tool.
 	 * @param mixed  $data Snapshot: [[id, old_status], ...]; an entry for a post
 	 *                     that had a password carries 'password_protected' third.
+	 * @param array  $entry Index entry (after).
+	 * @param array  $opts  See plan().
 	 * @return array|WP_Error
 	 */
-	private static function plan_post_status( $tool, $data ) {
+	private static function plan_post_status( $tool, $data, array $entry = array(), array $opts = array() ) {
 		if ( ! is_array( $data ) ) {
 			return new WP_Error( 'ab_mcp_undo_corrupt', __( 'The snapshot is not readable. This undo point cannot be used; wp_undo_discard removes it.', 'alphabridge-mcp' ) );
 		}
 		$items   = array();
 		$blocked = array();
+		$unsure  = array();
 		foreach ( $data as $pair ) {
 			if ( ! is_array( $pair ) || ! in_array( count( $pair ), array( 2, 3 ), true ) ) {
 				continue;
@@ -694,6 +881,25 @@ class AB_MCP_Undo_Restore {
 				$blocked[] = array( 'ref' => $id, 'reason' => 'gone' );
 				continue;
 			}
+			$left   = self::left_state( $entry, $id );
+			$now    = AB_MCP_Undo::field_state( array( 'post_status' => $post->post_status ) );
+			$judged = self::judge( $id, AB_MCP_Undo::field_state( array( 'post_status' => $status ) ), $left, $now, $opts, self::post_midway( $left, array( 'post_status' => $post->post_status ) ) );
+			if ( ! $judged['compared'] ) {
+				$unsure[] = $id;
+			}
+			if ( null !== $judged['blocked'] ) {
+				// No question to the person about what this account may not
+				// put back anyway.
+				$blocked[] = 'forbidden' === self::status_refusal( $id, $post, $status, null, $protected ) ? array( 'ref' => $id, 'reason' => 'forbidden' ) : $judged['blocked'];
+				continue;
+			}
+			if ( array() === $judged['write'] ) {
+				$items[] = array(
+					'ref'  => $id,
+					'noop' => true,
+				);
+				continue;
+			}
 			// The status goes back through the same write as the undo of
 			// wp_update_post (restore_post_status()), so it is asked the same
 			// questions: may it be set here at all, and would WordPress store it
@@ -710,6 +916,7 @@ class AB_MCP_Undo_Restore {
 				'ref'  => $id,
 				'to'   => $status,
 				'from' => (string) $post->post_status,
+				'seen' => $now,
 			);
 			// The checks before the write ask password_lost() again.
 			if ( $protected ) {
@@ -718,11 +925,12 @@ class AB_MCP_Undo_Restore {
 			$items[] = $item;
 		}
 		return array(
-			'tool'       => $tool,
-			'kind'       => 'post_status',
-			'items'      => $items,
-			'blocked'    => $blocked,
-			'restorable' => count( $items ),
+			'tool'         => $tool,
+			'kind'         => 'post_status',
+			'items'        => $items,
+			'blocked'      => $blocked,
+			'not_compared' => $unsure,
+			'restorable'   => count( $items ),
 		);
 	}
 
@@ -733,14 +941,18 @@ class AB_MCP_Undo_Restore {
 	 *
 	 * @param string $tool Tool.
 	 * @param mixed  $data Snapshot: list of { name, existed, value, autoload }.
+	 * @param array  $entry Index entry (after).
+	 * @param array  $opts  See plan().
 	 * @return array|WP_Error
 	 */
-	private static function plan_option_rows( $tool, $data ) {
+	private static function plan_option_rows( $tool, $data, array $entry = array(), array $opts = array() ) {
 		if ( ! is_array( $data ) || array() === $data || ! array_is_list( $data ) ) {
 			return new WP_Error( 'ab_mcp_undo_corrupt', __( 'The snapshot is not readable. This undo point cannot be used; wp_undo_discard removes it.', 'alphabridge-mcp' ) );
 		}
 		$items   = array();
 		$blocked = array();
+		$unsure  = array();
+		$left    = self::left_state( $entry );
 		$seen    = array();
 		foreach ( $data as $row ) {
 			// Only rows that were there: the replace changes existing rows,
@@ -757,28 +969,49 @@ class AB_MCP_Undo_Restore {
 				);
 				continue;
 			}
+			$now = AB_MCP_Undo::option_state( array( $row['name'] ) );
+			if ( null === $now ) {
+				$blocked[] = array( 'ref' => $row['name'], 'reason' => 'unreadable' );
+				continue;
+			}
+			$judged = self::judge( $row['name'], array( AB_MCP_Undo::option_loc( $row['name'] ) => AB_MCP_Undo::fingerprint( maybe_serialize( $row['value'] ) ) ), $left, $now, $opts );
+			if ( ! $judged['compared'] ) {
+				$unsure[] = $row['name'];
+			}
+			if ( null !== $judged['blocked'] ) {
+				$blocked[] = $judged['blocked'];
+				continue;
+			}
+			if ( array() !== $judged['apart'] ) {
+				continue;
+			}
 			$items[] = array(
 				'ref'      => $row['name'],
 				'value'    => $row['value'],
 				// For a row gone since: added again with its old flag.
 				'autoload' => isset( $row['autoload'] ) ? AB_MCP_Undo::normalize_autoload( $row['autoload'] ) : null,
+				'noop'     => array() === $judged['write'],
+				'seen'     => $now,
 			);
 		}
 		return array(
-			'tool'       => $tool,
-			'kind'       => 'option_rows',
-			'items'      => $items,
-			'blocked'    => $blocked,
-			'restorable' => count( $items ),
+			'tool'         => $tool,
+			'kind'         => 'option_rows',
+			'items'        => $items,
+			'blocked'      => $blocked,
+			'not_compared' => $unsure,
+			'restorable'   => count( $items ),
 		);
 	}
 
 	/**
 	 * @param string $tool Tool.
 	 * @param mixed  $data Snapshot: { option_name: old_value, ... }.
+	 * @param array  $entry Index entry (after).
+	 * @param array  $opts  See plan().
 	 * @return array|WP_Error
 	 */
-	private static function plan_site_settings( $tool, $data ) {
+	private static function plan_site_settings( $tool, $data, array $entry = array(), array $opts = array() ) {
 		if ( ! is_array( $data ) ) {
 			return new WP_Error( 'ab_mcp_undo_corrupt', __( 'The snapshot is not readable. This undo point cannot be used; wp_undo_discard removes it.', 'alphabridge-mcp' ) );
 		}
@@ -787,6 +1020,8 @@ class AB_MCP_Undo_Restore {
 		}
 		$items   = array();
 		$blocked = array();
+		$unsure  = array();
+		$left    = self::left_state( $entry );
 		foreach ( $data as $name => $value ) {
 			$name = (string) $name;
 			if ( '' === $name ) {
@@ -800,19 +1035,38 @@ class AB_MCP_Undo_Restore {
 				$blocked[] = array( 'ref' => $name, 'reason' => 'protected_now' );
 				continue;
 			}
+			$now = AB_MCP_Undo::option_state( array( $name ) );
+			if ( null === $now ) {
+				$blocked[] = array( 'ref' => $name, 'reason' => 'unreadable' );
+				continue;
+			}
+			$judged = self::judge( $name, array( AB_MCP_Undo::option_loc( $name ) => AB_MCP_Undo::fingerprint( maybe_serialize( $value ) ) ), $left, $now, $opts );
+			if ( ! $judged['compared'] ) {
+				$unsure[] = $name;
+			}
+			if ( null !== $judged['blocked'] ) {
+				$blocked[] = $judged['blocked'];
+				continue;
+			}
+			if ( array() !== $judged['apart'] ) {
+				continue;
+			}
 			$items[] = array(
 				'ref'      => $name,
 				'value'    => $value,
 				'autoload' => null,
 				'existed'  => true,
+				'noop'     => array() === $judged['write'],
+				'seen'     => $now,
 			);
 		}
 		return array(
-			'tool'       => $tool,
-			'kind'       => 'site_settings',
-			'items'      => $items,
-			'blocked'    => $blocked,
-			'restorable' => count( $items ),
+			'tool'         => $tool,
+			'kind'         => 'site_settings',
+			'items'        => $items,
+			'blocked'      => $blocked,
+			'not_compared' => $unsure,
+			'restorable'   => count( $items ),
 		);
 	}
 
@@ -847,6 +1101,13 @@ class AB_MCP_Undo_Restore {
 					array(
 						'id'     => (int) $item['snap']['id'],
 						'fields' => $fields,
+					),
+					array(),
+					// Compared already (AB_MCP_Undo_Meta): only the questions
+					// of the write are asked here, for every field.
+					array(
+						'force'       => true,
+						'interrupted' => true,
 					)
 				);
 				if ( is_wp_error( $pf ) ) {
@@ -1143,9 +1404,11 @@ class AB_MCP_Undo_Restore {
 	/**
 	 * @param string $tool Tool.
 	 * @param mixed  $data Snapshot: { stylesheet, template } of the theme that was active BEFORE the switch.
+	 * @param array  $entry Index entry (after).
+	 * @param array  $opts  See plan().
 	 * @return array|WP_Error
 	 */
-	private static function plan_theme( $tool, $data ) {
+	private static function plan_theme( $tool, $data, array $entry = array(), array $opts = array() ) {
 		if ( ! is_array( $data ) || empty( $data['stylesheet'] ) || ! is_string( $data['stylesheet'] ) ) {
 			return new WP_Error( 'ab_mcp_undo_corrupt', __( 'The snapshot is not readable. This undo point cannot be used; wp_undo_discard removes it.', 'alphabridge-mcp' ) );
 		}
@@ -1162,33 +1425,47 @@ class AB_MCP_Undo_Restore {
 		}
 		$items   = array();
 		$blocked = array();
-		if ( '' !== $why[0] ) {
+		$now    = self::theme_state();
+		$judged = self::judge( $slug, array( 'theme:stylesheet' => AB_MCP_Undo::fingerprint( $slug ) ), self::left_state( $entry ), $now, $opts );
+		if ( array() === $judged['write'] ) {
+			$items[] = array(
+				'ref'  => $slug,
+				'noop' => true,
+			);
+		} elseif ( '' !== $why[0] ) {
 			$blocked[] = array(
 				'ref'    => $slug,
 				'reason' => 'not_allowed' === $why[0] ? 'forbidden' : $why[0],
 			);
+		} elseif ( null !== $judged['blocked'] ) {
+			$blocked[] = $judged['blocked'];
+
 		} else {
 			$items[] = array(
 				'ref'  => $slug,
 				'to'   => $slug,
 				'from' => (string) get_stylesheet(),
+				'seen' => $now,
 			);
 		}
 		return array(
-			'tool'       => $tool,
-			'kind'       => 'theme',
-			'items'      => $items,
-			'blocked'    => $blocked,
-			'restorable' => count( $items ),
+			'tool'         => $tool,
+			'kind'         => 'theme',
+			'items'        => $items,
+			'blocked'      => $blocked,
+			'not_compared' => $judged['compared'] ? array() : array( $slug ),
+			'restorable'   => count( $items ),
 		);
 	}
 
 	/**
 	 * @param string $tool Tool.
 	 * @param mixed  $data Snapshot: { id, fields: { post_title: old, ... } }.
+	 * @param array  $entry Index entry (after).
+	 * @param array  $opts  See plan().
 	 * @return array|WP_Error
 	 */
-	private static function plan_post_fields( $tool, $data ) {
+	private static function plan_post_fields( $tool, $data, array $entry = array(), array $opts = array() ) {
 		if ( ! is_array( $data ) || ! isset( $data['id'], $data['fields'] ) || ! is_array( $data['fields'] ) || empty( $data['fields'] ) ) {
 			return new WP_Error( 'ab_mcp_undo_corrupt', __( 'The snapshot is not readable. This undo point cannot be used; wp_undo_discard removes it.', 'alphabridge-mcp' ) );
 		}
@@ -1233,11 +1510,12 @@ class AB_MCP_Undo_Restore {
 			$fields[ $key ] = $value;
 		}
 		$empty = array(
-			'tool'       => $tool,
-			'kind'       => 'post_fields',
-			'items'      => array(),
-			'blocked'    => array(),
-			'restorable' => 0,
+			'tool'         => $tool,
+			'kind'         => 'post_fields',
+			'items'        => array(),
+			'blocked'      => array(),
+			'not_compared' => array(),
+			'restorable'   => 0,
 		);
 		// Judged on the post as the table has it: the write starts from the
 		// row, and a check made on a stale cached copy would hold for a post
@@ -1249,6 +1527,37 @@ class AB_MCP_Undo_Restore {
 		}
 		if ( ! current_user_can( 'edit_post', $id ) ) {
 			$empty['blocked'][] = array( 'ref' => $id, 'reason' => 'forbidden' );
+			return $empty;
+		}
+		$row = self::fresh_row( $id );
+		if ( null === $row ) {
+			$empty['blocked'][] = array( 'ref' => $id, 'reason' => 'unreadable' );
+			return $empty;
+		}
+		$left   = self::left_state( $entry, $id );
+		$now    = AB_MCP_Undo::field_state( $row );
+		$judged = self::judge( $id, AB_MCP_Undo::field_state( $fields ), $left, $now, $opts, self::post_midway( $left, $row ) );
+		if ( ! $judged['compared'] ) {
+			$empty['not_compared'] = array( $id );
+		}
+		if ( null !== $judged['blocked'] ) {
+			$empty['blocked'][] = $judged['blocked'];
+			return $empty;
+		}
+		// The two columns of a date go together, whichever of them differs.
+		$dates = array( 'field:post_date', 'field:post_date_gmt' );
+		$write = array() === array_intersect( $dates, $judged['write'] ) ? $judged['write'] : array_merge( $judged['write'], $dates );
+		foreach ( array_keys( $fields ) as $col ) {
+			if ( ! in_array( 'field:' . $col, $write, true ) ) {
+				unset( $fields[ $col ] );
+			}
+		}
+		if ( empty( $fields ) ) {
+			$empty['items'][]    = array(
+				'ref'    => $id,
+				'fields' => array(),
+			);
+			$empty['restorable'] = 1;
 			return $empty;
 		}
 		$blocked = array();
@@ -1336,6 +1645,7 @@ class AB_MCP_Undo_Restore {
 			$item = array(
 				'ref'    => $id,
 				'fields' => $fields,
+				'seen'   => array_intersect_key( $now, AB_MCP_Undo::field_state( $fields ) ),
 			);
 			// The checks before the write ask password_lost() again.
 			if ( $protected && isset( $fields['post_status'] ) ) {
@@ -1344,11 +1654,12 @@ class AB_MCP_Undo_Restore {
 			$items[] = $item;
 		}
 		return array(
-			'tool'       => $tool,
-			'kind'       => 'post_fields',
-			'items'      => $items,
-			'blocked'    => $blocked,
-			'restorable' => count( $items ),
+			'tool'         => $tool,
+			'kind'         => 'post_fields',
+			'items'        => $items,
+			'blocked'      => $blocked,
+			'not_compared' => $empty['not_compared'],
+			'restorable'   => count( $items ),
 		);
 	}
 
@@ -1408,6 +1719,10 @@ class AB_MCP_Undo_Restore {
 		}
 		if ( '' === $why ) {
 			$why = self::date_status_fit( $basis, '' !== $status ? $status : null, empty( $pair ) ? null : $pair );
+		}
+		// And it still holds what the plan compared.
+		if ( '' === $why && isset( $item['seen'] ) && array() !== array_diff_assoc( $item['seen'], AB_MCP_Undo::field_state( (array) self::fresh_row( $id ) ) ) ) {
+			$why = 'changed_since';
 		}
 		if ( '' !== $why ) {
 			return new WP_Error(
@@ -1667,15 +1982,15 @@ class AB_MCP_Undo_Restore {
 			case 'post_status':
 				return static::restore_post_status( $item );
 			case 'site_settings':
-				return static::restore_setting( $item );
+				return self::settled( $item, AB_MCP_Undo::option_state( array( $item['ref'] ) ) ) ?? static::restore_setting( $item );
 			case 'post_fields':
 				return static::restore_post_fields( $item );
 			case 'builder_data':
 				return AB_MCP_Undo_Builder::restore_planned( $item );
 			case 'option_rows':
-				return static::restore_option_row( $item );
+				return self::settled( $item, AB_MCP_Undo::option_state( array( $item['ref'] ) ) ) ?? static::restore_option_row( $item );
 			case 'theme':
-				return static::restore_theme( $item );
+				return self::settled( $item, self::theme_state() ) ?? static::restore_theme( $item );
 			case 'meta':
 				return static::restore_meta( $item );
 			case 'term':
@@ -1742,9 +2057,13 @@ class AB_MCP_Undo_Restore {
 		// The same write as the undo of wp_update_post, with the status alone:
 		// the trash moves, the checks on the row the write starts from, the
 		// date an undated draft gets when it is published, and the read-back.
+		if ( ! empty( $item['noop'] ) ) {
+			return true;
+		}
 		$fields_item = array(
 			'ref'    => (int) $item['ref'],
 			'fields' => array( 'post_status' => (string) $item['to'] ),
+			'seen'   => $item['seen'] ?? array(),
 		);
 		if ( ! empty( $item['password_protected'] ) ) {
 			$fields_item['password_protected'] = true;

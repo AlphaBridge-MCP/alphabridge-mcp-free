@@ -14260,3 +14260,18 @@ msgstr "Este plugin todavía no ha guardado ajustes en el sitio de producción."
 
 msgid "This plugin could not renew the titles it keeps on the live site."
 msgstr "Este plugin no pudo renovar los títulos que guarda en el sitio de producción."
+
+msgid "What blocked lists as changed_since was changed after the change you are undoing, and it was left as it is: restoring it would throw that newer work away. Tell the person what was changed since and ask whether the older version should replace it. Call wp_undo again with force=true only after the person has said yes."
+msgstr "Lo que blocked indica con changed_since se cambió después del cambio que se quiere deshacer y se ha dejado como está: restaurarlo haría perder ese trabajo más reciente. Di a la persona qué se ha cambiado desde entonces y pregúntale si la versión anterior debe sustituirlo. Vuelve a llamar a wp_undo con force=true solo después de que la persona haya dicho que sí."
+
+msgid "What not_compared lists could not be checked for newer changes, because this undo point does not hold the state its change left. Ask the person whether anyone has worked on it since before you run this undo: it would overwrite that work."
+msgstr "Lo que not_compared enumera no se ha podido comprobar en busca de cambios más recientes, porque este punto de restauración no contiene el estado que dejó su cambio. Antes de ejecutar este deshacer, pregunta a la persona si alguien ha trabajado en ello desde entonces: sobrescribiría ese trabajo."
+
+msgid "What not_compared lists was not restored: it could not be checked for newer changes, because this undo point does not hold the state its change left. Ask the person whether anyone has worked on it since. Call wp_undo again with force=true only after they have said that the older version should replace what is there now."
+msgstr "Lo que not_compared enumera no se ha restaurado: no se ha podido comprobar si hay cambios más recientes, porque este punto de restauración no contiene el estado que dejó su cambio. Pregunta a la persona si alguien ha trabajado en ello desde entonces. Vuelve a llamar a wp_undo con force=true solo después de que haya dicho que la versión anterior debe sustituir lo que hay ahora."
+
+msgid "What not_compared lists was restored without a check for newer changes, because this undo point does not hold the state its change left. Tell the person, so that they can check whether newer work was overwritten."
+msgstr "Lo que not_compared enumera se ha restaurado sin comprobar si había cambios más recientes, porque este punto de restauración no contiene el estado que dejó su cambio. Díselo a la persona, para que pueda comprobar si se ha sobrescrito trabajo más reciente."
+
+msgid "It was changed while this undo was running, so it was not restored. Call wp_undo with dry_run=true to see how it stands now, and ask the person before you use force=true."
+msgstr "Se cambió mientras se ejecutaba este deshacer, así que no se ha restaurado. Llama a wp_undo con dry_run=true para ver cómo está ahora y pregunta a la persona antes de usar force=true."

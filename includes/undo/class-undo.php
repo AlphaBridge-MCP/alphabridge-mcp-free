@@ -318,7 +318,7 @@ class AB_MCP_Undo {
 	 * not updated (ab_mcp_undo_index_failed). One null for all of them left a
 	 * caller unable to tell "undo is off" from "the disk is full".
 	 *
-	 * @param array $rec { tool, cap, kind, summary, items, data, expires_at?, created_at?, replaces?, after? }.
+	 * @param array $rec { tool, cap, kind, summary, items, data, expires_at?, created_at?, replaces?, after?, halfway? }.
 	 * @return string|WP_Error
 	 */
 	public static function record_result( array $rec ) {
@@ -407,6 +407,11 @@ class AB_MCP_Undo {
 			'sha256'     => $sha,
 			'inline'     => $inline,
 		);
+		// The rest of a restore that failed on the way is continued, as the
+		// point it replaces would be (interrupted()).
+		if ( ! empty( $rec['halfway'] ) ) {
+			$entry['applying'] = 1;
+		}
 		// The rest of a page-builder point keeps the state its pages were
 		// left in (set_after()), so a later change is still refused; a point
 		// of a kind of OPTION_AFTER_KINDS keeps the state its options were
@@ -569,7 +574,10 @@ class AB_MCP_Undo {
 	 * the registration pair) and site_address (home and siteurl), whose
 	 * restore compares today's rows with it and refuses a later change
 	 * (changed_since) unless forced. Every other kind keeps the form of the
-	 * page builders, post id => loc => SHA-256.
+	 * page builders, post id => loc => SHA-256; what is no post (settings,
+	 * option rows, a file, a snippet, the theme) under 0. That form, and not
+	 * one of its own, because the versions of both plugins before it know it:
+	 * they keep such an entry and restore it as they always did.
 	 *
 	 * Known here although both kinds are Pro's: the index is shared, and an
 	 * entry this plugin read as malformed would be dropped from it — the
@@ -803,9 +811,11 @@ class AB_MCP_Undo {
 	 * it undoes: a sha256 per stored copy, taken right after the write. wp_undo
 	 * compares the copies with it and refuses where somebody has changed the
 	 * page since — restoring would throw that work away — unless force is set.
+	 * Site settings, option rows, files and themes have no number of their own:
+	 * theirs is kept under 0 (option_state(), fingerprint()).
 	 *
 	 * @param string               $token   Token of the current user's point.
-	 * @param int                  $post_id Post.
+	 * @param int                  $post_id Post, or 0 for what is no post.
 	 * @param array<string,string> $hashes  loc => sha256 (64 hex).
 	 * @return true|WP_Error
 	 */
@@ -821,7 +831,7 @@ class AB_MCP_Undo {
 			}
 			$clean[ $loc ] = $sha;
 		}
-		if ( $post_id <= 0 || array() === $clean ) {
+		if ( $post_id < 0 || array() === $clean ) {
 			return new WP_Error( 'ab_mcp_undo_bad_after', __( 'The state after the change is not in a form an undo point keeps. Check the result of the change before relying on an undo.', 'alphabridge-mcp' ) );
 		}
 		$uid    = (int) get_current_user_id();
@@ -1047,6 +1057,20 @@ class AB_MCP_Undo {
 	}
 
 	/**
+	 * Did an earlier restore of this point begin and not come to its end? A
+	 * request that died leaves its reservation, which has run out; one that
+	 * failed on the way leaves a mark older than any (finish_apply()). What
+	 * such a restore wrote itself is no change of somebody else, so the next
+	 * one continues it without force.
+	 *
+	 * @param array $entry Index entry, read before begin_apply().
+	 * @return bool
+	 */
+	public static function interrupted( array $entry ) {
+		return ! empty( $entry['applying'] ) && time() - (int) $entry['applying'] >= self::APPLY_TIMEOUT;
+	}
+
+	/**
 	 * Close out a reservation made by begin_apply() — either by CONSUMING the
 	 * undo point (a complete restore: the entry and its snapshot are removed)
 	 * or by RELEASING it (a partial or failed one: the entry stays, the
@@ -1058,12 +1082,14 @@ class AB_MCP_Undo {
 	 * @param string $token   Token.
 	 * @param string $nonce   The value begin_apply() returned.
 	 * @param bool   $consume Remove the point (true) or just release it.
+	 * @param bool   $halfway Released after a restore that failed on the way:
+	 *                        the next one continues it (interrupted()).
 	 * @return true|WP_Error true only when the requested outcome is STORED.
 	 */
-	public static function finish_apply( $token, $nonce, $consume ) {
+	public static function finish_apply( $token, $nonce, $consume, $halfway = false ) {
 		$result = true;
 		$locked = self::with_lock(
-			function () use ( $token, $nonce, $consume, &$result ) {
+			function () use ( $token, $nonce, $consume, $halfway, &$result ) {
 				$index = self::read_index();
 				$found = null;
 				foreach ( $index as $i => $e ) {
@@ -1089,6 +1115,9 @@ class AB_MCP_Undo {
 					unset( $index[ $found ] );
 				} else {
 					unset( $index[ $found ]['applying'], $index[ $found ]['applying_by'] );
+					if ( $halfway ) {
+						$index[ $found ]['applying'] = 1;
+					}
 				}
 				self::write_index( array_values( $index ) );
 				// Trust only what is stored: a consumption that did not stick
@@ -1494,6 +1523,99 @@ class AB_MCP_Undo {
 			// values it knows, so anything else is simply not autoloaded.
 			'autoload' => ( null === $flag ) ? 'no' : $flag,
 		);
+	}
+
+	/**
+	 * The fingerprint of one stored value, as "after" keeps it: the SHA-256 of
+	 * the text as it is stored. What is not there (no row, no file) has one of
+	 * its own, which no stored text gives.
+	 *
+	 * @param string|int|null $stored Stored value, null for none.
+	 * @return string 64 hex.
+	 */
+	public static function fingerprint( $stored ) {
+		return hash( 'sha256', null === $stored ? "\0absent" : (string) $stored );
+	}
+
+	/**
+	 * The state of some fields of a post: field:<column> => fingerprint. An
+	 * undated draft (no UTC date) gets a new local date at every save, which
+	 * nobody set: its date counts as none.
+	 *
+	 * @param array $fields column => stored value.
+	 * @return array<string,string>
+	 */
+	public static function field_state( array $fields ) {
+		if ( isset( $fields['post_date'], $fields['post_date_gmt'] ) && '0000-00-00 00:00:00' === (string) $fields['post_date_gmt'] ) {
+			$fields['post_date'] = $fields['post_date_gmt'];
+		}
+		$out = array();
+		foreach ( $fields as $col => $value ) {
+			$out[ 'field:' . $col ] = self::fingerprint( $value );
+		}
+		return $out;
+	}
+
+	/**
+	 * The state of some options as their rows hold them: option:<name> =>
+	 * fingerprint. From the table, not from get_option(): a filter on reading
+	 * would hide a change. null where a row could not be looked up.
+	 *
+	 * @param string[] $names Option names.
+	 * @return array<string,string>|null
+	 */
+	public static function option_state( array $names ) {
+		global $wpdb;
+		$out = array();
+		foreach ( $names as $name ) {
+			$ran = $wpdb->query( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", (string) $name ) ); // phpcs:ignore WordPress.DB
+			if ( false === $ran || '' !== (string) $wpdb->last_error ) {
+				return null;
+			}
+			$row                              = is_array( $wpdb->last_result ) && isset( $wpdb->last_result[0] ) ? (array) $wpdb->last_result[0] : null;
+			$out[ self::option_loc( $name ) ] = self::fingerprint( null === $row ? null : (string) ( $row['option_value'] ?? '' ) );
+		}
+		return $out;
+	}
+
+	/**
+	 * The state wp_update_post left the fields of a post in, in the form of
+	 * "after"; empty where the row could not be read.
+	 *
+	 * @param int      $id   Post.
+	 * @param string[] $cols Columns its undo point holds.
+	 * @return array
+	 */
+	public static function post_after( $id, array $cols ) {
+		global $wpdb;
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT post_title, post_content, post_excerpt, post_status, post_name, post_parent, post_author, post_date, post_date_gmt FROM {$wpdb->posts} WHERE ID = %d", (int) $id ), ARRAY_A ); // phpcs:ignore WordPress.DB
+		return is_array( $row ) ? array( (int) $id => self::field_state( array_intersect_key( $row, array_flip( $cols ) ) ) ) : array();
+	}
+
+	/**
+	 * Keep, with the undo point of some options, the state the change left
+	 * them in. Where that fails, the point says nothing about it, and wp_undo
+	 * asks for the person's word first.
+	 *
+	 * @param string|null $token Token of the point, null for none.
+	 * @param string[]    $names Options written.
+	 */
+	public static function keep_options( $token, array $names ) {
+		$state = is_string( $token ) && array() !== $names ? self::option_state( $names ) : null;
+		if ( is_array( $state ) ) {
+			self::set_after( $token, 0, $state );
+		}
+	}
+
+	/**
+	 * The name of an option in "after": a loc holds at most 255 bytes, so a
+	 * longer one goes in by its hash.
+	 *
+	 * @param string $name Option name.
+	 * @return string
+	 */
+	public static function option_loc( $name ) {
+		return 'option:' . ( strlen( (string) $name ) > 240 ? hash( 'sha256', (string) $name ) : (string) $name );
 	}
 
 	/**

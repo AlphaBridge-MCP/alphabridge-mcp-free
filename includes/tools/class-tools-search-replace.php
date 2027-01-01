@@ -2859,6 +2859,8 @@ class AB_MCP_Tools_Search_Replace extends AB_MCP_Tools_Base {
 		if ( null !== $token && count( $kept ) < count( $snaps ) ) {
 			self::narrow_options_point( (string) $token, $kept, $res );
 		}
+		// What the change left, for the comparison of wp_undo.
+		AB_MCP_Undo::keep_options( self::$run['options_token'], array_keys( $kept ) );
 	}
 
 	/**

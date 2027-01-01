@@ -897,6 +897,8 @@ class AB_MCP_Tools_Content extends AB_MCP_Tools_Base {
 			if ( isset( $before['post_status'] ) && '' !== $pw_before ) {
 				$data['password_protected'] = true;
 			}
+			// What the change left, as the table has it now, other plugins'
+			// own changes at the save included: wp_undo compares with it.
 			$res['undo'] = AB_MCP_Undo::record(
 				array(
 					'tool'    => 'wp_update_post',
@@ -905,6 +907,7 @@ class AB_MCP_Tools_Content extends AB_MCP_Tools_Base {
 					'summary' => sprintf( '#%d: %s', $id, implode( ', ', array_keys( $before ) ) ),
 					'items'   => 1,
 					'data'    => $data,
+					'after'   => AB_MCP_Undo::post_after( $id, array_keys( $before ) ),
 				)
 			);
 		}

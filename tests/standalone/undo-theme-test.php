@@ -285,6 +285,10 @@ require $GLOBALS['ab_free'] . 'tools/class-tools-plugins-themes-manage.php';
 require $GLOBALS['ab_free'] . 'undo/class-undo.php';
 require $GLOBALS['ab_free'] . 'undo/class-undo-restore.php';
 
+/* The cases that call plan() and apply() themselves are about rights, refusals and writes: every field is written,
+ * whatever the site holds. What an undo compares first has cases of its own (UndoCompareTest). */
+const AB_WHOLE = array( 'force' => true, 'interrupted' => true );
+
 $fails = 0;
 $count = 0;
 function ok( $c, $label ) {
@@ -342,32 +346,32 @@ $t = AB_MCP_Undo::record( array( 'tool' => 'wp_activate_theme', 'cap' => 'switch
 ok( is_string( $t ) && 0 === strpos( $t, 'undo_' ), 'theme: record returns a token' );
 $c = claim( $t );
 ok( ! is_wp_error( $c ) && 'theme' === $c['entry']['kind'], 'theme: claim reads the inline snapshot back' );
-$plan = AB_MCP_Undo_Restore::plan( $c['entry'], $c['data'] );
+$plan = AB_MCP_Undo_Restore::plan( $c['entry'], $c['data'], AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'] && 'old' === $plan['items'][0]['to'] && 'new' === $plan['items'][0]['from'], 'theme: plan restores the previous theme' );
-$res = AB_MCP_Undo_Restore::apply( $c['entry'], $c['data'] );
+$res = AB_MCP_Undo_Restore::apply( $c['entry'], $c['data'], AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && array( 'old' ) === $GLOBALS['ab_switches'] && 'old' === get_stylesheet(), 'theme: apply switches back exactly once' );
 ok( isset( $res['probe'][0]['probe']['not_checked'] ) && 'old' === $res['probe'][0]['ref'], 'theme: the switch back goes through the checked switch of wp_activate_theme, and the undo answer carries its report (before 4.7.3 switch_theme() alone)' );
-$res2 = AB_MCP_Undo_Restore::apply( $c['entry'], $c['data'] );
+$res2 = AB_MCP_Undo_Restore::apply( $c['entry'], $c['data'], AB_WHOLE );
 ok( ! is_wp_error( $res2 ) && 1 === $res2['undone'] && 1 === count( $GLOBALS['ab_switches'] ), 'theme: an already active theme is not switched again' );
 
 /* theme gone / broken / forbidden / corrupt */
 reset_all();
 $t = AB_MCP_Undo::record( array( 'tool' => 'wp_activate_theme', 'cap' => 'switch_themes', 'kind' => 'theme', 'summary' => '', 'items' => 1, 'data' => array( 'stylesheet' => 'vanished', 'template' => 'vanished' ) ) );
 $c = claim( $t );
-$plan = AB_MCP_Undo_Restore::plan( $c['entry'], $c['data'] );
+$plan = AB_MCP_Undo_Restore::plan( $c['entry'], $c['data'], AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && 'gone' === $plan['blocked'][0]['reason'], 'theme: a theme that is no longer installed is blocked, not an error' );
 $t = AB_MCP_Undo::record( array( 'tool' => 'wp_activate_theme', 'cap' => 'switch_themes', 'kind' => 'theme', 'summary' => '', 'items' => 1, 'data' => array( 'stylesheet' => 'broken', 'template' => 'x' ) ) );
 $c = claim( $t );
-$plan = AB_MCP_Undo_Restore::plan( $c['entry'], $c['data'] );
+$plan = AB_MCP_Undo_Restore::plan( $c['entry'], $c['data'], AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && 'broken' === $plan['blocked'][0]['reason'], 'theme: a broken theme is blocked' );
 $t = AB_MCP_Undo::record( array( 'tool' => 'wp_activate_theme', 'cap' => 'switch_themes', 'kind' => 'theme', 'summary' => '', 'items' => 1, 'data' => array( 'stylesheet' => 'old', 'template' => 'old' ) ) );
 $c = claim( $t );
 $GLOBALS['ab_caps']['switch_themes'] = false;
-$plan = AB_MCP_Undo_Restore::plan( $c['entry'], $c['data'] );
+$plan = AB_MCP_Undo_Restore::plan( $c['entry'], $c['data'], AB_WHOLE );
 ok( is_wp_error( $plan ) && 'ab_mcp_undo_forbidden' === $plan->get_error_code(), 'theme: without switch_themes NOW the restore is refused' );
 $GLOBALS['ab_caps']['switch_themes'] = true;
 foreach ( array( array( 'template' => 'old' ), array( 'stylesheet' => '../x', 'template' => 'x' ), array( 'stylesheet' => '.hidden', 'template' => 'x' ), 'old' ) as $bad ) {
-	$plan = AB_MCP_Undo_Restore::plan( $c['entry'], $bad );
+	$plan = AB_MCP_Undo_Restore::plan( $c['entry'], $bad, AB_WHOLE );
 	ok( is_wp_error( $plan ) && 'ab_mcp_undo_corrupt' === $plan->get_error_code(), 'theme: hand-edited snapshot refused: ' . json_encode( $bad ) );
 }
 
@@ -378,7 +382,7 @@ ok( ! is_wp_error( $r ) && true === $r['activated'] && 'old' === $r['previous'][
 ok( is_string( $r['undo'] ), 'switch_to: records an undo point' );
 $c = claim( $r['undo'] );
 ok( ! is_wp_error( $c ) && 'wp_activate_theme' === $c['entry']['tool'] && 'old' === $c['data']['stylesheet'] && false !== strpos( $c['entry']['summary'], 'wp_install_theme_zip' ), 'switch_to: the undo point belongs to wp_activate_theme and names the caller' );
-$res = AB_MCP_Undo_Restore::apply( $c['entry'], $c['data'] );
+$res = AB_MCP_Undo_Restore::apply( $c['entry'], $c['data'], AB_WHOLE );
 ok( ! is_wp_error( $res ) && 'old' === get_stylesheet(), 'switch_to: its undo point restores the previous theme' );
 $r = AB_MCP_Tools_Plugins_Themes_Manage::switch_to( 'old' );
 ok( ! is_wp_error( $r ) && false === $r['activated'] && ! empty( $r['already_active'] ), 'switch_to: the active theme is reported, not switched' );
@@ -402,13 +406,34 @@ $r = AB_MCP_Tools_Plugins_Themes_Manage::activate_theme( array() );
 ok( is_wp_error( $r ) && 'ab_mcp_missing_arg' === $r->get_error_code(), 'wp_activate_theme: theme is required' );
 
 
+/* theme: the switch is compared before it is taken back */
+reset_all();
+$r = AB_MCP_Tools_Plugins_Themes_Manage::switch_to( 'new' );
+$c = claim( $r['undo'] );
+$GLOBALS['ab_stylesheet'] = 'nope-net'; // somebody activated another one since
+$res = AB_MCP_Undo_Restore::apply( $c['entry'], $c['data'] );
+ok( 0 === $res['undone'] && array( array( 'ref' => 'old', 'reason' => 'changed_since', 'locs' => array( 'theme:stylesheet' ) ) ) === $res['blocked'] && 'nope-net' === get_stylesheet(), 'theme: one activated since stays, and the undo says so' );
+$plan = AB_MCP_Undo_Restore::plan( $c['entry'], $c['data'], array( 'force' => true ) );
+ok( 1 === $plan['restorable'] && array() === $plan['blocked'], 'theme: with force it goes back all the same' );
+$GLOBALS['ab_stylesheet'] = 'old';
+$n   = count( $GLOBALS['ab_switches'] );
+$res = AB_MCP_Undo_Restore::apply( $c['entry'], $c['data'] );
+ok( 1 === $res['undone'] && array() === $res['blocked'] && $n === count( $GLOBALS['ab_switches'] ), 'theme: already the previous one: done, nothing switched' );
+$GLOBALS['ab_stylesheet'] = 'new';
+$res = AB_MCP_Undo_Restore::apply( $c['entry'], $c['data'] );
+ok( 1 === $res['undone'] && 'old' === get_stylesheet(), 'theme: unchanged since: the previous theme is back' );
+unset( $c['entry']['after'] );
+$GLOBALS['ab_stylesheet'] = 'new';
+$res = AB_MCP_Undo_Restore::apply( $c['entry'], $c['data'] );
+ok( array( array( 'ref' => 'old', 'reason' => 'not_compared' ) ) === $res['blocked'] && array( 'old' ) === $res['not_compared'] && 'new' === get_stylesheet(), 'theme: a point that does not say what the switch left asks first' );
+
 /* theme: the network's allow list, requirements, nested and underscored names, an unrecordable previous name */
 reset_all();
 $GLOBALS['ab_multisite'] = true;
 $r = AB_MCP_Tools_Plugins_Themes_Manage::switch_to( 'nope-net' );
 ok( is_wp_error( $r ) && 'ab_mcp_theme_not_allowed' === $r->get_error_code() && 'old' === get_stylesheet(), 'review: a theme the network withholds is refused by the tool' );
 $tentry = array( 'tool' => 'wp_activate_theme', 'kind' => 'theme' );
-$plan   = AB_MCP_Undo_Restore::plan( $tentry, array( 'stylesheet' => 'nope-net', 'template' => 'nope-net' ) );
+$plan   = AB_MCP_Undo_Restore::plan( $tentry, array( 'stylesheet' => 'nope-net', 'template' => 'nope-net' ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && 'forbidden' === $plan['blocked'][0]['reason'], 'review: ... and blocked by the undo planner' );
 $GLOBALS['ab_multisite'] = false;
 $r = AB_MCP_Tools_Plugins_Themes_Manage::switch_to( 'nope-net' );
@@ -416,9 +441,9 @@ ok( ! is_wp_error( $r ) && true === $r['activated'], 'review: on a single site t
 reset_all();
 $r = AB_MCP_Tools_Plugins_Themes_Manage::switch_to( 'needs-php9' );
 ok( is_wp_error( $r ) && 'ab_mcp_theme_requirements' === $r->get_error_code() && false !== strpos( $r->get_error_message(), 'PHP' ) && array() === $GLOBALS['ab_switches'], 'review: an unmet requirement comes back as an answer, not as wp_die()' );
-$plan = AB_MCP_Undo_Restore::plan( $tentry, array( 'stylesheet' => 'needs-php9', 'template' => 'x' ) );
+$plan = AB_MCP_Undo_Restore::plan( $tentry, array( 'stylesheet' => 'needs-php9', 'template' => 'x' ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 'requirements' === $plan['blocked'][0]['reason'], 'review: ... and the planner blocks it' );
-$res = AB_MCP_Undo_Restore::apply( $tentry, array( 'stylesheet' => 'needs-php9', 'template' => 'x' ) );
+$res = AB_MCP_Undo_Restore::apply( $tentry, array( 'stylesheet' => 'needs-php9', 'template' => 'x' ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 0 === $res['undone'] && array() === $GLOBALS['ab_switches'], 'review: ... and apply switches nothing' );
 reset_all();
 $r = AB_MCP_Tools_Plugins_Themes_Manage::switch_to( 'collection/theme' );
@@ -426,7 +451,7 @@ ok( ! is_wp_error( $r ) && true === $r['activated'] && 'collection/theme' === ge
 $r = AB_MCP_Tools_Plugins_Themes_Manage::switch_to( '_under' );
 ok( ! is_wp_error( $r ) && true === $r['activated'] && is_string( $r['undo'] ), 'review: an underscored directory is a theme too' );
 $c   = claim( $r['undo'] );
-$res = AB_MCP_Undo_Restore::apply( $c['entry'], $c['data'] );
+$res = AB_MCP_Undo_Restore::apply( $c['entry'], $c['data'], AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && 'collection/theme' === get_stylesheet(), 'review: ... and its undo restores the nested theme' );
 reset_all();
 $GLOBALS['ab_stylesheet'] = 'strange\\name';

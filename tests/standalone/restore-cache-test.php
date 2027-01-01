@@ -151,6 +151,7 @@ $GLOBALS['wpdb'] = new class {
 };
 $GLOBALS['ab_opts']       = array( 'blogname' => 'New' );
 $GLOBALS['ab_opt_refuse'] = false;   // true: the site keeps the value it has (a pre_update_option filter)
+function maybe_serialize( $v ) { return is_array( $v ) || is_object( $v ) ? serialize( $v ) : $v; }
 function get_option( $k, $d = false ) { return array_key_exists( $k, $GLOBALS['ab_opts'] ) ? $GLOBALS['ab_opts'][ $k ] : $d; }
 function update_option( $k, $v, $autoload = null ) {
 	if ( ! empty( $GLOBALS['ab_opt_refuse'] ) ) { return false; }
@@ -279,6 +280,12 @@ class AB_MCP_Undo {
 	}
 	public static function extend_apply( $token, $nonce ) {}
 	public static function hold_apply( $token, $nonce ) { return true; }
+	// The comparison is not the matter here: an undo that is continued writes every item (judge()).
+	public static function interrupted( $entry ) { return true; }
+	public static function fingerprint( $v ) { return hash( 'sha256', (string) $v ); }
+	public static function field_state( $fields ) { $out = array(); foreach ( $fields as $k => $v ) { $out[ 'field:' . $k ] = self::fingerprint( $v ); } return $out; }
+	public static function option_loc( $name ) { return 'option:' . $name; }
+	public static function option_state( $names ) { $out = array(); foreach ( $names as $n ) { $out[ self::option_loc( $n ) ] = self::fingerprint( $GLOBALS['ab_opts'][ $n ] ?? null ); } return $out; }
 	// The row of a WordPress option is there (the settings of the tool always are).
 	public static function option_autoload( $name ) { return array_key_exists( $name, $GLOBALS['ab_opts'] ) ? 'yes' : null; }
 }

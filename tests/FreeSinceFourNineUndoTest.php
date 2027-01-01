@@ -372,7 +372,8 @@ final class FreeSinceFourNineUndoTest extends TestCase {
 		self::assertSame( array(), $out['page_cache_purged'], 'No caching plugin here.' );
 
 		// A hand-edited undo point that names another option besides one of
-		// the five: the setting goes back, the other row is left alone.
+		// the five: the setting goes back, the other row is left alone. It
+		// does not hold the state a change left, so it asks for force.
 		$token = AB_MCP_Undo::record(
 			array(
 				'tool' => 'wp_update_site_settings',
@@ -381,7 +382,7 @@ final class FreeSinceFourNineUndoTest extends TestCase {
 				'data' => array( 'blogname' => 'Aus dem Punkt', 'siteurl' => 'https://evil.test', 'default_role' => 'administrator' ),
 			)
 		);
-		$dry = AB_MCP_Tools_Undo_Core::undo( array( 'token' => (string) $token, 'dry_run' => true ) );
+		$dry = AB_MCP_Tools_Undo_Core::undo( array( 'token' => (string) $token, 'dry_run' => true, 'force' => true ) );
 		self::assertSame( 1, $dry['would_undo'] );
 		self::assertSame(
 			array(
@@ -390,7 +391,7 @@ final class FreeSinceFourNineUndoTest extends TestCase {
 			),
 			$dry['blocked']
 		);
-		$out = AB_MCP_Tools_Undo_Core::undo( array( 'token' => (string) $token ) );
+		$out = AB_MCP_Tools_Undo_Core::undo( array( 'token' => (string) $token, 'force' => true ) );
 		self::assertSame( array( 'blogname' ), $out['restored'] );
 		self::assertSame( 'protected_now', $out['blocked'][0]['reason'] );
 		self::assertSame( 'Aus dem Punkt', get_option( 'blogname' ) );
@@ -724,7 +725,7 @@ final class FreeSinceFourNineUndoTest extends TestCase {
 		self::assertStringContainsString( 'wp_undo_discard', $out['warning'] );
 		$kept = AB_MCP_Undo::claim( (string) $res['undo'] );
 		self::assertSame( array( 'blogname' => 'Titel alt', 'blogdescription' => 'Tag alt' ), $kept['data'] );
-		self::assertArrayNotHasKey( 'applying', $kept['entry'], 'Released, so it can be discarded.' );
+		self::assertArrayNotHasKey( 'applying_by', $kept['entry'], 'Released, so it can be discarded.' );
 		self::assertSame( 1, AB_MCP_Tools_Undo_Core::undo_discard( array( 'token' => (string) $res['undo'] ) )['discarded'] );
 	}
 

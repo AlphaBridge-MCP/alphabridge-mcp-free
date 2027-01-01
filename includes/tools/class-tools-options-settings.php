@@ -205,6 +205,8 @@ class AB_MCP_Tools_Options_Settings extends AB_MCP_Tools_Base {
 			$stored[]                    = $field[ $opt ];
 			$adjusted[ $field[ $opt ] ] = ( $missing === $now ) ? null : $now;
 		}
+		// What the change left, for the comparison of wp_undo.
+		AB_MCP_Undo::keep_options( $undo, array_keys( $writes ) );
 
 		// "changed" now names what the site REALLY holds, not what was
 		// attempted — the old list said the latter and called it the former.

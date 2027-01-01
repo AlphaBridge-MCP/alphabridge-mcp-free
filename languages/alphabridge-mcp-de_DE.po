@@ -14260,3 +14260,18 @@ msgstr "Dieses Plugin hat auf der Live-Website noch keine Einstellungen gespeich
 
 msgid "This plugin could not renew the titles it keeps on the live site."
 msgstr "Dieses Plugin konnte die Titel nicht erneuern, die es auf der Live-Website aufbewahrt."
+
+msgid "What blocked lists as changed_since was changed after the change you are undoing, and it was left as it is: restoring it would throw that newer work away. Tell the person what was changed since and ask whether the older version should replace it. Call wp_undo again with force=true only after the person has said yes."
+msgstr "Was blocked mit changed_since aufführt, wurde nach der Änderung geändert, die jetzt rückgängig gemacht werden soll, und blieb, wie es ist: Die Wiederherstellung würde diese neuere Arbeit verwerfen. Der Person sagen, was seither geändert wurde, und sie fragen, ob die ältere Fassung es ersetzen soll. wp_undo erst dann mit force=true erneut aufrufen, wenn die Person Ja gesagt hat."
+
+msgid "What not_compared lists could not be checked for newer changes, because this undo point does not hold the state its change left. Ask the person whether anyone has worked on it since before you run this undo: it would overwrite that work."
+msgstr "Was not_compared aufführt, ließ sich nicht auf neuere Änderungen prüfen, weil dieser Undo-Punkt den Stand nicht enthält, den seine Änderung hinterlassen hat. Vor diesem Undo die Person fragen, ob seither jemand daran gearbeitet hat: Es würde diese Arbeit überschreiben."
+
+msgid "What not_compared lists was not restored: it could not be checked for newer changes, because this undo point does not hold the state its change left. Ask the person whether anyone has worked on it since. Call wp_undo again with force=true only after they have said that the older version should replace what is there now."
+msgstr "Was not_compared aufführt, wurde nicht wiederhergestellt: Es ließ sich nicht auf neuere Änderungen prüfen, weil dieser Undo-Punkt den Stand nicht enthält, den seine Änderung hinterlassen hat. Die Person fragen, ob seither jemand daran gearbeitet hat. wp_undo erst dann mit force=true erneut aufrufen, wenn sie gesagt hat, dass die ältere Fassung den heutigen Stand ersetzen soll."
+
+msgid "What not_compared lists was restored without a check for newer changes, because this undo point does not hold the state its change left. Tell the person, so that they can check whether newer work was overwritten."
+msgstr "Was not_compared aufführt, wurde ohne Prüfung auf neuere Änderungen wiederhergestellt, weil dieser Undo-Punkt den Stand nicht enthält, den seine Änderung hinterlassen hat. Der Person das sagen, damit sie prüfen kann, ob neuere Arbeit überschrieben wurde."
+
+msgid "It was changed while this undo was running, so it was not restored. Call wp_undo with dry_run=true to see how it stands now, and ask the person before you use force=true."
+msgstr "Es wurde geändert, während dieses Undo lief, und darum nicht wiederhergestellt. wp_undo mit dry_run=true aufrufen, um den heutigen Stand zu sehen, und die Person fragen, bevor force=true verwendet wird."

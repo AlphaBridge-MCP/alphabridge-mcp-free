@@ -230,6 +230,10 @@ class AB_Test_Restore_Write extends AB_MCP_Undo_Restore {
 	}
 }
 
+/* The cases that call plan() and apply() themselves are about rights, refusals and writes: every field is written,
+ * whatever the site holds. What an undo compares first has cases of its own (UndoCompareTest). */
+const AB_WHOLE = array( 'force' => true, 'interrupted' => true );
+
 $fails = 0;
 $count = 0;
 function ok( $c, $label ) {
@@ -277,9 +281,9 @@ function claim( $token ) { return AB_MCP_Undo::claim( $token ); }
 if ( 0 === EMPTY_TRASH_DAYS ) {
 	reset_all();
 	$GLOBALS['ab_caps']['delete_post:5'] = true;
-	$plan = AB_MCP_Undo_Restore::plan( array( 'tool' => 'wp_update_post', 'kind' => 'post_fields' ), array( 'id' => 5, 'fields' => array( 'post_status' => 'trash', 'post_title' => 'Old title' ) ) );
+	$plan = AB_MCP_Undo_Restore::plan( array( 'tool' => 'wp_update_post', 'kind' => 'post_fields' ), array( 'id' => 5, 'fields' => array( 'post_status' => 'trash', 'post_title' => 'Old title' ) ), AB_WHOLE );
 	ok( ! is_wp_error( $plan ) && 'no_trash' === ( $plan['blocked'][0]['reason'] ?? '' ) && '5:post_status' === $plan['blocked'][0]['ref'] && array( 'post_title' => 'Old title' ) === $plan['items'][0]['fields'], 'no trash: "trash" is not put back — it would delete the post for good; the title still is' );
-	$res = AB_MCP_Undo_Restore::apply( array( 'tool' => 'wp_bulk_update_status', 'kind' => 'post_status' ), array( array( 5, 'trash' ) ) );
+	$res = AB_MCP_Undo_Restore::apply( array( 'tool' => 'wp_bulk_update_status', 'kind' => 'post_status' ), array( array( 5, 'trash' ) ), AB_WHOLE );
 	ok( ! is_wp_error( $res ) && 0 === $res['undone'] && 'no_trash' === ( $res['blocked'][0]['reason'] ?? '' ) && array() === $GLOBALS['ab_trashed'], 'no trash: ... nor by the undo of the bulk tool' );
 	printf( "UNDO-POSTFIELDS (no trash): %d passed, %d failed\n", $count - $fails, $fails );
 	exit( $fails ? 1 : 0 );
@@ -290,10 +294,10 @@ reset_all();
 $t = AB_MCP_Undo::record( array( 'tool' => 'wp_update_post', 'cap' => 'edit_posts', 'kind' => 'post_fields', 'summary' => '#5', 'items' => 1, 'data' => array( 'id' => 5, 'fields' => array( 'post_title' => 'Old title', 'post_content' => 'Old body' ) ) ) );
 ok( is_string( $t ), 'post_fields: record returns a token' );
 $c    = claim( $t );
-$plan = AB_MCP_Undo_Restore::plan( $c['entry'], $c['data'] );
+$plan = AB_MCP_Undo_Restore::plan( $c['entry'], $c['data'], AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'] && array( 'post_title' => 'Old title', 'post_content' => 'Old body' ) === $plan['items'][0]['fields'], 'post_fields: plan restores exactly the stored fields' );
 ab_post( 5, array( 'post_title' => 'New title', 'post_content' => 'New body' ) );
-$res = AB_MCP_Undo_Restore::apply( $c['entry'], $c['data'] );
+$res = AB_MCP_Undo_Restore::apply( $c['entry'], $c['data'], AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && 1 === count( $GLOBALS['ab_updates'] ) && array( 'ID' => 5, 'post_title' => 'Old title', 'post_content' => 'Old body' ) === $GLOBALS['ab_updates'][0], 'post_fields: apply writes ID plus the stored fields, nothing else' );
 ok( 'Old title' === ab_table_post( 5 )->post_title && 'Old body' === ab_table_post( 5 )->post_content, 'post_fields: and the table has them again' );
 ok( array( false ) === $GLOBALS['ab_updates_wp_error'], 'post_fields: written without $wp_error, as the tool writes' );
@@ -303,25 +307,25 @@ reset_all();
 $GLOBALS['ab_caps']['publish_posts'] = false;
 ab_post( 5, array( 'post_status' => 'draft' ) );
 $c    = claim( AB_MCP_Undo::record( array( 'tool' => 'wp_update_post', 'cap' => 'edit_posts', 'kind' => 'post_fields', 'summary' => '', 'items' => 1, 'data' => array( 'id' => 5, 'fields' => array( 'post_status' => 'publish', 'post_title' => 'Old title' ) ) ) ) );
-$plan = AB_MCP_Undo_Restore::plan( $c['entry'], $c['data'] );
+$plan = AB_MCP_Undo_Restore::plan( $c['entry'], $c['data'], AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'] && array( 'post_title' => 'Old title' ) === $plan['items'][0]['fields'] && '5:post_status' === $plan['blocked'][0]['ref'] && 'forbidden' === $plan['blocked'][0]['reason'], 'post_fields: a status the account may not set is left out and reported' );
 
 /* author without edit_others_posts: left out */
 reset_all();
 $GLOBALS['ab_caps']['edit_others_posts'] = false;
 $entry = array( 'tool' => 'wp_update_post', 'kind' => 'post_fields' );
-$plan  = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_author' => 3, 'post_excerpt' => 'x' ) ) );
+$plan  = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_author' => 3, 'post_excerpt' => 'x' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && array( 'post_excerpt' => 'x' ) === $plan['items'][0]['fields'] && '5:post_author' === $plan['blocked'][0]['ref'], 'post_fields: authorship is restored only with edit_others_posts' );
 
 /* post gone, edit denied */
 reset_all();
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 99, 'fields' => array( 'post_title' => 'x' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 99, 'fields' => array( 'post_title' => 'x' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && 'gone' === $plan['blocked'][0]['reason'], 'post_fields: a deleted post is blocked' );
 $GLOBALS['ab_caps']['edit_post:5'] = false;
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'x' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'x' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && 'forbidden' === $plan['blocked'][0]['reason'], 'post_fields: a post the account may no longer edit is blocked' );
 $GLOBALS['ab_caps']['edit_posts'] = false;
-ok( 'ab_mcp_undo_forbidden' === ab_code( AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'x' ) ) ) ), 'post_fields: without edit_posts the gate of the original tool refuses' );
+ok( 'ab_mcp_undo_forbidden' === ab_code( AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'x' ) ), AB_WHOLE ) ), 'post_fields: without edit_posts the gate of the original tool refuses' );
 
 /* hand-edited snapshots */
 reset_all();
@@ -335,7 +339,7 @@ foreach ( array(
 	array( 'id' => 5, 'fields' => array( 0 => 'x' ) ),
 	'x',
 ) as $bad ) {
-	ok( 'ab_mcp_undo_corrupt' === ab_code( AB_MCP_Undo_Restore::plan( $entry, $bad ) ), 'post_fields: refused: ' . json_encode( $bad ) );
+	ok( 'ab_mcp_undo_corrupt' === ab_code( AB_MCP_Undo_Restore::plan( $entry, $bad, AB_WHOLE ) ), 'post_fields: refused: ' . json_encode( $bad ) );
 }
 ok( array( 'post_title', 'post_content', 'post_excerpt', 'post_status', 'post_name', 'post_parent', 'post_author', 'post_date', 'post_date_gmt' ) === AB_MCP_Undo_Restore::post_fields_allowed(), 'post_fields: exactly the columns wp_update_post writes may come back — no password, no type' );
 
@@ -343,7 +347,7 @@ ok( array( 'post_title', 'post_content', 'post_excerpt', 'post_status', 'post_na
 reset_all();
 ab_post( 5, array( 'post_status' => 'trash' ) );
 $GLOBALS['ab_caps']['delete_post:5'] = true;
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'draft' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'draft' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && array( 5 ) === $GLOBALS['ab_untrashed'], 'post_fields: a trashed post is untrashed before its status is restored' );
 
 /* ================================================== review round: shape, status form, dates, trash, read-back */
@@ -365,51 +369,51 @@ foreach ( array(
 	array( 'id' => 5, 'fields' => array( 'post_parent' => true ) ),
 	array( 'id' => 5, 'fields' => array( 'post_parent' => '' ) ),
 ) as $bad ) {
-	ok( 'ab_mcp_undo_corrupt' === ab_code( AB_MCP_Undo_Restore::plan( $entry, $bad ) ), 'review: refused as a whole: ' . json_encode( $bad ) );
+	ok( 'ab_mcp_undo_corrupt' === ab_code( AB_MCP_Undo_Restore::plan( $entry, $bad, AB_WHOLE ) ), 'review: refused as a whole: ' . json_encode( $bad ) );
 }
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => '5', 'fields' => array( 'post_author' => '3', 'post_parent' => 0 ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => '5', 'fields' => array( 'post_author' => '3', 'post_parent' => 0 ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && array( 'post_author' => 3, 'post_parent' => 0 ) === $plan['items'][0]['fields'] && 5 === $plan['items'][0]['ref'], 'review: canonical digit strings are accepted and become integers' );
-ok( 'ab_mcp_undo_corrupt' === ab_code( AB_MCP_Undo_Restore::plan( array( 'tool' => 'wp_bulk_update_status', 'kind' => 'post_status' ), array( array( 5, 'PUBLISH' ) ) ) ), 'review: the bulk-status snapshot refuses a non-canonical status as well' );
-$plan = AB_MCP_Undo_Restore::plan( array( 'tool' => 'wp_bulk_update_status', 'kind' => 'post_status' ), array( array( 5, 'draft' ) ) );
+ok( 'ab_mcp_undo_corrupt' === ab_code( AB_MCP_Undo_Restore::plan( array( 'tool' => 'wp_bulk_update_status', 'kind' => 'post_status' ), array( array( 5, 'PUBLISH' ) ), AB_WHOLE ) ), 'review: the bulk-status snapshot refuses a non-canonical status as well' );
+$plan = AB_MCP_Undo_Restore::plan( array( 'tool' => 'wp_bulk_update_status', 'kind' => 'post_status' ), array( array( 5, 'draft' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'], 'review: a canonical status still plans' );
 
 /* the post's date decides whether a status would stick */
 reset_all();
 ab_post( 5, array( 'post_status' => 'draft', 'post_date' => '2020-01-01 10:00:00', 'post_date_gmt' => '2020-01-01 09:00:00' ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future', 'post_title' => 'x' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future', 'post_title' => 'x' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && array( 'post_title' => 'x' ) === $plan['items'][0]['fields'] && 'date_passed' === $plan['blocked'][0]['reason'], 'review: "future" with a date that has passed is left out (WordPress would publish it)' );
 ab_post( 5, array( 'post_status' => 'draft', 'post_date' => '2099-01-01 10:00:00', 'post_date_gmt' => '2099-01-01 09:00:00' ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'publish' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'publish' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && 'date_ahead' === $plan['blocked'][0]['reason'], 'review: "publish" with a date still ahead is left out (WordPress would schedule it)' );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'], 'review: "future" with a date ahead is restorable' );
 ab_post( 5, array( 'post_status' => 'draft', 'post_date' => '2099-01-01 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && 'date_passed' === $plan['blocked'][0]['reason'], 'review 2: a draft without a GMT date is dated NOW by wp_update_post(), so "future" would publish it — blocked' );
 foreach ( array( 'pending', 'auto-draft' ) as $st ) {
 	ab_post( 5, array( 'post_status' => $st, 'post_date' => '2099-01-01 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) );
-	$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future' ) ) );
+	$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future' ) ), AB_WHOLE );
 	ok( ! is_wp_error( $plan ) && 'date_passed' === $plan['blocked'][0]['reason'], 'review 2: the same for ' . $st );
 }
 ab_post( 5, array( 'post_status' => 'private', 'post_date' => '2099-01-01 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'], 'review 2: any other status without a GMT date keeps its local date' );
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'post_date' => '2020-01-01 10:00:00', 'post_date_gmt' => '2020-01-01 09:00:00' ) );
 $GLOBALS['ab_caps']['delete_post:5'] = true;
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future', 'post_title' => 'x' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future', 'post_title' => 'x' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && array( 'post_title' => 'x' ) === $plan['items'][0]['fields'] && 'attachment_status' === $plan['blocked'][0]['reason'], 'review 3: an attachment cannot be "future" — so the status is left out' );
 foreach ( array( 'inherit', 'private', 'trash' ) as $st ) {
-	$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => $st ) ) );
+	$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => $st ) ), AB_WHOLE );
 	ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'], 'review 3: an attachment may be restored to ' . $st );
 }
 ab_post( 5 );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'draft' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'draft' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'], 'review: a status without a date rule is not touched by it' );
 
 /* trash goes through the trash functions; a veto stops the restore before any write */
 reset_all();
 $GLOBALS['ab_caps']['delete_post:5'] = true;
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'trash', 'post_title' => 'Old title' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'trash', 'post_title' => 'Old title' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && array( 5 ) === $GLOBALS['ab_trashed'] && 1 === count( $GLOBALS['ab_updates'] ) && ! isset( $GLOBALS['ab_updates'][0]['post_status'] ) && 'trash' === get_post_status( 5 ), 'review: back into the trash via wp_trash_post(); the other fields via wp_update_post() without a status' );
 ok( array( 'trash', 'update' ) === $GLOBALS['ab_seq'], 'review 2: the move to the trash comes FIRST, the other fields after it' );
 ok( array( array( 5, '_wp_trash_meta_status', 0 ), array( 5, '_wp_trash_meta_time', 0 ) ) === $GLOBALS['ab_meta_deleted'], 'trash notes: the status and the time an earlier stay left are cleared before the move' );
@@ -417,155 +421,155 @@ reset_all();
 ab_post( 5, array( 'post_status' => 'trash' ) );
 $GLOBALS['ab_meta_store'][5]      = array( '_wp_trash_meta_status' => array( 'publish', 'draft' ), '_wp_trash_meta_time' => array( '1700000000' ) );
 $GLOBALS['ab_untrash_save_fails'] = true;
-$res = AB_Test_Restore_Write::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'draft' ) ) );
+$res = AB_Test_Restore_Write::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'draft' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 0 === $res['undone'] && array( 'ab_mcp_undo_untrash_failed' ) === AB_Test_Restore_Write::$codes && 'trash' === ab_table_post( 5 )->post_status && array( '_wp_trash_meta_status' => array( 'publish', 'draft' ), '_wp_trash_meta_time' => array( '1700000000' ) ) === $GLOBALS['ab_meta_store'][5] && array() === $GLOBALS['ab_updates'], 'trash notes: where the save fails on the way out of the trash, the notes WordPress deleted before it are put back, in their order' );
 $GLOBALS['ab_untrash_save_fails'] = false;
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'draft' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'draft' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && 'draft' === ab_table_post( 5 )->post_status && array() === ( $GLOBALS['ab_meta_store'][5] ?? array() ), 'trash notes: where the post came out, the notes WordPress deleted stay deleted' );
 reset_all();
 $GLOBALS['ab_caps']['delete_post:5'] = true;
 $GLOBALS['ab_trash_veto']            = true;
-$res = AB_Test_Restore_Write::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'trash', 'post_title' => 'New' ) ) );
+$res = AB_Test_Restore_Write::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'trash', 'post_title' => 'New' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 0 === $res['undone'] && array( 'ab_mcp_undo_trash_failed' ) === AB_Test_Restore_Write::$codes && array() === $GLOBALS['ab_updates'] && 'publish' === get_post_status( 5 ) && 'New' !== get_post( 5 )->post_title, 'review 2: a vetoed trash writes nothing else — the live post keeps its current title' );
 reset_all();
 ab_post( 5, array( 'post_status' => 'trash' ) );
 $GLOBALS['ab_untrash_noop'] = true;
-$res = AB_Test_Restore_Write::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'draft', 'post_title' => 'x' ) ) );
+$res = AB_Test_Restore_Write::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'draft', 'post_title' => 'x' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 0 === $res['undone'] && array( 'ab_mcp_undo_untrash_failed' ) === AB_Test_Restore_Write::$codes && array() === $GLOBALS['ab_updates'] && 'trash' === get_post_status( 5 ), 'review 2: an untrash that returns true without moving the post is not believed — the post itself is read' );
 reset_all();
 ab_post( 5, array( 'post_status' => 'trash' ) );
 $GLOBALS['ab_untrash_veto'] = true;
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'draft', 'post_title' => 'x' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'draft', 'post_title' => 'x' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 0 === $res['undone'] && 1 === count( $res['failed'] ) && array() === $GLOBALS['ab_updates'] && 'trash' === get_post_status( 5 ), 'review: a vetoed untrash ends the restore before anything is written' );
 ok( false !== strpos( $res['failed'][0]['reason'], 'wp-admin' ), 'review: and the failure names a way (wp-admin)' );
 reset_all();
 ab_post( 5, array( 'post_status' => 'trash' ) );
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'x' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'x' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && array() === $GLOBALS['ab_untrashed'] && 'trash' === get_post_status( 5 ), 'review: without a status in the snapshot a trashed post stays in the trash' );
 
 /* what the site stored is read back and compared */
 reset_all();
 $GLOBALS['ab_store_other'] = array( 'post_name' => 'old-2' );
-$res = AB_Test_Restore_Write::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_name' => 'old', 'post_title' => 'Old title' ) ) );
+$res = AB_Test_Restore_Write::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_name' => 'old', 'post_title' => 'Old title' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 0 === $res['undone'] && array( 'ab_mcp_undo_post_mismatch' ) === AB_Test_Restore_Write::$codes && false !== strpos( $res['failed'][0]['reason'], 'post_name' ) && false === strpos( $res['failed'][0]['reason'], 'post_title' ), 'review: a value the site changed on the way in is reported by column, not as success' );
 reset_all();
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_author' => '1', 'post_parent' => 0 ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_author' => '1', 'post_parent' => 0 ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'], 'review: ids compare as numbers, so the string WordPress stores matches the int restored' );
 
 /* ================================================== review round 2: statuses a plugin registered, number range */
 reset_all();
 $GLOBALS['ab_stati']['approved'] = array( 'public' => true );
 $GLOBALS['ab_caps']['publish_posts'] = false;
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'approved', 'post_title' => 'x' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'approved', 'post_title' => 'x' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && array( 'post_title' => 'x' ) === $plan['items'][0]['fields'] && 'forbidden' === $plan['blocked'][0]['reason'], 'review 2: a custom status registered as public is publishing — refused without publish_posts' );
 $GLOBALS['ab_caps']['publish_posts'] = true;
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'approved' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'approved' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'], 'review 2: ... and restorable with it' );
 $GLOBALS['ab_stati']['archived'] = array();
 $GLOBALS['ab_caps']['publish_posts'] = false;
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'archived' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'archived' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'], 'review 2: a custom status that is not public needs no publishing right' );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'unregistered', 'post_title' => 'x' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'unregistered', 'post_title' => 'x' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && array( 'post_title' => 'x' ) === $plan['items'][0]['fields'] && 'unknown_status' === $plan['blocked'][0]['reason'], 'review 2: a status this site does not know is left out and reported' );
-$plan = AB_MCP_Undo_Restore::plan( array( 'tool' => 'wp_bulk_update_status', 'kind' => 'post_status' ), array( array( 5, 'unregistered' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( array( 'tool' => 'wp_bulk_update_status', 'kind' => 'post_status' ), array( array( 5, 'unregistered' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && 'unknown_status' === $plan['blocked'][0]['reason'], 'review 2: the bulk-status planner applies the same rule' );
-$plan = AB_MCP_Undo_Restore::plan( array( 'tool' => 'wp_bulk_update_status', 'kind' => 'post_status' ), array( array( 5, 'approved' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( array( 'tool' => 'wp_bulk_update_status', 'kind' => 'post_status' ), array( array( 5, 'approved' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 'forbidden' === $plan['blocked'][0]['reason'], 'review 2: ... publishing rule included' );
 ok( true === AB_MCP_Post_Status::status_goes_live( 'approved' ) && false === AB_MCP_Post_Status::status_goes_live( 'archived' ) && true === AB_MCP_Post_Status::status_goes_live( 'future' ) && false === AB_MCP_Post_Status::status_goes_live( 'draft' ), 'review 2: AB_MCP_Post_Status decides "goes live" by the registered flags' );
 reset_all();
 foreach ( array( '999999999999999999999999999999', '9223372036854775808', '-0' ) as $bad ) {
-	ok( 'ab_mcp_undo_corrupt' === ab_code( AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_parent' => $bad ) ) ) ), 'review 2: a number PHP could not hold as itself is refused: ' . $bad );
+	ok( 'ab_mcp_undo_corrupt' === ab_code( AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_parent' => $bad ) ), AB_WHOLE ) ), 'review 2: a number PHP could not hold as itself is refused: ' . $bad );
 }
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_parent' => (string) PHP_INT_MAX ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_parent' => (string) PHP_INT_MAX ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && PHP_INT_MAX === $plan['items'][0]['fields']['post_parent'], 'review 2: the largest representable number still passes' );
 
 /* ================================================== review round 3/4: raw table reads, stale object cache */
 reset_all();
 $GLOBALS['ab_status_lie'] = 'trash';                // a filter claims the published post is in the trash
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'draft', 'post_title' => 'Old title' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'draft', 'post_title' => 'Old title' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && array() === $GLOBALS['ab_untrashed'] && 'draft' === get_post( 5 )->post_status, 'review 3: the transition check reads the table, not get_post_status() — no untrash on a post that is not in the trash' );
 reset_all();
 ab_post( 5, array( 'post_status' => 'trash' ) );
 $GLOBALS['ab_status_lie'] = 'draft';                // a filter hides that the post IS in the trash
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'draft' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'draft' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && array( 5 ) === $GLOBALS['ab_untrashed'], 'review 3: ... and a post the table shows in the trash is untrashed whatever the filter says' );
 reset_all();
 $GLOBALS['ab_store_other'] = array( 'post_title' => 'filtered' );
 $GLOBALS['ab_status_lie']  = 'publish';
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Old title' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Old title' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 0 === $res['undone'] && count( $GLOBALS['ab_wpdb_reads'] ) >= 1, 'review 3: the read-back compares against the table row' );
 reset_all();
 $GLOBALS['ab_caps']['delete_post:5'] = true;
 $GLOBALS['ab_post_cache'][5] = clone $GLOBALS['ab_posts'][5];   // cache invalidation suspended: the cache keeps "publish" after the trash
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'trash', 'post_title' => 'Old title' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'trash', 'post_title' => 'Old title' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && 'trash' === ab_table_post( 5 )->post_status && 'Old title' === ab_table_post( 5 )->post_title, 'review 4: the cached post is dropped before the field write, so a stale "publish" in it cannot come back through wp_update_post()' );
 reset_all();
 $GLOBALS['ab_post_cache'][5]             = clone $GLOBALS['ab_posts'][5];
 $GLOBALS['ab_post_cache'][5]->post_title = 'stale';
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_excerpt' => 'e' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_excerpt' => 'e' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && 'Old title' === ab_table_post( 5 )->post_title && 'e' === ab_table_post( 5 )->post_excerpt, 'review 4: ... and other stale columns are not written back either' );
 
 /* ================================================== dates: plan and restore */
 reset_all();
-$res  = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_date' => '2026-08-01 10:00:00', 'post_date_gmt' => '2026-08-01 08:00:00' ) ) );
+$res  = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_date' => '2026-08-01 10:00:00', 'post_date_gmt' => '2026-08-01 08:00:00' ) ), AB_WHOLE );
 $last = end( $GLOBALS['ab_updates'] );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && ! empty( $last['edit_date'] ) && '2026-08-01 10:00:00' === ab_table_post( 5 )->post_date && '2026-08-01 08:00:00' === ab_table_post( 5 )->post_date_gmt, 'dates: the undo writes both columns back, with edit_date, and the table has them again' );
 reset_all();
 ab_post( 5, array( 'post_status' => 'publish', 'post_date' => '2026-10-01 10:00:00', 'post_date_gmt' => '2026-10-01 08:00:00' ) );
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'draft', 'post_date' => '2026-09-01 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'draft', 'post_date' => '2026-09-01 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && 'draft' === ab_table_post( 5 )->post_status && '0000-00-00 00:00:00' === ab_table_post( 5 )->post_date_gmt, 'dates: the undo of a published draft makes it an undated draft again' );
 
 /* "future" is judged by the date the undo puts back */
 reset_all();
 ab_post( 5, array( 'post_status' => 'publish', 'post_date' => '2001-01-01 10:00:00', 'post_date_gmt' => '2001-01-01 09:00:00' ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future', 'post_date' => '2099-01-01 10:00:00', 'post_date_gmt' => '2099-01-01 09:00:00' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future', 'post_date' => '2099-01-01 10:00:00', 'post_date_gmt' => '2099-01-01 09:00:00' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'] && array() === $plan['blocked'] && 'future' === $plan['items'][0]['fields']['post_status'], 'dates: "future" is judged by the date the undo puts back, not by the passed one the post has now' );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && isset( $plan['blocked'][0] ) && '5:post_status' === $plan['blocked'][0]['ref'] && 'date_passed' === $plan['blocked'][0]['reason'], 'dates: without a date in the snapshot the post\'s own passed date still blocks "future"' );
 ab_post( 5, array( 'post_status' => 'draft', 'post_date' => '2001-01-01 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future', 'post_date' => '2099-01-01 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future', 'post_date' => '2099-01-01 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && array( 'post_date' => '2099-01-01 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) === $plan['items'][0]['fields'] && 1 === count( $plan['blocked'] ) && '5:post_status' === $plan['blocked'][0]['ref'] && 'date_passed' === $plan['blocked'][0]['reason'], 'dates: "future" with a missing UTC date is not put back: the date goes back onto the draft, the status is reported' );
 
 /* a date pair that would publish or unpublish, or that WordPress would not store as given, is left out */
 reset_all();
 ab_post( 5, array( 'post_status' => 'future', 'post_date' => '2099-01-01 10:00:00', 'post_date_gmt' => '2099-01-01 09:00:00' ) );
 $GLOBALS['ab_caps']['publish_posts'] = false;
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'publish', 'post_title' => 'Old title', 'post_date' => '2001-01-01 10:00:00', 'post_date_gmt' => '2001-01-01 09:00:00' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'publish', 'post_title' => 'Old title', 'post_date' => '2001-01-01 10:00:00', 'post_date_gmt' => '2001-01-01 09:00:00' ) ), AB_WHOLE );
 $refs = is_wp_error( $plan ) ? array() : array_column( $plan['blocked'], 'reason', 'ref' );
 ok( ! is_wp_error( $plan ) && array( 'post_title' => 'Old title' ) === $plan['items'][0]['fields'] && 'forbidden' === ( $refs['5:post_status'] ?? '' ) && 'date_passed' === ( $refs['5:post_date'] ?? '' ), 'dates: with the status blocked, a passed date is left out too — WordPress would publish the scheduled post it stays' );
 $GLOBALS['ab_caps']['publish_posts'] = true;
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_date' => '2001-01-01 10:00:00', 'post_date_gmt' => '2001-01-01 09:00:00' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_date' => '2001-01-01 10:00:00', 'post_date_gmt' => '2001-01-01 09:00:00' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && '5:post_date' === $plan['blocked'][0]['ref'] && 'date_passed' === $plan['blocked'][0]['reason'], 'dates: a snapshot with only a passed date is not put back on a post scheduled since' );
 reset_all();
 ab_post( 5, array( 'post_status' => 'publish', 'post_date' => '2026-09-20 10:00:00', 'post_date_gmt' => '2026-09-20 08:00:00' ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_date' => '2026-09-01 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_date' => '2026-09-01 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && 'date_unstorable' === $plan['blocked'][0]['reason'], 'dates: a draft\'s missing UTC date is not written onto a post that is no longer a draft' );
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_date' => '2026-09-01 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_date' => '2026-09-01 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 0 === $res['undone'] && array() === $GLOBALS['ab_updates'], 'dates: ... and nothing is written, rather than a partial change reported afterwards' );
 ab_post( 5, array( 'post_status' => 'draft', 'post_date' => '2026-09-20 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_date' => '0000-00-00 00:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_date' => '0000-00-00 00:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 'date_unstorable' === $plan['blocked'][0]['reason'], 'dates: a local zero date is never put back — WordPress dates it at the save' );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_date' => '2026-09-01 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_date' => '2026-09-01 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'] && array() === $plan['blocked'], 'dates: on a draft the missing UTC date is put back' );
 
 /* the write that is left, judged as a whole */
 reset_all();
 ab_post( 5, array( 'post_status' => 'future', 'post_date' => gmdate( 'Y-m-d H:i:s', time() + 30 ), 'post_date_gmt' => gmdate( 'Y-m-d H:i:s', time() + 30 ) ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Old title', 'post_date' => '2001-01-01 10:00:00', 'post_date_gmt' => '2001-01-01 09:00:00' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Old title', 'post_date' => '2001-01-01 10:00:00', 'post_date_gmt' => '2001-01-01 09:00:00' ) ), AB_WHOLE );
 $refs = is_wp_error( $plan ) ? array() : array_column( $plan['blocked'], 'reason', 'ref' );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && 'date_passed' === ( $refs['5:post_date'] ?? '' ) && 'date_passed' === ( $refs['5'] ?? '' ), 'rest: a title restored onto a post going live in 30 seconds is not written — WordPress would publish it at once' );
 ab_post( 5, array( 'post_status' => 'future', 'post_date' => gmdate( 'Y-m-d H:i:s', time() + 180 ), 'post_date_gmt' => gmdate( 'Y-m-d H:i:s', time() + 180 ) ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Old title' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Old title' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && 'too_close' === $plan['blocked'][0]['reason'], 'rest: ... nor onto one going live in three minutes: too close, as in the free core' );
 ab_post( 5, array( 'post_status' => 'future', 'post_date' => '2099-01-01 10:00:00', 'post_date_gmt' => '2099-01-01 09:00:00' ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Old title' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Old title' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'] && array() === $plan['blocked'], 'rest: onto a post scheduled far ahead the title goes back' );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future', 'post_date' => gmdate( 'Y-m-d H:i:s', time() + 120 ), 'post_date_gmt' => gmdate( 'Y-m-d H:i:s', time() + 120 ) ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future', 'post_date' => gmdate( 'Y-m-d H:i:s', time() + 120 ), 'post_date_gmt' => gmdate( 'Y-m-d H:i:s', time() + 120 ) ) ), AB_WHOLE );
 $refs = is_wp_error( $plan ) ? array() : array_column( $plan['blocked'], 'reason', 'ref' );
 ok( ! is_wp_error( $plan ) && 'too_close' === ( $refs['5:post_date'] ?? '' ), 'rest: a schedule put back less than five minutes ahead is not restored' );
 reset_all();
 ab_post( 5, array( 'post_status' => 'in-review', 'post_date' => '2026-09-20 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_date' => '2026-09-01 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_date' => '2026-09-01 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'] && array() === $plan['blocked'], 'dates: a status registered as date_floating by a plugin keeps a missing UTC date, as WordPress does' );
 
 /* ================================================== the plan and the write judge the row the write starts from */
@@ -575,11 +579,11 @@ ab_post( 5, array( 'post_status' => 'future', 'post_date' => $soon, 'post_date_g
 $GLOBALS['ab_post_cache'][5]                = clone $GLOBALS['ab_posts'][5];
 $GLOBALS['ab_post_cache'][5]->post_date     = '2099-01-01 10:00:00';   // a stale cached copy: still scheduled far ahead
 $GLOBALS['ab_post_cache'][5]->post_date_gmt = '2099-01-01 09:00:00';
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Old title' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Old title' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 0 === $res['undone'] && array() === $GLOBALS['ab_updates'] && 'date_passed' === ( $res['blocked'][0]['reason'] ?? '' ), 'basis: the plan judges the table row, not a stale cached copy' );
 reset_all();
 ab_post( 5, array( 'post_status' => 'future', 'post_date' => '2099-01-01 10:00:00', 'post_date_gmt' => '2099-01-01 09:00:00' ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Old title' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Old title' ) ), AB_WHOLE );
 ab_table_post( 5 )->post_date     = $soon;   // rescheduled after the plan was made
 ab_table_post( 5 )->post_date_gmt = $soon;
 $res = AB_Test_Restore_Write::write_item( $plan['items'][0] );
@@ -587,35 +591,35 @@ ok( 1 === $plan['restorable'] && 'ab_mcp_undo_post_changed' === ab_code( $res ) 
 ok( is_wp_error( $res ) && false !== strpos( $res->get_error_message(), 'dry_run=true' ), 'basis: and the answer names the way (a dry run, then again)' );
 reset_all();
 ab_post( 5, array( 'post_status' => 'trash', 'post_date' => '2001-01-01 10:00:00', 'post_date_gmt' => '2001-01-01 09:00:00' ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'publish' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'publish' ) ), AB_WHOLE );
 ab_table_post( 5 )->post_date     = '2099-01-01 10:00:00';
 ab_table_post( 5 )->post_date_gmt = '2099-01-01 09:00:00';
 $res = AB_Test_Restore_Write::write_item( $plan['items'][0] );
 ok( 1 === $plan['restorable'] && 'ab_mcp_undo_post_changed' === ab_code( $res ) && array() === $GLOBALS['ab_seq'] && 'trash' === ab_table_post( 5 )->post_status, 'basis: ... before anything changes — the post is not taken out of the trash first' );
 reset_all();
 ab_post( 5, array( 'post_status' => 'publish', 'post_date' => '2099-01-01 10:00:00', 'post_date_gmt' => '2099-01-01 09:00:00' ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_date' => '2001-01-01 10:00:00', 'post_date_gmt' => '2001-01-01 09:00:00' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_date' => '2001-01-01 10:00:00', 'post_date_gmt' => '2001-01-01 09:00:00' ) ), AB_WHOLE );
 $res  = AB_Test_Restore_Write::write_item( $plan['items'][0] );
 ok( 1 === $plan['restorable'] && true === $res && '2001-01-01 09:00:00' === ab_table_post( 5 )->post_date_gmt, 'basis: the check before the write judges the post with the date it puts back' );
 reset_all();
 ab_post( 5, array( 'post_status' => 'trash', 'post_date' => '2099-01-01 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) );
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 0 === $res['undone'] && 'date_passed' === ( $res['blocked'][0]['reason'] ?? '' ) && array() === $GLOBALS['ab_seq'] && 'trash' === ab_table_post( 5 )->post_status, 'basis: a post in the trash is judged as it will be when the status is written, out of the trash' );
 reset_all();
 ab_post( 5, array( 'post_status' => 'trash', 'post_date' => '2099-01-01 10:00:00', 'post_date_gmt' => '2099-01-01 09:00:00' ) );
 $GLOBALS['ab_untrash_then'] = static function ( $p ) { $p->post_date_gmt = '0000-00-00 00:00:00'; };
-$res = AB_Test_Restore_Write::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future' ) ) );
+$res = AB_Test_Restore_Write::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 0 === $res['undone'] && array( 'ab_mcp_undo_post_changed' ) === AB_Test_Restore_Write::$codes && false !== strpos( $res['failed'][0]['reason'], '"draft"' ) && array( 'untrash' ) === $GLOBALS['ab_seq'] && array() === $GLOBALS['ab_updates'], 'basis: ... and what a plugin changes on the way is judged once more, on the row the write starts from' );
 reset_all();
 ab_post( 5, array( 'post_status' => 'draft' ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'pending' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'pending' ) ), AB_WHOLE );
 $GLOBALS['ab_caps']['edit_post:5'] = false;   // the right to edit it was taken away after the plan was made
 $res = AB_Test_Restore_Write::write_item( $plan['items'][0] );
 ok( 1 === $plan['restorable'] && 'ab_mcp_undo_post_changed' === ab_code( $res ) && false !== strpos( $res->get_error_message(), '(forbidden)' ) && array() === $GLOBALS['ab_updates'], 'basis: the check before the write asks the same questions as the plan — a right taken away since is not written past' );
 reset_all();
 ab_post( 5, array( 'post_status' => 'trash' ) );
 $GLOBALS['ab_untrash_then'] = static function ( $p ) { $p->post_type = 'attachment'; };
-$res = AB_Test_Restore_Write::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'pending' ) ) );
+$res = AB_Test_Restore_Write::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'pending' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 0 === $res['undone'] && array( 'ab_mcp_undo_post_changed' ) === AB_Test_Restore_Write::$codes && false !== strpos( $res['failed'][0]['reason'], '(attachment_status)' ) && array() === $GLOBALS['ab_updates'], 'basis: ... and so does the check after the untrash — "pending" is not written onto what is a file by now' );
 reset_all();
 $GLOBALS['ab_posts'] = array();
@@ -624,18 +628,18 @@ ok( 'ab_mcp_undo_post_gone' === ab_code( $res ) && array() === $GLOBALS['ab_upda
 reset_all();
 ab_post( 5, array( 'post_status' => 'future', 'post_date' => '2099-01-01 10:00:00', 'post_date_gmt' => '2099-01-01 09:00:00' ) );
 $GLOBALS['ab_store_status'] = 'pending';
-$res = AB_Test_Restore_Write::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Old title' ) ) );
+$res = AB_Test_Restore_Write::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Old title' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 0 === $res['undone'] && array( 'ab_mcp_undo_post_mismatch' ) === AB_Test_Restore_Write::$codes && false !== strpos( $res['failed'][0]['reason'], 'post_status' ), 'basis: a status the save changed although the undo wrote none is reported, not counted as restored' );
 $GLOBALS['ab_store_status'] = null;
 ab_post( 5, array( 'post_status' => 'future', 'post_date' => '2099-01-01 10:00:00', 'post_date_gmt' => '2099-01-01 09:00:00' ) );
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Old title' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Old title' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && array() === $res['failed'], 'basis: ... and a status that stays as it was is no difference' );
 
 /* out of the trash as a draft, whatever status the site would give back */
 reset_all();
 ab_post( 5, array( 'post_status' => 'trash', 'post_date' => '2001-01-01 10:00:00', 'post_date_gmt' => '2001-01-01 09:00:00' ) );
 $GLOBALS['ab_untrash_previous'] = 'future';
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future', 'post_date' => '2099-01-01 10:00:00', 'post_date_gmt' => '2099-01-01 09:00:00' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'future', 'post_date' => '2099-01-01 10:00:00', 'post_date_gmt' => '2099-01-01 09:00:00' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && array( 'draft' ) === $GLOBALS['ab_untrash_stored'] && 'future' === ab_table_post( 5 )->post_status && '2099-01-01 09:00:00' === ab_table_post( 5 )->post_date_gmt, 'trash: the post comes out of the trash as a draft, not as the "future" the site gives back' );
 ok( empty( $GLOBALS['ab_hooked']['wp_untrash_post_status'][ PHP_INT_MAX ] ), 'trash: ... and the filter that sees to it is gone again' );
 reset_all();
@@ -643,69 +647,69 @@ ab_post( 5, array( 'post_status' => 'trash' ) );
 ab_post( 6, array( 'post_status' => 'trash' ) );
 $GLOBALS['ab_untrash_previous'] = 'publish';
 $GLOBALS['ab_untrash_along']    = 6;
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'pending' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'pending' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && 'pending' === ab_table_post( 5 )->post_status && 'publish' === ab_table_post( 6 )->post_status, 'trash: only the post the undo restores passes through "draft"' );
 reset_all();
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'trash' ) );
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'private' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'private' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && array( 'private' ) === $GLOBALS['ab_untrash_stored'] && 'private' === ab_table_post( 5 )->post_status, 'trash: a file comes out with the status the undo puts back — "private" here, never through "inherit"' );
 reset_all();
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'trash', 'post_password' => 'geheim' ) );
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'inherit' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'inherit' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && array( 'inherit' ) === $GLOBALS['ab_untrash_stored'] && 'inherit' === ab_table_post( 5 )->post_status && 'geheim' === ab_table_post( 5 )->post_password, 'trash: ... "inherit" when the undo puts that back — not through "private", which would drop the file\'s password' );
 
 /* the undo of wp_bulk_update_status: the same questions, the same write */
 reset_all();
 $bulk = array( 'tool' => 'wp_bulk_update_status', 'kind' => 'post_status' );
 ab_post( 5, array( 'post_status' => 'trash', 'post_date' => '2001-01-01 10:00:00', 'post_date_gmt' => '2001-01-01 09:00:00' ) );
-$res = AB_MCP_Undo_Restore::apply( $bulk, array( array( 5, 'future' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $bulk, array( array( 5, 'future' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 0 === $res['undone'] && 'date_passed' === ( $res['blocked'][0]['reason'] ?? '' ) && 'trash' === ab_table_post( 5 )->post_status && array() === $GLOBALS['ab_seq'], 'bulk: "future" is not put back onto a post whose date has passed' );
 ab_post( 5, array( 'post_status' => 'draft', 'post_date' => '2099-01-01 10:00:00', 'post_date_gmt' => '2099-01-01 09:00:00' ) );
-$res = AB_MCP_Undo_Restore::apply( $bulk, array( array( 5, 'publish' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $bulk, array( array( 5, 'publish' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 0 === $res['undone'] && 'date_ahead' === ( $res['blocked'][0]['reason'] ?? '' ) && 'draft' === ab_table_post( 5 )->post_status, 'bulk: ... nor "publish" onto a post dated ahead' );
-$res = AB_MCP_Undo_Restore::apply( $bulk, array( array( 5, 'future' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $bulk, array( array( 5, 'future' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && 'future' === ab_table_post( 5 )->post_status, 'bulk: a schedule still ahead goes back' );
 ab_post( 5, array( 'post_status' => 'draft', 'post_date' => '2001-01-01 10:00:00', 'post_date_gmt' => '2001-01-01 09:00:00' ) );
 $GLOBALS['ab_post_cache'][5]                = clone $GLOBALS['ab_posts'][5];
 $GLOBALS['ab_post_cache'][5]->post_date     = '2099-01-01 10:00:00';
 $GLOBALS['ab_post_cache'][5]->post_date_gmt = '2099-01-01 09:00:00';
-$plan = AB_MCP_Undo_Restore::plan( $bulk, array( array( 5, 'future' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $bulk, array( array( 5, 'future' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && 'date_passed' === ( $plan['blocked'][0]['reason'] ?? '' ), 'bulk: the plan judges the table row, not a stale cached copy' );
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'inherit' ) );
-$res = AB_MCP_Undo_Restore::apply( $bulk, array( array( 5, 'publish' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $bulk, array( array( 5, 'publish' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 0 === $res['undone'] && 'attachment_status' === ( $res['blocked'][0]['reason'] ?? '' ), 'bulk: a status a file cannot have is not put back' );
 reset_all();
 ab_post( 5, array( 'post_status' => 'future', 'post_date' => '2099-01-01 10:00:00', 'post_date_gmt' => '2099-01-01 09:00:00' ) );
 $GLOBALS['ab_store_status'] = 'pending';
-$res = AB_Test_Restore_Write::apply( $bulk, array( array( 5, 'draft' ) ) );
+$res = AB_Test_Restore_Write::apply( $bulk, array( array( 5, 'draft' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 0 === $res['undone'] && array( 'ab_mcp_undo_post_mismatch' ) === AB_Test_Restore_Write::$codes && false !== strpos( $res['failed'][0]['reason'], 'post_status' ), 'bulk: a status the site stores in place of the one put back is reported, not counted as restored' );
 reset_all();
 $GLOBALS['ab_caps']['delete_post:5'] = true;
 $GLOBALS['ab_trash_veto']            = true;
-$res = AB_Test_Restore_Write::apply( $bulk, array( array( 5, 'trash' ) ) );
+$res = AB_Test_Restore_Write::apply( $bulk, array( array( 5, 'trash' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 0 === $res['undone'] && array( 'ab_mcp_undo_trash_failed' ) === AB_Test_Restore_Write::$codes && 'publish' === ab_table_post( 5 )->post_status, 'bulk: a move to the trash a plugin refuses is reported, not counted as restored' );
 
 /* an undated draft the undo publishes gets now in both columns */
 reset_all();
 $GLOBALS['ab_tz'] = 'Europe/Zurich';
 ab_post( 5, array( 'post_status' => 'draft', 'post_date' => '2026-09-01 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) );
-$res  = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'publish' ) ) );
+$res  = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'publish' ) ), AB_WHOLE );
 $last = end( $GLOBALS['ab_updates'] );
 $gmt  = isset( $last['post_date_gmt'] ) ? strtotime( $last['post_date_gmt'] . ' UTC' ) : 0;
 $loc  = $gmt ? ( new DateTimeImmutable( '@' . $gmt ) )->setTimezone( new DateTimeZone( 'Europe/Zurich' ) )->format( 'Y-m-d H:i:s' ) : 'none';
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && ! empty( $last['edit_date'] ) && abs( $gmt - time() ) <= 2 && $loc === ( $last['post_date'] ?? null ), 'dates: an undated draft the undo publishes gets now in both columns, the local one from the same instant' );
 reset_all();
 ab_post( 5, array( 'post_status' => 'draft', 'post_date' => '2026-09-01 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) );
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'publish', 'post_date' => '2001-01-01 10:00:00', 'post_date_gmt' => '2001-01-01 09:00:00' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'publish', 'post_date' => '2001-01-01 10:00:00', 'post_date_gmt' => '2001-01-01 09:00:00' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && '2001-01-01 09:00:00' === ab_table_post( 5 )->post_date_gmt, 'dates: ... a date the undo puts back is written as it is, not replaced by now' );
 reset_all();
 ab_post( 5, array( 'post_status' => 'draft', 'post_date' => '2026-09-01 10:00:00', 'post_date_gmt' => '2026-09-01 08:00:00' ) );
-AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'publish' ) ) );
+AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'publish' ) ), AB_WHOLE );
 $last = end( $GLOBALS['ab_updates'] );
 ok( 'publish' === ( $last['post_status'] ?? '' ) && ! isset( $last['post_date'] ) && ! isset( $last['post_date_gmt'] ), 'dates: ... a dated draft keeps its date' );
 reset_all();
 ab_post( 5, array( 'post_status' => 'draft', 'post_date' => '2026-09-01 10:00:00', 'post_date_gmt' => '0000-00-00 00:00:00' ) );
-AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'private' ) ) );
+AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'private' ) ), AB_WHOLE );
 $last = end( $GLOBALS['ab_updates'] );
 ok( 'private' === ( $last['post_status'] ?? '' ) && ! isset( $last['post_date'] ), 'dates: ... and a status that is not settled by the date gets none passed along' );
 
@@ -716,42 +720,42 @@ ok( 'private' === ( $last['post_status'] ?? '' ) && ! isset( $last['post_date'] 
 reset_all();
 ab_post( 5, array( 'post_status' => 'private', 'post_password' => '' ) );
 $c    = claim( AB_MCP_Undo::record( array( 'tool' => 'wp_update_post', 'cap' => 'edit_posts', 'kind' => 'post_fields', 'summary' => '#5', 'items' => 1, 'data' => array( 'id' => 5, 'fields' => array( 'post_status' => 'publish', 'post_date' => '2026-09-01 10:00:00', 'post_date_gmt' => '2026-09-01 08:00:00' ), 'password_protected' => true ) ) ) );
-$res  = AB_MCP_Undo_Restore::apply( $c['entry'], $c['data'] );
+$res  = AB_MCP_Undo_Restore::apply( $c['entry'], $c['data'], AB_WHOLE );
 $refs = is_wp_error( $res ) ? array() : array_column( $res['blocked'], 'reason', 'ref' );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && 'private' === ab_table_post( 5 )->post_status && 'password_lost' === ( $refs['5:post_status'] ?? '' ), 'password: the undo leaves the status as it is instead of showing the post without its protection (password_lost); the date still goes back' );
 reset_all();
 ab_post( 5, array( 'post_status' => 'draft', 'post_password' => 'geheim' ) );
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'publish' ), 'password_protected' => true ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'publish' ), 'password_protected' => true ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && array() === $res['blocked'] && 'publish' === ab_table_post( 5 )->post_status && 'geheim' === ab_table_post( 5 )->post_password, 'password: a post that still has its password goes back to publish, protected as before' );
 reset_all();
 foreach ( array( 'yes', 1, false, null, array( true ) ) as $bad ) {
-	ok( 'ab_mcp_undo_corrupt' === ab_code( AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'x' ), 'password_protected' => $bad ) ) ), 'password: a note in another form than the recorder writes is refused: ' . json_encode( $bad ) );
+	ok( 'ab_mcp_undo_corrupt' === ab_code( AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'x' ), 'password_protected' => $bad ), AB_WHOLE ) ), 'password: a note in another form than the recorder writes is refused: ' . json_encode( $bad ) );
 }
 ab_post( 5, array( 'post_status' => 'draft' ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'private' ), 'password_protected' => true ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'private' ), 'password_protected' => true ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'] && array() === $plan['blocked'], 'password: "private" still goes back — nobody sees the post that the password kept out' );
 reset_all();
 ab_post( 5, array( 'post_status' => 'draft', 'post_password' => 'geheim' ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'publish' ), 'password_protected' => true ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'publish' ), 'password_protected' => true ), AB_WHOLE );
 ab_table_post( 5 )->post_password = '';   // removed after the plan was made
 $res = AB_Test_Restore_Write::write_item( $plan['items'][0] );
 ok( 1 === $plan['restorable'] && 'ab_mcp_undo_post_changed' === ab_code( $res ) && false !== strpos( $res->get_error_message(), '(password_lost)' ) && array() === $GLOBALS['ab_updates'], 'password: the check before the write asks again — a password removed after the plan was made stops the write' );
 reset_all();
 ab_post( 5, array( 'post_status' => 'private' ) );
-$plan = AB_MCP_Undo_Restore::plan( $bulk, array( array( 5, 'publish', 'password_protected' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $bulk, array( array( 5, 'publish', 'password_protected' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && 'password_lost' === ( $plan['blocked'][0]['reason'] ?? '' ), 'password: the undo of the bulk tool asks the same' );
 ab_post( 5, array( 'post_status' => 'draft', 'post_password' => 'geheim' ) );
-$res = AB_MCP_Undo_Restore::apply( $bulk, array( array( 5, 'publish', 'password_protected' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $bulk, array( array( 5, 'publish', 'password_protected' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && 'publish' === ab_table_post( 5 )->post_status && 'geheim' === ab_table_post( 5 )->post_password, 'password: ... and puts "publish" back on a post that still has its password' );
 ab_post( 5, array( 'post_status' => 'draft' ) );
-$plan = AB_MCP_Undo_Restore::plan( $bulk, array( array( 5, 'private', 'password_protected' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $bulk, array( array( 5, 'private', 'password_protected' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'], 'password: ... and "private" on one without' );
-ok( 'ab_mcp_undo_corrupt' === ab_code( AB_MCP_Undo_Restore::plan( $bulk, array( array( 5, 'publish', 'dropped' ) ) ) ), 'password: a third entry other than the note is refused' );
-$plan = AB_MCP_Undo_Restore::plan( $bulk, array( array( 5, 'publish' ) ) );
+ok( 'ab_mcp_undo_corrupt' === ab_code( AB_MCP_Undo_Restore::plan( $bulk, array( array( 5, 'publish', 'dropped' ) ), AB_WHOLE ) ), 'password: a third entry other than the note is refused' );
+$plan = AB_MCP_Undo_Restore::plan( $bulk, array( array( 5, 'publish' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'], 'password: an entry without the note goes back as before' );
 reset_all();
 ab_post( 5, array( 'post_status' => 'draft', 'post_password' => 'geheim' ) );
-$plan = AB_MCP_Undo_Restore::plan( $bulk, array( array( 5, 'publish', 'password_protected' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $bulk, array( array( 5, 'publish', 'password_protected' ) ), AB_WHOLE );
 ab_table_post( 5 )->post_password = '';
 $res = AB_Test_Restore_Write::write_status_item( $plan['items'][0] );
 ok( 1 === $plan['restorable'] && 'ab_mcp_undo_post_changed' === ab_code( $res ) && false !== strpos( $res->get_error_message(), '(password_lost)' ) && array() === $GLOBALS['ab_updates'], 'password: ... the bulk undo asks again before the write, too' );
@@ -762,26 +766,26 @@ $GLOBALS['ab_caps']['edit_post:8'] = true; // the parent put back: the account m
 ab_post( 7, array( 'post_status' => 'publish' ) );
 ab_post( 8, array( 'post_status' => 'private' ) );
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'trash', 'post_parent' => 7 ) );
-$res  = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'inherit', 'post_parent' => 8 ) ) );
+$res  = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'inherit', 'post_parent' => 8 ) ), AB_WHOLE );
 $refs = is_wp_error( $res ) ? array() : array_column( $res['blocked'], 'reason', 'ref' );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && 'attachment_parent' === ( $refs['5:post_status'] ?? '' ) && 'trash' === ab_table_post( 5 )->post_status && 8 === (int) ab_table_post( 5 )->post_parent && ! in_array( 'untrash', $GLOBALS['ab_seq'], true ), 'parent: a file is not taken out of the trash as "inherit" together with a new parent; the parent goes back, the file stays in the trash' );
 reset_all();
 $GLOBALS['ab_caps']['edit_post:8'] = true; // the parent put back: the account may edit it
 ab_post( 8, array( 'post_status' => 'private' ) );
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'trash', 'post_parent' => 8 ) );
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'inherit', 'post_parent' => 8 ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'inherit', 'post_parent' => 8 ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && array() === $res['blocked'] && 'inherit' === ab_table_post( 5 )->post_status, 'parent: ... with the parent it keeps, it comes out as before' );
 reset_all();
 $GLOBALS['ab_caps']['edit_post:8'] = true; // the parent put back: the account may edit it
 ab_post( 8, array( 'post_status' => 'private' ) );
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'trash', 'post_parent' => 7 ) );
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'private', 'post_parent' => 8 ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'private', 'post_parent' => 8 ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && array() === $res['blocked'] && 'private' === ab_table_post( 5 )->post_status && 8 === (int) ab_table_post( 5 )->post_parent, 'parent: ... and as "private", which nobody sees on the way, it comes out with the new parent' );
 reset_all();
 $GLOBALS['ab_caps']['edit_post:8'] = true; // the parent put back: the account may edit it
 ab_post( 8, array( 'post_status' => 'private' ) );
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'private', 'post_parent' => 7 ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'inherit', 'post_parent' => 8 ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'inherit', 'post_parent' => 8 ) ), AB_WHOLE );
 ab_table_post( 5 )->post_status = 'trash';
 $res = AB_Test_Restore_Write::write_item( $plan['items'][0] );
 ok( 1 === $plan['restorable'] && 'ab_mcp_undo_post_changed' === ab_code( $res ) && false !== strpos( $res->get_error_message(), '(attachment_parent)' ) && array() === $GLOBALS['ab_seq'], 'parent: the check before the write asks it too — a file trashed after the plan is not taken out with a new parent' );
@@ -791,13 +795,13 @@ reset_all();
 $GLOBALS['ab_caps']['edit_post:8'] = false;
 ab_post( 8, array( 'post_status' => 'publish' ) );
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'post_parent' => 7 ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_parent' => 8 ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_parent' => 8 ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && array( array( 'ref' => '5:post_parent', 'reason' => 'forbidden' ) ) === $plan['blocked'], 'parent: a file is not attached to a post the account may no longer edit' );
 reset_all();
 $GLOBALS['ab_caps']['edit_post:8'] = true;
 ab_post( 8, array( 'post_status' => 'publish' ) );
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'trash', 'post_parent' => 7 ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'private', 'post_parent' => 8 ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'private', 'post_parent' => 8 ) ), AB_WHOLE );
 $GLOBALS['ab_untrash_then'] = function () { $GLOBALS['ab_caps']['edit_post:8'] = false; };
 $res = AB_Test_Restore_Write::write_item( $plan['items'][0] );
 $GLOBALS['ab_untrash_then'] = null;
@@ -807,27 +811,27 @@ ok( 1 === $plan['restorable'] && is_wp_error( $res ) && 7 === (int) ab_table_pos
 reset_all();
 $GLOBALS['ab_caps']['publish_posts'] = false;
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'private', 'post_parent' => 0 ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'inherit' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'inherit' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && 'forbidden' === ( $plan['blocked'][0]['reason'] ?? '' ), 'publish right: without it, the undo puts no "inherit" back on a private file without a parent' );
 ab_post( 7, array( 'post_status' => 'draft' ) );
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'private', 'post_parent' => 7 ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'inherit' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'inherit' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && 'forbidden' === ( $plan['blocked'][0]['reason'] ?? '' ), 'publish right: ... nor under a parent that is a draft' );
 ab_post( 7, array( 'post_status' => 'publish' ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'inherit' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'inherit' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 'forbidden' === ( $plan['blocked'][0]['reason'] ?? '' ), 'publish right: ... nor under a published parent' );
-$plan = AB_MCP_Undo_Restore::plan( $bulk, array( array( 5, 'inherit' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $bulk, array( array( 5, 'inherit' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 'forbidden' === ( $plan['blocked'][0]['reason'] ?? '' ), 'publish right: the undo of the bulk tool asks the same' );
 ab_post( 7, array( 'post_status' => 'draft' ) );
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'trash', 'post_parent' => 7 ) );
-$plan = AB_MCP_Undo_Restore::plan( $bulk, array( array( 5, 'inherit' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $bulk, array( array( 5, 'inherit' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 'forbidden' === ( $plan['blocked'][0]['reason'] ?? '' ), 'publish right: a file in the trash does not come back as "inherit" without it' );
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'post_parent' => 7 ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'inherit', 'post_title' => 'Older title' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'inherit', 'post_title' => 'Older title' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'] && array() === $plan['blocked'], 'publish right: a file that has "inherit" and keeps its parent — no right needed' );
 $GLOBALS['ab_caps']['publish_posts'] = true;
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'private', 'post_parent' => 0 ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'inherit' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'inherit' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'] && array() === $plan['blocked'], 'publish right: with it, "inherit" goes back' );
 
 /* a file that has "inherit" or sits in the trash: another parent needs the right to publish */
@@ -836,42 +840,42 @@ $GLOBALS['ab_caps']['publish_posts'] = false;
 ab_post( 7, array( 'post_status' => 'draft' ) );
 ab_post( 9, array( 'post_status' => 'publish' ) );
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'post_parent' => 7 ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_parent' => 0 ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_parent' => 0 ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && 'forbidden' === ( $plan['blocked'][0]['reason'] ?? '' ) && '5:post_parent' === $plan['blocked'][0]['ref'], 'parent: without the right to publish, the undo does not take a file with "inherit" away from a draft' );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_parent' => 9 ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_parent' => 9 ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && 'forbidden' === ( $plan['blocked'][0]['reason'] ?? '' ), 'parent: ... nor moves it under a published post' );
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'post_parent' => 9 ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_parent' => 7 ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_parent' => 7 ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && 'forbidden' === ( $plan['blocked'][0]['reason'] ?? '' ), 'parent: ... nor under a draft: the parent\'s status is not judged' );
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'post_parent' => 7 ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_parent' => 7 ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_parent' => 7 ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'] && array() === $plan['blocked'], 'parent: the parent the file has already is no other one — no right needed' );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'inherit', 'post_parent' => 0, 'post_title' => 'Older title' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'inherit', 'post_parent' => 0, 'post_title' => 'Older title' ) ), AB_WHOLE );
 $refs = is_wp_error( $plan ) ? array() : array_column( $plan['blocked'], 'reason', 'ref' );
 ok( ! is_wp_error( $plan ) && 'forbidden' === ( $refs['5:post_status'] ?? '' ) && 'forbidden' === ( $refs['5:post_parent'] ?? '' ) && array( 'post_title' => 'Older title' ) === $plan['items'][0]['fields'], 'parent: ... nor together with the status: both are left out, the title still goes back' );
 $GLOBALS['ab_caps']['delete_post:5'] = true;
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'trash' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'trash' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'] && array() === $plan['blocked'], 'parent: into the trash with the parent the file has — no right needed' );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'trash', 'post_parent' => 0 ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'trash', 'post_parent' => 0 ) ), AB_WHOLE );
 $refs = is_wp_error( $plan ) ? array() : array_column( $plan['blocked'], 'reason', 'ref' );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && 'forbidden' === ( $refs['5:post_status'] ?? '' ) && 'forbidden' === ( $refs['5:post_parent'] ?? '' ), 'parent: ... but not with another parent' );
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'trash', 'post_parent' => 7 ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_parent' => 0 ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_parent' => 0 ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && 'forbidden' === ( $plan['blocked'][0]['reason'] ?? '' ), 'parent: a file in the trash gets no other parent either' );
 $GLOBALS['ab_caps']['publish_posts'] = true;
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'post_parent' => 7 ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_parent' => 0 ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_parent' => 0 ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'], 'parent: with the right to publish it goes back' );
 $GLOBALS['ab_caps']['publish_posts'] = false;
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'private', 'post_parent' => 7 ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_parent' => 0 ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_parent' => 0 ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'], 'parent: a private file shows nobody more under another parent — no right to publish needed' );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'inherit', 'post_parent' => 0 ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_status' => 'inherit', 'post_parent' => 0 ) ), AB_WHOLE );
 $refs = is_wp_error( $plan ) ? array() : array_column( $plan['blocked'], 'reason', 'ref' );
 ok( ! is_wp_error( $plan ) && 'forbidden' === ( $refs['5:post_status'] ?? '' ) && ! isset( $refs['5:post_parent'] ) && array( 'post_parent' => 0 ) === $plan['items'][0]['fields'], 'parent: judged with the status the file keeps where the one put back is refused' );
 $GLOBALS['ab_caps']['edit_post:11'] = true;
 ab_post( 11, array( 'post_status' => 'publish', 'post_parent' => 7 ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 11, 'fields' => array( 'post_parent' => 0 ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 11, 'fields' => array( 'post_parent' => 0 ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'] && array() === $plan['blocked'], 'parent: for any post but a file the parent shows nobody anything — no right to publish needed' );
 
 /* a save that names no parent still gets the one WordPress stores */
@@ -879,30 +883,30 @@ reset_all();
 $GLOBALS['ab_caps']['publish_posts'] = false;
 ab_post( 7, array( 'post_status' => 'draft', 'post_parent' => 5 ) );   // the draft is a child of the file
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'post_parent' => 7 ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Older title' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Older title' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 0 === $plan['restorable'] && array( array( 'ref' => 5, 'reason' => 'forbidden' ) ) === $plan['blocked'], 'loop: a title alone is not written onto a file a loop runs through' );
-$plan = AB_MCP_Undo_Restore::plan( $bulk, array( array( 5, 'inherit' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $bulk, array( array( 5, 'inherit' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 'forbidden' === ( $plan['blocked'][0]['reason'] ?? '' ), 'loop: ... nor the status it has already' );
 $GLOBALS['ab_caps']['publish_posts'] = true;
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Older title' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Older title' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'], 'loop: ... with the right to publish it is' );
 $GLOBALS['ab_caps']['publish_posts'] = false;
 ab_post( 7, array( 'post_status' => 'draft', 'post_parent' => 8 ) );
 ab_post( 8, array( 'post_status' => 'draft', 'post_parent' => 7 ) );   // a loop above the file, not through it
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Older title' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Older title' ) ), AB_WHOLE );
 ok( ! is_wp_error( $plan ) && 1 === $plan['restorable'] && array() === $plan['blocked'], 'loop: one above the file that does not run through it leaves the parent as it is — and the walk up ends' );
 reset_all();
 $GLOBALS['ab_caps']['publish_posts'] = false;
 ab_post( 7, array( 'post_status' => 'draft' ) );
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'post_parent' => 7 ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Older title' ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Older title' ) ), AB_WHOLE );
 ab_table_post( 7 )->post_parent = 5;   // the loop is made after the plan
 $res = AB_Test_Restore_Write::write_item( $plan['items'][0] );
 ok( 1 === $plan['restorable'] && 'ab_mcp_undo_post_changed' === ab_code( $res ) && false !== strpos( $res->get_error_message(), '(forbidden)' ) && array() === $GLOBALS['ab_updates'], 'loop: the check before the write asks it too — a loop made after the plan is not written past' );
 reset_all();
 ab_post( 7, array( 'post_status' => 'draft' ) );
 ab_post( 5, array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'post_parent' => 7 ) );
-$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_parent' => 0 ) ) );
+$plan = AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_parent' => 0 ) ), AB_WHOLE );
 $GLOBALS['ab_caps']['publish_posts'] = false;   // taken away after the plan was made
 $res = AB_Test_Restore_Write::write_item( $plan['items'][0] );
 ok( 1 === $plan['restorable'] && 'ab_mcp_undo_post_changed' === ab_code( $res ) && false !== strpos( $res->get_error_message(), '(forbidden)' ) && array() === $GLOBALS['ab_updates'], 'parent: the check before the write asks it again' );
@@ -911,18 +915,18 @@ ok( 1 === $plan['restorable'] && 'ab_mcp_undo_post_changed' === ab_code( $res ) 
 reset_all();
 ab_post( 5, array( 'post_type' => 'page', 'post_title' => 'New title' ) );
 $GLOBALS['ab_template_gone'] = true;
-$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Old title' ) ) );
+$res = AB_MCP_Undo_Restore::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Old title' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 1 === $res['undone'] && 'Old title' === ab_table_post( 5 )->post_title && array( false ) === $GLOBALS['ab_updates_wp_error'], 'template: the undo writes without $wp_error — a page whose template is gone is restored, not reported as failed after the row was written' );
 reset_all();
 ab_post( 5, array( 'post_type' => 'page', 'post_title' => 'New title' ) );
 $GLOBALS['ab_update_fails'] = true;
-$res = AB_Test_Restore_Write::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Old title' ) ) );
+$res = AB_Test_Restore_Write::apply( $entry, array( 'id' => 5, 'fields' => array( 'post_title' => 'Old title' ) ), AB_WHOLE );
 ok( ! is_wp_error( $res ) && 0 === $res['undone'] && array( 'ab_mcp_undo_write_failed' ) === AB_Test_Restore_Write::$codes && 'New title' === ab_table_post( 5 )->post_title, 'template: a save that fails is still reported' );
 
 /* hand-edited date columns */
 reset_all();
 foreach ( array( 'soon', '2026-02-30 10:00:00', '2026-09-01T10:00:00', '2026-09-01 24:00:00', '2026-09-01 10:00', '0000-00-00 00:00:01', 7, array( 'x' ), null ) as $bad ) {
-	ok( 'ab_mcp_undo_corrupt' === ab_code( AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_date' => $bad ) ) ) ), 'dates: refused: ' . json_encode( $bad ) );
+	ok( 'ab_mcp_undo_corrupt' === ab_code( AB_MCP_Undo_Restore::plan( $entry, array( 'id' => 5, 'fields' => array( 'post_date' => $bad ) ), AB_WHOLE ) ), 'dates: refused: ' . json_encode( $bad ) );
 }
 
 /* ================================================== the token, end to end */

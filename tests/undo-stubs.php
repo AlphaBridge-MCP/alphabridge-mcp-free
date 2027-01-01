@@ -334,7 +334,8 @@ class AbTestUndoWpdb {
 			$name = stripslashes( $m[1] );
 			if ( array_key_exists( $name, $GLOBALS['ab_test_options'] ) ) {
 				$flag              = $GLOBALS['ab_test_autoload'][ $name ] ?? 'yes';
-				$this->last_result = array( (object) array( 'option_name' => $name, 'autoload' => is_string( $flag ) ? $flag : 'yes' ) );
+				$value             = $GLOBALS['ab_test_options'][ $name ];
+				$this->last_result = array( (object) array( 'option_name' => $name, 'autoload' => is_string( $flag ) ? $flag : 'yes', 'option_value' => is_array( $value ) ? serialize( $value ) : (string) $value ) );
 			}
 		}
 		return count( $this->last_result );

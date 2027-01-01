@@ -159,6 +159,7 @@ class AB_MCP_Tools_Search_Bulk extends AB_MCP_Tools_Base {
 		$failed_omitted    = 0;
 		$stored_as         = array();
 		$before            = array();
+		$left              = array();
 		$remaining         = array();
 		// From the start of the request, not of the loop: WordPress has spent
 		// its own seconds on loading by then, and they count for the client too.
@@ -254,6 +255,11 @@ class AB_MCP_Tools_Search_Bulk extends AB_MCP_Tools_Base {
 					$entry[] = 'password_protected';
 				}
 				$before[] = $entry;
+				// The state it was left in, where that is not the one asked
+				// for (below); unread, it cannot be compared.
+				if ( $stored !== $status ) {
+					$left[ $id ] = null === $stored ? array() : AB_MCP_Undo::field_state( array( 'post_status' => $stored ) );
+				}
 			}
 			if ( null !== $stored && self::stored_as_asked( $status, $stored, $after ) ) {
 				$done[] = $id;
@@ -282,6 +288,9 @@ class AB_MCP_Tools_Search_Bulk extends AB_MCP_Tools_Base {
 					'summary' => sprintf( '%1$d post(s): bulk status change (asked for "%2$s")', count( $before ), $status ),
 					'items'   => count( $before ),
 					'data'    => $before,
+					// What the change left: one state for all (0), and the
+					// posts that hold another.
+					'after'   => array( 0 => AB_MCP_Undo::field_state( array( 'post_status' => $status ) ) ) + $left,
 				)
 			);
 		}

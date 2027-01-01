@@ -107,6 +107,7 @@ final class FreeSinceFourTenTest extends TestCase {
 			)
 		);
 		self::assertIsString( $token );
+		AB_MCP_Undo::keep_options( $token, array_column( $rows, 'name' ) );
 		return $token;
 	}
 
@@ -128,14 +129,22 @@ final class FreeSinceFourTenTest extends TestCase {
 	}
 
 	public function testAnOptionGoneSinceComesBackWithItsAutoloadFlag(): void {
+		update_option( 'my_plugin_cache', 'new' );
+		update_option( 'my_plugin_label', 'new label' );
 		$token = self::option_point(
 			array(
 				array( 'name' => 'my_plugin_cache', 'value' => 'old', 'autoload' => 'no', 'existed' => true ),
 				array( 'name' => 'my_plugin_label', 'value' => 'old label', 'autoload' => 'yes', 'existed' => true ),
 			)
 		);
-		// Both rows were deleted after the replace changed them.
+		// Both rows were deleted after the replace changed them: a later
+		// change like any other, so the person is asked first.
+		delete_option( 'my_plugin_cache' );
+		delete_option( 'my_plugin_label' );
 		$out = AB_MCP_Tools_Undo_Core::undo( array( 'token' => $token ) );
+		self::assertSame( array( 'changed_since', 'changed_since' ), array_column( $out['blocked'], 'reason' ) );
+		self::assertFalse( get_option( 'my_plugin_cache' ) );
+		$out = AB_MCP_Tools_Undo_Core::undo( array( 'token' => $token, 'force' => true ) );
 		self::assertSame( 2, $out['undone'] );
 		self::assertSame( 'old', get_option( 'my_plugin_cache' ) );
 		self::assertSame( 'no', $GLOBALS['ab_test_autoload']['my_plugin_cache'], 'A row that was not autoloaded is not autoloaded on every request after the undo.' );
