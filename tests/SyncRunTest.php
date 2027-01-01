@@ -2076,6 +2076,8 @@ final class SyncRunTest extends TestCase {
 		self::assertStringContainsString( 'did not show the title', (string) AB_MCP_Sync_Engine::sample_finding( 200, '<html><title>An old page from a cache</title></html>', 'Hello' ) );
 		self::assertStringContainsString( 'page cache', (string) AB_MCP_Sync_Engine::sample_finding( 200, '', 'Hello' ) );
 		self::assertSame( 'The published post 0 did not answer 200 (404).', AB_MCP_Sync_Engine::sample_finding( 404, 'Hello', 'Hello' ) );
+		self::assertNull( AB_MCP_Sync_Engine::sample_finding( 200, '<p>A note.</p>', '' ), 'An object without a title has none to show.' );
+		self::assertNotNull( AB_MCP_Sync_Engine::sample_finding( 200, '', '' ), 'A blank page shows nothing at all.' );
 		self::assertSame( 'The published post 0 did not answer 200 (no answer).', AB_MCP_Sync_Engine::sample_finding( null, '', 'Hello' ) );
 	}
 

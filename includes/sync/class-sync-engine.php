@@ -4543,7 +4543,10 @@ final class AB_MCP_Sync_Engine {
 			/* translators: 1: kind of the object, as the tools name it (post), 2: its id on this site, 3: the HTTP status it answered. */
 			return sprintf( __( 'The published %1$s %2$d did not answer 200 (%3$d).', 'alphabridge-mcp' ), (string) $kind, (int) $id, (int) $status );
 		}
-		$title   = trim( (string) $title );
+		$title = trim( (string) $title );
+		if ( '' === $title && '' !== trim( (string) $body ) ) {
+			return null; // It has none to look for.
+		}
 		$needles = array( $title, esc_html( $title ) );
 		if ( function_exists( 'wptexturize' ) ) {
 			$needles[] = wptexturize( esc_html( $title ) );
