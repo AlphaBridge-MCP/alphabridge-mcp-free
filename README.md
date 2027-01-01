@@ -242,7 +242,7 @@ Install **AlphaBridge MCP** from your WordPress admin under *Plugins → Add New
 To run this repository directly, clone it into your plugins directory as `alphabridge-mcp`:
 
 ```bash
-git clone https://github.com/CultureClub-dev/alphabridge-mcp-free.git wp-content/plugins/alphabridge-mcp
+git clone https://github.com/AlphaBridge-MCP/alphabridge-mcp-free.git wp-content/plugins/alphabridge-mcp
 ```
 
 Then activate it and open *AlphaBridge → AI Connection* to create a connection.
