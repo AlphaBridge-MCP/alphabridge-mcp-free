@@ -175,3 +175,10 @@ es steht ausdrücklich da.
   bis es einmal gespeichert wird.
 - Lässt sich ein Gutschein beim «Undo» nicht laden, gilt er als entfernt,
   obwohl er noch gelten kann.
+- Hat ein Konto kein Recht auf ungefiltertes HTML und speichert ein Plugin
+  denselben Beitrag während des «Undo» nochmals, filtert WordPress dabei den
+  Inhalt wie bei jedem Speichern durch dieses Konto: Ein Formular oder ein
+  eingebetteter Rahmen im Text kann verschwinden.
+- Ändert ein Plugin während eines erzwungenen «Undo» einen anderen Beitrag
+  derselben Gruppe genau auf den Stand, den das «Undo» ihm geben wollte, so
+  nimmt das Zurücknehmen dieses «Undo» auch diese Änderung zurück.

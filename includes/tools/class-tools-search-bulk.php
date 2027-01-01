@@ -320,7 +320,7 @@ class AB_MCP_Tools_Search_Bulk extends AB_MCP_Tools_Base {
 			'forbidden'         => $forbidden,
 			'forbidden_omitted' => $forbidden_omitted,
 			// Beyond the first 500 ids nothing is touched; said, not dropped.
-			'over_limit'        => count( $all ) - count( $ids ),
+			'over_limit'        => max( 0, count( $all ) - 500 ),
 			// Not reached within STATUS_BUDGET, untouched, in the order given.
 			'remaining'         => $remaining,
 			'undo'              => $undo,

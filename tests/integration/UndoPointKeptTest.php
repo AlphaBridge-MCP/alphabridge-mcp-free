@@ -453,7 +453,7 @@ final class UndoPointKeptTest extends TestCase {
 		remove_filter( 'query', $fail );
 		$GLOBALS['wpdb']->suppress_errors( false );
 		self::assertSame( array( 'publish', 'publish' ), array( self::stored( $ids[0], 'post_status' ), self::stored( $ids[1], 'post_status' ) ) );
-		self::assertSame( array( 0, $ids, array( 'unreadable', 'unreadable' ) ), array( $r['updated'], array_column( $r['failed'], 'id' ), array_column( $r['failed'], 'error' ) ) );
+		self::assertSame( array( 0, $ids, array( 'unreadable', 'unreadable' ), 0 ), array( $r['updated'], array_column( $r['failed'], 'id' ), array_column( $r['failed'], 'error' ), $r['over_limit'] ) );
 	}
 
 	public function testARefusedWriteOfAStatusAndAnExcerptLeavesNoPoint(): void {
