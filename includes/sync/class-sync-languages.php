@@ -224,14 +224,14 @@ final class AB_MCP_Sync_Languages {
 	}
 
 	/**
-	 * The highest number of a post or of a term here; null where it does not read.
+	 * The highest number of a post or of a term here, 0 for none; null where it does not read.
 	 *
 	 * @param string $kind post or term.
 	 * @return int|null
 	 */
 	private static function newest( $kind ) {
 		global $wpdb;
-		$last = $wpdb->get_var( 'term' === $kind ? "SELECT MAX(term_id) FROM {$wpdb->terms}" : "SELECT MAX(ID) FROM {$wpdb->posts}" );
+		$last = $wpdb->get_var( 'term' === $kind ? "SELECT COALESCE( MAX(term_id), 0 ) FROM {$wpdb->terms}" : "SELECT COALESCE( MAX(ID), 0 ) FROM {$wpdb->posts}" );
 		return null === $last ? null : (int) $last;
 	}
 

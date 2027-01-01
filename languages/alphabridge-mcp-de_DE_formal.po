@@ -11629,8 +11629,8 @@ msgid "An image of this page did not come along, so the page cannot go live yet.
 msgstr "Ein Bild dieser Seite ist nicht mitgekommen, darum kann die Seite noch nicht live gehen. Haben alle Größen des Bilds zusammen mehr als 48 MB, legen Sie auf der Kopie eine kleinere Fassung ab; sonst prüfen Sie dort, ob es sich öffnen lässt. Klicken Sie dann nochmals auf „Diesen Stand live stellen“."
 
 #, php-format
-msgid "\"%1$s\" is not on the live site yet. Its address \"%2$s\" is not free there, perhaps because an image or something in the trash already has it. Please give it another address on the copy, then click Put this state live again."
-msgstr "„%1$s“ ist noch nicht auf der Live-Website. Die Adresse „%2$s“ ist dort nicht frei, vielleicht weil ein Bild oder etwas im Papierkorb sie schon hat. Vergeben Sie auf der Kopie bitte eine andere Adresse und klicken Sie dann nochmals „Diesen Stand live stellen“."
+msgid "\"%1$s\" is not on the live site yet. Its address \"%2$s\" is not free there. If the same page is already there, make your change there. Otherwise, perhaps an image or something in the trash has the address: give this one another address on the copy, then click Put this state live again."
+msgstr "„%1$s“ ist noch nicht auf der Live-Website. Die Adresse „%2$s“ ist dort nicht frei. Gibt es dort schon dieselbe Seite, machen Sie Ihre Änderung dort. Sonst hat vielleicht ein Bild oder etwas im Papierkorb die Adresse: Vergeben Sie auf der Kopie eine andere und klicken Sie dann nochmals auf „Diesen Stand live stellen“."
 
 #, php-format
 msgid "\"%1$s\" was not changed on the live site. Its address \"%2$s\" is not free there, perhaps because an image or something in the trash already has it. Please give it another address on the copy, then click Put this state live again."
@@ -14295,6 +14295,7 @@ msgstr "Das Objekt hat auf der Staging-Website eine andere Sprache als auf diese
 
 msgid "Translations made with TranslatePress stay on the copy. On the translated pages of the live site, a new or changed text can therefore appear in its original language, or translated differently than on the copy, until you translate it there."
 msgstr "Übersetzungen aus TranslatePress bleiben auf der Kopie. Auf den übersetzten Seiten der Live-Website kann ein neuer oder geänderter Text darum in der Originalsprache stehen oder anders übersetzt sein als auf der Kopie, bis Sie ihn dort übersetzen."
+
 msgid "What blocked lists as changed_since was changed after the change you are undoing, and it was left as it is: restoring it would throw that newer work away. Tell the person what was changed since and ask whether the older version should replace it. Call wp_undo again with force=true only after the person has said yes."
 msgstr "Was blocked mit changed_since aufführt, wurde nach der Änderung geändert, die jetzt rückgängig gemacht werden soll, und blieb, wie es ist: Die Wiederherstellung würde diese neuere Arbeit verwerfen. Der Person sagen, was seither geändert wurde, und sie fragen, ob die ältere Fassung es ersetzen soll. wp_undo erst dann mit force=true erneut aufrufen, wenn die Person Ja gesagt hat."
 

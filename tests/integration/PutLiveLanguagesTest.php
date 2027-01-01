@@ -212,7 +212,8 @@ PHP;
 	 * Prüft: a new English page stays on the copy of a German website, with its
 	 * sentence and the button to the pages; nothing of it is on the live site.
 	 * In the same click a new German page and a changed English one go, each in
-	 * its language.
+	 * its language. A draft without an address stays with the same sentence, by
+	 * its number.
 	 * Sonst: red at 16b94f89, the English page goes live as a German one.
 	 */
 	public function testANewPageInAnotherLanguageStaysAndTheOthersGo(): void {
@@ -220,9 +221,11 @@ PHP;
 		$about = self::page_in( 'en', 'about-us' );
 		self::of( 'a_copy' );
 		self::new_on_copy( array( 'services' => 'en', 'leistungen' => 'de' ) );
+		$draft = (int) self::b( array( self::set( 'b', array( 'now' => 'en' ) ), array( 'op' => 'insert_post', 'args' => self::args( 'page', 'idea', 'An idea.', array( 'post_status' => 'draft', 'post_name' => '' ) ), 'as' => 'draft' ) ) )['draft'];
 		self::of( 'edited', array( $about => 'We build houses.' ) );
 		$page = self::asked();
 		self::assertStringContainsString( sprintf( self::OTHER, 'services' ), self::says( $page ) );
+		self::assertStringContainsString( sprintf( self::OTHER, '#' . $draft ), self::says( $page ) );
 		self::assertSame( 'edit.php?post_type=page', self::leads( $page, 'Open Pages on the live site' ) );
 		$page = self::yes();
 		self::assertStringContainsString( sprintf( self::OTHER, 'services' ), self::says( $page ) );
@@ -277,6 +280,26 @@ PHP;
 		self::yes();
 		self::assertSame( array( array(), array() ), array( self::there( 'nouvelles' ), self::there( 'leistungen' ) ) );
 		self::assertSame( 'Wie am Anfang.', self::of( 'text_a', $about ) );
+	}
+
+	/**
+	 * Prüft: with Polylang a changed page that waits for its new parent as well
+	 * says what it waits for, without a term Polylang keeps a language in.
+	 */
+	public function testAPageThatWaitsForItsParentTooNamesNoTermOfPolylang(): void {
+		self::plugin( 'polylang' );
+		$contact = self::page_in( 'de', 'kontakt' );
+		self::of( 'a_copy' );
+		$parent = (int) self::b( array( self::set( 'b', array( 'now' => 'de' ) ), array( 'op' => 'insert_post', 'args' => self::args( 'page', 'firma', 'Text.' ), 'as' => 'parent' ) ) )['parent'];
+		self::b( array( array( 'op' => 'update_post', 'args' => array( 'ID' => $contact, 'post_parent' => $parent, 'post_content' => 'Neu.' ) ) ) );
+		self::web( 'asks', '/wp-admin/' );
+		$click = self::step();
+		for ( $i = 0; $i < 200 && 'check' === ( $click['phase'] ?? null ); $i++ ) {
+			$click = self::step();
+		}
+		$says = self::says( self::web( 'page' ) );
+		self::assertStringContainsString( 'Kontakt', $says );
+		self::assertDoesNotMatchRegularExpression( '/(?:Tag|language|translations?) “/i', $says );
 	}
 
 	/**

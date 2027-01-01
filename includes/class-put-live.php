@@ -4333,7 +4333,7 @@ final class AB_MCP_Put_Live {
 		$off          = array_map( 'strval', array_keys( (array) ( $put['off'] ?? array() ) + (array) ( $put['turned'] ?? array() ) ) );
 		$out['off']   = array_values( array_diff( AB_MCP_Transfer_View::plugin_names( $off ), (array) ( $listed['off'] ?? array() ) ) );
 		// Text goes, and the translations of it do not. Only then, so that on every other website the question and its print stay as they were.
-		$texts = array_filter( $going['goes'] + $going['brought'] + array_filter( $list, static fn( $one ): bool => self::TRASH !== ( $one[ self::LINE ] ?? null ) ), static fn( $key ): bool => in_array( explode( '|', (string) $key, 2 )[0], array( 'post', 'term', 'menu_item', 'widget_area' ), true ), ARRAY_FILTER_USE_KEY );
+		$texts = array_filter( $going['goes'] + $going['brought'] + array_filter( $list, static fn( $one ): bool => self::TRASH !== ( $one[ self::LINE ] ?? null ) ), static fn( $key ): bool => in_array( explode( '|', (string) $key, 2 )[0], array( 'post', 'term', 'menu_item', 'widget_area' ), true ) || in_array( (string) $key, array( 'option|blogname', 'option|blogdescription' ), true ), ARRAY_FILTER_USE_KEY );
 		if ( array() !== $texts && AB_MCP_Sync_Languages::translates_pages() ) {
 			$out['words'] = true;
 		}

@@ -1596,6 +1596,15 @@ Schreiben.
 - Findet erst die Frage vor dem Schreiben etwas und ist Pro älter, hält der Klick dort an, statt weiterzugehen.
 - Ein Link auf eine Sprach-Subdomain der Kopie (`https://en.…`) steht unverändert auf Live; Menüs und Startseite je Sprache
   gehen nicht mit.
+- Wechselt auf Live genau die Seite oder Kategorie ihre Sprache, die auf der Kopie in den Papierkorb kommt oder einem
+  Beitrag zugeordnet wird, gilt das Paar weiter: Die Seite kommt auch auf Live in den Papierkorb («Undo» holt sie zurück),
+  der Beitrag bekommt die Kategorie.
+- Eine Seite, die auf Live endgültig gelöscht und auf der Kopie in einer anderen Sprache geändert wurde, bleibt mit dem
+  Satz zum Löschen, nicht mit dem zur Sprache.
+- Eine neue Vorlage (`wp_block`), der Live eine andere Sprache gibt, ist bis zum Entfernen im selben Aufruf
+  veröffentlicht; ein Besucher sieht eine Vorlage nur über eine Seite, die sie zeigt.
+- Wechselt die Hauptsprache von Live zwischen der Prüfung und dem Schreiben mit Pro, bleibt das Neue mit dem allgemeinen
+  Satz.
 - TranslatePress: Die Übersetzungen gehen nicht mit, die Rückfrage sagt es, wo Live in mehr als einer Sprache erscheint.
   Läuft TranslatePress nur auf der Kopie, sagt sie nichts.
 

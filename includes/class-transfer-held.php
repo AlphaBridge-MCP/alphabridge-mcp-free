@@ -677,7 +677,7 @@ final class AB_MCP_Transfer_Held {
 			return sprintf(
 				$new
 					/* translators: 1: the name of the page, post or image, 2: its address (slug). */
-					? __( '"%1$s" is not on the live site yet. Its address "%2$s" is not free there, perhaps because an image or something in the trash already has it. Please give it another address on the copy, then click Put this state live again.', 'alphabridge-mcp' )
+					? __( '"%1$s" is not on the live site yet. Its address "%2$s" is not free there. If the same page is already there, make your change there. Otherwise, perhaps an image or something in the trash has the address: give this one another address on the copy, then click Put this state live again.', 'alphabridge-mcp' )
 					/* translators: 1: the name of the page, post or image, 2: its address (slug). */
 					: __( '"%1$s" was not changed on the live site. Its address "%2$s" is not free there, perhaps because an image or something in the trash already has it. Please give it another address on the copy, then click Put this state live again.', 'alphabridge-mcp' ),
 				$name,

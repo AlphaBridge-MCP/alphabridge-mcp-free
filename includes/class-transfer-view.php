@@ -2935,8 +2935,8 @@ final class AB_MCP_Transfer_View {
 			return AB_MCP_Transfer_Held::text( $one['held'] );
 		}
 		if ( AB_MCP_Sync_Languages::UNCLEAR !== ( $one['held']['facts']['language'] ?? AB_MCP_Sync_Languages::UNCLEAR ) ) {
-			// A category, by the name the list has for it.
-			return AB_MCP_Transfer_Held::text( $one['held'], self::title_here( 'term' === $one['kind'] ? 0 : (int) $one['live'], (string) $one['name'] ), false, '', $way );
+			// A category, by the name the list has for it; a new draft has no address yet, so it goes by its number.
+			return AB_MCP_Transfer_Held::text( $one['held'], self::title_here( 'term' === $one['kind'] ? 0 : (int) $one['live'], '' === (string) $one['name'] ? '#' . (string) ( $one['ref'] ?? '' ) : (string) $one['name'] ), false, '', $way );
 		}
 		if ( isset( $one['held']['facts']['form'] ) ) {
 			// A widget area, a pattern or a template that shows a form: by the name the list has for it.
@@ -4326,6 +4326,8 @@ final class AB_MCP_Transfer_View {
 		if ( is_array( $refused['why'] ?? null ) ) {
 			// The contents of one the report locks are not here: its title on this site, else its address, as the list beside it calls it.
 			$name = isset( $refused['live'] ) && is_string( $piece['identity']['post_name'] ?? null ) ? self::title_here( $refused['live'], $piece['identity']['post_name'] ) : self::piece_name( $piece )[1];
+			// A new draft has neither: by its number there.
+			$name = '' === (string) $name && '' !== (string) ( $piece['ref'] ?? '' ) ? '#' . (string) $piece['ref'] : $name;
 			return AB_MCP_Transfer_Held::text( $refused['why'], $name, 'create' === ( $piece['action'] ?? null ), (string) ( $piece['kind'] ?? '' ), $way );
 		}
 		if ( is_array( $refused ) && null !== ( $refused['way'] ?? null ) ) {
@@ -4346,9 +4348,10 @@ final class AB_MCP_Transfer_View {
 		if ( is_array( $refused ) ) {
 			return self::look_again();
 		}
-		$own = static fn( $site ): bool => 'term' === ( $site['kind'] ?? null ) && in_array( $site['subtype'] ?? null, AB_MCP_Sync_Languages::TAXONOMIES, true );
-		if ( array() !== (array) $piece['held'] && array() === array_filter( (array) $piece['held'], static fn( $site ): bool => ! $own( $site ) ) ) {
-			// Held by nothing but the terms Polylang keeps its languages in: no word a person knows.
+		// Without the terms Polylang keeps its languages in: no word a person knows, and nothing to do about one.
+		$held          = (array) $piece['held'];
+		$piece['held'] = array_filter( $held, static fn( $site ): bool => 'term' !== ( $site['kind'] ?? null ) || ! in_array( $site['subtype'] ?? null, AB_MCP_Sync_Languages::TAXONOMIES, true ) );
+		if ( array() !== $held && array() === $piece['held'] ) {
 			return AB_MCP_Transfer_Held::text( array(), '', false, '', $way );
 		}
 		$names   = array();
