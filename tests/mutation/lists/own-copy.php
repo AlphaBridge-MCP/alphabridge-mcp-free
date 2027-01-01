@@ -3,7 +3,8 @@
  * A staging copy this site makes of itself: its order (AB_MCP_Own_Copy),
  * where it goes (AB_MCP_Own_Copy_Place), whether there can be one
  * (AB_MCP_Own_Copy_Check), the one place that writes to its tables
- * (AB_MCP_Own_Copy_Db) and its rows (AB_MCP_Own_Copy_Rows).
+ * (AB_MCP_Own_Copy_Db), its rows (AB_MCP_Own_Copy_Rows) and what their values
+ * say there (AB_MCP_Own_Copy_Values).
  *
  * @package AlphaBridge_MCP
  */
@@ -13,8 +14,10 @@ $place = 'includes/copy/class-own-copy-place.php';
 $check = 'includes/copy/class-own-copy-check.php';
 $db    = 'includes/copy/class-own-copy-db.php';
 $rows  = 'includes/copy/class-own-copy-rows.php';
+$says  = 'includes/copy/class-own-copy-values.php';
 $test  = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyTest::' . $name . '( |$)/' );
 
+$value = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyValuesTest::' . $name . '( |$)/' );
 $it    = static fn( string $class, string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '-c', 'tests/integration/phpunit.xml.dist', '--filter', '/[^A-Za-z0-9_]' . $class . '::' . $name . '( |$)/' );
 
 return array(
@@ -170,5 +173,41 @@ return array(
 		'replace' => 'true ? array()',
 		'run'     => $it( 'OwnCopyRowsTest', 'testWhereTheDatabaseRefusesARowTheWholeCopyGoesAtOnce' ),
 		'expect'  => '/testWhereTheDatabaseRefusesARowTheWholeCopyGoesAtOnce/',
+	),
+	array(
+		'id'      => 'own-copy/the-length-of-a-text',
+		'clause'  => 'serialized(): a text that is changed has its new length before it',
+		'file'    => $says,
+		'search'  => "\$kind . ':' . strlen( \$new ) . ':\"'",
+		'replace' => "\$kind . ':' . strlen( \$plain ) . ':\"'",
+		'run'     => $value( 'testASerializedValueReadsAsBeforeAndItsLengthsAreRight' ),
+		'expect'  => '/testASerializedValueReadsAsBeforeAndItsLengthsAreRight/',
+	),
+	array(
+		'id'      => 'own-copy/where-an-address-ends',
+		'clause'  => 'find(): an address that goes on is another one',
+		'file'    => $says,
+		'search'  => "\$parts, 2 ) . AB_MCP_Sync_Canon::BOUNDARY;",
+		'replace' => '$parts, 2 );',
+		'run'     => $value( 'testWhatOnlyBeginsLikeItStays' ),
+		'expect'  => '/testWhatOnlyBeginsLikeItStays/',
+	),
+	array(
+		'id'      => 'own-copy/no-longer-than-its-column',
+		'clause'  => 'row(): a value that has no room in its column stays and is counted',
+		'file'    => $says,
+		'search'  => 'if ( $new !== $row[ $n ] && self::too_long( $new, $column ) ) {',
+		'replace' => 'if ( false ) {',
+		'run'     => $it( 'OwnCopyRowsTest', 'testAValueThatWouldBeLongerThanItsColumnStaysAsItIs' ),
+		'expect'  => '/testAValueThatWouldBeLongerThanItsColumnStaysAsItIs/',
+	),
+	array(
+		'id'      => 'own-copy/every-row-says-it',
+		'clause'  => 'as_copied(): each row goes through the values of the copy',
+		'file'    => $rows,
+		'search'  => 'return $this->values->row( $name, $columns, $row, $count );',
+		'replace' => 'return $row;',
+		'run'     => $it( 'OwnCopyRowsTest', 'testItsAccountsLogInToTheCopyWithTheirRights' ),
+		'expect'  => '/testItsAccountsLogInToTheCopyWithTheirRights/',
 	),
 );
