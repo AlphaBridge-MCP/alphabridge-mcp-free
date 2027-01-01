@@ -2,7 +2,7 @@
 /**
  * The clauses of the rule for posts that are code (AB_MCP_Code_Posts): the
  * right is refused, the save and the other writes are stopped, a snippet tool
- * is let through.
+ * is let through, and the option WPCode runs its snippets from is protected.
  *
  * @package AlphaBridge_MCP
  */
@@ -46,5 +46,14 @@ return array(
 		'replace' => "\t\t\t|| false\n",
 		'run'     => $one( 'testTheSnippetToolsAndTheOnesThatSwitchPluginsWriteASnippet' ),
 		'expect'  => '/testTheSnippetToolsAndTheOnesThatSwitchPluginsWriteASnippet/',
+	),
+	array(
+		'id'      => 'code-posts/option',
+		'clause'  => 'blocklist_groups(): the option WPCode runs its snippets from is protected',
+		'file'    => 'includes/class-option-guard.php',
+		'search'  => "\t\t\t'wpcode_snippets'              => 'code',\n",
+		'replace' => "\t\t\t'wpcode_other'                 => 'code',\n",
+		'run'     => $one( 'testTheOptionWPCodeRunsSnippetsFromIsLeftAsItIs' ),
+		'expect'  => '/testTheOptionWPCodeRunsSnippetsFromIsLeftAsItIs/',
 	),
 );

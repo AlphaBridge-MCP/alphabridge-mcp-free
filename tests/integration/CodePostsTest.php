@@ -350,6 +350,22 @@ final class CodePostsTest extends TestCase {
 		}
 	}
 
+	/** WPCode runs its active snippets from an option, so that row is code too. */
+	public function testTheOptionWPCodeRunsSnippetsFromIsLeftAsItIs(): void {
+		update_option( 'wpcode_snippets', array( 'everywhere' => array( array( 'id' => 7, 'code' => self::CODE ) ) ) );
+		update_option( 'ab_it_text', 'before' );
+		$answer = self::tool( 'wp_search_replace', array( 'search' => 'before', 'replace' => 'after', 'tables' => array( 'options' ), 'apply' => true ) );
+		self::assertIsArray( $answer );
+		self::assertSame( array( 'ab_it_text' ), array_column( $answer['tables']['options']['samples'], 'option' ) );
+		wp_cache_flush();
+		self::assertSame( self::CODE, get_option( 'wpcode_snippets' )['everywhere'][0]['code'] );
+		self::assertSame( 'after', get_option( 'ab_it_text' ) );
+		// What wp_update_option and wp_delete_option ask (AlphaBridge MCP Pro).
+		self::assertInstanceOf( \WP_Error::class, \AB_MCP_Option_Guard::option_write_refused( 'wpcode_snippets' ) );
+		self::assertInstanceOf( \WP_Error::class, \AB_MCP_Option_Guard::option_write_refused( ' WPCode_Snippets ' ) );
+		self::assertFalse( \AB_MCP_Option_Guard::option_write_refused( 'wpcode_settings' ) );
+	}
+
 	/** An account that may not edit snippets reads the answer it always got, and learns of none. */
 	public function testAnAccountWithoutTheRightGetsTheAnswerOfItsRole(): void {
 		$id     = self::post( 'wpcode' );

@@ -169,7 +169,7 @@ return array(
 		'option:{prefix}user_roles'      => array(
 			'why'  => 'The roles live in <prefix>user_roles; they follow with the rule for the registration as a class of the core (Z8d).',
 			'core' => array( array( 'wp-includes/class-wp-roles.php', 342, "get_blog_prefix( \$this->site_id ) . 'user_roles';" ) ),
-			'plugin' => array( array( 'includes/class-option-guard.php', 495, "'user_roles'    => 'roles'," ) ),
+			'plugin' => array( array( 'includes/class-option-guard.php', 500, "'user_roles'    => 'roles'," ) ),
 			'plan' => 'Entscheid 29',
 		),
 		'option:users_can_register'      => array(
