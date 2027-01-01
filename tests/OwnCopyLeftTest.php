@@ -1,0 +1,139 @@
+<?php
+/**
+ * What of this site stays away from its staging copy (AB_MCP_Own_Copy_Left),
+ * row by row: what the list names, in upper or lower case and under every
+ * prefix, and nothing that only looks like it. On a real database:
+ * tests/integration/OwnCopyLeftTest.php.
+ *
+ * @package AlphaBridge_MCP
+ */
+
+declare( strict_types = 1 );
+
+namespace AlphaBridge\Tests;
+
+use AB_MCP_Own_Copy_Left as Left;
+use AB_MCP_Settings;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+
+require_once __DIR__ . '/../includes/copy/class-own-copy-left.php';
+
+final class OwnCopyLeftTest extends TestCase {
+
+	private static function left( string $prefix = 'wp_', string $folder = '/home/u/public_html' ): Left {
+		return new Left(
+			array(
+				'address'  => '//example.com/shop',
+				'folders'  => array( $folder, '' ),
+				'prefix'   => $prefix,
+				'options'  => $prefix . 'options',
+				'usermeta' => 'shared_usermeta',
+				'users'    => 'shared_users',
+			),
+			'staging'
+		);
+	}
+
+	/** @param string[] $row Values by their columns. */
+	private static function row( string $table, array $row ): ?array {
+		$columns = array_map( static fn( string $name ): array => array( 'name' => $name ), array_keys( $row ) );
+		$goes    = self::left()->row( $table, $columns, array_values( $row ) );
+		return null === $goes ? null : array_combine( array_keys( $row ), $goes );
+	}
+
+	#[TestWith( array( 'wp_ab_mcp_runs', true ) )]
+	#[TestWith( array( 'WP_AB_MCP_runs', true ) )]
+	#[TestWith( array( 'wp_woocommerce_sessions', true ) )]
+	#[TestWith( array( 'wp_woocommerce_api_keys', true ) )]
+	#[TestWith( array( 'wp_actionscheduler_claims', true ) )]
+	#[TestWith( array( 'wp_actionscheduler_actions', false ) )]
+	#[TestWith( array( 'wp_actionscheduler_logs', false ) )]
+	#[TestWith( array( 'wp_woocommerce_sessions_old', false ) )]
+	#[TestWith( array( 'wp_wc_webhooks', false ) )]
+	#[TestWith( array( 'wp_options', false ) )]
+	#[TestWith( array( 'shared_users', false ) )]
+	#[TestWith( array( 'ab_mcp_runs', false ) )]
+	public function testATableOfWhichNoRowGoes( string $table, bool $whole ): void {
+		self::assertSame( $whole, self::left()->whole( $table ) );
+	}
+
+	#[TestWith( array( 'wp_options', 'option_name', 'cron', true ) )]
+	#[TestWith( array( 'WP_Options', 'option_name', 'CRON', true ) )]
+	#[TestWith( array( 'wp_options', 'option_name', 'cron_of_a_plugin', false ) )]
+	#[TestWith( array( 'wp_options', 'option_name', 'transient_x', false ) )]
+	#[TestWith( array( 'wp_options', 'option_name', 'ab_mcp_sync_copy', false ) )]
+	#[TestWith( array( 'wp_options', 'option_name', 'ab_mcp_sync_copy_mark', false ) )]
+	#[TestWith( array( 'wp_options', 'option_name', 'ab_mcp_sync_copy_try', true ) )]
+	#[TestWith( array( 'wp_options', 'option_name', 'AB_MCP_sync_copy', true ) )]
+	#[TestWith( array( 'wp_options', 'option_name', 'ab_mcp_own_copy', true ) )]
+	#[TestWith( array( 'wp_options', 'option_name', 'session_tokens', false ) )]
+	#[TestWith( array( 'shared_usermeta', 'meta_key', 'Session_Tokens', true ) )]
+	#[TestWith( array( 'shared_usermeta', 'meta_key', '_application_passwords', true ) )]
+	#[TestWith( array( 'shared_usermeta', 'meta_key', 'wp_capabilities', false ) )]
+	#[TestWith( array( 'shared_usermeta', 'meta_key', 'cron', false ) )]
+	#[TestWith( array( 'wp_actionscheduler_actions', 'status', 'pending', true ) )]
+	#[TestWith( array( 'wp_actionscheduler_actions', 'status', 'complete', false ) )]
+	#[TestWith( array( 'wp_postmeta', 'meta_key', 'session_tokens', false ) )]
+	public function testARowStaysAwayByWhatOneColumnSays( string $table, string $column, string $says, bool $stays ): void {
+		self::assertSame( $stays, self::left()->stays( $table, $says ) );
+		self::assertSame( $stays, null === self::row( $table, array( 'id' => '1', $column => $says, 'value' => 'x' ) ) );
+		if ( $stays ) {
+			self::assertSame( $column, self::left()->column( $table ), 'so its size is not asked' );
+		}
+	}
+
+	public function testAnAccountGoesWithoutTheKeyThatSetsItsPasswordAnew(): void {
+		$account = array( 'ID' => '7', 'user_login' => 'ü', 'user_pass' => '$wp$x', 'user_activation_key' => '1:$x' );
+		self::assertSame( array( 'user_activation_key' => '' ) + $account, array_replace( array( 'user_activation_key' => '' ), (array) self::row( 'shared_users', $account ) ) );
+		self::assertSame( $account, self::row( 'wp_other', $account ) );
+	}
+
+	/** What a later version stores beside them stays away until somebody says that it goes. */
+	public function testOfTheSettingsOnlyTheOnesNamedGoAndWriteAccessIsOff(): void {
+		$goes = static fn( string $raw ): array => unserialize( (string) self::row( 'wp_options', array( 'option_name' => 'ab_mcp_options', 'option_value' => $raw ) )['option_value'] );
+		self::assertSame( array( 'site_mode' => 'read', 'oauth_cimd' => false, 'rate_limit_per_min' => 5 ), $goes( serialize( array( 'oauth_cimd' => false, 'site_mode' => 'full', 'staging' => array( 'role' => array() ), 'preview_protection' => array( 'hash' => 'x' ), 'full_confirmation' => array(), 'later' => 1, 'rate_limit_per_min' => 5, 'audit_enabled' => array( 'x' ) ) ) ) );
+		foreach ( array( '', 'x', 'a:1:{', 'O:8:"stdClass":0:{}' ) as $raw ) {
+			self::assertSame( array( 'site_mode' => 'read' ), $goes( $raw ) );
+		}
+	}
+
+	/** A new setting needs an answer whether it goes along. */
+	public function testEverySettingWithADefaultHasAnAnswer(): void {
+		self::assertSame( array( 'site_mode' ), array_values( array_diff( array_keys( AB_MCP_Settings::defaults() ), Left::SETTINGS ) ) );
+	}
+
+	#[TestWith( array( 'upload_path', '', false ) )]
+	#[TestWith( array( 'upload_path', 'wp-content/uploads', false ) )]
+	#[TestWith( array( 'upload_path', 'files..old/x', false ) )]
+	#[TestWith( array( 'upload_path', '..', true ) )]
+	#[TestWith( array( 'upload_path', 'wp-content/../../x', true ) )]
+	#[TestWith( array( 'upload_path', '..\\x', true ) )]
+	#[TestWith( array( 'upload_path', '/home/u/public_html/staging/files', false ) )]
+	#[TestWith( array( 'upload_path', '/home/u/public_html/staging', false ) )]
+	#[TestWith( array( 'upload_path', '/home/u/public_html/staging2/files', true ) )]
+	#[TestWith( array( 'upload_path', '/home/u/public_html/files', true ) )]
+	#[TestWith( array( 'upload_path', '/home/u/public_html/staging/../files', true ) )]
+	#[TestWith( array( 'upload_path', 's3://bucket/files', true ) )]
+	#[TestWith( array( 'upload_path', 'D:\\files', true ) )]
+	#[TestWith( array( 'Upload_Path', '/files', true ) )]
+	#[TestWith( array( 'upload_url_path', '', false ) )]
+	#[TestWith( array( 'upload_url_path', 'https://example.com/shop/staging/files/', false ) )]
+	#[TestWith( array( 'upload_url_path', 'http://EXAMPLE.com/shop/staging', false ) )]
+	#[TestWith( array( 'upload_url_path', 'https://example.com/shop/files', true ) )]
+	#[TestWith( array( 'upload_url_path', 'https://example.com/shop/staging/../files', true ) )]
+	#[TestWith( array( 'upload_url_path', 'https://cdn.example.com/shop/staging', true ) )]
+	#[TestWith( array( 'upload_url_path', '/files', true ) )]
+	#[TestWith( array( 'another_path', '/files', false ) )]
+	public function testThePlaceOfTheUploadsIsInTheCopyOrIsNotNamed( string $name, string $value, bool $elsewhere ): void {
+		$columns = array( array( 'name' => 'option_name' ), array( 'name' => 'option_value' ) );
+		self::assertSame( $elsewhere, self::left()->elsewhere( 'wp_options', $columns, array( $name, $value ) ) );
+		self::assertFalse( self::left()->elsewhere( 'wp_postmeta', $columns, array( $name, $value ) ) );
+	}
+
+	public function testAFolderOfWindowsIsReadWithEitherStroke(): void {
+		$columns = array( array( 'name' => 'option_name' ), array( 'name' => 'option_value' ) );
+		self::assertFalse( self::left( 'wp_', 'C:\\web\\site' )->elsewhere( 'wp_options', $columns, array( 'upload_path', 'C:\\web\\site\\staging\\files' ) ) );
+		self::assertTrue( self::left( 'wp_', 'C:\\web\\site' )->elsewhere( 'wp_options', $columns, array( 'upload_path', 'C:\\web\\site\\files' ) ) );
+	}
+}
