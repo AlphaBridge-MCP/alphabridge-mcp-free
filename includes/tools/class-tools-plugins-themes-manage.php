@@ -456,6 +456,8 @@ class AB_MCP_Tools_Plugins_Themes_Manage extends AB_MCP_Tools_Base {
 						'stylesheet' => $prev,
 						'template'   => $prev_template,
 					),
+					// What the change left: this theme.
+					'after'   => array( 0 => array( 'theme:stylesheet' => AB_MCP_Undo::fingerprint( $slug ) ) ),
 				)
 			);
 		}

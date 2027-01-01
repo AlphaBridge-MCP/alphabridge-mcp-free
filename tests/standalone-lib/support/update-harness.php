@@ -902,6 +902,7 @@ class AB_MCP_Undo {
 	public static $recorded = array();
 	public static function discard_files_of( $jail, $slug ) { self::$dropped[] = array( $jail, $slug ); return array( $slug . '/old.php' ); }
 	public static function record( array $rec ) { self::$recorded[] = $rec; ab_event( 'undo:record:' . $rec['tool'] ); return 'undo_' . count( self::$recorded ); }
+	public static function fingerprint( $stored ) { return hash( 'sha256', (string) $stored ); }
 }
 
 /* --------------------------------------------------------- the real classes */

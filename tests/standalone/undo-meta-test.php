@@ -82,6 +82,9 @@ function wp_cache_delete( $k, $group = '' ) { $GLOBALS['ab_cache_deleted'][] = $
 
 /* ---- filters: a value per tag, so limits and switches can be set ---- */
 $GLOBALS['ab_filters'] = array();
+// The save of a post runs no filter here.
+function add_filter( $tag, $cb, $prio = 10, $args = 1 ) { return true; }
+function remove_filter( $tag, $cb, $prio = 10 ) { return true; }
 function apply_filters( $tag, $value, ...$args ) {
 	if ( array_key_exists( $tag, $GLOBALS['ab_filters'] ) ) {
 		$f = $GLOBALS['ab_filters'][ $tag ];

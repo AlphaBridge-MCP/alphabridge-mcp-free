@@ -57,6 +57,7 @@
             <file>TestFetcherIsolationTest.php</file>
             <file>SiteAddressJournalCloseTest.php</file>
             <file>SyncMediaUseTest.php</file>
+            <file>UndoPointKeptTest.php</file>
         </testsuite>
         <testsuite name="click">
             <file>PutLiveTest.php</file>
