@@ -364,7 +364,7 @@ final class AB_MCP_Own_Copy_Check {
 	 *         where the database does not answer; no table at all is no answer
 	 *         either. A view has no engine ('').
 	 */
-	private static function all_tables() {
+	public static function all_tables() {
 		global $wpdb;
 		$quiet = $wpdb->suppress_errors( true );
 		$rows  = $wpdb->query( 'SELECT TABLE_NAME AS name, ENGINE AS engine, DATA_LENGTH + INDEX_LENGTH AS bytes FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- what is there now.
@@ -390,7 +390,7 @@ final class AB_MCP_Own_Copy_Check {
 	 * @param array[] $all all_tables().
 	 * @return array[] Those of them.
 	 */
-	private static function own_tables( array $all ) {
+	public static function own_tables( array $all ) {
 		global $wpdb;
 		$others = self::other_installations( array_column( $all, 'name' ), $wpdb->prefix );
 		$users  = array( strtolower( $wpdb->users ), strtolower( $wpdb->usermeta ) );
