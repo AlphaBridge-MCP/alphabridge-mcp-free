@@ -374,7 +374,7 @@ final class PutLiveFieldsTest extends TestCase {
 	}
 
 	/**
-	 * Prüft, the counters of page views of four plugins: they rise on the live
+	 * Prüft, the counters of page views of five plugins: they rise on the live
 	 * site while the post changes on the copy. The question does not say that
 	 * both sites changed it, and after the click and «Undo» the live site has
 	 * its own count, also where a text stands under the same name.
@@ -383,7 +383,7 @@ final class PutLiveFieldsTest extends TestCase {
 	 * count beside a text.
 	 */
 	public function testACounterOfPageViewsStaysThatOfTheLiveSite(): void {
-		$counted = array( '_eael_post_view_count', '_ultp_post_views_count', 'tpg-post-view-count', 'views' );
+		$counted = array( '_eael_post_view_count', '_ultp_post_views_count', 'tpg-post-view-count', '_vp_views_count', 'views' );
 		try {
 			self::post_views( true, true );
 			self::posts( array(), array( 'alt' => array_fill_keys( $counted, '3' ) ), array( 'alt' => array( 'views' => 'Talblick' ) ) );
@@ -395,7 +395,7 @@ final class PutLiveFieldsTest extends TestCase {
 			self::assertSame( 0, (int) ( self::put( 'asked' )['count']['m'] ?? 0 ), 'No post is said to be changed on both sites.' );
 			list( $said, $click, $print ) = self::click();
 			self::assertSame( self::LIVE, $said, (string) wp_json_encode( $click ) );
-			self::assertSame( array( 'Neu.', '17', '17', '17', '17' ), self::text_and( 'alt', ...$counted ) );
+			self::assertSame( array( 'Neu.', '17', '17', '17', '17', '17' ), self::text_and( 'alt', ...$counted ) );
 			update_post_meta( $post, 'views', '18', '17' );
 			self::put( 'undo_all', $print );
 			self::assertSame( array( 'Gleich.', '18' ), self::text_and( 'alt', 'views' ) );

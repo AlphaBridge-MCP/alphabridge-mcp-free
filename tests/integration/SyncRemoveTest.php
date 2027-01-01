@@ -3502,7 +3502,7 @@ final class SyncRemoveTest extends TestCase {
 		}
 		$said = self::page_said();
 		self::assertSame( 'password' !== $case, str_contains( $said, self::KEEPS_ITS_ADDRESS[ $place ] ), $said );
-		self::assertStringNotContainsString( 'perhaps because an image or something in the trash', $said );
+		self::assertStringNotContainsString( 'an image or something in the trash', $said );
 		if ( isset( self::OUT_WHY[ $case ] ) ) {
 			self::assertSame( array( '' !== self::OUT_WHY[ $case ] ? self::OUT_WHY[ $case ] : self::WITH_THIS_CLICK[ self::PLACE[ $place ][1] ] => array( self::PLACE[ $place ][0] ) ), self::out_list() );
 		}

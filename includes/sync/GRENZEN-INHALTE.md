@@ -274,7 +274,7 @@ Grenzen:
 
 ## Zähler der Seitenaufrufe
 
-`AB_MCP_Sync_Exclusions` lässt die Zähler von vier Plugins aus (dort mit Fassung und Datei): nie verglichen, nie
+`AB_MCP_Sync_Exclusions` lässt die Zähler von fünf Plugins aus (dort mit Fassung und Datei): nie verglichen, nie
 geschrieben, Live behält seinen Stand. `views` zählt nur auf einer Website mit einer Option von WP-PostViews
 (`VIEWS_OPTIONS`); überall sonst ist es ein gewöhnliches Feld und geht mit.
 
@@ -286,6 +286,8 @@ geschrieben, Live behält seinen Stand. `views` zählt nur auf einer Website mit
   Menüpunkte in Pro), lässt sein Stück liegen.
 - The Post Grid lässt seinen Feldnamen einstellen; erkannt wird nur der ab Werk.
 - Ein selbst geschriebener Zähler in einem Theme, meist `post_views_count`, ist nicht erfasst; er geht mit wie jedes Feld.
+- Visual Portfolio zählt an jedem Beitrag und jeder Seite neben den Besuchen auch die Wörter, bei jedem Speichern;
+  beides bleibt je Website.
 - Was Popup Maker beim Öffnen, Klicken und Absenden an einem Popup zählt (`COUNTS`), zählt nur dort nicht als Änderung;
   dasselbe Feld an einer Seite ist ein gewöhnliches. Der Schalter `enabled` und `data_version` werden verglichen, auch wo
   das Plugin sie selbst ergänzt.
@@ -1413,10 +1415,11 @@ Zusätzlich muss das Popup dort veröffentlicht und eingeschaltet sein (`opens()
 
 - **Aufrufe über die Nummer** (`opened()`): Klasse `popmake-<Nummer>` an einem Element oder in `className` eines Blocks, ein
   Link, dessen Adresse auf `#popmake-<Nummer>` endet (auch der einer Navigation), `openPopupId` an jedem Block, `id` des
-  Shortcodes `popup_trigger`.
+  Shortcodes `popup_trigger` (steht dort `custom`, dann `custom_id`) und `openpopup_id` von `pum_sub_form`, wenn
+  `openpopup` gesetzt ist (`number()`).
 - **Nicht erkannt**, die Seite geht wie bisher: die Klasse mit dem Namen des Popups statt der Nummer, eine eigene
-  CSS-Auswahl im Auslöser des Popups, `openpopup_id` im Newsletter-Formular von Popup Maker. Ebenso Knöpfe in Elementor und
-  in Feldern von ACF, `id="custom"` und HTML, das mitten in einem Tag endet.
+  CSS-Auswahl im Auslöser des Popups. Ebenso Knöpfe in Elementor und in Feldern von ACF und HTML, das mitten in einem Tag
+  endet.
 - Ein Popup, das von selbst öffnet, hält keine Seite auf: In der Seite zeigt nichts auf das Popup.
 - Ein Knopf zu einem Popup, das es auf der Kopie nicht (mehr) gibt, hält die Seite wie einer zu einem neuen.
 - Fehlt ein Popup und ist ein zweites ausgeschaltet, steht der Satz zum fehlenden; zeigt die Seite auch ein Formular, das
@@ -1515,6 +1518,95 @@ Seite stehen, und die Liste nennt beide.
   weiter aus, mit den zurückgelegten Einstellungen.
 - Ein Bild, das nur als Logo in diesen Zeilen steht, gilt beim Aufräumen der
   Medien weiter als vielleicht verwendet, nicht als sicher verwendet.
+
+## Eigene Inhaltstypen (`AB_MCP_Sync_Types`)
+
+Ein Eintrag eines Portfolios, eines Teams oder eines selbst angelegten Typs geht mit wie eine Seite, wenn es ihn auf
+beiden Websites gibt. Welche Typen das sind, sagt eine Stelle, nach Typ **und** Plugin: eine kurze Tabelle gemessener
+Plugins (`PLUGINS`) und was die Person in Custom Post Type UI oder Advanced Custom Fields selbst angelegt hat (`MADE`),
+je auf beiden Websites vom selben Plugin, genau einmal angemeldet und für Besucher zu öffnen. Geschrieben wird nur mit
+AlphaBridge Pro, das seinen Schreiber für diese Typen anmeldet.
+
+- Alles andere bleibt auf der Kopie, mit dem Satz von vorher: Typen anderer Plugins und Themes, ein Name, den zwei
+  Plugins anmelden, ein Typ aus einer Datei von ACF (`acf-json`), Einträge, die ein Besucher einsandte
+  (`submit_date` von Strong Testimonials), das Portfolio von Phlox.
+- Neue Einträge, Einträge im Papierkorb und neue oder geänderte Kategorien dieser Typen gehen noch nicht mit. Eine
+  Kategorie hat nur ein Paar, damit der Eintrag sie auf der anderen Website findet.
+- Ganz oder gar nicht: Fehlt auf Live das Beitragsbild oder eine Kategorie, bleibt der ganze Eintrag. Bei Seiten und
+  Beiträgen fällt beides einzeln weg. Ein neues Bild der Kopie geht mit demselben Klick.
+- Wer einen Typ in Custom Post Type UI samt Einträgen umbenennt, hat auf beiden Websites verschiedene Typen; der Eintrag
+  bleibt.
+- Eine Kopie, die vor dieser Fassung abgeholt wurde, bekommt ihre Paare beim nächsten Abholen aus dem Stand, mit dem sie
+  begann.
+- **Felder, die diese Fassung anders liest als die davor** (die zwei Zähler von Visual Portfolio an jeder Seite, Felder
+  von ACF an diesen Typen, die Galerie von Radius Team): Ein Beitrag mit einem solchen Feld nennt daneben seine
+  Prüfsumme nach der Regel davor (`before`, `AB_MCP_Sync_Canon::is_at()`). Gleicht sie dem Stand, mit dem die Kopie
+  begann, gilt er als unverändert; was nur auf Live geändert wurde, bleibt dort. Wurde der Beitrag auf der Kopie nur
+  geöffnet, rechnet sie bis zu 20 Besuche zurück (`VISITS`); nach mehr Besuchen nennt ihn die Frage als auf beiden
+  geändert, und nach «Yes» gilt die Kopie. Auf Live werden keine Besuche zurückgerechnet: Hat Visual Portfolio dort
+  seither gezählt und die Kopie denselben Beitrag geändert, nennt ihn die Frage auch als auf Live geändert. Beides gilt
+  nur für Kopien von vor dieser Fassung, bis zum ersten Klick, der den Beitrag mitnimmt.
+- In derselben Lage (Kopie von vor dieser Fassung, Visual Portfolio, seither ein Besuch auf Live) geht ein geänderter
+  Text mit, ein auf der Kopie entferntes eigenes Feld bleibt auf Live aber stehen. An Bildern und Menüpunkten mit einem
+  solchen Zähler fehlt der Vergleich nach der Regel davor: Sie heissen einmal «auf beiden geändert».
+- Ein Beitrag mit einem Zähler wird beim Lesen der Kopie bis zu 22-mal geprüft statt einmal. Das kostet Rechenzeit, keine
+  weitere Abfrage; gemessen ist es auf einer grossen Website nicht.
+- In einem Paket, das ein Assistent holt, steht diese Prüfsumme nicht, weil eine ältere Live-Website es sonst ablehnt:
+  Dort heisst ein solcher Beitrag einmal «auf beiden geändert», und jemand entscheidet.
+- Hat die Kopie einen Eintrag in einen anderen Typ gewechselt, bleibt er dort; auf Live behält er seinen Typ.
+- Fehlt auf Live nur die Datei eines Bildes, das dort noch in der Mediathek steht, gilt das Bild als vorhanden: Der
+  Eintrag geht mit und zeigt dort so wenig ein Bild wie vorher.
+- Die eigenen Kategorien werden nach Taxonomie und Plugin geprüft, nicht je Typ: Gehört eine Taxonomie auf Live
+  inzwischen nur noch zu einem anderen Typ, wird die Kategorie dem Eintrag trotzdem zugewiesen; zu sehen ist sie nicht.
+- Gezählt werden die Anmeldungen nach dem Laden von AlphaBridge. Hat ein MU-Plugin oder ein früher geladenes Plugin
+  denselben Namen schon beim Laden angemeldet, zählt diese erste nicht. Ist `debug_backtrace()` auf dem Server
+  abgeschaltet, ist von keinem Typ das Plugin bekannt, und alle bleiben.
+- Laufen auf den zwei Websites verschiedene, noch nie veröffentlichte Fassungen, von denen eine Formulare kennt und
+  diese Typen nicht, kann ein Eintrag ohne Paar zweimal dastehen, als neu auf der Kopie und als neu auf Live.
+- **«Undo», während das Plugin des Typs auf Live aus ist**, nimmt den Eintrag nicht zurück: Er bleibt, wie der Klick
+  ihn brachte, alles andere geht zurück, und die Karte sagt, dass eine Änderung nicht ganz zurückging. Ist das Plugin
+  wieder an, holt dasselbe «Undo» ihn zurück. Meldet inzwischen ein anderes Plugin der Tabelle denselben Namen an, legt
+  «Undo» die Zeilen von vorher trotzdem zurück (gelesen, nicht gefahren).
+- Gemessen an den Fassungen, die in `PLUGINS` stehen; Inhalte aus einem Page Builder in diesen Typen und mehrere
+  Sprachen sind nicht gemessen.
+
+## Sprachen (`AB_MCP_Sync_Languages`)
+
+Neues geht nur in der Hauptsprache dieser Website live; alles andere Neue bleibt auf der Kopie, mit Satz und Knopf
+(Sperre `*:language`), und mit Pro bleibt mit, was es als Kategorie braucht. Ein Objekt, das auf den zwei Websites
+verschiedene Sprachen hat, bleibt ebenso (`*:language_apart`). Gefragt wird im Bericht und nochmals unmittelbar vor dem
+Schreiben.
+
+- Neues in der Hauptsprache kommt ohne Verknüpfung zu seiner Übersetzung an: Das Paket nennt keine Gruppe.
+- Läuft auf Live kein Sprach-Plugin, entscheidet die Sprache der Website: Neues in dieser Sprache geht, anderes bleibt.
+- Legt die Person eine wartende Kategorie auf Live von Hand an, hält AlphaBridge die zwei nicht von selbst für dieselbe;
+  der Beitrag sagt das mit dem vorhandenen Satz.
+- Eine neue deutsche Kategorie unter einer neuen englischen wird mit ihr gehalten, trägt aber selbst keine Sperre; ein
+  Beitrag mit ihr geht wie bisher ohne sie live.
+- Ohne Pro legt ein Klick keine Kategorie an: Ein Beitrag mit einer neuen Kategorie in einer anderen Sprache geht wie
+  bisher ohne sie live.
+- Wechselt eine Seite auf Live ihre Sprache nach dem Kopieren, aber vor dem ersten Klick, gibt es kein Paar (oben,
+  «Wechselt eine Seite auf Live …»), und `*:language_apart` greift nicht: Die Rückfrage nennt sie als neu, und sie bleibt
+  auf der Kopie, weil ihre Adresse auf Live vergeben ist. Die Seite auf Live bleibt, wie sie ist.
+- Neue Bilder gehen wie bisher: Mit WPML kann ein Bild in der Mediathek von Live unter der falschen Sprache stehen; ein
+  Besucher sieht das nicht.
+- Was Live eben in einer anderen Sprache angelegt hat, kommt im selben Aufruf endgültig weg, bevor das Journal seine
+  Nummer kennt. Bricht der Server genau dazwischen ab, bleibt ein Entwurf oder eine Kategorie liegen, wie bei jedem
+  Abbruch.
+- Findet erst die Frage vor dem Schreiben etwas und ist Pro älter, hält der Klick dort an, statt weiterzugehen.
+- Ein Link auf eine Sprach-Subdomain der Kopie (`https://en.…`) steht unverändert auf Live; Menüs und Startseite je Sprache
+  gehen nicht mit.
+- Wechselt auf Live genau die Seite oder Kategorie ihre Sprache, die auf der Kopie in den Papierkorb kommt oder einem
+  Beitrag zugeordnet wird, gilt das Paar weiter: Die Seite kommt auch auf Live in den Papierkorb («Undo» holt sie zurück),
+  der Beitrag bekommt die Kategorie.
+- Eine Seite, die auf Live endgültig gelöscht und auf der Kopie in einer anderen Sprache geändert wurde, bleibt mit dem
+  Satz zum Löschen, nicht mit dem zur Sprache.
+- Eine neue Vorlage (`wp_block`), der Live eine andere Sprache gibt, ist bis zum Entfernen im selben Aufruf
+  veröffentlicht; ein Besucher sieht eine Vorlage nur über eine Seite, die sie zeigt.
+- Wechselt die Hauptsprache von Live zwischen der Prüfung und dem Schreiben mit Pro, bleibt das Neue mit dem allgemeinen
+  Satz.
+- TranslatePress: Die Übersetzungen gehen nicht mit, die Rückfrage sagt es, wo Live in mehr als einer Sprache erscheint.
+  Läuft TranslatePress nur auf der Kopie, sagt sie nichts.
 
 ## Nicht als Mutation geführt
 

@@ -1995,6 +1995,80 @@ final class SyncRunTest extends TestCase {
 		self::assertSame( 'wrong', AB_MCP_Sync_Engine::probe_class( 'new', $rows( 200 ), 200 ) );
 	}
 
+	/**
+	 * Whether a page that answered before the run ends in an error after it
+	 * (goes_down()). Prüft: a fatal error or a status from 500 on of a page that
+	 * ran through before the first swap, where the run kept that, whatever a
+	 * visitor got for the front page; else of the front page where a visitor got
+	 * it before. Never one that was down before or of which that is not known,
+	 * nor one the site does not reach.
+	 * Sonst: the click stops for an error that is none of it, or says «Live.»
+	 * over a site that is gone.
+	 */
+	public function testOnlyAPageThatAnsweredBeforeCountsAsDown(): void {
+		$row  = static fn( string $target, string $result, ?int $status = null ): array => array( array( 'target' => $target, 'result' => $result ) + ( null === $status ? array() : array( 'http_status' => $status ) ) );
+		$down = static fn( array $rows, ?int $before, ?array $went = null ): bool => AB_MCP_Sync_Engine::goes_down( $rows, $before, $went );
+		foreach ( array( $row( 'home', 'fatal', 500 ), $row( 'home', 'fatal', 200 ), $row( 'mcp', 'unreachable', 502 ) ) as $rows ) {
+			self::assertTrue( $down( $rows, 200 ) );
+			self::assertTrue( $down( $rows, 200, array( 'home', 'mcp' ) ) );
+			self::assertFalse( $down( $rows, 200, array( 'admin' ) ), 'It did not run through before the first swap.' );
+			foreach ( array( null, 500, 503 ) as $before ) {
+				self::assertFalse( $down( $rows, $before ), 'Down before, or not known.' );
+				self::assertTrue( $down( $rows, $before, array( 'home', 'mcp' ) ), 'It ran through right before the first swap.' );
+			}
+		}
+		self::assertTrue( $down( $row( 'admin', 'fatal', 500 ), 200, array( 'home', 'admin' ) ) );
+		self::assertFalse( $down( $row( 'admin', 'fatal', 500 ), 200, array( 'home' ) ) );
+		self::assertFalse( $down( $row( 'admin', 'fatal', 500 ), 200 ), 'Nothing kept of it.' );
+		foreach ( array( $row( 'home', 'unreachable' ), $row( 'home', 'not_probed' ), $row( 'home', 'stopped', 302 ), array() ) as $rows ) {
+			self::assertFalse( $down( $rows, 200, array( 'home' ) ) );
+		}
+	}
+
+	/**
+	 * What a page asked once more says after an error of the server without a
+	 * sign of WordPress (settles(), sample_asked()). Prüft: the second answer
+	 * counts only where the page runs by it, or WordPress reports a fatal
+	 * error; a refusal, a page of a firewall, a redirect of the REST address
+	 * and no answer leave the first; and the published page is not asked again
+	 * where WordPress or PHP says itself that it ended in an error.
+	 * Sonst: the click says «Live.» over a site that is down.
+	 */
+	public function testASecondAnswerCountsOnlyWhereThePageRunsByIt(): void {
+		$is = static fn( string $target, string $result, ?int $status ): bool => AB_MCP_Sync_Engine::settles( array( 'target' => $target, 'result' => $result ) + ( null === $status ? array() : array( 'http_status' => $status ) ) );
+		foreach ( array( array( 'home', 'ok', 200 ), array( 'mcp', 'ok', 401 ), array( 'home', 'stopped', 302 ), array( 'admin', 'fatal', 500 ) ) as $row ) {
+			self::assertTrue( $is( ...$row ), implode( ' ', $row ) );
+		}
+		foreach ( array( array( 'mcp', 'stopped', 403 ), array( 'mcp', 'stopped', 302 ), array( 'admin', 'stopped', 403 ), array( 'admin', 'not_probed', 302 ), array( 'home', 'unreachable', 403 ), array( 'home', 'unreachable', 200 ), array( 'home', 'unreachable', null ) ) as $row ) {
+			self::assertFalse( $is( ...$row ), implode( ' ', $row ) );
+		}
+		self::assertFalse( AB_MCP_Sync_Engine::settles( array() ) );
+
+		require_once dirname( __DIR__ ) . '/includes/lifecycle/class-php-probe.php';
+		$asked = new ReflectionMethod( AB_MCP_Sync_Engine::class, 'sample_asked' );
+		$page  = static fn( ?int $status, string $body, ?string $finding ): array => array( 'status' => $status, 'body' => $body, 'finding' => $finding );
+		$runs  = $page( 200, 'Hello', null );
+		$gets  = static function ( array $first, array $second, bool $may = true ) use ( $asked ): array {
+			$answers = array( $first, $second );
+			$said    = $asked->invoke(
+				null,
+				static function () use ( &$answers ) {
+					return array_shift( $answers );
+				},
+				static fn(): bool => $may
+			);
+			return array( $said, count( $answers ) );
+		};
+		foreach ( array( '<html><body id="error-page"><p>There has been a critical error on this website.</p></body></html>', "<br />\n<b>Fatal error</b>:  Uncaught Error: x in /a/b.php:3" ) as $body ) {
+			$down = $page( 500, $body, 'down' );
+			self::assertSame( array( $down, 1 ), $gets( $down, $runs ), 'Proven: at once.' );
+		}
+		$gate = $page( 502, '<h1>Bad Gateway</h1>', 'down' );
+		self::assertSame( array( $gate, 1 ), $gets( $gate, $runs, false ), 'No time left.' );
+		self::assertSame( array( $runs, 0 ), $gets( $gate, $runs ) );
+		self::assertSame( array( $gate, 0 ), $gets( $gate, $page( 403, 'Blocked', 'refused' ) ) );
+	}
+
 	public function testTheSampleOfAPublishedObjectNeedsTheTitleBesides200(): void {
 		// Decision 33: HTTP 200 and the expected string, the title as the page shows it (B4).
 		self::assertNull( AB_MCP_Sync_Engine::sample_finding( 200, '<html><title>Hello &amp; co</title></html>', 'Hello & co' ), 'The title as esc_html() shows it.' );
@@ -2002,6 +2076,8 @@ final class SyncRunTest extends TestCase {
 		self::assertStringContainsString( 'did not show the title', (string) AB_MCP_Sync_Engine::sample_finding( 200, '<html><title>An old page from a cache</title></html>', 'Hello' ) );
 		self::assertStringContainsString( 'page cache', (string) AB_MCP_Sync_Engine::sample_finding( 200, '', 'Hello' ) );
 		self::assertSame( 'The published post 0 did not answer 200 (404).', AB_MCP_Sync_Engine::sample_finding( 404, 'Hello', 'Hello' ) );
+		self::assertNull( AB_MCP_Sync_Engine::sample_finding( 200, '<p>A note.</p>', '' ), 'An object without a title has none to show.' );
+		self::assertNotNull( AB_MCP_Sync_Engine::sample_finding( 200, '', '' ), 'A blank page shows nothing at all.' );
 		self::assertSame( 'The published post 0 did not answer 200 (no answer).', AB_MCP_Sync_Engine::sample_finding( null, '', 'Hello' ) );
 	}
 

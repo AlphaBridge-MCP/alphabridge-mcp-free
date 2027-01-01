@@ -57,6 +57,7 @@
             <file>TestFetcherIsolationTest.php</file>
             <file>SiteAddressJournalCloseTest.php</file>
             <file>SyncMediaUseTest.php</file>
+            <file>UndoPointKeptTest.php</file>
             <file>OwnCopyPlaceTest.php</file>
             <file>OwnCopyCheckTest.php</file>
             <file>OwnCopyTablesTest.php</file>
@@ -77,6 +78,7 @@
             <file>PutLivePluginSwitchTest.php</file>
             <file>PutLiveNamedButtonTest.php</file>
             <file>PutLivePostButtonTest.php</file>
+            <file>PutLiveLanguagesTest.php</file>
             <file>PutLiveTrashButtonTest.php</file>
             <file>PutLiveWayTest.php</file>
             <file>ClickCoreReleaseTest.php</file>

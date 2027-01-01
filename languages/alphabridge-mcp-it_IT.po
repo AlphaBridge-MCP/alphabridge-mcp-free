@@ -2615,8 +2615,8 @@ msgid "The widget was not removed: the list of widgets per sidebar was not store
 msgstr "Il widget non è stato rimosso: l'elenco dei widget per sidebar non è stato salvato (un filtro o il database ha rifiutato la scrittura); le sue impostazioni sono rimaste invariate. Usa Aspetto → Widget in wp-admin per rimuoverlo."
 
 #, php-format
-msgid "Partially restored, but what did not come back could not be kept as an undo point of its own (%s). This undo point was kept: running it again would also put back what came back now, over any change since. Discard it with wp_undo_discard unless nothing has changed since."
-msgstr "Ripristinato in parte, ma ciò che non è stato ripristinato non ha potuto essere conservato in un punto di ripristino a sé (%s). Questo punto di ripristino è stato conservato: eseguito di nuovo, ripristinerebbe anche ciò che è appena stato ripristinato, sovrascrivendo ogni modifica successiva. Scartalo con wp_undo_discard, a meno che da allora non sia cambiato nulla."
+msgid "Partially restored, but what did not come back could not be kept as an undo point of its own (%s). This undo point was kept: run it again once the cause is fixed. What came back now is then left as it is, and what somebody has changed by then is not overwritten but reported as changed_since."
+msgstr "Ripristinato in parte, ma ciò che non è stato ripristinato non ha potuto essere conservato in un punto di ripristino a sé (%s). Questo punto di ripristino è stato conservato: eseguilo di nuovo quando la causa è risolta. Ciò che è appena stato ripristinato resta allora com'è, e ciò che nel frattempo qualcuno ha modificato non viene sovrascritto, ma segnalato con changed_since."
 
 msgid "Partially restored. This undo point has been used up; what did not come back is kept as a new one: pass rest_token to wp_undo once the cause is fixed."
 msgstr "Ripristinato in parte. Questo punto di ripristino è stato consumato; il resto è conservato in uno nuovo: passa rest_token a wp_undo una volta risolta la causa."
@@ -2624,8 +2624,8 @@ msgstr "Ripristinato in parte. Questo punto di ripristino è stato consumato; il
 msgid "Nothing was restored. The undo point was kept so you can retry once the cause is fixed."
 msgstr "Non è stato ripristinato nulla. Il punto di ripristino è stato conservato, così puoi riprovare una volta risolta la causa."
 
-msgid "Partially restored. What did not come back is kept as a new undo point (rest_token), but this one could not be removed. It stays blocked for two minutes — discard it with wp_undo_discard, and do NOT run it again: it would also put back what came back now."
-msgstr "Ripristinato in parte. Il resto è conservato in un nuovo punto di ripristino (rest_token), ma non è stato possibile rimuovere questo. Resta bloccato per due minuti — scartalo con wp_undo_discard e NON eseguirlo di nuovo: ripristinerebbe anche ciò che è appena stato ripristinato."
+msgid "Partially restored. What did not come back is kept as a new undo point: pass rest_token to wp_undo once the cause is fixed. This undo point could not be removed and stays blocked for two minutes; discard it after that with wp_undo_discard."
+msgstr "Ripristinato in parte. Il resto è conservato in un nuovo punto di ripristino: passa rest_token a wp_undo quando la causa è risolta. Non è stato possibile rimuovere questo punto di ripristino, che resta bloccato per due minuti; scartalo dopo con wp_undo_discard."
 
 msgid "The undo window of this undo point has already passed, so no undo point was recorded. Check the result of the change before relying on an undo."
 msgstr "La finestra di annullamento di questo punto di ripristino è già scaduta, quindi non è stato registrato alcun punto di ripristino. Controlla il risultato della modifica prima di contare su un annullamento."
@@ -9522,10 +9522,10 @@ msgstr[0] "Gli oggetti di questo sito sono letti; il suo ambiente (plugin, temi,
 msgstr[1] "Gli oggetti di questo sito sono letti; il suo ambiente (plugin, temi, file, tabelle, l'hosting) è letto fin dove arriva una chiamata (finora %d parti)."
 
 #, php-format
-msgid "The way back of run %1$d goes on: the step the interruption left begun stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d step of the way back is still to go, none added."
-msgid_plural "The way back of run %1$d goes on: the step the interruption left begun stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d steps of the way back are still to go, none added."
-msgstr[0] "La via del ritorno dell'esecuzione %1$d prosegue: il passaggio che l'interruzione ha lasciato iniziato resta com'è (incerto, la sua coppia incerta; nulla di esso viene ripristinato di nuovo), e manca ancora %2$d passaggio della via del ritorno, nessuno aggiunto."
-msgstr[1] "La via del ritorno dell'esecuzione %1$d prosegue: il passaggio che l'interruzione ha lasciato iniziato resta com'è (incerto, la sua coppia incerta; nulla di esso viene ripristinato di nuovo), e mancano ancora %2$d passaggi della via del ritorno, nessuno aggiunto."
+msgid "The way back of run %1$d goes on: the step the interruption left begun is tried once more where it takes back a plugin, a theme or a file; any other one stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d step of the way back is still to go, none added."
+msgid_plural "The way back of run %1$d goes on: the step the interruption left begun is tried once more where it takes back a plugin, a theme or a file; any other one stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d steps of the way back are still to go, none added."
+msgstr[0] "La via del ritorno dell'esecuzione %1$d prosegue: il passaggio che l'interruzione ha lasciato iniziato viene tentato ancora una volta quando ripristina un plugin, un tema o un file; qualsiasi altro resta com'è (incerto, la sua coppia incerta; nulla di esso viene ripristinato di nuovo), e manca ancora %2$d passaggio della via del ritorno, nessuno aggiunto."
+msgstr[1] "La via del ritorno dell'esecuzione %1$d prosegue: il passaggio che l'interruzione ha lasciato iniziato viene tentato ancora una volta quando ripristina un plugin, un tema o un file; qualsiasi altro resta com'è (incerto, la sua coppia incerta; nulla di esso viene ripristinato di nuovo), e mancano ancora %2$d passaggi della via del ritorno, nessuno aggiunto."
 
 #, php-format
 msgid "The way back has %d step and nothing is written yet."
@@ -11629,8 +11629,8 @@ msgid "An image of this page did not come along, so the page cannot go live yet.
 msgstr "Un'immagine di questa pagina non è arrivata, quindi la pagina non può ancora andare online. Se tutte le dimensioni dell'immagine insieme superano i 48 MB, metti sulla copia una versione più piccola; altrimenti controlla lì che si apra. Poi fai di nuovo clic su Metti online questo stato."
 
 #, php-format
-msgid "\"%1$s\" is not on the live site yet. Its address \"%2$s\" is not free there, perhaps because an image or something in the trash already has it. Please give it another address on the copy, then click Put this state live again."
-msgstr "“%1$s” non è ancora sul sito di produzione. Il suo indirizzo “%2$s” lì non è libero, forse perché un’immagine o qualcosa nel cestino ce l’ha già. Per favore, assegnagli un altro indirizzo sulla copia, poi fai di nuovo clic su Metti online questo stato."
+msgid "\"%1$s\" is not on the live site yet. Its address \"%2$s\" is not free there. If the same page is already there, make your change there. Otherwise, perhaps an image or something in the trash has the address: give this one another address on the copy, then click Put this state live again."
+msgstr "“%1$s” non è ancora sul sito di produzione. Il suo indirizzo “%2$s” lì non è libero. Se lì c’è già la stessa pagina, fai la tua modifica lì. Altrimenti forse un’immagine o qualcosa nel cestino ha questo indirizzo: assegnagliene un altro sulla copia, poi fai di nuovo clic su Metti online questo stato."
 
 #, php-format
 msgid "\"%1$s\" was not changed on the live site. Its address \"%2$s\" is not free there, perhaps because an image or something in the trash already has it. Please give it another address on the copy, then click Put this state live again."
@@ -14260,3 +14260,73 @@ msgstr "Questo plugin non ha ancora salvato impostazioni sul sito di produzione.
 
 msgid "This plugin could not renew the titles it keeps on the live site."
 msgstr "Questo plugin non è riuscito a rinnovare i titoli che conserva sul sito di produzione."
+
+#, php-format
+msgid "“%1$s” stays on the copy, because it is new and not in the main language of the live site. This click cannot give it its language there yet. Create it on the live site yourself, in the same language as on the copy. What needs it waits with it; the other changes go live."
+msgstr "“%1$s” resta sulla copia, perché è nuovo e non è nella lingua principale del sito di produzione. Questo clic non può ancora dargli lì la sua lingua. Crealo tu sul sito di produzione, nella stessa lingua che ha sulla copia. Ciò che ne ha bisogno aspetta con lui; le altre modifiche vanno online."
+
+#, php-format
+msgid "“%1$s” stays on the copy, because no language plugin is running on the live site. Turn on your language plugin there, then create “%1$s” on the live site yourself. What needs it waits with it; the other changes go live."
+msgstr "“%1$s” resta sulla copia, perché sul sito di produzione non è in funzione nessun plugin per le lingue. Attiva lì il tuo plugin per le lingue, poi crea tu “%1$s” sul sito di produzione. Ciò che ne ha bisogno aspetta con lui; le altre modifiche vanno online."
+
+#, php-format
+msgid "“%1$s” stays on the copy, because the live site does not have its language. Add the language in your language plugin there, then create “%1$s” on the live site yourself. What needs it waits with it; the other changes go live."
+msgstr "“%1$s” resta sulla copia, perché il sito di produzione non ha la sua lingua. Aggiungi lì la lingua nel tuo plugin per le lingue, poi crea tu “%1$s” sul sito di produzione. Ciò che ne ha bisogno aspetta con lui; le altre modifiche vanno online."
+
+#, php-format
+msgid "Open %s on the live site"
+msgstr "Apri %s sul sito di produzione"
+
+msgid "Open the list on the live site"
+msgstr "Apri l’elenco sul sito di produzione"
+
+msgid "Open Plugins on the live site"
+msgstr "Apri i plugin del sito di produzione"
+
+msgid "The object is new and would not have its language on this site: a new object gets the main language of this site, and the takeover does not set another one yet. Create it on this site by hand, in the language it has on the staging site."
+msgstr "L’oggetto è nuovo e su questo sito non avrebbe la sua lingua: un oggetto nuovo riceve la lingua principale di questo sito, e il trasferimento non ne imposta ancora un’altra. Crealo a mano su questo sito, nella lingua che ha sul sito di staging."
+
+#, php-format
+msgid "“%1$s” stays on the copy, because it has another language there than on the live site. Give it the same language on both sites, then click Put this state live again."
+msgstr "“%1$s” resta sulla copia, perché lì ha un’altra lingua rispetto al sito di produzione. Dagli la stessa lingua su entrambi i siti, poi fai di nuovo clic su “Metti online questo stato”."
+
+msgid "The object has another language on the staging site than on this site. Give it the same language on both sites, then make a new report (wp_site_diff)."
+msgstr "L’oggetto ha sul sito di staging un’altra lingua rispetto a questo sito. Dagli la stessa lingua su entrambi i siti, poi fai un nuovo report (wp_site_diff)."
+
+msgid "Translations made with TranslatePress stay on the copy. On the translated pages of the live site, a new or changed text can therefore appear in its original language, or translated differently than on the copy, until you translate it there."
+msgstr "Le traduzioni fatte con TranslatePress restano sulla copia. Sulle pagine tradotte del sito di produzione un testo nuovo o modificato può quindi apparire nella lingua originale, o tradotto diversamente che sulla copia, finché non lo traduci lì."
+
+msgid "What blocked lists as changed_since was changed after the change you are undoing, and it was left as it is: restoring it would throw that newer work away. Tell the person what was changed since and ask whether the older version should replace it. Call wp_undo again with force=true only after the person has said yes."
+msgstr "Ciò che blocked indica con changed_since è stato modificato dopo la modifica da annullare ed è rimasto com'è: ripristinarlo farebbe perdere quel lavoro più recente. Di' alla persona che cosa è stato modificato da allora e chiedi se la versione precedente deve sostituirlo. Richiama wp_undo con force=true solo dopo che la persona ha detto di sì."
+
+msgid "What not_compared lists could not be checked for newer changes, because this undo point does not hold the state its change left. Ask the person whether anyone has worked on it since before you run this undo: it would overwrite that work."
+msgstr "Per ciò che not_compared elenca non è stato possibile verificare se ci sono modifiche più recenti, perché questo punto di ripristino non contiene lo stato lasciato dalla sua modifica. Prima di eseguire questo annullamento, chiedi alla persona se da allora qualcuno ci ha lavorato: sovrascriverebbe quel lavoro."
+
+msgid "What not_compared lists was not restored: it could not be checked for newer changes, because this undo point does not hold the state its change left. Ask the person whether anyone has worked on it since. Call wp_undo again with force=true only after they have said that the older version should replace what is there now."
+msgstr "Ciò che not_compared elenca non è stato ripristinato: non è stato possibile verificare se ci sono modifiche più recenti, perché questo punto di ripristino non contiene lo stato lasciato dalla sua modifica. Chiedi alla persona se da allora qualcuno ci ha lavorato. Richiama wp_undo con force=true solo dopo che ha detto che la versione precedente deve sostituire lo stato attuale."
+
+msgid "What not_compared lists was restored without a check for newer changes, because this undo point does not hold the state its change left. Tell the person, so that they can check whether newer work was overwritten."
+msgstr "Ciò che not_compared elenca è stato ripristinato senza verificare se c'erano modifiche più recenti, perché questo punto di ripristino non contiene lo stato lasciato dalla sua modifica. Dillo alla persona, così può controllare se è stato sovrascritto lavoro più recente."
+
+msgid "It was changed while this undo was running, so it was not restored. Call wp_undo with dry_run=true to see how it stands now, and ask the person before you use force=true."
+msgstr "È stato modificato mentre questo annullamento era in corso, quindi non è stato ripristinato. Richiama wp_undo con dry_run=true per vedere lo stato attuale e chiedi alla persona prima di usare force=true."
+
+#, php-format
+msgid "The old description holds HTML this account may not store; without it these would be missing: %s. Nothing was written. Tell the person what would be missing, and pass force=true only after they have said yes: the description then comes back without it."
+msgstr "La vecchia descrizione contiene HTML che questo account non può salvare; senza di esso mancherebbero: %s. Non è stato scritto nulla. Di' alla persona che cosa mancherebbe e passa force=true solo dopo il suo sì: la descrizione torna allora senza quell'HTML."
+
+msgid "What this undo overwrote is kept as an undo point of its own: pass overwritten_token to wp_undo to bring the newer version back."
+msgstr "Ciò che questo annullamento ha sovrascritto è conservato come punto di ripristino a sé: passa overwritten_token a wp_undo per riportare la versione più recente."
+
+#, php-format
+msgid "Nothing was restored. What is there now would be overwritten, and it could not be kept as an undo point first: %s Tell the person that it would then be gone for good, and ask whether to go on all the same. Only after they have said yes, call wp_undo again with force=true and allow_without_undo=true."
+msgstr "Non è stato ripristinato nulla. Lo stato attuale verrebbe sovrascritto e non è stato possibile conservarlo prima come punto di ripristino: %s Di' alla persona che andrebbe perso definitivamente e chiedi se procedere comunque. Richiama wp_undo con force=true e allow_without_undo=true solo dopo che ha detto di sì."
+
+msgid "What was there before this undo could not be kept as an undo point and cannot be brought back."
+msgstr "Ciò che c'era prima di questo annullamento non è stato conservato come punto di ripristino e non può essere recuperato."
+
+msgid "It could not be read just now; try the same call once more before you ask."
+msgstr "Al momento la lettura non è riuscita; ripeti la stessa chiamata una volta prima di chiedere alla persona."
+
+msgid "The term could not be read from the database just now, so nothing was changed. Try again."
+msgstr "Al momento non è stato possibile leggere il termine dal database, quindi non è stato modificato nulla. Riprova."

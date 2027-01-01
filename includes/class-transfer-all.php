@@ -1904,7 +1904,8 @@ final class AB_MCP_Transfer_All {
 	 * why (AB_MCP_Transfer::WAITS): this site uses it now, or it is a new image
 	 * whose staging copy did not say it has it, this too only where all else
 	 * went back, as rest; ended, what the server ended two requests of the Undo
-	 * in (AB_MCP_Sync_Revert::begun_again()).
+	 * in (AB_MCP_Sync_Revert::begun_again()); off, the plugins whose files are
+	 * back and that ran before the click and do not run now (left_off()).
 	 * A run of the code (its units under code.units, objects empty) counts
 	 * each unit by its name as an object (AB_MCP_Transfer::result_of(), by
 	 * its steps that write on this site): a plugin its way back left out (a
@@ -1938,6 +1939,7 @@ final class AB_MCP_Transfer_All {
 			'copy'     => 0,
 			'ended'    => 0,
 			'moved'    => 0,
+			'off'      => array(),
 		);
 		if ( ! is_array( $back ) ) {
 			return $out;
@@ -1959,6 +1961,7 @@ final class AB_MCP_Transfer_All {
 				$left[ $key ] = AB_MCP_Transfer::weightier( $left[ $key ] ?? 'changed', $why );
 			}
 
+			$out['off']      += '' === $is ? array() : self::left_off( (int) ( $one['run'] ?? 0 ) );
 			$own              = count( $stays ) + $rest + $other;
 			$out['of']       += 1;
 			$out['done']     += '' === $is ? 0 : 1;
@@ -1984,6 +1987,31 @@ final class AB_MCP_Transfer_All {
 		// Held before it read its runs: every run of the click is left.
 		$out['pending'] += array() === (array) ( $back['runs'] ?? array() ) ? (int) ( $back['left'] ?? 0 ) : 0;
 		return $out;
+	}
+
+	/**
+	 * The plugins a way back of a run brought back and could not turn on again,
+	 * as its steps say it (off of their result), without the main files that run
+	 * by now. Reads only.
+	 *
+	 * @param int $run_id The run.
+	 * @return array<string,string[]> By the plugin (its folder, or its file where it has none), its main files that are off.
+	 */
+	private static function left_off( $run_id ) {
+		$out  = array();
+		$ways = $run_id > 0 && class_exists( 'AB_MCP_Sync_Run' ) ? AB_MCP_Sync_Run::reverts_of( $run_id ) : null;
+		foreach ( is_array( $ways ) ? $ways : array() as $way ) {
+			$steps = AB_MCP_Sync_Run::steps( (int) $way['run_id'] );
+			foreach ( is_array( $steps ) ? $steps : array() as $step ) {
+				foreach ( 'done' === $step['state'] ? (array) ( $step['result']['off'] ?? array() ) : array() as $file ) {
+					$ref = false === strpos( (string) $file, '/' ) ? (string) $file : dirname( (string) $file );
+					if ( ! in_array( $file, AB_MCP_Put_Live_Plugin::running( $ref ), true ) ) {
+						$out[ $ref ][] = (string) $file;
+					}
+				}
+			}
+		}
+		return array_map( 'array_unique', $out );
 	}
 
 	/**

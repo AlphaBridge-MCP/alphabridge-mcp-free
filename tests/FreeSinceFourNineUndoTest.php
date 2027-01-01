@@ -334,7 +334,7 @@ final class FreeSinceFourNineUndoTest extends TestCase {
 		self::assertArrayNotHasKey( 'failed', $res );
 		self::assertSame( 'alt@example.test', get_option( 'admin_email' ) );
 		$claim = AB_MCP_Undo::claim( (string) $res['undo'] );
-		self::assertSame( array( 'blogname' => 'Titel alt', 'posts_per_page' => 10 ), $claim['data'], 'The old values of the fields written, no more.' );
+		self::assertSame( array( 'blogname' => 'Titel alt', 'posts_per_page' => '10' ), $claim['data'], 'The old values of the fields written, no more.' );
 		self::assertSame( 'wp_update_site_settings', $claim['entry']['tool'] );
 		self::assertSame( 'site_settings', $claim['entry']['kind'] );
 		self::assertSame( 'manage_options', $claim['entry']['cap'] );
@@ -372,7 +372,8 @@ final class FreeSinceFourNineUndoTest extends TestCase {
 		self::assertSame( array(), $out['page_cache_purged'], 'No caching plugin here.' );
 
 		// A hand-edited undo point that names another option besides one of
-		// the five: the setting goes back, the other row is left alone.
+		// the five: the setting goes back, the other row is left alone. It
+		// does not hold the state a change left, so it asks for force.
 		$token = AB_MCP_Undo::record(
 			array(
 				'tool' => 'wp_update_site_settings',
@@ -381,7 +382,7 @@ final class FreeSinceFourNineUndoTest extends TestCase {
 				'data' => array( 'blogname' => 'Aus dem Punkt', 'siteurl' => 'https://evil.test', 'default_role' => 'administrator' ),
 			)
 		);
-		$dry = AB_MCP_Tools_Undo_Core::undo( array( 'token' => (string) $token, 'dry_run' => true ) );
+		$dry = AB_MCP_Tools_Undo_Core::undo( array( 'token' => (string) $token, 'dry_run' => true, 'force' => true ) );
 		self::assertSame( 1, $dry['would_undo'] );
 		self::assertSame(
 			array(
@@ -390,7 +391,7 @@ final class FreeSinceFourNineUndoTest extends TestCase {
 			),
 			$dry['blocked']
 		);
-		$out = AB_MCP_Tools_Undo_Core::undo( array( 'token' => (string) $token ) );
+		$out = AB_MCP_Tools_Undo_Core::undo( array( 'token' => (string) $token, 'force' => true ) );
 		self::assertSame( array( 'blogname' ), $out['restored'] );
 		self::assertSame( 'protected_now', $out['blocked'][0]['reason'] );
 		self::assertSame( 'Aus dem Punkt', get_option( 'blogname' ) );
@@ -721,10 +722,10 @@ final class FreeSinceFourNineUndoTest extends TestCase {
 		self::assertArrayNotHasKey( 'rest_token', $out );
 		self::assertArrayNotHasKey( 'note', $out );
 		self::assertStringContainsString( 'could not be kept as an undo point of its own', $out['warning'] );
-		self::assertStringContainsString( 'wp_undo_discard', $out['warning'] );
+		self::assertStringContainsString( 'reported as changed_since', $out['warning'] );
 		$kept = AB_MCP_Undo::claim( (string) $res['undo'] );
 		self::assertSame( array( 'blogname' => 'Titel alt', 'blogdescription' => 'Tag alt' ), $kept['data'] );
-		self::assertArrayNotHasKey( 'applying', $kept['entry'], 'Released, so it can be discarded.' );
+		self::assertArrayNotHasKey( 'applying_by', $kept['entry'], 'Released, so it can be discarded.' );
 		self::assertSame( 1, AB_MCP_Tools_Undo_Core::undo_discard( array( 'token' => (string) $res['undo'] ) )['discarded'] );
 	}
 
@@ -740,8 +741,8 @@ final class FreeSinceFourNineUndoTest extends TestCase {
 		unset( $GLOBALS['ab_test_filters']['pre_update_option_blogdescription'], $GLOBALS['ab_test_filters'][ 'pre_update_option_' . AB_MCP_Undo::OPTION ] );
 		self::assertSame( array( 'blogname' ), $out['restored'] );
 		self::assertFalse( $out['consumed'] );
-		self::assertStringContainsString( 'this one could not be removed', $out['warning'] );
-		self::assertStringContainsString( 'do NOT run it again', $out['warning'] );
+		self::assertStringContainsString( 'This undo point could not be removed', $out['warning'] );
+		self::assertStringContainsString( 'pass rest_token to wp_undo', $out['warning'] );
 		self::assertSame( array( 'blogdescription' => 'Tag alt' ), AB_MCP_Undo::claim( (string) $out['rest_token'] )['data'], 'The rest is kept and named.' );
 		self::assertSame( array( $token, $out['rest_token'] ), array_column( self::stored(), 'token' ) );
 		self::assertInstanceOf( \WP_Error::class, AB_MCP_Tools_Undo_Core::undo( array( 'token' => $token ) ), 'The old one stays blocked.' );
