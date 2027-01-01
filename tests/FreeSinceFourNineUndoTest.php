@@ -722,7 +722,7 @@ final class FreeSinceFourNineUndoTest extends TestCase {
 		self::assertArrayNotHasKey( 'rest_token', $out );
 		self::assertArrayNotHasKey( 'note', $out );
 		self::assertStringContainsString( 'could not be kept as an undo point of its own', $out['warning'] );
-		self::assertStringContainsString( 'wp_undo_discard', $out['warning'] );
+		self::assertStringContainsString( 'reported as changed_since', $out['warning'] );
 		$kept = AB_MCP_Undo::claim( (string) $res['undo'] );
 		self::assertSame( array( 'blogname' => 'Titel alt', 'blogdescription' => 'Tag alt' ), $kept['data'] );
 		self::assertArrayNotHasKey( 'applying_by', $kept['entry'], 'Released, so it can be discarded.' );
@@ -741,8 +741,8 @@ final class FreeSinceFourNineUndoTest extends TestCase {
 		unset( $GLOBALS['ab_test_filters']['pre_update_option_blogdescription'], $GLOBALS['ab_test_filters'][ 'pre_update_option_' . AB_MCP_Undo::OPTION ] );
 		self::assertSame( array( 'blogname' ), $out['restored'] );
 		self::assertFalse( $out['consumed'] );
-		self::assertStringContainsString( 'this one could not be removed', $out['warning'] );
-		self::assertStringContainsString( 'do NOT run it again', $out['warning'] );
+		self::assertStringContainsString( 'This undo point could not be removed', $out['warning'] );
+		self::assertStringContainsString( 'pass rest_token to wp_undo', $out['warning'] );
 		self::assertSame( array( 'blogdescription' => 'Tag alt' ), AB_MCP_Undo::claim( (string) $out['rest_token'] )['data'], 'The rest is kept and named.' );
 		self::assertSame( array( $token, $out['rest_token'] ), array_column( self::stored(), 'token' ) );
 		self::assertInstanceOf( \WP_Error::class, AB_MCP_Tools_Undo_Core::undo( array( 'token' => $token ) ), 'The old one stays blocked.' );

@@ -50,10 +50,13 @@ function get_post( $id ) { return isset( $GLOBALS['t_bulk_posts'][ (int) $id ] )
 // As WordPress resolves it: a file stored as "inherit" without a parent reads as "publish".
 function get_post_status( $id ) { $p = get_post( $id ); if ( ! $p ) { return false; } return ( 'attachment' === $p->post_type && 'inherit' === $p->post_status && 0 === (int) $p->post_parent ) ? 'publish' : $p->post_status; }
 class AB_MCP_Undo {
-	public static function record( array $e ) { $GLOBALS['t_undo'][] = $e; return 'undo-token'; }
+	// As the store: a point that replaces another takes its place, and one discarded is gone.
+	public static function record( array $e ) { if ( ! empty( $e['replaces'] ) ) { array_pop( $GLOBALS['t_undo'] ); } $GLOBALS['t_undo'][] = $e; return 'undo-token'; }
+	public static function keep_options( $t, array $n ) {}
+	public static function field_state( array $f ) { return array_map( static fn( $v ) => hash( 'sha256', (string) $v ), $f ); }
 	public static function option_snapshot( $n ) { return array( 'name' => $n, 'value' => 'foo', 'autoload' => 'yes', 'existed' => true ); }
 	public static function record_result( array $r ) { $r['writes_before'] = count( $GLOBALS['t_opt'] ); $GLOBALS['t_undo_rows'][] = $r; if ( isset( $GLOBALS['t_undo_fail'] ) ) { return new WP_Error( $GLOBALS['t_undo_fail'], 'no room' ); } if ( isset( $GLOBALS['t_undo_fail_next'] ) && count( $GLOBALS['t_undo_rows'] ) > 1 ) { return new WP_Error( $GLOBALS['t_undo_fail_next'], 'no room' ); } return 1 === count( $GLOBALS['t_undo_rows'] ) ? 'undo_opt' : 'undo_opt' . count( $GLOBALS['t_undo_rows'] ); }
-	public static function discard( $t ) { $GLOBALS['t_undo_discarded'][] = $t; return isset( $GLOBALS['t_discard_fail'] ) ? new WP_Error( $GLOBALS['t_discard_fail'], 'busy' ) : true; }
+	public static function discard( $t ) { if ( 'undo-token' === $t && ! isset( $GLOBALS['t_undo'][ count( $GLOBALS['t_undo'] ) - 1 ]['after'] ) ) { array_pop( $GLOBALS['t_undo'] ); } $GLOBALS['t_undo_discarded'][] = $t; return isset( $GLOBALS['t_discard_fail'] ) ? new WP_Error( $GLOBALS['t_discard_fail'], 'busy' ) : true; }
 }
 function get_current_user_id() { return 7; }
 function registered_meta_key_exists( $type, $key, $subtype = '' ) { return false; }

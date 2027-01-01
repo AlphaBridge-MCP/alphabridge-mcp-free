@@ -492,6 +492,141 @@ class AB_MCP_Undo_Terms extends AB_MCP_Undo_Objects {
 		);
 	}
 
+	/* --------------------------------------------------------- the description */
+
+	/**
+	 * wp_update_term(), without the loss it brings a formatted description:
+	 * WordPress takes every description it stores down to a few tags
+	 * (wp_filter_kses() on pre_term_description), for every account, and it
+	 * stores the description anew also where only the name changes. So one the
+	 * call does not name stays byte for byte, and one it names is stored as
+	 * sent for an account with unfiltered_html, the way the plugins do it that
+	 * give the form of a category an editor.
+	 *
+	 * @param int    $id     Term.
+	 * @param string $tax    Taxonomy.
+	 * @param array  $fields As wp_update_term() takes them.
+	 * @return array|WP_Error
+	 */
+	public static function write( $id, $tax, array $fields ) {
+		if ( ! array_key_exists( 'description', $fields ) ) {
+			$row = self::row( $id, $tax );
+			return is_array( $row ) ? self::write_with( $id, $tax, $fields, (string) $row['description'] ) : wp_update_term( $id, $tax, $fields );
+		}
+		$at = current_user_can( 'unfiltered_html' ) ? has_filter( 'pre_term_description', 'wp_filter_kses' ) : false;
+		if ( false === $at ) {
+			return wp_update_term( $id, $tax, $fields );
+		}
+		remove_filter( 'pre_term_description', 'wp_filter_kses', $at );
+		try {
+			return wp_update_term( $id, $tax, $fields );
+		} finally {
+			add_filter( 'pre_term_description', 'wp_filter_kses', $at );
+		}
+	}
+
+	/**
+	 * wp_update_term() with this description, byte for byte. The filters that
+	 * say so answer once, for this term: another one a plugin writes in the
+	 * same save keeps its own.
+	 *
+	 * @param int    $id     Term.
+	 * @param string $tax    Taxonomy.
+	 * @param array  $fields The other fields, as wp_update_term() takes them.
+	 * @param string $text   The description to store.
+	 * @return array|WP_Error
+	 */
+	private static function write_with( $id, $tax, array $fields, $text ) {
+		$hooks = array( 'pre_term_description', 'pre_' . $tax . '_description' );
+		$once  = static function () use ( &$once, $text ) {
+			remove_filter( current_filter(), $once, PHP_INT_MAX );
+			return wp_slash( $text );
+		};
+		foreach ( $hooks as $hook ) {
+			add_filter( $hook, $once, PHP_INT_MAX );
+		}
+		$fields['description'] = wp_slash( $text );
+		try {
+			return wp_update_term( $id, $tax, $fields );
+		} finally {
+			foreach ( $hooks as $hook ) {
+				remove_filter( $hook, $once, PHP_INT_MAX );
+			}
+		}
+	}
+
+	/**
+	 * The tags and attributes of the description before the change that this
+	 * account may not store and that would be missing once it is back. None
+	 * where the account has unfiltered_html, where a post of it could hold
+	 * the text, or where the description still is the one of before.
+	 *
+	 * @param array $snap Snapshot.
+	 * @return string[]
+	 */
+	private static function html_lost( array $snap ) {
+		$text = (string) ( $snap['fields']['description'] ?? '' );
+		$row  = self::row( (int) $snap['id'], (string) $snap['taxonomy'] );
+		if ( false === strpos( $text, '<' ) || current_user_can( 'unfiltered_html' ) || ( is_array( $row ) && $row['description'] === $text ) ) {
+			return array();
+		}
+		$parts = static function ( $html ) {
+			preg_match_all( '/<([a-z][a-z0-9-]*)|\s([a-z][a-z0-9-]*)\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', $html, $m, PREG_SET_ORDER );
+			$out = array();
+			foreach ( $m as $one ) {
+				$name  = strtolower( '' !== $one[1] ? $one[1] : $one[2] );
+				$out[] = array( $name, $name . '=' . preg_replace( '/[\s;]+/', '', html_entity_decode( trim( $one[3] ?? '', '"\'' ), ENT_QUOTES ) ) );
+			}
+			return $out;
+		};
+		$left  = array_count_values( array_column( $parts( wp_kses_post( $text ) ), 1 ) );
+		$lost  = array();
+		foreach ( $parts( $text ) as $one ) {
+			if ( empty( $left[ $one[1] ] ) ) {
+				$lost[] = $one[0];
+				continue;
+			}
+			--$left[ $one[1] ];
+		}
+		return array_values( array_unique( $lost ) );
+	}
+
+	/**
+	 * The plan of the base class; and where HTML of the description would be
+	 * missing afterwards, the answer says which before anything is written.
+	 *
+	 * @param string $tool  Tool.
+	 * @param mixed  $data  Snapshot.
+	 * @param bool   $force Restore over a change made since.
+	 * @return array|WP_Error
+	 */
+	public static function plan( $tool, $data, $force ) {
+		$out  = parent::plan( $tool, $data, $force );
+		$lost = $force || is_wp_error( $out ) || ! isset( $data['fields'] ) ? array() : self::html_lost( $data );
+		if ( array() === $lost ) {
+			return $out;
+		}
+		$why = array(
+			'ref'    => self::ref( $data ),
+			'reason' => 'html_not_allowed',
+			'lost'   => $lost,
+			'note'   => sprintf(
+				/* translators: %s: comma-separated names of HTML tags and attributes */
+				__( 'The old description holds HTML this account may not store; without it these would be missing: %s. Nothing was written. Tell the person what would be missing, and pass force=true only after they have said yes: the description then comes back without it.', 'alphabridge-mcp' ),
+				implode( ', ', $lost )
+			),
+		);
+		if ( 1 === $out['restorable'] ) {
+			$out['items']      = array();
+			$out['restorable'] = 0;
+			$out['blocked'][]  = $why;
+		} elseif ( 'changed_since' === ( $out['blocked'][0]['reason'] ?? '' ) ) {
+			// force answers both: the person hears of both first.
+			$out['blocked'][0] += $why;
+		}
+		return $out;
+	}
+
 	/* ------------------------------------------------------------- restore */
 
 	/**
@@ -567,17 +702,21 @@ class AB_MCP_Undo_Terms extends AB_MCP_Undo_Objects {
 			}
 			return true;
 		}
-		$f    = (array) $snap['fields'];
-		$done = wp_update_term(
+		$f = (array) $snap['fields'];
+		// Only with force (plan()): without the HTML this account may not store.
+		if ( array() !== self::html_lost( $snap ) ) {
+			$f['description'] = wp_kses_post( (string) $f['description'] );
+		}
+		$done = self::write_with(
 			$id,
 			$tax,
 			array(
-				// wp_update_term() unslashes name and description, not slug.
-				'name'        => wp_slash( (string) $f['name'] ),
-				'slug'        => (string) $f['slug'],
-				'description' => wp_slash( (string) $f['description'] ),
-				'parent'      => (int) $f['parent'],
-			)
+				// wp_update_term() unslashes the name, not the slug.
+				'name'   => wp_slash( (string) $f['name'] ),
+				'slug'   => (string) $f['slug'],
+				'parent' => (int) $f['parent'],
+			),
+			(string) $f['description']
 		);
 		if ( is_wp_error( $done ) ) {
 			return new WP_Error(

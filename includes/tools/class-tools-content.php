@@ -123,7 +123,7 @@ class AB_MCP_Tools_Content extends AB_MCP_Tools_Base {
 		$r->register(
 			'wp_update_post',
 			array(
-				'description' => 'Update an existing post, page or entry of any post type; only the fields passed change. Returns {updated: true, post} with the entry\'s summary (the fields of wp_list_posts), plus builder_note where the new content shows but the page builder may replace it later, and undo. Needs the right to edit the entry; moving it to publish, private or future needs the right to publish. Changes to a published entry show on the site at once; a status change can publish an entry or take it off the site, and giving a trashed entry a status takes it out of the trash. For a revision id, WordPress stores custom fields (meta) on the post the revision belongs to. On a page whose page builder shows its own data, post_content is only a copy: a call with content is refused there before anything is written, with the way to make the change; a call without content still changes the other fields. wp_get_builder_layout returns the outline of such pages. An undo point keeps the previous values of the fields the call changes (title, content, excerpt, status, slug, parent, author, date; with the status also the date, since publishing an undated draft dates it), read just before the write; meta and terms are not part of it. The answer adds undo, the token for wp_undo (null when no snapshot could be taken).',
+				'description' => 'Update an existing post, page or entry of any post type; only the fields passed change. Returns {updated: true, post} with the entry\'s summary (the fields of wp_list_posts), plus builder_note where the new content shows but the page builder may replace it later, and undo. Needs the right to edit the entry; moving it to publish, private or future needs the right to publish. Changes to a published entry show on the site at once; a status change can publish an entry or take it off the site, and giving a trashed entry a status takes it out of the trash. For a revision id, WordPress stores custom fields (meta) on the post the revision belongs to. On a page whose page builder shows its own data, post_content is only a copy: a call with content is refused there before anything is written, with the way to make the change; a call without content still changes the other fields. wp_get_builder_layout returns the outline of such pages. An undo point keeps the previous values of the fields the call changes (title, content, excerpt, status, slug, parent, author, date; with the status also the date, since publishing an undated draft dates it), read just before the write; meta and terms are not part of it. The answer adds undo, the token for wp_undo (null when no snapshot could be taken). The undo point is recorded before the first change, so a call that breaks off leaves one too: wp_undo_list shows it.',
 				'capability'  => 'edit_posts',
 				'inputSchema' => array(
 					'type'       => 'object',
@@ -823,11 +823,13 @@ class AB_MCP_Tools_Content extends AB_MCP_Tools_Base {
 			$asked[] = 'post_date';
 			$asked[] = 'post_date_gmt';
 		}
+		$kept      = self::pro_undo_takes_post_fields();
 		$before    = null;
 		$pw_before = '';
 		$calls     = 0;
 		$busy      = false;
-		$hook      = static function ( $post_id ) use ( $id, $asked, &$before, &$pw_before, &$calls, &$busy ) {
+		$token     = null;
+		$hook      = static function ( $post_id ) use ( $id, $asked, &$before, &$pw_before, &$calls, &$busy, &$token, $kept ) {
 			if ( (int) $post_id !== $id || empty( $asked ) ) {
 				return;
 			}
@@ -859,6 +861,33 @@ class AB_MCP_Tools_Content extends AB_MCP_Tools_Base {
 						: (string) $row[ $col ];
 				}
 			}
+			// Recorded now, before the UPDATE: a request that ends while the
+			// save runs its hooks leaves the way back too. What the change left
+			// is noted once it is through (below); without it wp_undo is done
+			// with a post that still is as before, and asks first otherwise.
+			if ( ! empty( $before ) && $kept ) {
+				$data = array(
+					'id'     => $id,
+					'fields' => $before,
+				);
+				// The undo point keeps no password, but notes that the post had
+				// one: WordPress drops the password of a post it saves as
+				// private, in this call or a later one, and the undo then puts
+				// back no status that could show the post without its protection.
+				if ( isset( $before['post_status'] ) && '' !== $pw_before ) {
+					$data['password_protected'] = true;
+				}
+				$token = AB_MCP_Undo::record(
+					array(
+						'tool'    => 'wp_update_post',
+						'cap'     => 'edit_posts',
+						'kind'    => 'post_fields',
+						'summary' => sprintf( '#%d: %s', $id, implode( ', ', array_keys( $before ) ) ),
+						'items'   => 1,
+						'data'    => $data,
+					)
+				);
+			}
 			$busy = false;
 		};
 		// Last in the order, so the snapshot sits right before the UPDATE, after
@@ -869,47 +898,35 @@ class AB_MCP_Tools_Content extends AB_MCP_Tools_Base {
 		} finally {
 			remove_action( 'pre_post_update', $hook, PHP_INT_MAX );
 		}
+		if ( null !== $token ) {
+			// Written more than once, it is not this call's alone (below).
+			$after = $calls > 1 ? array() : ( AB_MCP_Undo::post_after( $id, array_keys( $before ) )[ $id ] ?? array() );
+			if ( $calls > 1 || ( ! is_array( $res ) && AB_MCP_Undo::field_state( $before ) === $after ) ) {
+				// Nor is there anything to undo where the write was refused.
+				AB_MCP_Undo::discard( $token );
+				$token = null;
+			} elseif ( array() !== $after ) {
+				// What the change left, as the table has it now, other plugins'
+				// own changes at the save included: wp_undo compares with it.
+				AB_MCP_Undo::set_after( $token, $id, $after );
+			}
+		}
 		if ( is_wp_error( $res ) || ! is_array( $res ) ) {
 			return $res;
 		}
 
-		$res['undo'] = null;
+		$res['undo'] = $token;
 		if ( $calls > 1 ) {
 			// The post was UPDATEd more than once inside this one call — another
 			// plugin wrote it too — and which write was ours cannot be told
 			// apart. No token rather than a wrong one, and the answer says why.
 			$res['undo_note'] = __( 'No undo point: the post was written more than once during this call (another plugin updated it as well), so the previous values could not be told apart.', 'alphabridge-mcp' );
-		} elseif ( ! empty( $before ) && ! self::pro_undo_takes_post_fields() ) {
+		} elseif ( ! empty( $before ) && ! $kept ) {
 			// AlphaBridge MCP Pro 4.5.3 to 4.5.5 registers its own wp_undo over
 			// this plugin's, and leaves this wp_update_post in place; its undo
 			// knows no undo point of wp_update_post, so a token would be one
 			// that neither wp_undo nor wp_undo_discard could use there.
 			$res['undo_note'] = __( 'No undo point: AlphaBridge Pro on this site is older than 4.5.6, and its wp_undo cannot reverse a change of wp_update_post. With Pro 4.5.6 or newer this change gets an undo point.', 'alphabridge-mcp' );
-		} elseif ( ! empty( $before ) ) {
-			$data = array(
-				'id'     => $id,
-				'fields' => $before,
-			);
-			// The undo point keeps no password, but notes that the post had
-			// one: WordPress drops the password of a post it saves as private,
-			// in this call or a later one, and the undo then puts back no
-			// status that could show the post without its protection.
-			if ( isset( $before['post_status'] ) && '' !== $pw_before ) {
-				$data['password_protected'] = true;
-			}
-			// What the change left, as the table has it now, other plugins'
-			// own changes at the save included: wp_undo compares with it.
-			$res['undo'] = AB_MCP_Undo::record(
-				array(
-					'tool'    => 'wp_update_post',
-					'cap'     => 'edit_posts',
-					'kind'    => 'post_fields',
-					'summary' => sprintf( '#%d: %s', $id, implode( ', ', array_keys( $before ) ) ),
-					'items'   => 1,
-					'data'    => $data,
-					'after'   => AB_MCP_Undo::post_after( $id, array_keys( $before ) ),
-				)
-			);
 		}
 		return $res;
 	}

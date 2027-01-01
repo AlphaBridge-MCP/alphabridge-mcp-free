@@ -402,4 +402,82 @@ final class UndoCompareTest extends TestCase {
 			}
 		}
 	}
+
+	/* ----------------------------------------------------- the point is there */
+
+	public function testThePointIsThereBeforeThePostIsWritten(): void {
+		$seen = array();
+		// Right behind the action of the recorder, before the row is replaced.
+		add_filter(
+			'wp_insert_post_data',
+			static function ( $data ) use ( &$seen ) {
+				$seen[] = array( array_column( (array) get_option( AB_MCP_Undo::OPTION, array() ), 'tool' ), get_post( 5 )->post_title );
+				return $data;
+			},
+			20
+		);
+		self::write( array( 'title' => 'V1' ) );
+		self::assertSame( array( array( array( 'wp_update_post' ), 'V0' ) ), $seen );
+		AB_MCP_Tools_Search_Bulk::bulk_update_status( array( 'ids' => array( 5 ), 'status' => 'draft' ) );
+		self::assertSame( array( 'wp_update_post', 'wp_bulk_update_status' ), $seen[1][0] );
+		self::assertSame( array( 'wp_update_post', 'wp_bulk_update_status' ), array_column( get_option( AB_MCP_Undo::OPTION ), 'tool' ), 'One point per call once it is through.' );
+	}
+
+	public function testARunningUndoIsNotPushedOutByNewPoints(): void {
+		add_filter( 'ab_mcp_undo_max_entries', static fn(): int => 2 );
+		$running = self::write( array( 'title' => 'V1' ) );
+		$waiting = self::write( array( 'title' => 'V2' ) );
+		self::assertIsString( AB_MCP_Undo::begin_apply( $running ) );
+		$new = self::write( array( 'title' => 'V3' ) );
+		self::assertSame( array( $running, $new ), array_column( get_option( AB_MCP_Undo::OPTION ), 'token' ) );
+		// One whose request died is a point as any other.
+		self::died( $running );
+		$last = self::write( array( 'title' => 'V4' ) );
+		self::assertSame( array( $new, $last ), array_column( get_option( AB_MCP_Undo::OPTION ), 'token' ) );
+		self::assertInstanceOf( \WP_Error::class, AB_MCP_Undo::claim( $waiting ) );
+	}
+
+	public function testABuilderFieldThatDoesNotReadIsNotKeptAsMissing(): void {
+		require_once __DIR__ . '/../includes/undo/class-undo-builder.php';
+		$GLOBALS['wpdb'] = new class() extends \AbTestUndoWpdb {
+			public $fails = true;
+			public function get_results( $query, $output = null ) {
+				$this->last_error = $this->fails ? 'Lost connection (test).' : '';
+				return array();
+			}
+			/** The content does not read once; the question for the row, right after it, does. */
+			public function get_var( $query ) {
+				$this->last_error = false !== strpos( $query, 'SELECT post_content' ) ? 'Lost connection (test).' : '';
+				return '' === $this->last_error ? '5' : null;
+			}
+		};
+		self::assertTrue( \AB_MCP_Undo_Builder::snapshot_of( 5, array( 'post_content' ) )['unread'] );
+		$item = \AB_MCP_Undo_Builder::snapshot_of( 5, array( 'meta:_layout' ) );
+		self::assertTrue( $item['locs']['meta:_layout']['existed'] );
+		$made = \AB_MCP_Undo_Builder::record( 'wp_update_builder_element', 'element', array( $item ) );
+		self::assertInstanceOf( \WP_Error::class, $made );
+		self::assertInstanceOf( \WP_Error::class, \AB_MCP_Undo_Builder::check_size( 'element', array( $item ) ) );
+		self::assertSame( array(), (array) get_option( AB_MCP_Undo::OPTION, array() ) );
+
+		$GLOBALS['wpdb']->fails = false;
+		$item                   = \AB_MCP_Undo_Builder::snapshot_of( 5, array( 'meta:_layout' ) );
+		self::assertSame( array( 'existed' => false ), $item['locs']['meta:_layout'], 'Asked and not there is missing.' );
+		self::assertIsString( \AB_MCP_Undo_Builder::record( 'wp_update_builder_element', 'element', array( $item ) ) );
+	}
+
+	public function testTheBulkChangeStopsAtHalfOfWhatPhpAllows(): void {
+		ab_test_add_post( 6, array( 'post_title' => 'B', 'post_status' => 'publish' ) );
+		$limit = ini_get( 'max_execution_time' );
+		try {
+			ini_set( 'max_execution_time', '30' );
+			$_SERVER['REQUEST_TIME_FLOAT'] = 1000.0;
+			AB_MCP_Tools_Search_Bulk::$clock = static fn(): float => 1015.0;
+			$res                             = AB_MCP_Tools_Search_Bulk::bulk_update_status( array( 'ids' => array( 5, 6 ), 'status' => 'draft' ) );
+		} finally {
+			ini_set( 'max_execution_time', (string) $limit );
+			AB_MCP_Tools_Search_Bulk::$clock = null;
+		}
+		self::assertSame( array( array( 5 ), array( 6 ) ), array( $res['ids'], $res['remaining'] ) );
+		self::assertSame( array( array( 5, 'publish' ) ), AB_MCP_Undo::claim( (string) $res['undo'] )['data'], 'The point names what was changed, not what was planned.' );
+	}
 }

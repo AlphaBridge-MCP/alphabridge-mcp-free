@@ -306,7 +306,7 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 				if ( is_wp_error( $made ) ) {
 					$res['warning'] = sprintf(
 						/* translators: %s: why the rest could not be kept */
-						__( 'Partially restored, but what did not come back could not be kept as an undo point of its own (%s). This undo point was kept: running it again would also put back what came back now, over any change since. Discard it with wp_undo_discard unless nothing has changed since.', 'alphabridge-mcp' ),
+						__( 'Partially restored, but what did not come back could not be kept as an undo point of its own (%s). This undo point was kept: run it again once the cause is fixed. What came back now is then left as it is, and what somebody has changed by then is not overwritten but reported as changed_since.', 'alphabridge-mcp' ),
 						$made->get_error_message()
 					);
 				} else {
@@ -329,7 +329,7 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 				AB_MCP_Undo::extend_apply( $token, $nonce );
 				if ( null !== $rest_token ) {
 					// The rest point is right; the old one is what has to go.
-					$res['warning'] = __( 'Partially restored. What did not come back is kept as a new undo point (rest_token), but this one could not be removed. It stays blocked for two minutes — discard it with wp_undo_discard, and do NOT run it again: it would also put back what came back now.', 'alphabridge-mcp' );
+					$res['warning'] = __( 'Partially restored. What did not come back is kept as a new undo point: pass rest_token to wp_undo once the cause is fixed. This undo point could not be removed and stays blocked for two minutes; discard it after that with wp_undo_discard.', 'alphabridge-mcp' );
 				} else {
 					$res['warning'] = __( 'Restored in full, but the undo point could not be removed. It stays blocked for two minutes — discard it with wp_undo_discard, and do NOT run this undo again.', 'alphabridge-mcp' );
 				}

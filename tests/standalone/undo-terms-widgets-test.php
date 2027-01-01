@@ -76,6 +76,9 @@ function apply_filters( $tag, $value, ...$args ) {
 	return $value;
 }
 function has_filter( $tag, $cb = false ) { return array_key_exists( $tag, $GLOBALS['ab_filters'] ); }
+// The term writes below filter nothing; UndoPointKeptTest holds the description against the filters of WordPress.
+function add_filter( $tag, $cb, $priority = 10, $args = 1 ) { return true; }
+function remove_filter( $tag, $cb, $priority = 10 ) { return true; }
 $GLOBALS['ab_actions'] = array();
 function add_action( $tag, $cb, $prio = 10, $n = 1 ) { $GLOBALS['ab_actions'][ $tag ][] = $cb; return true; }
 function remove_action( $tag, $cb, $prio = 10 ) {

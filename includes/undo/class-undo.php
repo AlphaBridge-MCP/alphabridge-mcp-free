@@ -1154,8 +1154,13 @@ class AB_MCP_Undo {
 		$mine = static function ( $e ) use ( $token, $nonce ) {
 			return $e['token'] === $token && isset( $e['applying_by'] ) && hash_equals( (string) $e['applying_by'], (string) $nonce );
 		};
-		wp_cache_delete( self::OPTION, 'options' );
-		foreach ( self::read_index() as $e ) {
+		try {
+			$index = self::read_index();
+		} catch ( UnexpectedValueException $e ) {
+			// Not known to be this holder's still: it writes no further.
+			return false;
+		}
+		foreach ( $index as $e ) {
 			if ( ! $mine( $e ) ) {
 				continue;
 			}
@@ -2099,7 +2104,12 @@ class AB_MCP_Undo {
 	 */
 	private static function find_owned( $token ) {
 		$uid = (int) get_current_user_id();
-		foreach ( self::read_index() as $e ) {
+		try {
+			$index = self::read_index();
+		} catch ( UnexpectedValueException $e ) {
+			return new WP_Error( 'ab_mcp_undo_busy', __( 'The undo index is busy; try again in a moment.', 'alphabridge-mcp' ) );
+		}
+		foreach ( $index as $e ) {
 			if ( $e['token'] === $token ) {
 				if ( (int) $e['user'] !== $uid ) {
 					break;
@@ -2159,31 +2169,38 @@ class AB_MCP_Undo {
 		$ttl     = self::ttl();
 		$live    = array();
 		$dropped = array();
+		// A point that is being restored right now stays: what has not come
+		// back yet would have no way back any more.
+		$held = static function ( $e ) use ( $now ) {
+			return ! empty( $e['applying'] ) && $now - (int) $e['applying'] < self::APPLY_TIMEOUT;
+		};
 		foreach ( $index as $e ) {
-			if ( $now > self::expires_of( $e, $ttl ) ) {
+			if ( $now > self::expires_of( $e, $ttl ) && ! $held( $e ) ) {
 				$dropped[] = $e;
 				continue;
 			}
 			$live[] = $e;
 		}
-		$max = self::max_entries();
-		if ( count( $live ) > $max ) {
-			$dropped = array_merge( $dropped, array_slice( $live, 0, count( $live ) - $max ) );
-			$live    = array_slice( $live, -$max );
-		}
 		// The count alone does not bound the bytes once a filter raises the
 		// count or the per-point limit. record_result() refuses a point larger
-		// than this cap, so the newest point is never the one that goes.
+		// than this cap, so the newest point is never the one that goes, except
+		// where every other one is being restored.
+		$over  = count( $live ) - self::max_entries();
+		$total = array_sum( array_map( array( __CLASS__, 'stored_size' ), $live ) );
 		$cap   = self::max_total_bytes();
-		$total = 0;
-		foreach ( $live as $e ) {
-			$total += self::stored_size( $e );
-		}
-		while ( $total > $cap && ! empty( $live ) ) {
-			$e         = array_shift( $live );
+		foreach ( $live as $i => $e ) {
+			if ( $over <= 0 && $total <= $cap ) {
+				break;
+			}
+			if ( $held( $e ) ) {
+				continue;
+			}
+			--$over;
 			$total    -= self::stored_size( $e );
 			$dropped[] = $e;
+			unset( $live[ $i ] );
 		}
+		$live = array_values( $live );
 		return array(
 			'live'    => $live,
 			'dropped' => $dropped,
@@ -2220,7 +2237,12 @@ class AB_MCP_Undo {
 	public static function usage() {
 		$points = 0;
 		$bytes  = 0;
-		foreach ( self::read_index() as $e ) {
+		try {
+			$index = self::read_index();
+		} catch ( UnexpectedValueException $e ) {
+			$index = array();
+		}
+		foreach ( $index as $e ) {
 			$points++;
 			$bytes += self::stored_size( $e );
 		}
@@ -2231,10 +2253,28 @@ class AB_MCP_Undo {
 	}
 
 	/**
+	 * The index as its row holds it now. Never what this request loaded
+	 * before, and never what a persistent object cache keeps: written back,
+	 * an older index drops the point another request has been promised since.
+	 * A row that could not be read is no empty index: it throws, so nothing
+	 * is written over it and no snapshot is cleaned up for want of it
+	 * (with_lock() then answers false).
+	 *
 	 * @return array
+	 * @throws UnexpectedValueException When the database did not answer.
 	 */
 	private static function read_index() {
-		$index = get_option( self::OPTION, array() );
+		global $wpdb;
+		if ( $wpdb instanceof wpdb ) {
+			$ran = $wpdb->query( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::OPTION ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the row itself, past every cache.
+			if ( false === $ran || '' !== (string) $wpdb->last_error ) {
+				throw new UnexpectedValueException( 'The undo index could not be read.' );
+			}
+			$index = isset( $wpdb->last_result[0]->option_value ) ? maybe_unserialize( $wpdb->last_result[0]->option_value ) : array();
+		} else {
+			wp_cache_delete( self::OPTION, 'options' );
+			$index = get_option( self::OPTION, array() );
+		}
 		if ( ! is_array( $index ) ) {
 			return array();
 		}
@@ -2249,78 +2289,130 @@ class AB_MCP_Undo {
 	}
 
 	/**
+	 * Store the index, under with_lock() only: not where the lock was taken
+	 * over meanwhile (a request that stood still for longer than it holds).
+	 *
 	 * @param array $index Index.
+	 * @throws UnexpectedValueException When the lock is another request's now.
 	 */
 	private static function write_index( array $index ) {
-		update_option( self::OPTION, $index, false );
+		global $wpdb;
+		if ( ! ( $wpdb instanceof wpdb ) ) {
+			update_option( self::OPTION, $index, false );
+			return;
+		}
+		if ( self::$lock !== (string) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::LOCK ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- see read_index().
+			throw new UnexpectedValueException( 'The lock of the undo index was taken over.' );
+		}
+		// Not update_option(): it compares with the index a cache holds, and
+		// writes nothing where that one is the same as the new one.
+		$wpdb->query( $wpdb->prepare( "INSERT INTO {$wpdb->options} ( option_name, option_value, autoload ) VALUES ( %s, %s, 'no' ) ON DUPLICATE KEY UPDATE option_value = VALUES( option_value )", self::OPTION, maybe_serialize( $index ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- see read_index().
+		self::forget( self::OPTION );
 	}
 
 	/**
-	 * Mutex around the index so two concurrent recordings do not lose each
-	 * other. add_option is an INSERT that fails when the row exists, which is
-	 * atomic; a stale lock is stolen with a compare-and-swap so two requests
-	 * cannot both think they took it.
+	 * Take a row written here out of the caches of the options API, the list
+	 * of options that do not exist included: older versions of both plugins
+	 * read the index and its lock through them.
+	 *
+	 * @param string $name Option name.
+	 */
+	private static function forget( $name ) {
+		wp_cache_delete( $name, 'options' );
+		$none = wp_cache_get( 'notoptions', 'options' );
+		if ( is_array( $none ) && isset( $none[ $name ] ) ) {
+			unset( $none[ $name ] );
+			wp_cache_set( 'notoptions', $none, 'options' );
+		}
+	}
+
+	/**
+	 * What this request wrote into the row of the lock, '' while it holds none.
+	 *
+	 * @var string
+	 */
+	private static $lock = '';
+
+	/**
+	 * Mutex around the index so two concurrent requests do not lose each
+	 * other's points: a row of its own, which the unique key on option_name
+	 * lets one of them insert. Inserted and read past the options API
+	 * (the pattern of AB_MCP_Restore_Points_Calls::option_lock()): add_option()
+	 * writes over a row that is there once a cache says it is not, and
+	 * get_option() shows a request that waits the same row 25 times.
 	 *
 	 * Returns false WITHOUT running the critical section when the lock could
-	 * not be acquired. Callers must treat that as "did not happen" — running
-	 * unlocked would silently drop whatever another request wrote.
+	 * not be acquired, and false where the section could not read the index or
+	 * lost the lock before it wrote. Callers must treat both as "did not
+	 * happen" — running unlocked, or on an index that was not read, would
+	 * silently drop whatever another request wrote. For a recording that means
+	 * "no undo point", which is already a normal result, and for the reading
+	 * paths an error rather than an empty answer.
 	 *
 	 * @param callable $fn Critical section.
 	 * @return bool Whether the section ran.
 	 */
 	private static function with_lock( $fn ) {
-		global $wpdb;
-
-		$held = false;
-		for ( $i = 0; $i < 25; $i++ ) {
-			// add_option is the atomic primitive here: the options table has a
-			// unique key on option_name, so exactly one concurrent request can
-			// win this.
-			if ( add_option( self::LOCK, (string) time(), '', false ) ) {
-				$held = true;
-				break;
-			}
-			$since = (int) get_option( self::LOCK, 0 );
-			if ( $since && ( time() - $since ) > 10 ) {
-				// Stale lock from a crashed request. Steal it with a
-				// compare-and-swap, not update_option: two requests noticing the
-				// same stale lock in the same moment would otherwise BOTH
-				// believe they hold it.
-				$stolen = 0;
-				if ( isset( $wpdb ) && ! empty( $wpdb->options ) ) {
-					$stolen = (int) $wpdb->update(
-						$wpdb->options,
-						array( 'option_value' => (string) time() ),
-						array(
-							'option_name'  => self::LOCK,
-							'option_value' => (string) $since,
-						)
-					);
-					wp_cache_delete( self::LOCK, 'options' );
-				}
-				if ( 1 === $stolen ) {
-					$held = true;
-					break;
-				}
+		for ( $i = 1; ! self::take_lock(); $i++ ) {
+			if ( 25 === $i ) {
+				return false;
 			}
 			usleep( 20000 );
 		}
-
-		// Running the critical section without the lock would silently lose
-		// concurrent index updates. Refusing is the honest outcome: for a
-		// recording that means "no undo point", which is already a normal
-		// result, and for the reading paths it means an empty answer rather
-		// than a corrupted index.
-		if ( ! $held ) {
-			return false;
-		}
-
 		try {
 			$fn();
+			return true;
+		} catch ( UnexpectedValueException $e ) {
+			return false;
 		} finally {
+			self::give_lock();
+		}
+	}
+
+	/**
+	 * One try for the lock: insert its row, or take over one a request that
+	 * ended left behind more than 10 seconds ago. That takes a
+	 * compare-and-swap, so of two requests that see the same stale lock one
+	 * gets it.
+	 *
+	 * @return bool Whether this request holds it now.
+	 */
+	private static function take_lock() {
+		global $wpdb;
+		$now = (string) time();
+		if ( $wpdb instanceof wpdb ) {
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery -- the row itself, past every cache.
+			$held = 1 === (int) $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} ( option_name, option_value, autoload ) VALUES ( %s, %s, 'no' )", self::LOCK, $now ) );
+			if ( ! $held ) {
+				$since = (int) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::LOCK ) );
+				$held  = $since > 0 && (int) $now - $since > 10
+					&& 1 === (int) $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value = %s", $now, self::LOCK, (string) $since ) );
+			}
+			// phpcs:enable
+			if ( $held ) {
+				self::forget( self::LOCK );
+			}
+		} else {
+			$held = add_option( self::LOCK, $now, '', false );
+		}
+		if ( $held ) {
+			self::$lock = $now;
+		}
+		return $held;
+	}
+
+	/**
+	 * Give the lock back, where the row is still this request's.
+	 */
+	private static function give_lock() {
+		global $wpdb;
+		if ( $wpdb instanceof wpdb ) {
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value = %s", self::LOCK, self::$lock ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- see take_lock().
+			wp_cache_delete( self::LOCK, 'options' );
+		} else {
 			delete_option( self::LOCK );
 		}
-		return true;
+		self::$lock = '';
 	}
 
 	/**

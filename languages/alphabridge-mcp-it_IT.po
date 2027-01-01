@@ -2615,8 +2615,8 @@ msgid "The widget was not removed: the list of widgets per sidebar was not store
 msgstr "Il widget non è stato rimosso: l'elenco dei widget per sidebar non è stato salvato (un filtro o il database ha rifiutato la scrittura); le sue impostazioni sono rimaste invariate. Usa Aspetto → Widget in wp-admin per rimuoverlo."
 
 #, php-format
-msgid "Partially restored, but what did not come back could not be kept as an undo point of its own (%s). This undo point was kept: running it again would also put back what came back now, over any change since. Discard it with wp_undo_discard unless nothing has changed since."
-msgstr "Ripristinato in parte, ma ciò che non è stato ripristinato non ha potuto essere conservato in un punto di ripristino a sé (%s). Questo punto di ripristino è stato conservato: eseguito di nuovo, ripristinerebbe anche ciò che è appena stato ripristinato, sovrascrivendo ogni modifica successiva. Scartalo con wp_undo_discard, a meno che da allora non sia cambiato nulla."
+msgid "Partially restored, but what did not come back could not be kept as an undo point of its own (%s). This undo point was kept: run it again once the cause is fixed. What came back now is then left as it is, and what somebody has changed by then is not overwritten but reported as changed_since."
+msgstr "Ripristinato in parte, ma ciò che non è stato ripristinato non ha potuto essere conservato in un punto di ripristino a sé (%s). Questo punto di ripristino è stato conservato: eseguilo di nuovo quando la causa è risolta. Ciò che è appena stato ripristinato resta allora com'è, e ciò che nel frattempo qualcuno ha modificato non viene sovrascritto, ma segnalato con changed_since."
 
 msgid "Partially restored. This undo point has been used up; what did not come back is kept as a new one: pass rest_token to wp_undo once the cause is fixed."
 msgstr "Ripristinato in parte. Questo punto di ripristino è stato consumato; il resto è conservato in uno nuovo: passa rest_token a wp_undo una volta risolta la causa."
@@ -2624,8 +2624,8 @@ msgstr "Ripristinato in parte. Questo punto di ripristino è stato consumato; il
 msgid "Nothing was restored. The undo point was kept so you can retry once the cause is fixed."
 msgstr "Non è stato ripristinato nulla. Il punto di ripristino è stato conservato, così puoi riprovare una volta risolta la causa."
 
-msgid "Partially restored. What did not come back is kept as a new undo point (rest_token), but this one could not be removed. It stays blocked for two minutes — discard it with wp_undo_discard, and do NOT run it again: it would also put back what came back now."
-msgstr "Ripristinato in parte. Il resto è conservato in un nuovo punto di ripristino (rest_token), ma non è stato possibile rimuovere questo. Resta bloccato per due minuti — scartalo con wp_undo_discard e NON eseguirlo di nuovo: ripristinerebbe anche ciò che è appena stato ripristinato."
+msgid "Partially restored. What did not come back is kept as a new undo point: pass rest_token to wp_undo once the cause is fixed. This undo point could not be removed and stays blocked for two minutes; discard it after that with wp_undo_discard."
+msgstr "Ripristinato in parte. Il resto è conservato in un nuovo punto di ripristino: passa rest_token a wp_undo quando la causa è risolta. Non è stato possibile rimuovere questo punto di ripristino, che resta bloccato per due minuti; scartalo dopo con wp_undo_discard."
 
 msgid "The undo window of this undo point has already passed, so no undo point was recorded. Check the result of the change before relying on an undo."
 msgstr "La finestra di annullamento di questo punto di ripristino è già scaduta, quindi non è stato registrato alcun punto di ripristino. Controlla il risultato della modifica prima di contare su un annullamento."
@@ -14275,3 +14275,7 @@ msgstr "Ciò che not_compared elenca è stato ripristinato senza verificare se c
 
 msgid "It was changed while this undo was running, so it was not restored. Call wp_undo with dry_run=true to see how it stands now, and ask the person before you use force=true."
 msgstr "È stato modificato mentre questo annullamento era in corso, quindi non è stato ripristinato. Richiama wp_undo con dry_run=true per vedere lo stato attuale e chiedi alla persona prima di usare force=true."
+
+#, php-format
+msgid "The old description holds HTML this account may not store; without it these would be missing: %s. Nothing was written. Tell the person what would be missing, and pass force=true only after they have said yes: the description then comes back without it."
+msgstr "La vecchia descrizione contiene HTML che questo account non può salvare; senza di esso mancherebbero: %s. Non è stato scritto nulla. Di' alla persona che cosa mancherebbe e passa force=true solo dopo il suo sì: la descrizione torna allora senza quell'HTML."

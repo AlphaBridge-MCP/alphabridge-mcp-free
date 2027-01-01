@@ -1,0 +1,95 @@
+# Grenzen von «Undo»
+
+Benannte Grenzen von `wp_undo` und den Undo-Punkten (Free und Pro, ab
+4.22.0), aus drei Prüfungen vom 01.01.2027. Je Grenze: was die Person erlebt
+und wann. Keine überschreibt still, was seither jemand geändert hat, ausser
+es steht ausdrücklich da.
+
+## Wann es keinen Punkt gibt
+
+- Produkt, Gutschein, Begriff, Menü, Menüpunkt, Kommentar und Widget: Der
+  Punkt entsteht nach dem Schreiben. Endet die Anfrage dazwischen, ist
+  geändert und kein Weg zurück da (bei Beiträgen und beim Sammelstatus
+  entsteht er vorher).
+- Schreibt ein anderes Plugin denselben Beitrag im selben Aufruf nochmals,
+  gibt es für `wp_update_post` keinen Punkt; die Antwort sagt es.
+- Ist der Index länger als eine halbe Sekunde besetzt, sagen `wp_update_post`,
+  `wp_bulk_update_status`, `wp_update_site_settings` und `wp_activate_theme`
+  nur `undo: null`, ohne Grund.
+- Scheitert das Löschen eines Widgets, nachdem es aus der Seitenleiste
+  genommen ist, gibt es für diesen halben Schritt keinen Punkt.
+- Pro, Upload löschen: zuerst löschen, dann der Punkt. Ist die Platte voll,
+  ist die Datei weg und `undo: null`; die Beschreibung sagt es vorher.
+
+## Was ein Punkt nicht zurückbringt
+
+- Ein passwortgeschützter Beitrag, den die KI auf «privat» setzt: WordPress
+  löscht das Passwort, und «Undo» stellt den alten Status nicht her
+  (`password_lost`), statt ihn ungeschützt zu zeigen.
+- Eine gelöschte SVG-Datei: Der Punkt enthält sie, das Schreiben von SVG ist
+  aber gesperrt. Ebenso eine rohe Änderung an einer Seitenbauer-Seite durch
+  ein Konto ohne `unfiltered_html`.
+- Der Lagerbestand eines Produkts bleibt; Liste und Antwort von `wp_undo`
+  sagen es nicht nochmals. Ein geplantes Produkt, dessen Datum vorbei ist,
+  wird beim «Undo» veröffentlicht, und die Antwort vermutet ein Plugin.
+- Text in einer alten latin1-Datenbank, der kein gültiges UTF-8 ist, steht im
+  Punkt verändert (Felder ausgenommen).
+- Konto ohne `unfiltered_html`: Den Code eines Administrators im alten Text
+  eines Beitrags filtert WordPress beim «Undo»; die Antwort meldet es, der
+  Probelauf nicht. Bei der Beschreibung eines Begriffs sagt es der Probelauf.
+
+## Wann «Undo» zuerst fragt, ohne dass jemand etwas geändert hat
+
+- Die Anfrage endete, bevor der Stand danach im Punkt stand, oder der Index
+  war dafür besetzt: `not_compared`.
+- Ein «Undo» von Feldern mit mehreren Zeilen, Preisen eines Produkts,
+  Begriffen oder Kommentaren brach mitten im Schreiben ab: `changed_since`.
+  Mit `force` geht es weiter.
+- `wp_run_ability` auf einem Produkt hält auch Bestand und Verkaufszahl. Jede
+  Bestellung danach sperrt das «Undo»; **mit `force` steht der Bestand von
+  vorher da, und verkaufte Ware wird nochmals angeboten.**
+- Alle Block-Widgets liegen in einer Zeile: Eine Änderung an einem anderen
+  Widget sperrt; **`force` nimmt auch sie zurück.**
+
+## Gleichzeitigkeit
+
+- Der Stand danach wird gelesen, wenn das Speichern samt Haken fertig ist.
+  Speichert in diesem Augenblick jemand anderes, zählt es zur Änderung. Bei
+  Suchen und Ersetzen gilt das für die Dauer des Auftrags je Seite.
+- Wer eine Seite im Editor offen hat und nach dem «Undo» speichert, bringt
+  die Fassung der KI zurück; kein «Undo» fragt nach einem offenen Editor.
+- Setzt ein Plugin beim «Undo» eines Titels den Alternativtext derselben
+  Datei, ersetzt der nächste Schritt ihn.
+- Eine Anfrage, die unter der Sperre länger als 10 Sekunden steht, verliert
+  sie; sie schreibt den Index dann nicht mehr, kann aber eine Punktdatei
+  schon gelöscht haben.
+- Eine ältere Fassung von Pro oder Free auf derselben Website liest den Index
+  weiter aus ihrem Speicher und kann einen Punkt verlieren.
+
+## Speicher, Anzeige, Rechte
+
+- Grosse Aufträge des Seitenbauers: Die Grenze von 1 MB gilt je Seite, nicht
+  je Punkt, und die Gesamtgrenze von 100 MB wird beim Anhängen nur gegen den
+  eigenen Punkt geprüft.
+- Abgelaufene Punkte gehen mit dem nächsten neuen; verwaiste Dateien räumt in
+  Free nichts auf.
+- Eine Indexzeile, die kein Verzeichnis mehr ist (von aussen verändert), gilt
+  als leer: Ihre Punkte sind verloren, neue entstehen wieder.
+- «Alle verwerfen» zählt, was es aus den Dateien löscht, auch wenn der Index
+  danach nicht geschrieben wurde.
+- Die Zusammenfassung ist nach 200 Bytes geschnitten, auch mitten in einem
+  Zeichen; bei langen japanischen oder chinesischen Texten kann der Punkt
+  daran scheitern, und die Seite wird nicht geschrieben.
+- Die Zusammenfassung von Suchen und Ersetzen zeigt bis 40 Zeichen des
+  Such- und Ersatztextes jeder Verbindung desselben Kontos.
+- Wird ein Werkzeug abgeschaltet, lassen sich seine Punkte weiter
+  zurückspielen; gefragt werden Recht, Umfang und der Schalter von `wp_undo`.
+- Stirbt ein «Undo» von Feldern, einer Seitenbauer-Seite oder Widgets vor dem
+  Leeren des Objekt-Caches, zeigt die Website den Stand der KI, bis der Cache
+  abläuft oder geleert wird. Beim Produkt kann der Shop-Preis stehen bleiben,
+  bis es einmal gespeichert wird.
+- Lässt sich ein Gutschein beim «Undo» nicht laden, gilt er als entfernt,
+  obwohl er noch gelten kann.
+- Suchen und Ersetzen im Namen oder in der Beschreibung eines Begriffs
+  schreibt auf dem Weg von WordPress; eine formatierte Beschreibung verliert
+  dabei ihre Formatierung, und es gibt dafür keinen Punkt.
