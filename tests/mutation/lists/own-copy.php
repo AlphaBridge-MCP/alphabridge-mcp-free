@@ -19,6 +19,7 @@ $left  = 'includes/copy/class-own-copy-left.php';
 $test  = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyTest::' . $name . '( |$)/' );
 
 $value = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyValuesTest::' . $name . '( |$)/' );
+$stays = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyLeftTest::' . $name . '( |$)/' );
 $it    = static fn( string $class, string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '-c', 'tests/integration/phpunit.xml.dist', '--filter', '/[^A-Za-z0-9_]' . $class . '::' . $name . '( |$)/' );
 
 return array(
@@ -217,8 +218,8 @@ return array(
 		'file'    => $left,
 		'search'  => "'session_tokens',",
 		'replace' => "'session',",
-		'run'     => $it( 'OwnCopyLeftTest', 'testWhoIsLoggedInHereIsNotLoggedInToTheCopy' ),
-		'expect'  => '/testWhoIsLoggedInHereIsNotLoggedInToTheCopy/',
+		'run'     => $stays( 'testARowStaysAwayByWhatOneColumnSays' ),
+		'expect'  => '/testARowStaysAwayByWhatOneColumnSays/',
 	),
 	array(
 		'id'      => 'own-copy/it-knows-itself',
@@ -226,8 +227,8 @@ return array(
 		'file'    => $left,
 		'search'  => "'ab_mcp_sync_copy_mark',",
 		'replace' => "'ab_mcp_mark',",
-		'run'     => $it( 'OwnCopyLeftTest', 'testTheCopyKnowsItselfAndCanReport' ),
-		'expect'  => '/testTheCopyKnowsItselfAndCanReport/',
+		'run'     => $stays( 'testARowStaysAwayByWhatOneColumnSays' ),
+		'expect'  => '/testARowStaysAwayByWhatOneColumnSays/',
 	),
 	array(
 		'id'      => 'own-copy/what-stays-away-has-no-size',
@@ -244,7 +245,7 @@ return array(
 		'file'    => $left,
 		'search'  => "serialize( array( 'site_mode' => 'read' ) + \$all )",
 		'replace' => 'serialize( $all )',
-		'run'     => $it( 'OwnCopyLeftTest', 'testWhatTheCopyNeedsToRunIsThere' ),
-		'expect'  => '/testWhatTheCopyNeedsToRunIsThere/',
+		'run'     => $stays( 'testOfTheSettingsOnlyTheOnesNamedGoAndWriteAccessIsOff' ),
+		'expect'  => '/testOfTheSettingsOnlyTheOnesNamedGoAndWriteAccessIsOff/',
 	),
 );
