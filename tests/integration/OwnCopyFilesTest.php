@@ -41,6 +41,9 @@ final class OwnCopyFilesDisk extends Disk {
 	/** @var int|null|false False: the real answer. */
 	public $free = false;
 
+	/** @var bool Whether the folder of WordPress does not read. */
+	public $shut = false;
+
 	private static function below( string $path ): string {
 		return trim( substr( $path, strlen( (string) realpath( ABSPATH ) ) ), '/' );
 	}
@@ -48,6 +51,9 @@ final class OwnCopyFilesDisk extends Disk {
 	public function names( $dir ) {
 		$names = parent::names( $dir );
 		$at    = self::below( $dir );
+		if ( $this->shut && '' === $at ) {
+			return null;
+		}
 		$names = array_merge( (array) $names, '' === $at ? array_keys( $this->more ) : array() );
 		return array_values( array_filter( $names, fn( $name ): bool => isset( $this->more[ $name ] ) || $this->shows( ltrim( "$at/$name", '/' ) . '/' ) ) );
 	}
@@ -579,19 +585,31 @@ final class OwnCopyFilesTest extends TestCase {
 		self::assertSame( array( '.', '..', 'keep.txt' ), scandir( ABSPATH . 'it-target' ) );
 	}
 
-	public function testAPlaceOfALargeFileThatBecomesALinkIsNotWrittenInto(): void {
+	#[TestWith( array( 'symlink', 'outside' ) )]
+	#[TestWith( array( 'link', 'file' ) )]
+	public function testAPlaceOfALargeFileThatBecomesALinkIsNotWrittenInto( string $link, string $says ): void {
 		$this->live( array( 'it-files/film.mp4' => str_repeat( 'x', 9000000 ), 'it-target.txt' => str_repeat( 'of this site', 800000 ) ) );
 		$this->disk->only = array( 'it-files' );
 		self::at_files();
-		$code = self::step( self::slowly( static function ( array $order ): void {
+		$code = self::step( self::slowly( static function ( array $order ) use ( $link ): void {
 			if ( isset( $order['at']['part'] ) ) {
 				$beside = self::folder( '/it-files/' . $order['at']['part']['beside'] );
 				unlink( $beside );
-				symlink( ABSPATH . 'it-target.txt', $beside );
+				$link( ABSPATH . 'it-target.txt', $beside );
 			}
 		} ) );
-		self::assertSame( 'outside', $code );
+		self::assertSame( $says, $code );
 		self::assertSame( sha1( str_repeat( 'of this site', 800000 ) ), sha1_file( ABSPATH . 'it-target.txt' ) );
+	}
+
+	/** Its end would be the end of all, with the rest of the site not there. */
+	public function testWhereTheFolderOfThisSiteDoesNotReadTheOrderStops(): void {
+		$this->live( array( 'it-files/a.txt' => 'a' ) );
+		self::at_files();
+		$code = self::step( self::slowly( function ( array $order ): void {
+			$this->disk->shut = array() !== ( $order['at']['way'] ?? array() );
+		} ) );
+		self::assertSame( 'unread', $code );
 	}
 
 	public function testWithoutTheLockOrTheBadgeNothingIsWritten(): void {

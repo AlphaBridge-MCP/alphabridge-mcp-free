@@ -91,7 +91,8 @@ final class AB_MCP_Own_Copy_Files {
 	public static function run( array $order, $until ) {
 		$files = new self( $order );
 		$code  = $files->go( $until );
-		if ( '' !== $code ) {
+		if ( ! in_array( $code, array( '', 'lost', 'not_ours' ), true ) ) {
+			// Without the lock what lies there is that of the request that has it.
 			$files->drop();
 		}
 		$at   = $files->at;
@@ -174,6 +175,11 @@ final class AB_MCP_Own_Copy_Files {
 			}
 		}
 		$names = $disk->names( $at );
+		if ( null === $names && '' === $folder ) {
+			// Its end would be the end of all.
+			unset( $this->names[ $top ] );
+			return 'unread';
+		}
 		if ( null === $names ) {
 			++$this->at['closed'];
 			return '';

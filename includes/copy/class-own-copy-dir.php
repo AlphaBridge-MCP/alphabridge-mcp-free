@@ -239,7 +239,7 @@ final class AB_MCP_Own_Copy_Dir {
 		}
 		$to  = $this->path( $path );
 		$its = is_file( $to ) ? stat( $to ) : null;
-		if ( null !== $its && $its['size'] === $here['size'] && $its['mtime'] === $here['mtime'] ) {
+		if ( null !== $its && $its['size'] === $here['size'] && $its['mtime'] === $here['mtime'] && $its['nlink'] < 2 ) {
 			// Also where a request ended after the last piece and before that was stored.
 			fclose( $in );
 			$code = null === $part ? '' : $this->drop( $part );
@@ -249,7 +249,13 @@ final class AB_MCP_Own_Copy_Dir {
 		if ( null === $part ) {
 			$part = $this->begins( $path, $here, 0 );
 		} elseif ( $part['again'] < self::AGAIN && ! self::still( $part, $here ) ) {
-			$part = $this->begins( $path, $here, $part['again'] + 1, $part['beside'] );
+			// Under another name: what is stored of this try would fit the bytes of the next one.
+			$code = $this->drop( $part );
+			if ( '' !== $code ) {
+				fclose( $in );
+				return self::came( $code, $part );
+			}
+			$part = $this->begins( $path, $here, $part['again'] + 1 );
 		}
 		$out = $this->open( $path, $part );
 		if ( is_string( $out ) ) {
@@ -303,7 +309,8 @@ final class AB_MCP_Own_Copy_Dir {
 	 * @return bool
 	 */
 	public static function marked( $dir ) {
-		return 1 === preg_match( "/\ndefine\( '" . self::MARK . "', '[0-9a-f]{32}' \);\n/", (string) @file_get_contents( $dir . '/' . self::BADGE ) );
+		$file = $dir . '/' . self::BADGE;
+		return is_file( $file ) && ! is_link( $file ) && 1 === preg_match( "/\ndefine\( '" . self::MARK . "', '[0-9a-f]{32}' \);\n/", (string) @file_get_contents( $file, false, null, 0, 65536 ) );
 	}
 
 	/* ------------------------------------------ a file of this site, in pieces */
@@ -342,16 +349,15 @@ final class AB_MCP_Own_Copy_Dir {
 	/**
 	 * A try of a file, at its first byte.
 	 *
-	 * @param string $path   Path in the folder of the copy.
-	 * @param array  $here   here().
-	 * @param int    $again  How often it began again.
-	 * @param string $beside The name beside its place; '' for a new one.
+	 * @param string $path  Path in the folder of the copy.
+	 * @param array  $here  here().
+	 * @param int    $again How often it began again.
 	 * @return array part of take_over().
 	 */
-	private function begins( $path, array $here, $again, $beside = '' ) {
+	private function begins( $path, array $here, $again ) {
 		return array(
 			'path'   => rawurlencode( $path ),
-			'beside' => '' === $beside ? rawurlencode( self::last( $this->beside( $path ) ) ) : $beside,
+			'beside' => rawurlencode( self::last( $this->beside( $path ) ) ),
 			'at'     => 0,
 			'size'   => $here['size'],
 			'time'   => $here['mtime'],
@@ -384,11 +390,16 @@ final class AB_MCP_Own_Copy_Dir {
 		if ( $this->is_not_beside( self::last( $near ) ) || ! $this->inside( $near ) ) {
 			return 'outside';
 		}
-		$file = is_file( $this->path( $near ) ) ? @fopen( $this->path( $near ), 'r+b' ) : false;
-		if ( false !== $file && fstat( $file )['size'] >= $part['at'] && ftruncate( $file, $part['at'] ) && 0 === fseek( $file, $part['at'] ) ) {
-			return $file;
-		}
-		if ( false !== $file ) {
+		if ( is_file( $this->path( $near ) ) ) {
+			$file = @fopen( $this->path( $near ), 'r+b' );
+			$stat = false === $file ? null : fstat( $file );
+			// One that has another name too would be written there as well.
+			if ( null === $stat || $stat['nlink'] > 1 ) {
+				return 'file';
+			}
+			if ( $stat['size'] >= $part['at'] ) {
+				return ftruncate( $file, $part['at'] ) && 0 === fseek( $file, $part['at'] ) ? $file : 'file';
+			}
 			fclose( $file );
 			$this->remove( $near );
 		}
@@ -436,6 +447,7 @@ final class AB_MCP_Own_Copy_Dir {
 			return 'outside';
 		}
 		if ( $now || hrtime( true ) >= $this->sure ) {
+			$this->sure = 0;
 			if ( ! AB_MCP_Own_Copy::holds() ) {
 				return 'lost';
 			}
