@@ -74,24 +74,8 @@ final class AB_MCP_Own_Copy_Left {
 				'secret_key',
 				// The connections of the AI, the keys and the id of this site, its copies, its order, undo, locks: all but GO.
 				'ab_mcp_*',
-				// The access to a store of pictures outside the server, where it is a row of its own: of the plugin before WP Offload Media, of WP-Stateless and of Media Cloud.
-				'aws_settings',
-				'sm_key_json',
-				'mcloud-storage-s3-access-key',
-				'mcloud-storage-s3-secret',
-				'mcloud-storage-s3-use-credential-provider',
-				'mcloud-storage-google-credentials',
-				'mcloud-storage-application-default-credentials',
-				'mcloud-storage-backblaze-account-id',
-				'mcloud-storage-backblaze-key',
-				'mcloud-storage-bunnycdn-apikey',
-				'mcloud-storage-supabase-key',
-				// The names Media Cloud had for them before; it takes them over as it starts.
-				'ilab-media-s3-access-key',
-				'ilab-media-s3-secret',
-				'ilab-media-google-credentials',
-				'ilab-media-backblaze-account-id',
-				'ilab-media-backblaze-key',
+				// The access to a store of pictures outside the server, where it is a row of its own.
+				...self::STORE_ROWS,
 			),
 		),
 		'usermeta'                => array(
@@ -150,7 +134,36 @@ final class AB_MCP_Own_Copy_Left {
 		'tool_state_legacy',
 	);
 
-	/** Options that go without these fields: the access to a store of pictures. */
+	/**
+	 * Options that do not go: an access to a store of pictures that is a row of
+	 * its own. The copy reads none of them either, where somebody fills one in
+	 * (AB_MCP_Own_Copy_Quiet).
+	 */
+	const STORE_ROWS = array(
+		// Of the plugin before WP Offload Media, of WP-Stateless and of Media Cloud.
+		'aws_settings',
+		// What WP Offload Media notes of the settings that stand in the wp-config.php, with a key that is a file (in small letters, as names are compared).
+		'as3cf_constant_as3cf_settings',
+		'as3cf_constant_wpos3_settings',
+		'sm_key_json',
+		'mcloud-storage-s3-access-key',
+		'mcloud-storage-s3-secret',
+		'mcloud-storage-s3-use-credential-provider',
+		'mcloud-storage-google-credentials',
+		'mcloud-storage-application-default-credentials',
+		'mcloud-storage-backblaze-account-id',
+		'mcloud-storage-backblaze-key',
+		'mcloud-storage-bunnycdn-apikey',
+		'mcloud-storage-supabase-key',
+		// The names Media Cloud had for them before; it takes them over as it starts.
+		'ilab-media-s3-access-key',
+		'ilab-media-s3-secret',
+		'ilab-media-google-credentials',
+		'ilab-media-backblaze-account-id',
+		'ilab-media-backblaze-key',
+	);
+
+	/** Options that go without these fields, and are read without them in the copy: the access to a store of pictures. */
 	const STORES = array(
 		// WP Offload Media: keys by their names of today and before, the role of the server, a file with a key.
 		'tantan_wordpress_s3' => array( 'access-key-id', 'secret-access-key', 'aws-access-key-id', 'aws-secret-access-key', 'use-server-roles', 'key-file', 'key-file-path' ),
