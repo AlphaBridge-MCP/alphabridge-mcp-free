@@ -224,7 +224,7 @@ final class AB_MCP_Sync_Translations {
 	 */
 	public static function query() {
 		$query = defined( 'TRP_PLUGIN_VERSION' ) && is_callable( array( 'TRP_Translate_Press', 'get_trp_instance' ) ) ? TRP_Translate_Press::get_trp_instance()->get_component( 'query' ) : null;
-		return is_object( $query ) && is_callable( array( $query, 'get_table_name' ) ) ? $query : null;
+		return is_object( $query ) && is_callable( array( $query, 'get_table_name' ) ) && is_callable( array( $query, 'insert_strings' ) ) ? $query : null;
 	}
 
 	/**
