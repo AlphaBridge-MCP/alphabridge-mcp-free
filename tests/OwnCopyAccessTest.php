@@ -61,7 +61,7 @@ final class OwnCopyAccessTest extends TestCase {
 				$files( '"\.(php|phtml|phar|py|sh|html)$"' ),
 				$files( '"\.(?:html?|js|php[1-7]?|pht|phtml?|phps|aspx?|jsp|rb|fcgi)$"' ),
 				$files( '"\.php$|\.phtml$"' ),
-				$files( '.htaccess', 'Files' ), $files( '.ht*', 'Files' ), $files( '".htpasswd"', 'Files' ), $files( '~ "^\.ht"', 'Files' ), $files( '"^\.ht"' ), $files( '"^\.htaccess$"' ), $files( '"^\.(htaccess|htpasswd)$"' ),
+				$files( '.htaccess', 'Files' ), $files( '.ht*', 'Files' ), $files( '".htpasswd"', 'Files' ), $files( '~ "^\.ht"', 'Files' ), $files( '"^\.ht"' ), $files( '"^\.htaccess$"' ), $files( '"\.htaccess$"' ), $files( '"\.htpasswd"' ), $files( '"^\.(htaccess|htpasswd)$"' ),
 				$files( '"(?i)\.php$|^.*\.(pl|py)$"' ),
 				"<FilesMatch \"\\.(?i:php)$\">\n<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nOrder deny,allow\nDeny from all\n</IfModule>\n</FilesMatch>\nOptions -Indexes",
 			), false ),
@@ -76,7 +76,7 @@ final class OwnCopyAccessTest extends TestCase {
 			), true ),
 			'for more than programs'      => array( array(
 				$files( '*.pdf', 'Files' ), $files( '*', 'Files' ), $files( '*.php*', 'Files' ), $files( '"*.pdf" x.php', 'Files' ), $files( 'a b.php', 'Files' ), $files( '', 'Files' ), $files( ' ', 'Files' ), $files( '~', 'Files' ), $files( '~ "\.pdf$"', 'Files' ), $files( '*.html', 'Files' ),
-				$files( '"\.(php|pdf)$"' ), $files( '"\.(php|)$"' ), $files( '"\.php"' ), $files( '".pl$"' ), $files( '"\.(php|pl)|pdf$"' ), $files( '".*"' ), $files( '"\.php$|\.pdf$"' ), $files( '"(?!\.php$)"' ), $files( '"\.(ph.*)$"' ), $files( '"\.(html|js)$"' ), $files( '"\.html$"' ), $files( '.h*', 'Files' ), $files( '"^\.h"' ), $files( '"\.(htaccess|pdf)$"' ), $files( '"^\.ht|\.pdf$"' ), $files( '"\.(php|html|txt)$"' ), $files( '"\.php$|.*"' ),
+				$files( '"\.(php|pdf)$"' ), $files( '"\.(php|)$"' ), $files( '"\.php"' ), $files( '".pl$"' ), $files( '"\.(php|pl)|pdf$"' ), $files( '".*"' ), $files( '"\.php$|\.pdf$"' ), $files( '"(?!\.php$)"' ), $files( '"\.(ph.*)$"' ), $files( '"\.(html|js)$"' ), $files( '"\.html$"' ), $files( '.h*', 'Files' ), $files( '"^\.h"' ), $files( '"\.ht"' ), $files( '~ "\.ht"', 'Files' ), $files( '".ht*"' ), $files( '"^.ht"' ), $files( '^\.ht', 'Files' ), $files( '"\.(htaccess|pdf)$"' ), $files( '"^\.ht|\.pdf$"' ), $files( '"\.(php|html|txt)$"' ), $files( '"\.php$|.*"' ),
 				$files( '*.php', 'Files' ) . "\nDeny from all",
 			), true ),
 			'what does not add up'        => array( array(

@@ -44,8 +44,9 @@ final class AB_MCP_Own_Copy_Access {
 	const PROGRAM_RE = '(?:php(?:(?:[0-9]|\\\\d|\[[0-9-]+\])[?*+]?)?|phtml|pht|phps|phar|f?cgi|pl|py|sh|aspx?|jsp|rb)';
 	const PAGE_RE    = '(?:s?html?|js)';
 
-	/** The files of these rules themselves, in both kinds of patterns: who may not read them still reads the folder. */
-	const ITSELF = '#^(?:\.ht(?:access|passwd|\*)|\^?\\\\\.ht(?:(?:access|passwd)\$?)?|\^\\\\\.\((?:htaccess\|htpasswd|htpasswd\|htaccess)\)\$)\z#i';
+	/** The files of these rules themselves, in a pattern of a shell and in a regular expression: who may not read them still reads the folder. */
+	const ITSELF    = '#^\.ht(?:access|passwd|\*)\z#i';
+	const ITSELF_RE = '#^(?:\^\\\\\.ht|\^?\\\\\.ht(?:access|passwd)\$?|\^\\\\\.\((?:htaccess\|htpasswd|htpasswd\|htaccess)\)\$)\z#i';
 
 	/**
 	 * Whether a .htaccess or web.config may keep somebody out of its folder.
@@ -149,7 +150,7 @@ final class AB_MCP_Own_Copy_Access {
 			return false;
 		}
 		$plain = end( $plain );
-		if ( 1 === preg_match( self::ITSELF, $plain ) ) {
+		if ( 1 === preg_match( $expression ? self::ITSELF_RE : self::ITSELF, $plain ) ) {
 			return true;
 		}
 		if ( ! $expression ) {
