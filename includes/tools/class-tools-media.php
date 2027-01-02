@@ -309,7 +309,7 @@ class AB_MCP_Tools_Media extends AB_MCP_Tools_Base {
 		// reject because the caller may not edit the target post.
 		$post_id = self::i( $a, 'post_id', 0 );
 		if ( $post_id > 0 && ( ! get_post( $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) ) {
-			return new WP_Error( 'ab_mcp_forbidden', __( 'You cannot attach media to that post: it does not exist, or your account may not edit it. Leave post_id out to add the file to the media library alone, or pass a post your account may edit.', 'alphabridge-mcp' ) );
+			return AB_MCP_Code_Posts::why( new WP_Error( 'ab_mcp_forbidden', __( 'You cannot attach media to that post: it does not exist, or your account may not edit it. Leave post_id out to add the file to the media library alone, or pass a post your account may edit.', 'alphabridge-mcp' ) ) );
 		}
 		$url = esc_url_raw( self::s( $a, 'url' ) );
 		if ( ! $url || ! preg_match( '#^https?://#i', $url ) ) {
@@ -664,7 +664,7 @@ class AB_MCP_Tools_Media extends AB_MCP_Tools_Base {
 		// an upload we would reject because the caller may not edit the target post.
 		$post_id = self::i( $a, 'post_id', 0 );
 		if ( $post_id > 0 && ( ! get_post( $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) ) {
-			return new WP_Error( 'ab_mcp_forbidden', __( 'You cannot attach media to that post: it does not exist, or your account may not edit it. Leave post_id out to add the file to the media library alone, or pass a post your account may edit.', 'alphabridge-mcp' ) );
+			return AB_MCP_Code_Posts::why( new WP_Error( 'ab_mcp_forbidden', __( 'You cannot attach media to that post: it does not exist, or your account may not edit it. Leave post_id out to add the file to the media library alone, or pass a post your account may edit.', 'alphabridge-mcp' ) ) );
 		}
 
 		if ( null !== $file ) {

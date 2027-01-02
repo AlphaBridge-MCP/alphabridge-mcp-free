@@ -37,6 +37,7 @@ defined( 'ABSPATH' ) || exit;
 // run_tool() hands every result to it. Loaded here as well as by the plugin
 // file, for whatever loads the controller on its own.
 require_once __DIR__ . '/class-redactor.php';
+require_once __DIR__ . '/class-code-posts.php';
 
 /**
  * Class AB_MCP_REST_Controller
@@ -1624,9 +1625,13 @@ class AB_MCP_REST_Controller {
 			AB_MCP_Audit_Log::record( $name, $args, 'denied', $point_lock->get_error_message(), $via );
 			return $fail( 'tool', $point_lock->get_error_code(), $point_lock->get_error_message() );
 		}
+		// A snippet of a snippet plugin is changed only with the snippet
+		// tools: every other writing tool finds it closed (AB_MCP_Code_Posts).
+		$watch = AB_MCP_Code_Posts::watch( $name, $def );
 		try {
 			return self::run_held( $name, $def, $args, $via, $fail );
 		} finally {
+			AB_MCP_Code_Posts::release( $watch );
 			AB_MCP_Restore_Points::release( $point_lock );
 		}
 	}
@@ -1674,7 +1679,7 @@ class AB_MCP_REST_Controller {
 		// rows) is recorded.
 		$ai = AB_MCP_Restore_Points::ai_changes( true );
 		try {
-			$result = call_user_func( $def['callback'], $args );
+			$result = AB_MCP_Code_Posts::answer( call_user_func( $def['callback'], $args ) );
 		} catch ( \Throwable $e ) {
 			// The real exception text (which can name file paths, SQL or internal
 			// state) goes to the audit log only; the client gets a generic message.
