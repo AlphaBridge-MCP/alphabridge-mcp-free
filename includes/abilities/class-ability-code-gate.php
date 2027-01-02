@@ -53,7 +53,8 @@
  *
  * Not covered: code switched on past the option functions (a query of its own,
  * a file in mu-plugins) or by another request the ability starts (an HTTP
- * request to the site itself), snippets switched on in a snippets plugin, and
+ * request to the site itself), snippets switched on in the table of Code
+ * Snippets (those a plugin keeps as posts are stopped: AB_MCP_Code_Posts), and
  * other settings an ability writes for the theme it meant to switch to.
  *
  * @package AlphaBridge_MCP

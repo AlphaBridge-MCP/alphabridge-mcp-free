@@ -14337,3 +14337,6 @@ msgstr "Com a nova versão, o site de produção mostrava um erro, por isso o Al
 #, php-format
 msgid "It needs the plugin “%s”, which stays on the copy. It can only go live once that one is live."
 msgstr "Precisa do plugin “%s”, que fica na cópia. Só pode ficar online quando esse estiver online."
+
+msgid "This is a code snippet of a snippet plugin: the site runs its content, so the content tools do not change it. The person can change it on the page of the snippet plugin in wp-admin."
+msgstr "Isto é um snippet de código de um plugin de snippets: o site executa o seu conteúdo, por isso as ferramentas de conteúdo não o alteram. A pessoa pode alterá-lo na página do plugin de snippets em wp-admin."
