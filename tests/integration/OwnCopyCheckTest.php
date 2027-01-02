@@ -65,6 +65,10 @@ final class OwnCopyCheckDisk extends Disk {
 		return 'folder' === $is ? array( 'mode' => 0040755, 'size' => 96 ) : ( 'link' === $is ? array( 'mode' => 0120755, 'size' => 7 ) : array( 'mode' => 0100644, 'size' => $is ) );
 	}
 
+	public function readable( $path ) {
+		return null === $this->tree ? parent::readable( $path ) : 'closed' !== self::below( $path );
+	}
+
 	public function free( $dir ) {
 		return false === $this->free ? parent::free( $dir ) : $this->free;
 	}
@@ -203,13 +207,17 @@ final class OwnCopyCheckTest extends TestCase {
 		return array( $said['code'], $said['at'] );
 	}
 
-	/** The files below the folder of WordPress, no link followed: how many, and their bytes. */
+	/** The files below the folder of WordPress, and those of this plugin, which is a link there; no other link followed: how many, and their bytes. Without those no copy has, and those named. */
 	private static function files( array $but = array() ): array {
+		$but = array_merge( $but, array( '.htaccess', 'wp-config.php', 'wp-admin/setup-config.php' ) );
 		$sum = array( 0, 0 );
-		$all = new \RecursiveIteratorIterator( new \RecursiveCallbackFilterIterator( new \RecursiveDirectoryIterator( ABSPATH, \FilesystemIterator::SKIP_DOTS ), static fn( $file ): bool => ! $file->isLink() && ! in_array( substr( $file->getPathname(), strlen( ABSPATH ) ), $but, true ) ) );
-		foreach ( $all as $file ) {
-			++$sum[0];
-			$sum[1] += $file->getSize();
+		self::assertTrue( is_link( WP_PLUGIN_DIR . '/alphabridge-mcp' ) );
+		foreach ( array( ABSPATH, realpath( WP_PLUGIN_DIR . '/alphabridge-mcp' ) ) as $root ) {
+			$all = new \RecursiveIteratorIterator( new \RecursiveCallbackFilterIterator( new \RecursiveDirectoryIterator( $root, \FilesystemIterator::SKIP_DOTS ), static fn( $file ): bool => ! $file->isLink() && ! in_array( substr( $file->getPathname(), strlen( ABSPATH ) ), ABSPATH === $root ? $but : array(), true ) ) );
+			foreach ( $all as $file ) {
+				++$sum[0];
+				$sum[1] += $file->getSize();
+			}
 		}
 		return $sum;
 	}
@@ -244,6 +252,7 @@ final class OwnCopyCheckTest extends TestCase {
 				'bytes'  => $bytes,
 				'files'  => $files,
 				'closed' => 0,
+				'guarded' => 0,
 				'installations' => 0,
 				'tables' => $tables,
 			),
@@ -345,6 +354,65 @@ final class OwnCopyCheckTest extends TestCase {
 		}
 	}
 
+	public function testThemesOutsideTheFolderOfWordPressAreNotCopied(): void {
+		$themes       = WP_CONTENT_DIR . '/themes';
+		$outside      = dirname( ABSPATH ) . '/it-themes';
+		$this->undo[] = static function () use ( $themes, $outside ): void {
+			if ( is_link( $themes ) ) {
+				unlink( $themes );
+			}
+			if ( is_dir( $outside ) ) {
+				rename( $outside, $themes );
+			}
+		};
+		self::assertTrue( rename( $themes, $outside ) && symlink( $outside, $themes ) );
+		clearstatcache( true );
+		self::assertSame( array( 'content_outside', array() ), self::stop() );
+	}
+
+	/** The copy would look for its files where only the link was. */
+	public function testAMainFolderAtAnotherPlaceOfWordPressGetsNoCopy(): void {
+		$themes       = WP_CONTENT_DIR . '/themes';
+		$place        = ABSPATH . 'it-themes';
+		$this->undo[] = static function () use ( $themes, $place ): void {
+			if ( is_link( $themes ) ) {
+				unlink( $themes );
+			}
+			if ( is_dir( $place ) ) {
+				rename( $place, $themes );
+			}
+		};
+		self::assertTrue( rename( $themes, $place ) && symlink( $place, $themes ) );
+		clearstatcache( true );
+		self::assertSame( array( 'content_outside', array() ), self::stop() );
+	}
+
+	/** Some hosts keep the files of WordPress in one place for all their sites; one that leads nowhere ends it. */
+	public function testAFileThatLoadsWordPressIsNeverMissing(): void {
+		$file         = ABSPATH . 'wp-blog-header.php';
+		$kept         = (string) realpath( sys_get_temp_dir() ) . '/it-blog-header-' . getmypid() . '.php';
+		$this->undo[] = $back = static function () use ( $file, $kept ): void {
+			if ( is_link( $file ) ) {
+				unlink( $file );
+			}
+			if ( is_file( $kept ) ) {
+				copy( $kept, $file );
+				unlink( $kept );
+			}
+		};
+		self::assertTrue( copy( $file, $kept ) && unlink( $file ) && symlink( $kept, $file ) );
+		clearstatcache( true );
+		$shared = \AB_MCP_Own_Copy_Check::entry( 'wp-blog-header.php', \AB_MCP_Own_Copy_Check::places() );
+		unlink( $file );
+		symlink( ABSPATH . 'nowhere.php', $file );
+		clearstatcache( true );
+		$gone = self::stop();
+		$back();
+		clearstatcache( true );
+		self::assertSame( array( 'file', filesize( $file ), $kept ), $shared );
+		self::assertSame( array( 'unread', array( 'folder' => 'wp-blog-header.php' ) ), $gone );
+	}
+
 	public function testAFolderThatTakesNoFolderGetsNoCopy(): void {
 		if ( function_exists( 'posix_geteuid' ) && 0 === posix_geteuid() ) {
 			self::markTestSkipped( 'The administrator of the system may write everywhere.' );
@@ -354,6 +422,51 @@ final class OwnCopyCheckTest extends TestCase {
 		$this->undo[] = static fn() => chmod( ABSPATH, $mode );
 		clearstatcache();
 		self::assertSame( array( 'not_writable', array() ), self::stop() );
+	}
+
+	/** A copy without one of them would not run. */
+	#[TestWith( array( 'wp-content', 0 ) )]
+	#[TestWith( array( 'wp-content', 0444 ) )]
+	#[TestWith( array( 'wp-content/themes', 0 ) )]
+	#[TestWith( array( 'wp-content/uploads', 0 ) )]
+	#[TestWith( array( 'wp-includes', 0300 ) )]
+	public function testAMainFolderThatDoesNotReadGetsNoCopy( string $folder, int $mode ): void {
+		if ( function_exists( 'posix_geteuid' ) && 0 === posix_geteuid() ) {
+			self::markTestSkipped( 'The administrator of the system may read everywhere.' );
+		}
+		if ( ! is_dir( ABSPATH . $folder ) ) {
+			$this->file( $folder . '/it-file.txt', 1 );
+		}
+		$was          = fileperms( ABSPATH . $folder ) & 0777;
+		$this->undo[] = $open = static fn() => chmod( ABSPATH . $folder, $was );
+		self::assertTrue( chmod( ABSPATH . $folder, $mode ) );
+		clearstatcache();
+		$said = self::stop();
+		$open();
+		clearstatcache();
+		self::assertSame( array( 'unread', array( 'folder' => rawurlencode( $folder ) ) ), $said );
+	}
+
+	/** One that leads nowhere, and one to a place no copy takes. */
+	public function testWithoutWhatWordPressIsMadeOfThereIsNoCopy(): void {
+		$this->undo[] = $back = static function (): void {
+			if ( is_link( ABSPATH . 'wp-admin' ) ) {
+				unlink( ABSPATH . 'wp-admin' );
+			}
+			if ( is_dir( ABSPATH . 'it-admin' ) ) {
+				rename( ABSPATH . 'it-admin', ABSPATH . 'wp-admin' );
+			}
+		};
+		self::assertTrue( rename( ABSPATH . 'wp-admin', ABSPATH . 'it-admin' ) );
+		foreach ( array( ABSPATH . 'nowhere', ABSPATH . 'it-admin' ) as $to ) {
+			self::assertTrue( symlink( $to, ABSPATH . 'wp-admin' ) );
+			clearstatcache( true );
+			self::assertSame( array( 'unread', array( 'folder' => 'wp-admin' ) ), self::stop(), $to );
+			unlink( ABSPATH . 'wp-admin' );
+		}
+		$back();
+		clearstatcache( true );
+		self::assertTrue( self::check()['done'] );
 	}
 
 	public function testATableOfAnotherKindGetsNoCopy(): void {

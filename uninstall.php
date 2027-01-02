@@ -174,6 +174,8 @@ $ab_mcp_options = array(
 	'ab_mcp_sync_copy_mark',
 	// The order of a staging copy this site makes of itself (AB_MCP_Own_Copy::OPTION).
 	'ab_mcp_own_copy',
+	// The path of that copy, while this site hands on what it gets of it (AB_MCP_Own_Copy_Forward::OPTION).
+	'ab_mcp_own_copy_path',
 	// The state of this site a staging copy began from (AB_MCP_Sync_Start):
 	// the noting under way, the copy it holds for, the lock. The state
 	// itself lies in the protected store.
