@@ -2657,8 +2657,9 @@ final class AB_MCP_Transfer_View {
 
 	/**
 	 * The plugin another one that stays needs, where the old version of that
-	 * plugin went back at once (AB_MCP_Transfer_Held::BROKE) and nothing else
-	 * keeps the other one: one changed on both sites, say, does not go with it.
+	 * plugin went back at once (AB_MCP_Transfer_Held::BROKE). Also where it stays
+	 * for a reason of its own, as that sentence would send the person to the live
+	 * site with it; but for one turned off or removed on the copy.
 	 *
 	 * @param array   $one   What stays.
 	 * @param array[] $stays All that stays.
@@ -2666,7 +2667,7 @@ final class AB_MCP_Transfer_View {
 	 */
 	private static function base_put_back( array $one, array $stays ) {
 		$back = static fn( array $of ): bool => 'plugin' === ( $of['kind'] ?? null ) && AB_MCP_Transfer_Held::BROKE === ( $of['held']['lock'] ?? null );
-		$own  = in_array( $one['why'] ?? '', array( 'both', 'differs', 'gone', 'removed', 'out' ), true );
+		$own  = in_array( $one['why'] ?? '', array( 'switch', 'removed', 'out' ), true );
 		foreach ( empty( $one['needs'] ) || $own || $back( $one ) ? array() : array_filter( $stays, $back ) as $base ) {
 			if ( in_array( basename( strtok( (string) $base['ref'], '/' ), '.php' ), $one['needs'], true ) ) {
 				return self::plugin_names( array( (string) $base['ref'] ) )[0];

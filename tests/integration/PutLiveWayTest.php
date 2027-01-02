@@ -488,7 +488,10 @@ final class PutLiveWayTest extends TestCase {
 		self::assertStringContainsString( 'It needs the plugin “acme/acme.php”, which stays on the copy. It goes live as soon as that one does.', $more( array( 'held' => $back ) ) );
 		self::assertStringNotContainsString( 'do the same on the live site', $more( array( 'held' => $back ) ) );
 		self::assertStringNotContainsString( 'It needs the plugin', $more( array() ) );
-		self::assertStringNotContainsString( 'It needs the plugin', $more( array( 'held' => $back ), 'both' ), 'Changed on both sites it does not go with the other one.' );
+		foreach ( array( 'both', 'differs', 'gone' ) as $why ) {
+			self::assertStringContainsString( 'It needs the plugin', $more( array( 'held' => $back ), $why ), 'Never the advice to do it on the live site.' );
+		}
+		self::assertStringNotContainsString( 'It needs the plugin', $more( array( 'held' => $back ), 'switch' ), 'Turned off on the copy it does not go live.' );
 		$area = static fn( bool $alone ): array => $stays( array( 'kind' => 'widget_area', 'live' => 'sidebar-1', 'ref' => 'sidebar-1', 'why' => 'struck', 'struck' => array( 'alone' => $alone, 'widgets' => array( 'acme-2' ) ) ) );
 		self::assertSame( array( array( 'Open the widgets on the copy', PutLiveCopyTest::COPY . '/wp-admin/widgets.php' ) ), $area( false ) );
 		self::assertSame( array(), $area( true ) );
