@@ -131,7 +131,7 @@ final class AB_MCP_Own_Copy_Access {
 	 * @return bool
 	 */
 	private static function programs( $kind, $what ) {
-		$expression = 'filesmatch' === $kind || '~' === $what[0];
+		$expression = 'filesmatch' === $kind || 0 === strpos( $what, '~' );
 		$what       = 'files' === $kind && $expression ? ltrim( substr( $what, 1 ) ) : $what;
 		if ( 1 !== preg_match( '#^(?:"([^"]+)"|\'([^\']+)\'|([^\s"\']+))\z#', $what, $plain ) ) {
 			return false;

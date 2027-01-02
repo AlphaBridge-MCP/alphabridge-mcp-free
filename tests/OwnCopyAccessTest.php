@@ -63,7 +63,7 @@ final class OwnCopyAccessTest extends TestCase {
 				'AddOutputFilterByType INCLUDES text/html', 'SetOutputFilter x', 'ForceType application/octet-stream', 'DirectoryIndex no.php',
 			), true ),
 			'for more than programs'      => array( array(
-				$files( '*.pdf', 'Files' ), $files( '*', 'Files' ), $files( '*.php*', 'Files' ), $files( '"*.pdf" x.php', 'Files' ), $files( 'a b.php', 'Files' ), $files( '', 'Files' ), $files( '~ "\.pdf$"', 'Files' ), $files( '*.phar', 'Files' ),
+				$files( '*.pdf', 'Files' ), $files( '*', 'Files' ), $files( '*.php*', 'Files' ), $files( '"*.pdf" x.php', 'Files' ), $files( 'a b.php', 'Files' ), $files( '', 'Files' ), $files( ' ', 'Files' ), $files( '~', 'Files' ), $files( '~ "\.pdf$"', 'Files' ), $files( '*.phar', 'Files' ),
 				$files( '"\.(php|pdf)$"' ), $files( '"\.(php|)$"' ), $files( '"\.php"' ), $files( '".pl$"' ), $files( '"\.(php|pl)|pdf$"' ), $files( '".*"' ), $files( '"\.php$|\.pdf$"' ), $files( '"(?!\.php$)"' ), $files( '"\.(ph.*)$"' ), $files( '"\.(php|html)$"' ),
 				$files( '*.php', 'Files' ) . "\nDeny from all",
 			), true ),
