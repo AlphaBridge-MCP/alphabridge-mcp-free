@@ -20,24 +20,17 @@ use AB_MCP_IT_Process;
 use AB_MCP_IT_Sites;
 use AB_MCP_Own_Copy as Copy;
 use AB_MCP_Own_Copy_Config as Config;
-use AB_MCP_Own_Copy_Db as Db;
 use AB_MCP_Own_Copy_Dir as Dir;
 use mysqli;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 use WP_Session_Tokens;
 
-require_once __DIR__ . '/support/trait-own-copy-helpers.php';
-require_once AB_MCP_DIR . 'includes/copy/class-own-copy-config.php';
+require_once __DIR__ . '/support/trait-own-copy-folder.php';
 
 final class OwnCopyConfigTest extends TestCase {
 
-	use OwnCopyHelpers {
-		setUp as private begins;
-		tearDown as private ends;
-	}
+	use OwnCopyFolder;
 
 	/** The id of somebody else's order. */
 	private const OTHER = '0123456789abcdef0123456789abcdef';
@@ -45,69 +38,7 @@ final class OwnCopyConfigTest extends TestCase {
 	/** A password with everything a text in PHP could trip over. */
 	private const PASSWORD = "it'\\' \\\\ \$x {\$y} ?> <?php \"ä\" ü\\";
 
-	/** @var array<string,string> The files of this site before the case. */
-	private $files = array();
-
 	/* ------------------------------------------------------------ helpers */
-
-	protected function setUp(): void {
-		self::assertFalse( file_exists( self::folder() ) || is_link( self::folder() ), 'no folder stands yet' );
-		$this->begins();
-		$this->files = self::files();
-	}
-
-	/** Whatever a case does: no file of this site is another one afterwards. */
-	protected function tearDown(): void {
-		$this->ends();
-		AB_MCP_IT_Process::remove_tree( AB_MCP_IT_Sites::docroot( 'a' ) . '/staging' );
-		self::assertSame( array(), array_diff_assoc( $this->files, self::files() ) + array_diff_assoc( self::files(), $this->files ) );
-	}
-
-	private static function folder( string $path = '' ): string {
-		return ABSPATH . 'staging' . $path;
-	}
-
-	/** Each file of this site by its bytes, or by what would change with them. */
-	private static function files(): array {
-		clearstatcache();
-		$files = array();
-		foreach ( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( ABSPATH, RecursiveDirectoryIterator::SKIP_DOTS ) ) as $path => $file ) {
-			if ( 0 !== strpos( $path, self::folder( '/' ) ) ) {
-				$files[ $path ] = $file->isLink() ? readlink( $path ) : ( 'wp-config.php' === $file->getFilename() ? sha1_file( $path ) : $file->getSize() . ' ' . $file->getMTime() ) . ' ' . $file->getPerms();
-			}
-		}
-		return $files;
-	}
-
-	/** An order at the step config; its copy has its badge and no other table. */
-	private static function at_config(): array {
-		self::at_tables();
-		$done = static fn(): array => array( 'done' => true, 'at' => array(), 'code' => '' );
-		self::go( static function ( array $order ) use ( $done ): array {
-			self::assertSame( '', ( new Db( $order ) )->take() );
-			return $done();
-		}, $done );
-		self::assertSame( array( 'config', array() ), array( Copy::state()['step'], Copy::state()['at'] ) );
-		return Copy::state();
-	}
-
-	/** An order at the step config; its copy has every row. */
-	private static function at_config_with_rows(): array {
-		self::at_rows();
-		self::copied();
-		return Copy::state();
-	}
-
-	/** The order goes on with this worker for config, the one of its class unless named. Why it stops. */
-	private static function config( ?callable $with = null ): string {
-		return Copy::go_on( Copy::state()['id'], array( 'config' => $with ?? array( Config::class, 'run' ) ) )['code'];
-	}
-
-	/** The worker of config gets to its end: what it counted. */
-	private static function made(): array {
-		self::assertSame( array( 'no_worker', 'files' ), array( self::config(), Copy::state()['step'] ) );
-		return Copy::state()['figures']['config'];
-	}
 
 	/** The same in a process that has the constants of the wp-config.php this site has now. */
 	private static function in_process(): array {
@@ -181,17 +112,6 @@ final class OwnCopyConfigTest extends TestCase {
 		copy( __DIR__ . '/support/own-copy-probe.php', self::folder( "/$content/mu-plugins/it-probe.php" ) );
 	}
 
-	/** An answer of the copy. */
-	private static function ask( string $path, array $headers = array(), ?array $body = null ): array {
-		$said = wp_remote_request( self::address() . '/staging' . $path, array( 'method' => null === $body ? 'GET' : 'POST', 'headers' => $headers, 'body' => $body, 'redirection' => 0, 'timeout' => 60 ) );
-		self::assertIsArray( $said, $path );
-		return array(
-			'status'  => wp_remote_retrieve_response_code( $said ),
-			'body'    => (string) wp_remote_retrieve_body( $said ),
-			'headers' => wp_remote_retrieve_headers( $said )->getAll(),
-		);
-	}
-
 	/** What the copy says it runs with. */
 	private static function probe( array $headers = array(), string $constants = '', ?array $body = null ): array {
 		$said = self::ask( '/index.php?it_probe=1&constants=' . $constants, $headers, $body );
@@ -199,11 +119,6 @@ final class OwnCopyConfigTest extends TestCase {
 		$all = json_decode( $said['body'], true );
 		self::assertIsArray( $all, 'the copy answers with what it runs with' );
 		return $all + array( 'cache' => $said['headers']['cache-control'] ?? '' );
-	}
-
-	/** The header this site comes in with. */
-	private static function key(): array {
-		return array( Config::HEADER => Config::key( Copy::state() ) );
 	}
 
 	/** An account of the database with PASSWORD, for the database of this site. */
