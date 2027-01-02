@@ -124,6 +124,11 @@ final class OwnCopyQuietTest extends TestCase {
 		}
 	}
 
+	/** MailPoet asks this beside the kind of the site; its setting can say yes. */
+	public function testNoNewsletterThatWaitsIsLetGo(): void {
+		self::assertSame( '__return_false', self::hook( 'mailpoet_allow_sending_in_non_production' ) );
+	}
+
 	/** Nothing of the store of the pictures is taken away, and nothing there is written over. */
 	public function testThePicturesInAStoreStayAsTheyAre(): void {
 		self::assertTrue( self::says( 'as3cf_pre_handle_item_remove-provider' ) );

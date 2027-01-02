@@ -1,12 +1,13 @@
 <?php
 /**
  * What plugins of this site would do past WordPress from a staging copy it
- * makes of itself: of the pictures that lie in a store outside the server none
+ * makes of itself: a newsletter that waits is not sent a second time
+ * (MailPoet), and of the pictures that lie in a store outside the server none
  * is deleted and none is written over (WP Offload Media), while the copy shows
  * them from there (AB_MCP_Own_Copy_Quiet, AB_MCP_Own_Copy_Left).
  *
- * With the plugin itself, where the environment names its folder
- * (AB_IT_OFFLOAD_MEDIA); the store is a stand-in on this
+ * With the plugins themselves, where the environment names their folders
+ * (AB_IT_MAILPOET, AB_IT_OFFLOAD_MEDIA); the store is a stand-in on this
  * computer (support/own-copy-store.php). What holds without them is a case of
  * its own.
  *
@@ -111,6 +112,15 @@ final class OwnCopyPluginsTest extends TestCase {
 		return $this->rest( $in, 'POST', '/wp/v2/media', self::picture( $name ), array( 'Content-Type' => 'image/png', 'Content-Disposition' => "attachment; filename=\"$name\"" ) );
 	}
 
+	/** An action of the pages of MailPoet, by an administrator. */
+	private function mailpoet( string $in, string $endpoint, string $method, array $data ): array {
+		$ajax  = "$in/wp-admin/admin-ajax.php";
+		$token = json_decode( $this->goes( "$ajax?action=mailpoet_token" )['body'], true )['token'] ?? '';
+		$said  = $this->goes( $ajax, array( 'method' => 'POST', 'body' => array( 'action' => 'mailpoet', 'api_version' => 'v1', 'token' => $token, 'endpoint' => $endpoint, 'mailpoet_method' => $method, 'data' => $data ) ) );
+		self::assertSame( 200, $said['status'], "$endpoint $method: " . $said['body'] );
+		return json_decode( $said['body'], true )['data'] ?? array();
+	}
+
 	/* --------------------------------------------------- without a plugin */
 
 	/** What each of them asks, and what it would find; on this site nobody answers. */
@@ -124,6 +134,7 @@ final class OwnCopyPluginsTest extends TestCase {
 		self::assertSame( serialize( self::ACCESS + self::STORE ), self::one( "SELECT option_value FROM {$wpdb->options} WHERE option_name = 'tantan_wordpress_s3'" ) );
 		foreach ( array( '', '/staging' ) as $in ) {
 			$held = '' !== $in;
+			self::assertSame( ! $held, $this->call( $in, 'apply_filters', array( 'mailpoet_allow_sending_in_non_production', true ) ) );
 			self::assertSame( $held, $this->call( $in, 'apply_filters', array( 'as3cf_pre_handle_item_remove-provider', false ) ) );
 			self::assertSame( $held, 'http_request_not_executed' === ( ( (array) $this->call( $in, 'apply_filters', array( 'as3cf_pre_handle_item_upload', false ) ) )[0] ) );
 		}
@@ -181,5 +192,47 @@ final class OwnCopyPluginsTest extends TestCase {
 		self::assertLessThan( count( $stored ), count( self::stored() ) );
 	}
 
+	/* ------------------------------------------------ a newsletter that waits */
 
+	/** Planned here, due after the copy was made; MailPoet sends as somebody visits the site, and in the copy somebody has allowed it. */
+	public function testANewsletterPlannedHereIsNotSentFromTheCopy(): void {
+		$puts = $this->with( array( 'outside', 'mail' ), 'AB_IT_MAILPOET', 'mailpoet.php' );
+		$this->logs_in( '' );
+		$this->switches_on( 'mailpoet', '' );
+		$this->mailpoet( '', 'settings', 'set', array( 'sender' => array( 'name' => 'Site', 'address' => 'site@example.com' ), 'cron_trigger' => array( 'method' => 'WordPress' ), 'mta_group' => 'website', 'mta' => array( 'method' => 'PHPMail', 'frequency' => array( 'emails' => '25', 'interval' => '5' ) ) ) );
+		$list = $this->mailpoet( '', 'segments', 'save', array( 'name' => 'Readers' ) )['id'];
+		$this->mailpoet( '', 'subscribers', 'save', array( 'email' => 'ada@example.com', 'first_name' => 'Ada', 'last_name' => 'Example', 'status' => 'subscribed', 'segments' => array( $list ) ) );
+		$box    = static fn( string $way, array $blocks ): array => array( 'type' => 'container', 'orientation' => $way, 'styles' => array( 'block' => array( 'backgroundColor' => 'transparent' ) ), 'blocks' => $blocks );
+		$text   = array( 'fontColor' => '#000000', 'fontFamily' => 'Arial', 'fontSize' => '16px' );
+		$body   = array(
+			'content'      => $box( 'vertical', array( $box( 'horizontal', array( $box( 'vertical', array( array( 'type' => 'text', 'text' => '<p>Hello</p>' ) ) ) ) ) ) ),
+			'globalStyles' => array( 'text' => $text, 'h1' => $text, 'h2' => $text, 'h3' => $text, 'link' => array( 'fontColor' => '#0000ff', 'textDecoration' => 'underline' ), 'wrapper' => array( 'backgroundColor' => '#ffffff' ), 'body' => array( 'backgroundColor' => '#eeeeee' ) ),
+		);
+		$letter = array( 'type' => 'standard', 'subject' => 'The newsletter', 'sender_name' => 'Site', 'sender_address' => 'site@example.com', 'segments' => array( array( 'id' => $list ) ), 'body' => wp_json_encode( $body ), 'options' => array( 'isScheduled' => '1', 'scheduledAt' => gmdate( 'Y-m-d H:i:s', time() + DAY_IN_SECONDS ) ) );
+		$letter = $this->mailpoet( '', 'newsletters', 'save', $letter )['id'];
+		$this->mailpoet( '', 'sendingQueue', 'add', array( 'newsletter_id' => $letter ) );
+		$waits = static fn( string $prefix ): ?string => self::one( "SELECT GROUP_CONCAT( IFNULL( status, 'runs' ) ) FROM {$prefix}mailpoet_scheduled_tasks WHERE type = 'sending'" );
+		self::assertSame( 'scheduled', $waits( self::live_prefix() ) );
+
+		$this->stands( 'htaccess', $puts );
+		$this->logs_in();
+		self::assertSame( 'scheduled', $waits( 'abs1_' ) );
+		$this->mailpoet( '/staging', 'settings', 'set', array( 'allow_sending_in_non_production' => '1' ) );
+		$sent = array( '' => array(), '/staging' => array() );
+		foreach ( array( '' => self::live_prefix(), '/staging' => 'abs1_' ) as $in => $prefix ) {
+			self::left( $prefix );
+			self::sql( $GLOBALS['wpdb']->prepare( "UPDATE {$prefix}mailpoet_scheduled_tasks SET scheduled_at = %s WHERE type = 'sending'", gmdate( 'Y-m-d H:i:s', time() - 60 ) ) );
+			// What did its work before the copy was made is over by then.
+			self::sql( "DELETE FROM {$prefix}mailpoet_settings WHERE name = 'cron_daemon'" );
+			for ( $n = 0; $n < ( '' === $in ? 20 : 6 ) && array() === $sent[ $in ]; $n++ ) {
+				self::assertSame( 200, $this->goes( "$in/" )['status'] );
+				usleep( 500000 );
+				$sent[ $in ] = array_values( preg_grep( '/^mail /', self::left( $prefix ) ) );
+			}
+		}
+		self::assertCount( 1, $sent[''], 'this site sends it' );
+		self::assertMatchesRegularExpression( '/ada@example\.com.*The newsletter/', $sent[''][0] );
+		self::assertSame( array(), $sent['/staging'] );
+		self::assertSame( 'scheduled', $waits( 'abs1_' ) );
+	}
 }

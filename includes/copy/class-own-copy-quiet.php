@@ -14,11 +14,13 @@
  * leaves. Mails end in wp_mail(), which says that they are sent, so whoever
  * sends one goes on.
  *
- * PAST WORDPRESS a plugin is held by what it asks before it acts. The
- * pictures this site has in a store outside the server (WP Offload Media) are
- * shown from there; none of them is deleted or written over, also where
- * somebody fills in an access, which the copy comes without
- * (AB_MCP_Own_Copy_Left::STORES). What is uploaded in the copy stays in it.
+ * PAST WORDPRESS two plugins are held by what they ask before they send. A
+ * newsletter that waits here is not sent a second time (MailPoet), also where
+ * somebody has allowed it in the copy. The pictures this site has in a store
+ * outside the server (WP Offload Media) are shown from there; none of them is
+ * deleted or written over, also where somebody fills in an access, which the
+ * copy comes without (AB_MCP_Own_Copy_Left::STORES). What is uploaded in the
+ * copy stays in it.
  *
  * A SHOP goes on too. Its checkout offers the ways to pay by hand, and bank
  * transfer always, so an order can be tried; no webhook is called, so none is
@@ -27,7 +29,8 @@
  * out holds. Without WooCommerce nobody asks these hooks.
  *
  * NOT HELD: any other plugin that sends past WordPress, with a connection of
- * its own, and a service that acts on being read.
+ * its own, a mail MailPoet sends at once to an address somebody types there,
+ * and a service that acts on being read.
  *
  * @package AlphaBridge_MCP
  */
@@ -85,6 +88,12 @@ $GLOBALS['wp_filter']['pre_http_request'][ PHP_INT_MAX ][] = array(
 // No mail is sent, and who sends one goes on.
 $GLOBALS['wp_filter']['pre_wp_mail'][ PHP_INT_MAX ][] = array(
 	'function'      => '__return_true',
+	'accepted_args' => 0,
+);
+
+// No newsletter that waits is sent, also where somebody has allowed it for this copy (MailPoet).
+$GLOBALS['wp_filter']['mailpoet_allow_sending_in_non_production'][ PHP_INT_MAX ][] = array(
+	'function'      => '__return_false',
 	'accepted_args' => 0,
 );
 

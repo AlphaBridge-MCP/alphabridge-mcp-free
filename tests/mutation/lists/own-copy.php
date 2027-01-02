@@ -402,4 +402,13 @@ return array(
 		'run'     => $stays( 'testThePicturesOfAStoreGoWithoutTheAccessToIt' ),
 		'expect'  => '/testThePicturesOfAStoreGoWithoutTheAccessToIt/',
 	),
+	array(
+		'id'      => 'own-copy/no-newsletter-that-waits',
+		'clause'  => 'text(): a newsletter that waits is not sent, whoever allowed it',
+		'file'    => $quiet,
+		'search'  => "['mailpoet_allow_sending_in_non_production'][ PHP_INT_MAX ][] = array(\n\t'function'      => '__return_false',",
+		'replace' => "['mailpoet_allow_sending_in_non_production'][ PHP_INT_MAX ][] = array(\n\t'function'      => '__return_true',",
+		'run'     => $sends( 'testNoNewsletterThatWaitsIsLetGo' ),
+		'expect'  => '/testNoNewsletterThatWaitsIsLetGo/',
+	),
 );
