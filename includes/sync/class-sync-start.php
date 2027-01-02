@@ -1396,10 +1396,12 @@ final class AB_MCP_Sync_Start {
 	 * the copy was made with the lock of a type that does not go, where one of the
 	 * two is a type of its own that goes (AB_MCP_Sync_Types): a page turned into an
 	 * entry has no pair, as its type is another, and would stand here beside that
-	 * page as a new one. With a pair AB_MCP_Sync_Decision::operation_locks() says the
-	 * same; a post turned into a page goes as before. What it was says the state,
-	 * and of one the state does not know the post of this site with its number and
-	 * its name. Nothing is read where this site has no such type.
+	 * page as a new one; so would an entry this site turned into a page since. With
+	 * a pair AB_MCP_Sync_Decision::operation_locks() says the
+	 * same; a post turned into a page goes as before. What it was says the state:
+	 * a number it does not know each site gave by itself since. Only where there is
+	 * no state the post of this site with its number and its name is the same one.
+	 * Nothing is read where this site has no such type.
 	 *
 	 * @param string  $source_id The source of the confirmed key.
 	 * @param array[] $copy      The lines of the copy.
@@ -1420,12 +1422,16 @@ final class AB_MCP_Sync_Start {
 		}
 		$here  = array_column( $posts( $live ), null, 'ref' );
 		$bound = self::row( self::OPTION );
-		$state = '' !== (string) $source_id && $source_id === ( $bound['source_id'] ?? null ) ? (array) self::state( $bound ) : array();
+		$state = '' !== (string) $source_id && $source_id === ( $bound['source_id'] ?? null ) ? self::state( $bound ) : null;
 		foreach ( $alone as $i => $line ) {
-			$now  = $is( $line, 'post_type' );
+			$was  = $state[ "post\0" . $line['ref'] ]['subtype'] ?? null;
 			$same = $here[ $line['ref'] ] ?? null;
-			$was  = $state[ "post\0" . $line['ref'] ]['subtype'] ?? ( null !== $same && $is( $same, 'post_name' ) === $is( $line, 'post_name' ) ? $is( $same, 'post_type' ) : $now );
-			if ( $was !== $now && array() !== array_filter( array( $was, $now ), array( 'AB_MCP_Sync_Types', 'goes' ) ) ) {
+			$name = $is( $line, 'post_name' );
+			if ( null === $state ? null === $same || '' === $name || $is( $same, 'post_name' ) !== $name : null === $was ) {
+				continue;
+			}
+			$types = array_unique( array_filter( array( $is( $line, 'post_type' ), (string) $was, null === $same ? '' : $is( $same, 'post_type' ) ) ) );
+			if ( count( $types ) > 1 && array() !== array_filter( $types, array( 'AB_MCP_Sync_Types', 'goes' ) ) ) {
 				$copy[ $i ]['locks'][] = AB_MCP_Sync_Types::lock() + array( 'at' => 'type' );
 			}
 		}

@@ -189,8 +189,8 @@ final class SyncTypesTest extends TestCase {
 	 * Prüft: without a state of the copy, a page of this site that has the
 	 * number and the name of an entry of the copy no pair names is that entry,
 	 * turned into another type there: it gets the lock. One of another name is
-	 * another one, one with a pair is asked elsewhere, and a post turned into a
-	 * page goes as before.
+	 * another one, as are two without a name, one with a pair is asked elsewhere,
+	 * and a post turned into a page goes as before.
 	 * Sonst: the live site has both, the page and the entry made of it.
 	 */
 	public function testAPageTurnedIntoAnEntryIsNoNewEntry(): void {
@@ -201,10 +201,11 @@ final class SyncTypesTest extends TestCase {
 		$line = static fn( string $type, string $name, string $ref = '7' ): array => array( 'kind' => 'post', 'ref' => $ref, 'identity' => array( 'post_type' => $type, 'post_name' => $name ) );
 		$lock = static fn( array $copy, array $live, array $pairs = array() ): bool => isset( AB_MCP_Sync_Start::turned( '', array( $copy ), array( $live ), $pairs )[0]['locks'] );
 		self::assertSame(
-			array( true, true, false, false, false, false ),
+			array( true, true, false, false, false, false, false ),
 			array(
 				$lock( $line( 'portfolio', 'haus' ), $line( 'page', 'haus' ) ),
 				$lock( $line( 'page', 'haus' ), $line( 'portfolio', 'haus' ) ),
+				$lock( $line( 'portfolio', '' ), $line( 'page', '' ) ),
 				$lock( $line( 'portfolio', 'haus' ), $line( 'page', 'anderes' ) ),
 				$lock( $line( 'portfolio', 'haus' ), $line( 'page', 'haus', '8' ) ),
 				$lock( $line( 'page', 'haus' ), $line( 'post', 'haus' ) ),

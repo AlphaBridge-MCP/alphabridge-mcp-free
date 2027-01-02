@@ -1542,9 +1542,14 @@ AlphaBridge Pro, das seinen Schreiber für diese Typen anmeldet.
   sie beim Einschalten selbst (gelesen).
 - **Ein Typwechsel auf der Kopie ist nichts Neues** (eine Seite wurde zum Projekt, oder umgekehrt): Der Eintrag bleibt
   dort, auch vor dem ersten Abholen (`AB_MCP_Sync_Start::turned()`). Welcher Typ er war, sagt der Stand, mit dem die Kopie
-  begann. Kennt der die Nummer nicht, oder gibt es keinen (mit einem Code verbunden), gilt der Beitrag von Live mit
-  derselben Nummer und demselben Namen als derselbe; wurde er auf einer der zwei Websites umbenannt oder auf Live
-  gelöscht, geht der gewechselte Eintrag dann als neuer mit.
+  begann; hat ihn seither Live gewechselt, bleibt der Eintrag der Kopie ebenso. Kennt der Stand die Nummer nicht, haben
+  die zwei Websites sie unabhängig vergeben, und der Eintrag geht als neuer mit. Gibt es keinen Stand (mit einem Code
+  verbunden), gilt der Beitrag von Live mit derselben Nummer und demselben, nicht leeren Namen als derselbe; wurde er
+  auf einer der zwei Websites umbenannt oder auf Live gelöscht, geht der gewechselte Eintrag dann als neuer mit.
+- **Was ein Besucher einsandte,** ist nur an Strong Testimonials zu erkennen (`submit_date`). Füllt ein Formular einen
+  Typ, den die Person in Custom Post Type UI oder Advanced Custom Fields angelegt hat, geht ein solcher Eintrag, der auf
+  der Kopie neu ist, wie ein eigener mit. Auf der privaten Kopie sendet kein Besucher etwas ein, und was auf Live schon
+  eingesandt war, ist auf der Kopie nicht neu.
 - Was eine neue Seite über ihre Nummer nennt und heute mitgeht (Menüpunkt, Navigationsblock, `?p=…`), geht auch für einen
   neuen Eintrag mit. Ein Link mit der ausgeschriebenen Adresse wird wie bei einer Seite nur auf die Adresse von Live
   umgeschrieben: Heisst die Adressbasis des Typs auf den zwei Websites verschieden (`/projekte/`, `/portfolio/`), führt er

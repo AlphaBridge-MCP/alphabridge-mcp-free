@@ -4176,14 +4176,15 @@ final class AB_MCP_Sync_Engine {
 	 * Whether a step of a run laid a post into the trash of this site, or was
 	 * laying one there (trashed(): its journal holds the backup from before
 	 * the call on), or brought one out of it (notes), or a step of a way back
-	 * took one out again or laid one there again.
+	 * took one out again, laid one there again, or laid one the run had made there
+	 * (trash).
 	 *
 	 * @param array[] $steps The steps of the run, or of the run of the way back.
 	 * @return bool
 	 */
 	private static function trash_in( array $steps ) {
 		foreach ( $steps as $one ) {
-			if ( 'write' === $one['op'] ? ( ! empty( $one['parts']['object']['trash'] ) || isset( $one['parts']['object']['notes'] ) ) && is_array( $one['parts']['backup'] ?? null ) : ! empty( $one['result']['untrashed'] ) ) {
+			if ( 'write' === $one['op'] ? ( ! empty( $one['parts']['object']['trash'] ) || isset( $one['parts']['object']['notes'] ) ) && is_array( $one['parts']['backup'] ?? null ) : ! empty( $one['result']['untrashed'] ) || ! empty( $one['result']['trash'] ) ) {
 				return true;
 			}
 		}
