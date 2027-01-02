@@ -248,6 +248,20 @@ final class OwnCopyQuietTest extends TestCase {
 		self::nothing_left();
 	}
 
+	public function testNoWebhookIsCalled(): void {
+		$this->shop( 'htaccess', $this->noted() );
+		self::left();
+		$hook = $this->calls( self::rest(), 'wc/v3/webhooks', array( 'topic' => 'order.created', 'delivery_url' => 'http://example.org/it-outside', 'status' => 'active' ) );
+		self::assertSame( 201, $hook['status'], $hook['body'] );
+		self::nothing_left( 'as it is switched on' );
+		$order = $this->calls( self::rest(), 'wc/v3/orders', array( 'status' => 'processing', 'payment_method' => 'bacs', 'billing' => self::WHO ) );
+		self::assertSame( 201, $order['status'], $order['body'] );
+		self::assertSame( '0', self::one( "SELECT COUNT(*) FROM abs1_actionscheduler_actions WHERE hook = 'woocommerce_deliver_webhook_async'" ), 'none waits' );
+		$this->call( '/staging', 'do_action', array( 'action_scheduler_run_queue', 'WP Cron' ) );
+		self::nothing_left( 'as an order comes' );
+		self::assertSame( array( 'active', '0' ), array( self::one( 'SELECT status FROM abs1_wc_webhooks' ), self::one( 'SELECT failure_count FROM abs1_wc_webhooks' ) ) );
+	}
+
 	/** Also where this site does not offer it, or only for some orders; and what is stored stays, so it is not taken over. */
 	public function testAnOrderPaidByBankTransferWorksAtBothCheckouts(): void {
 		$cup  = $this->shop( 'htaccess', $this->noted() );

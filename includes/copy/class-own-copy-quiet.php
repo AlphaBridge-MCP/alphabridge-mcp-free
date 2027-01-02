@@ -88,6 +88,12 @@ $GLOBALS['wp_filter']['action_scheduler_queue_runner_concurrent_batches'][ PHP_I
 	'accepted_args' => 0,
 );
 
+// No webhook of WooCommerce is called.
+$GLOBALS['wp_filter']['woocommerce_webhook_should_deliver'][ PHP_INT_MAX ][] = array(
+	'function'      => '__return_false',
+	'accepted_args' => 0,
+);
+
 // The checkout offers what is paid by hand.
 $GLOBALS['wp_filter']['woocommerce_payment_gateways'][ PHP_INT_MAX ][] = array(
 	'function'      => static function () {
