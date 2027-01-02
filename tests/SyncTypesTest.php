@@ -186,6 +186,67 @@ final class SyncTypesTest extends TestCase {
 	}
 
 	/**
+	 * Prüft: an entry in the trash of the copy and unchanged here goes into the
+	 * trash where the writer of its type says that it lays one there. It stays
+	 * with the writer of a version before, and where the line of either site has
+	 * the lock of every other type: a visitor sent it in, or another plugin has the
+	 * type there. A page goes with any writer, and with a lock of another kind.
+	 * Sonst: a click takes what a visitor wrote, or what another plugin shows, off
+	 * the live site.
+	 */
+	public function testADeletedEntryGoesOnlyWithAWriterThatSaysSoAndNeverALockedOne(): void {
+		require_once dirname( __DIR__ ) . '/includes/sync/class-sync-engine.php';
+		require_once dirname( __DIR__ ) . '/includes/sync/class-sync-decision.php';
+		AB_MCP_Sync_Types::$answers = false;
+		self::seen( array( 'portfolio' => array( 'portfolio-post-type' ) ) );
+		$all    = new ReflectionProperty( AB_MCP_Sync_Writers::class, 'writers' );
+		$kept   = $all->getValue();
+		$before = new class() extends AB_MCP_Sync_Post_Writer {
+			const CAN = array( 'new' );
+		};
+		$now    = new class() extends AB_MCP_Sync_Post_Writer {
+			const CAN = array( 'new', 'trash' );
+		};
+		$takes  = new class() {
+			public static function takes( $kind, $subtype ) {
+				return 'post' === $kind && in_array( $subtype, array( 'post', 'page' ), true );
+			}
+			public static function take_out( $live_id ) {
+				throw new \LogicException( 'A report takes nothing out.' );
+			}
+		};
+		$line   = static fn( string $type, string $ref, string $status, array $locks ): array => array( 'kind' => 'post', 'ref' => $ref, 'identity' => array( 'post_type' => $type, 'post_name' => 'haus', 'theme' => 'page' === $type ? '' : 'portfolio-post-type' ), 'post_status' => $status, 'complete' => true, 'canon' => AB_MCP_Sync_Canon::VERSION, 'hash' => str_repeat( 'a', 64 ), 'refs' => array(), 'locks' => array_map( static fn( string $key ): array => array( 'key' => $key, 'stage' => 'Z8', 'reason' => 'r' ), $locks ) );
+		$pair   = static fn(): array => array( 'id' => 1, 'source_id' => str_repeat( 'a', 32 ), 'kind' => 'post', 'live_ref' => '70', 'staging_ref' => '7', 'state' => 'active', 'override' => null, 'canon' => AB_MCP_Sync_Canon::VERSION, 'base_live' => str_repeat( 'a', 64 ), 'base_staging' => str_repeat( 'b', 64 ), 'base_extra' => null, 'base_time' => 1, 'base_origin' => 'clone', 'last_run' => null, 'updated' => 1 );
+		$action = static fn( string $type, array $there = array(), array $here = array() ): string => AB_MCP_Sync_Decision::report( array( $line( $type, '7', 'trash', $there ) ), array( $line( $type, '70', 'publish', $here ) ), array( $pair() ), static fn(): bool => true )['entries'][0]['action'];
+		\AB_MCP_Sync_Out::admit( get_class( $takes ) );
+		try {
+			foreach ( array( array( get_class( $before ), 'locked' ), array( get_class( $now ), 'remove' ) ) as list( $writer, $does ) ) {
+				$all->setValue( null, array( 'post' => array( 'portfolio' => $writer ) + $kept['post'] ) + $kept );
+				self::assertSame( array( $does, 'locked', 'locked', 'remove', 'remove' ), array( $action( 'portfolio' ), $action( 'portfolio', array( 'post_type:*' ) ), $action( 'portfolio', array(), array( 'post_type:*' ) ), $action( 'page' ), $action( 'page', array( 'post:other' ), array( 'post:other' ) ) ) );
+				self::assertSame( 'remove' === $does, AB_MCP_Sync_Start::content( 'post', 'portfolio' ), 'What the page says of one removed on the copy follows it.' );
+			}
+		} finally {
+			\AB_MCP_Sync_Out::admit( null );
+			$all->setValue( null, $kept );
+		}
+	}
+
+	/**
+	 * Prüft: where nothing writes a type of its own any more, the way back still
+	 * takes an entry out of the trash a step laid there, by the writer of pages. A
+	 * change of such an entry waits for its writer, and so does a template in the
+	 * trash, as before.
+	 * Sonst: what a click laid into the trash stays there once the plugin of its
+	 * type or the licence is gone.
+	 */
+	public function testAnEntryComesOutOfTheTrashWithoutAWriterOfItsType(): void {
+		require_once dirname( __DIR__ ) . '/includes/sync/class-sync-engine.php';
+		$writer = static fn( string $type, array $more ): ?string => \AB_MCP_Sync_Engine::writer_of( array( 'object' => array( 'kind' => 'post', 'identity' => array( 'post_type' => $type ) ) + $more ) );
+		$trash  = array( 'trash' => true );
+		self::assertSame( array( AB_MCP_Sync_Post_Writer::class, null, null, AB_MCP_Sync_Post_Writer::class ), array( $writer( 'portfolio', $trash ), $writer( 'portfolio', array() ), $writer( 'wp_template', $trash ), $writer( 'page', array() ) ) );
+	}
+
+	/**
 	 * Prüft: without a state of the copy, a page of this site that has the
 	 * number and the name of an entry of the copy no pair names is that entry,
 	 * turned into another type there: it gets the lock. One of another name is

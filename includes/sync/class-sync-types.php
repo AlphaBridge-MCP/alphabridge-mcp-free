@@ -29,6 +29,12 @@
  * new by its type alone, such as a page turned into an entry, is no new one
  * (AB_MCP_Sync_Start::turned()).
  *
+ * ONE DELETED ON THE COPY goes into the trash of this site like a page, where
+ * that writer says so as well (AB_MCP_Sync_Out::page()); never one a visitor
+ * sent in, nor one another plugin has on one of the two sites: the decision
+ * asks the lines of both (AB_MCP_Sync_Decision::laid_there()), and the step the
+ * entry here right before (AB_MCP_Sync_Out::stays()).
+ *
  * ITS CATEGORIES have a pair, so that an entry finds its own on the other site,
  * but are not written: their lock stays (AB_MCP_Sync_Kinds), and the pair says
  * only which is which (AB_MCP_Sync_Pickup::open_locks()).
@@ -155,7 +161,7 @@ final class AB_MCP_Sync_Types {
 	 * never the class it extends here. Of posts and pages nobody asks this.
 	 *
 	 * @param mixed  $type Post type.
-	 * @param string $what new: make one the copy alone has, and take it away again with «Undo».
+	 * @param string $what new: make one the copy alone has, and take it away again with «Undo»; trash: lay one into the trash of this site that was deleted on the copy.
 	 * @return bool
 	 */
 	public static function can( $type, $what ) {

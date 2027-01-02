@@ -951,7 +951,8 @@ final class AB_MCP_Sync_Start {
 
 	/**
 	 * Whether an object is one of the contents a person removes on a site
-	 * (CONTENTS): never a widget area, which another theme on the copy takes
+	 * (CONTENTS), or an entry of a type of its own a click lays into the trash
+	 * (AB_MCP_Sync_Out::page()): never a widget area, which another theme on the copy takes
 	 * away without a person, nor anything a template or a plugin keeps.
 	 *
 	 * @param string $kind    Pair kind.
@@ -959,7 +960,8 @@ final class AB_MCP_Sync_Start {
 	 * @return bool
 	 */
 	public static function content( $kind, $subtype ) {
-		return array_key_exists( $kind, self::CONTENTS ) && in_array( $subtype, self::CONTENTS[ $kind ] ?? array( $subtype ), true ) && ( 'post' !== $kind || 'post' === AB_MCP_Sync_Kinds::post_type( $subtype )['kind'] );
+		require_once __DIR__ . '/class-sync-out.php';
+		return array_key_exists( $kind, self::CONTENTS ) && ( in_array( $subtype, self::CONTENTS[ $kind ] ?? array( $subtype ), true ) || AB_MCP_Sync_Out::page( $kind, $subtype ) ) && ( 'post' !== $kind || 'post' === AB_MCP_Sync_Kinds::post_type( $subtype )['kind'] );
 	}
 
 	/**

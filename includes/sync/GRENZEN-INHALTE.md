@@ -1530,8 +1530,25 @@ AlphaBridge Pro, das seinen Schreiber für diese Typen anmeldet.
 - Alles andere bleibt auf der Kopie, mit dem Satz von vorher: Typen anderer Plugins und Themes, ein Name, den zwei
   Plugins anmelden, ein Typ aus einer Datei von ACF (`acf-json`), Einträge, die ein Besucher einsandte
   (`submit_date` von Strong Testimonials), das Portfolio von Phlox.
-- Einträge im Papierkorb und neue oder geänderte Kategorien dieser Typen gehen noch nicht mit. Eine Kategorie hat nur
-  ein Paar, damit der Eintrag sie auf der anderen Website findet.
+- Neue oder geänderte Kategorien dieser Typen gehen noch nicht mit. Eine Kategorie hat nur ein Paar, damit der Eintrag
+  sie auf der anderen Website findet.
+- **Auf der Kopie gelöscht,** im Papierkorb oder endgültig, kommt der Eintrag auf Live in den Papierkorb, nach denselben
+  Regeln wie eine Seite (Abschnitt «Papierkorb der Kopie, Papierkorb dieser Site»), und «Undo» holt ihn zurück, auch
+  ohne Lizenz und wenn das Plugin des Typs inzwischen aus ist. Ob das Pro auf Live das kann, sagt sein Schreiber (`CAN`,
+  `AB_MCP_Sync_Out::page()`); mit einem älteren bleibt der Eintrag auf Live, und die Karte sagt so viel wie vorher.
+  Ist das Plugin beim «Undo» aus, meldet AlphaBridge den Typ für diese eine Anfrage an (`lets_back()`), mit den Rechten
+  eines Beitrags und für niemanden sichtbar. Ein geänderter und ein neuer Eintrag warten beim «Undo» weiter auf Pro und
+  das Plugin.
+- **Nie in den Papierkorb kommt,** was ein Besucher einsandte und was auf einer der zwei Websites einem anderen Plugin
+  gehört. Gefragt werden beide Zeilen beim Entscheid (`laid_there()`) und der Eintrag von Live unmittelbar vor dem
+  Schreiben (`stays()`). Die Liste nennt ihn mit dem Satz und dem Knopf einer Seite, die bleibt: Dort entscheidet die
+  Person über genau diesen Eintrag.
+- Endgültig gelöscht trägt der Vermerk der Kopie das Plugin des Typs; bei dem, was ein Besucher einsandte, steht dort
+  keines, und der Eintrag bleibt. Ohne Vermerk bleibt er ebenso: gelöscht mit einer Fassung davor, vor der Verbindung, am
+  Papierkorb vorbei, oder während das Plugin des Typs auf der Kopie aus war. War es der einzige seines Typs auf der
+  Kopie, nennt ihn die Liste dann nicht: Das Paket der Kopie sagt nichts mehr von diesem Typ.
+- Lag ein Eintrag schon im Papierkorb der Kopie, als eine Fassung davor sie zum ersten Mal mit diesem Typ abholte, hat
+  er kein Paar und bleibt auf Live. Auf Live gelöscht und auf der Kopie geändert, bleibt er gelöscht.
 - **Ein neuer Eintrag** geht wie eine neue Seite: zuerst als Entwurf, dann öffentlich, und «Undo» legt ihn in den
   Papierkorb. Ob das Pro auf Live das kann, sagt sein Schreiber (`CAN`, `AB_MCP_Sync_Types::can()`); mit einem älteren
   bleibt der neue Eintrag auf der Kopie, mit dem Satz von vorher.

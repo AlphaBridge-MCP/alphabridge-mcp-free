@@ -241,14 +241,18 @@ final class AB_MCP_Sync_Engine {
 	 * The write side of the object of a journal (its kind), the post's for a
 	 * journal of branch 8 that names no other, by its subtype (subtype_in()):
 	 * the class registered for the subtype, else for the whole kind. Also
-	 * for the way back (AB_MCP_Sync_Revert::live_ref_of(), row_now()).
+	 * for the way back (AB_MCP_Sync_Revert::live_ref_of(), row_now()). An entry
+	 * of a type of its own a step laid into the trash comes out of it by its row
+	 * alone: where nothing writes its type any more, as its plugin or AlphaBridge
+	 * Pro is off, by the writer of pages.
 	 *
 	 * @param array $journal Journal.
 	 * @return string|null The class name.
 	 */
 	public static function writer_of( array $journal ) {
-		$kind = isset( $journal['object']['kind'] ) ? (string) $journal['object']['kind'] : 'post';
-		return self::writer( $kind, self::subtype_in( $journal ) );
+		$kind   = isset( $journal['object']['kind'] ) ? (string) $journal['object']['kind'] : 'post';
+		$writer = self::writer( $kind, self::subtype_in( $journal ) );
+		return null === $writer && 'post' === $kind && ! empty( $journal['object']['trash'] ) && ! AB_MCP_Sync_Out::site( $kind, self::subtype_in( $journal ) ) ? self::WRITERS['post'] : $writer;
 	}
 
 	/**
@@ -2277,7 +2281,7 @@ final class AB_MCP_Sync_Engine {
 			$journal['object']['before'] = (string) $w::live_hash( $live_id, $ctx['source'] );
 		}
 		// What holds it here asked again: a comment, or a page under it, may have come since the plan.
-		$stays = $trash ? AB_MCP_Sync_Out::stays( $live_id ) : ( AB_MCP_Sync_Out::removes( $item ) ? AB_MCP_Sync_Out::holds( $item['kind'], $item['subtype'], (int) $live_id, AB_MCP_Sync_Out::with_menu( $journal['object'] ) ) : null );
+		$stays = $trash ? AB_MCP_Sync_Out::stays( $live_id, true, (string) ( $item['identity']['theme'] ?? '' ) ) : ( AB_MCP_Sync_Out::removes( $item ) ? AB_MCP_Sync_Out::holds( $item['kind'], $item['subtype'], (int) $live_id, AB_MCP_Sync_Out::with_menu( $journal['object'] ) ) : null );
 		$held  = $stays['text'] ?? self::with_changed( $item, $ctx['source'] );
 		if ( null !== $held ) {
 			return self::fail_step( $run_id, $seq, 'begun', $held, $journal );
@@ -5031,7 +5035,7 @@ final class AB_MCP_Sync_Engine {
 		if ( $untrash ) {
 			// Out of the trash by this step, also where its row then reads other
 			// than the backup: what belongs to it beside its row.
-			$all_back = AB_MCP_Sync_Out::returned( $object, $live_id, $ctx['source'] ) && $all_back;
+			$all_back = AB_MCP_Sync_Out::returned( $object, $live_id, $ctx['source'], $backup ) && $all_back;
 		}
 		$laid = AB_MCP_Sync_Out::TRASHED === ( $object['back'] ?? null ) && in_array( array_column( $outcomes, 'state', 'part' )['row'] ?? null, $again ? array( 'restored', 'unchanged' ) : array( 'restored' ), true );
 		if ( $laid ) {
@@ -5598,7 +5602,7 @@ final class AB_MCP_Sync_Engine {
 						$back = static fn() => self::put_back( $journal, $live_id, $backup );
 						$put  = isset( $object['times'] ) ? $w::address_back( $live_id, $backup, $object['times'], $back ) : $back();
 						if ( ! empty( $object['trash'] ) && $put['all_back'] ) {
-							AB_MCP_Sync_Out::returned( $object, $live_id, $ctx['source'] );
+							AB_MCP_Sync_Out::returned( $object, $live_id, $ctx['source'], $backup );
 						}
 						self::emptied( $w, $live_id, $journal );
 					}

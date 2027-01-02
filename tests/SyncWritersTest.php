@@ -440,8 +440,11 @@ final class SyncWritersTest extends TestCase {
 				array( 'class-sync-out.php', 'users', '$post->post_type' ),
 				// What of this site shows a menu, asked of its writer before it is taken out.
 				array( 'class-sync-out.php', 'menu_shown', "'nav_menu'" ),
+				// Whether anything writes the type of an entry taken out of the trash: where its plugin is off, its rows say whether it is as before.
+				array( 'class-sync-out.php', 'returned', "\$now['row']['post_type']" ),
 				// Whether this site writes the type of a post whose pair may name one made anew.
 				array( 'class-sync-pickup.php', 'renews', '$subtype' ),
+				array( 'class-sync-post-writer.php', 'lets_back', '$type' ),
 				array( 'class-sync-push.php', 'plan', "\$item['subtype']" ),
 				array( 'class-sync-push.php', 'verdict', "(string)(\$entry['subtype']??'')" ),
 				array( 'class-sync-push.php', 'font_out', "(string)\$entry['subtype']" ),

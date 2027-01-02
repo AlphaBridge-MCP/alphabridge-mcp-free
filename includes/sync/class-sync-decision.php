@@ -727,7 +727,9 @@ final class AB_MCP_Sync_Decision {
 	 * the staging site were not those of the one here
 	 * (AB_MCP_Sync_Start::name_before()): the one place that asks it, with a pair
 	 * of before and without; nor one of the site editor whose place another has
-	 * there now (again: made_again()). Its entry carries what this gives
+	 * there now (again: made_again()); nor an entry of a type that does not go
+	 * here or there, or that a visitor sent in (the lock post_type:* of either
+	 * line, which no post and no page has). Its entry carries what this gives
 	 * (trashed), where the entrance takes its kind, and of a page or post
 	 * always; that it goes says its action alone.
 	 *
@@ -739,7 +741,8 @@ final class AB_MCP_Sync_Decision {
 			return null;
 		}
 		if ( ! self::trashed( $item['s'] ) || null === $item['subtype'] || self::subtype( $item['s'] ) !== $item['subtype']
-			|| ! in_array( $item['pair']['base_origin'] ?? null, AB_MCP_Sync_Out::ORIGINS, true ) ) {
+			|| ! in_array( $item['pair']['base_origin'] ?? null, AB_MCP_Sync_Out::ORIGINS, true )
+			|| in_array( 'post_type:*', array_column( array_merge( (array) ( $item['s']['locks'] ?? array() ), (array) ( $item['l']['locks'] ?? array() ) ), 'key' ), true ) ) {
 			return null;
 		}
 		require_once __DIR__ . '/class-sync-start.php';

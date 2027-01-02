@@ -181,6 +181,28 @@ class AB_MCP_Sync_Post_Writer {
 		return in_array( $type, self::TYPES, true ) || AB_MCP_Sync_Types::goes( $type );
 	}
 
+	/** @var string The type of an entry the way back takes out of the trash in this request though nothing writes it any more (lets_back()); '' for none. */
+	private static $back = '';
+
+	/**
+	 * Let the way back take an entry of a type of its own out of the trash where
+	 * nothing writes its type any more, as its plugin or AlphaBridge Pro is off
+	 * (AB_MCP_Sync_Engine::writer_of()): a step laid it there by its row alone, and
+	 * by its row it comes back. Where its plugin is off, the type is known for the
+	 * rest of this request alone, to no visitor, with the rights of a post.
+	 *
+	 * @param string $type Its type.
+	 */
+	public static function lets_back( $type ) {
+		if ( '' === $type || null !== AB_MCP_Sync_Engine::writer( 'post', $type ) ) {
+			return;
+		}
+		if ( ! post_type_exists( $type ) ) {
+			register_post_type( $type, array( 'public' => false ) );
+		}
+		self::$back = $type;
+	}
+
 	/** The calls of the way into the trash (the seam of T2-P4); only the tests put another object here. */
 	private static $naht_sync_post_trash = null;
 
@@ -433,7 +455,7 @@ class AB_MCP_Sync_Post_Writer {
 	 */
 	private static function type_refusal( array $backup, array $here ) {
 		foreach ( array_merge( $backup, array_filter( $here, static fn( $type ) => null !== $type ) ) as $type ) {
-			if ( 'attachment' !== $type && ! in_array( $type, static::types(), true ) ) {
+			if ( 'attachment' !== $type && ! in_array( $type, static::types(), true ) && ( '' === self::$back || $type !== self::$back ) ) {
 				return (string) self::plan_lock( array( 'subtype' => is_scalar( $type ) ? (string) $type : '' ), false, static fn( $reason, $stage ) => $reason );
 			}
 		}
