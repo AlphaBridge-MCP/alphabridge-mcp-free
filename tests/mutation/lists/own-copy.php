@@ -295,7 +295,7 @@ return array(
 		'id'      => 'own-copy/no-password-beside-it',
 		'clause'  => 'left_out(): what is left of a wp-config.php stays away as it does',
 		'file'    => $check,
-		'search'  => "1 === preg_match( '#^\\.?wp-config#', \$name )",
+		'search'  => "false !== strpos( \$name, 'wp-config' )",
 		'replace' => "'wp-config.php' === \$name",
 		'run'     => $names( 'testWhatACopyLeavesOutByItsName' ),
 		'expect'  => '/testWhatACopyLeavesOutByItsName/',

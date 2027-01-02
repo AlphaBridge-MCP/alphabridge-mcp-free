@@ -460,14 +460,18 @@ final class OwnCopyFilesTest extends TestCase {
 		$go = array(
 			'wp-content/uploads/it-noexec/.htaccess' => "<Files *.php>\nOrder allow,deny\nDeny from all\n</Files>\n",
 			'wp-content/uploads/it-list/.htaccess'   => "Options -Indexes\n",
+			'wp-content/uploads/it-harden/.htaccess' => "<FilesMatch \"\\.(php|phtml|phar|py|sh|html)$\">\n<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n</FilesMatch>\n",
+			'wp-content/uploads/it-forms/.htaccess'  => "<Files *>\nSetHandler none\nSetHandler default-handler\nRemoveHandler .php .py\nOptions -ExecCGI\n</Files>\n",
 			'it-files/web.config'                    => '<configuration><system.webServer><staticContent><mimeMap fileExtension=".webp" mimeType="image/webp" /></staticContent></system.webServer></configuration>',
 			'wp-content/uploads/it-noexec/a.jpg'     => 'a',
 			'wp-content/uploads/it-list/b.jpg'       => 'b',
+			'wp-content/uploads/it-harden/d.jpg'     => 'd',
+			'wp-content/uploads/it-forms/e.jpg'      => 'e',
 			'it-files/c.jpg'                         => 'c',
 		);
 		$this->live( $go );
 		self::at_files();
-		self::assertSame( array( 6, 0 ), array_values( array_intersect_key( self::taken(), array( 'files' => 0, 'guarded' => 0 ) ) ) );
+		self::assertSame( array( 10, 0 ), array_values( array_intersect_key( self::taken(), array( 'files' => 0, 'guarded' => 0 ) ) ) );
 		self::assertIts( array_keys( $go ) );
 	}
 
