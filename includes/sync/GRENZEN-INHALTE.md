@@ -1537,6 +1537,9 @@ AlphaBridge Pro, das seinen Schreiber für diese Typen anmeldet.
   bleibt der neue Eintrag auf der Kopie, mit dem Satz von vorher.
 - Er bleibt auch, wenn sein Plugin auf Live fehlt oder aus ist. Bringt erst derselbe Klick das Plugin, geht der Eintrag
   mit dem nächsten.
+- Kennt Live die Adressen des Typs noch nicht (das Plugin hat die Adressregeln nach dem Einschalten nicht erneuert),
+  hält der Klick nach dem neuen Eintrag an, und die Karte bietet «Undo» an. Portfolio Post Type und Radius Team erneuern
+  sie beim Einschalten selbst (gelesen).
 - **Ein Typwechsel auf der Kopie ist nichts Neues** (eine Seite wurde zum Projekt, oder umgekehrt): Der Eintrag bleibt
   dort, auch vor dem ersten Abholen (`AB_MCP_Sync_Start::turned()`). Welcher Typ er war, sagt der Stand, mit dem die Kopie
   begann. Kennt der die Nummer nicht, oder gibt es keinen (mit einem Code verbunden), gilt der Beitrag von Live mit
