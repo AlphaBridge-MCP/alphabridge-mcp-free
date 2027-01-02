@@ -10,8 +10,9 @@
  * all it would send (AB_MCP_Own_Copy_Quiet), its files
  * (AB_MCP_Own_Copy_Files), the rules of a web server in a folder
  * (AB_MCP_Own_Copy_Access), and what this site hands on to it and the copy
- * takes (AB_MCP_Own_Copy_Forward, AB_MCP_Own_Copy_Inside), and where its
- * protected store lies (AB_MCP_Protected_Store).
+ * takes (AB_MCP_Own_Copy_Forward, AB_MCP_Own_Copy_Inside), where its
+ * protected store lies (AB_MCP_Protected_Store), and how it goes
+ * (AB_MCP_Own_Copy_Remove).
  *
  * @package AlphaBridge_MCP
  */
@@ -80,6 +81,33 @@ return array(
 		'replace' => 'if ( false ) {',
 		'run'     => $test( 'testWithoutTheLockNothingRuns' ),
 		'expect'  => '/testWithoutTheLockNothingRuns/',
+	),
+	array(
+		'id'      => 'own-copy/of-this-site-only',
+		'clause'  => 'read(): an order another site in the same database began is not one of this site',
+		'file'    => $order,
+		'search'  => "if ( self::of() !== \$order['of'] ) {",
+		'replace' => 'if ( false ) {',
+		'run'     => $test( 'testAnOrderOfAnotherSiteIsNotGoneOnWithAndIsReplaced' ),
+		'expect'  => '/testAnOrderOfAnotherSiteIsNotGoneOnWithAndIsReplaced/',
+	),
+	array(
+		'id'      => 'own-copy/a-copy-that-goes-is-not-built-on',
+		'clause'  => 'work(): an order whose copy goes runs no step of the building',
+		'file'    => $order,
+		'search'  => "if ( 'going' === \$order['state'] ) {",
+		'replace' => 'if ( false ) {',
+		'run'     => $test( 'testACopyThatGoesIsNotBuiltOn' ),
+		'expect'  => '/testACopyThatGoesIsNotBuiltOn/',
+	),
+	array(
+		'id'      => 'own-copy/only-the-row-that-was-read-goes',
+		'clause'  => 'forget(): the row of the order goes only while it has the bytes read',
+		'file'    => $order,
+		'search'  => 'AND CAST( option_value AS BINARY ) = CAST( %s AS BINARY ) AND IS_USED_LOCK( %s ) = CONNECTION_ID()", self::OPTION, $raw, self::lock_name() )',
+		'replace' => 'AND IS_USED_LOCK( %s ) = CONNECTION_ID()", self::OPTION, self::lock_name() )',
+		'run'     => $it( 'OwnCopyRemoveTest', 'testARowOfOtherBytesStays' ),
+		'expect'  => '/testARowOfOtherBytesStays/',
 	),
 	array(
 		'id'      => 'own-copy/overlap-both-ways',
