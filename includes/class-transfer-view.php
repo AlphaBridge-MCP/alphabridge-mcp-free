@@ -2419,7 +2419,7 @@ final class AB_MCP_Transfer_View {
 				// Made on the live site by hand, it would run there with the old version of the plugin it needs.
 				$way = '';
 				/* translators: %s: name of a plugin. */
-				$text = sprintf( __( 'It needs the plugin “%s”, which stays on the copy. It goes live as soon as that one does.', 'alphabridge-mcp' ), $base );
+				$text = sprintf( __( 'It needs the plugin “%s”, which stays on the copy. It can only go live once that one is live.', 'alphabridge-mcp' ), $base );
 			}
 			$one += array( 'awaits' => self::awaited_by( (string) $key, $one, $in ) );
 			$text = self::awaited_text( $one['awaits'], $text );

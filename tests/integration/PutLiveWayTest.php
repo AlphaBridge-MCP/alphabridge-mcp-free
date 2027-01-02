@@ -485,7 +485,7 @@ final class PutLiveWayTest extends TestCase {
 		}
 		// Another plugin that needs it waits for it, and is not sent to the live site.
 		$more = static fn( array $base, string $why = '' ): string => html_entity_decode( AB_MCP_Transfer_View::stays_html( array_map( static fn( array $one ): array => $one + array( 'kind' => 'plugin', 'subtype' => '', 'live' => '0', 'name' => '', 'why' => $why ), array( 'a' => $base + array( 'ref' => 'acme/acme.php' ), 'b' => array( 'ref' => 'acme-more/acme-more.php', 'needs' => array( 'other', 'acme' ) ) ) ), array() ), ENT_QUOTES );
-		self::assertStringContainsString( 'It needs the plugin “acme/acme.php”, which stays on the copy. It goes live as soon as that one does.', $more( array( 'held' => $back ) ) );
+		self::assertStringContainsString( 'It needs the plugin “acme/acme.php”, which stays on the copy. It can only go live once that one is live.', $more( array( 'held' => $back ) ) );
 		self::assertStringNotContainsString( 'do the same on the live site', $more( array( 'held' => $back ) ) );
 		self::assertStringNotContainsString( 'It needs the plugin', $more( array() ) );
 		foreach ( array( 'both', 'differs', 'gone' ) as $why ) {

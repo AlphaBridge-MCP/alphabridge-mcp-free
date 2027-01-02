@@ -14335,5 +14335,5 @@ msgid "With the new version, the live site showed an error, so AlphaBridge put t
 msgstr "Com a nova versão, o site de produção mostrava um erro, por isso o AlphaBridge repôs de imediato a versão anterior. Veja na cópia se é preciso primeiro uma atualização ou outro plugin e depois clique de novo em «Publicar este estado»."
 
 #, php-format
-msgid "It needs the plugin “%s”, which stays on the copy. It goes live as soon as that one does."
-msgstr "Precisa do plugin “%s”, que fica na cópia. Fica online assim que esse ficar."
+msgid "It needs the plugin “%s”, which stays on the copy. It can only go live once that one is live."
+msgstr "Precisa do plugin “%s”, que fica na cópia. Só pode ficar online quando esse estiver online."
