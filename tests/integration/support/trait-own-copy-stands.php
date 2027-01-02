@@ -158,12 +158,35 @@ trait OwnCopyStands {
 		return (string) $GLOBALS['wpdb']->prefix;
 	}
 
-	/** An administrator is logged in to the copy. */
-	private function logs_in(): void {
-		$this->goes( '/staging/wp-login.php' );
-		$said = $this->goes( '/staging/wp-login.php', array( 'method' => 'POST', 'body' => array( 'log' => AB_MCP_IT_Sites::credential( 'a', 'login' ), 'pwd' => AB_MCP_IT_Sites::credential( 'a', 'password' ), 'testcookie' => '1', 'redirect_to' => self::address() . '/staging/wp-admin/' ) ) );
+	/** An administrator is logged in to the copy, or to this site (''). */
+	private function logs_in( string $in = '/staging' ): void {
+		$this->goes( "$in/wp-login.php" );
+		$said = $this->goes( "$in/wp-login.php", array( 'method' => 'POST', 'body' => array( 'log' => AB_MCP_IT_Sites::credential( 'a', 'login' ), 'pwd' => AB_MCP_IT_Sites::credential( 'a', 'password' ), 'testcookie' => '1', 'redirect_to' => self::address() . "$in/wp-admin/" ) ) );
 		self::assertSame( 200, $said['status'] );
 		self::assertStringContainsString( 'id="adminmenu"', $said['body'] );
+	}
+
+	/** An administrator switches on a plugin that lies there. */
+	private function switches_on( string $plugin, string $in = '/staging' ): void {
+		$plugins = $this->goes( "$in/wp-admin/plugins.php" )['body'];
+		self::assertSame( 1, preg_match( '#href="(plugins\.php\?action=activate&amp;plugin=' . $plugin . '[^"]+)"#', $plugins, $activate ), $plugin );
+		self::assertSame( 200, $this->goes( "$in/wp-admin/" . html_entity_decode( $activate[1] ) )['status'] );
+	}
+
+	/** What a function gives in the copy, or in this site (''), where support/own-copy-outside.php runs. */
+	private function call( string $in, string $name, array $args = array(), string $path = '/' ) {
+		$said = $this->goes( $in . $path, array( 'method' => 'POST', 'body' => array( 'it_call' => $name, 'it_args' => wp_json_encode( $args ) ) ) );
+		self::assertSame( 200, $said['status'], $name . ': ' . $said['body'] );
+		$all = json_decode( $said['body'], true );
+		self::assertSame( JSON_ERROR_NONE, json_last_error(), $said['body'] );
+		return $all;
+	}
+
+	/** What left the WordPress with this prefix since the last time. */
+	private static function left( string $prefix = 'abs1_' ): array {
+		$left = self::took( $prefix, 'it_sent_' );
+		self::sql( "DELETE FROM {$prefix}options WHERE option_name LIKE 'it\\_sent\\_%'" );
+		return $left;
 	}
 
 	/** A call of the REST API as the editor of the copy makes it. */
@@ -184,9 +207,7 @@ trait OwnCopyStands {
 			null === $before || $before();
 		} );
 		$this->logs_in();
-		$plugins = $this->goes( '/staging/wp-admin/plugins.php' )['body'];
-		self::assertSame( 1, preg_match( '#href="(plugins\.php\?action=activate&amp;plugin=woocommerce[^"]+)"#', $plugins, $activate ) );
-		self::assertSame( 200, $this->goes( '/staging/wp-admin/' . html_entity_decode( $activate[1] ) )['status'] );
+		$this->switches_on( 'woocommerce' );
 		$this->goes( '/staging/wp-admin/admin.php?page=wc-settings' );
 		$made = $this->calls( self::address() . '/staging/index.php?rest_route=/', 'wc/v3/products', array( 'name' => 'A cup', 'type' => 'simple', 'regular_price' => '12.00', 'status' => 'publish', 'virtual' => true ) );
 		self::assertSame( 201, $made['status'], $made['body'] );

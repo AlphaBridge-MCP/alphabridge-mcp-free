@@ -124,6 +124,14 @@ final class OwnCopyQuietTest extends TestCase {
 		}
 	}
 
+	/** Nothing of the store of the pictures is taken away, and nothing there is written over. */
+	public function testThePicturesInAStoreStayAsTheyAre(): void {
+		self::assertTrue( self::says( 'as3cf_pre_handle_item_remove-provider' ) );
+		$said = self::says( 'as3cf_pre_handle_item_upload' );
+		self::assertInstanceOf( WP_Error::class, $said );
+		self::assertSame( array( 'http_request_not_executed', self::SAYS ), array( $said->get_error_code(), $said->get_error_message() ) );
+	}
+
 	public function testOnlyWhatIsPaidByHandIsOffered(): void {
 		self::assertSame( array( 'WC_Gateway_BACS', 'WC_Gateway_Cheque', 'WC_Gateway_COD' ), self::says( 'woocommerce_payment_gateways' ) );
 	}

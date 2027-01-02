@@ -14,14 +14,20 @@
  * leaves. Mails end in wp_mail(), which says that they are sent, so whoever
  * sends one goes on.
  *
+ * PAST WORDPRESS a plugin is held by what it asks before it acts. The
+ * pictures this site has in a store outside the server (WP Offload Media) are
+ * shown from there; none of them is deleted or written over, also where
+ * somebody fills in an access, which the copy comes without
+ * (AB_MCP_Own_Copy_Left::STORES). What is uploaded in the copy stays in it.
+ *
  * A SHOP goes on too. Its checkout offers the ways to pay by hand, and bank
  * transfer always, so an order can be tried; no webhook is called, so none is
  * switched off after too many failures; and its list of tasks waits, like the
  * one of WordPress. What a single task or a payment would still send, the way
  * out holds. Without WooCommerce nobody asks these hooks.
  *
- * NOT HELD: a plugin that sends past WordPress, with a connection of its own,
- * and a service that acts on being read.
+ * NOT HELD: any other plugin that sends past WordPress, with a connection of
+ * its own, and a service that acts on being read.
  *
  * @package AlphaBridge_MCP
  */
@@ -91,6 +97,20 @@ $GLOBALS['wp_filter']['action_scheduler_queue_runner_concurrent_batches'][ PHP_I
 // No webhook of WooCommerce is called.
 $GLOBALS['wp_filter']['woocommerce_webhook_should_deliver'][ PHP_INT_MAX ][] = array(
 	'function'      => '__return_false',
+	'accepted_args' => 0,
+);
+
+// Of the pictures in a store outside this server none is deleted and none is written over (WP Offload Media). What is uploaded here stays here.
+$GLOBALS['wp_filter']['as3cf_pre_handle_item_remove-provider'][ PHP_INT_MAX ][] = array(
+	'function'      => static function () {
+		return true;
+	},
+	'accepted_args' => 0,
+);
+$GLOBALS['wp_filter']['as3cf_pre_handle_item_upload'][ PHP_INT_MAX ][] = array(
+	'function'      => static function () {
+		return new WP_Error( 'http_request_not_executed', %says% );
+	},
 	'accepted_args' => 0,
 );
 

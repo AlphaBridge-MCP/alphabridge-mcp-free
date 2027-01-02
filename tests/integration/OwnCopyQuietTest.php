@@ -66,22 +66,6 @@ final class OwnCopyQuietTest extends TestCase {
 		};
 	}
 
-	/** What a function gives in the copy, or in this site (''). */
-	private function call( string $in, string $name, array $args = array(), string $path = '/' ) {
-		$said = $this->goes( $in . $path, array( 'method' => 'POST', 'body' => array( 'it_call' => $name, 'it_args' => wp_json_encode( $args ) ) ) );
-		self::assertSame( 200, $said['status'], $name );
-		$all = json_decode( $said['body'], true );
-		self::assertSame( JSON_ERROR_NONE, json_last_error(), $said['body'] );
-		return $all;
-	}
-
-	/** What left the WordPress with this prefix since the last time. */
-	private static function left( string $prefix = 'abs1_' ): array {
-		$left = self::took( $prefix, 'it_sent_' );
-		self::sql( "DELETE FROM {$prefix}options WHERE option_name LIKE 'it\\_sent\\_%'" );
-		return $left;
-	}
-
 	/** Whatever a shop asks for by itself, nothing that says something left the copy. */
 	private static function nothing_left( string $why = '' ): void {
 		self::assertSame( array(), array_values( preg_grep( '#^(?:GET|HEAD) |^POST (?:' . preg_quote( self::address(), '#' ) . '/|https?://[a-z.]*\bwordpress\.org/)#', self::left(), PREG_GREP_INVERT ) ), $why );
