@@ -1385,6 +1385,38 @@ class AB_MCP_Tools_Search_Replace extends AB_MCP_Tools_Base {
 	}
 
 	/**
+	 * What to do with a post row: change it, leave it, or leave it and count
+	 * it, as a snippet of a snippet plugin that holds the text and that the
+	 * account may read and change by itself (AB_MCP_Code_Posts).
+	 *
+	 * @param array $row Row with ID, post_type, post_parent.
+	 * @return string 'write', 'snippet' or ''.
+	 */
+	protected static function row_way( $row ) {
+		if ( '' === AB_MCP_Code_Posts::type_of( (int) $row['ID'] ) ) {
+			return self::post_row_allowed( $row ) ? 'write' : '';
+		}
+		$may = AB_MCP_Code_Posts::unguarded( static fn() => self::post_row_allowed( $row ) );
+		return $may ? 'snippet' : '';
+	}
+
+	/**
+	 * Count a snippet that holds the text and is left as it is.
+	 *
+	 * @param array $res Table result (by reference).
+	 * @param int   $id  Post id.
+	 */
+	private static function count_snippet( &$res, $id ) {
+		if ( ! isset( $res['code_snippets'] ) ) {
+			$res['code_snippets'] = array();
+			self::add_note( $res, AB_MCP_Code_Posts::text( AB_MCP_Code_Posts::type_of( $id ) ) );
+		}
+		if ( ! in_array( $id, $res['code_snippets'], true ) ) {
+			$res['code_snippets'][] = $id;
+		}
+	}
+
+	/**
 	 * The direct reader's rule for a term row, plus the writer's: the
 	 * taxonomy must be registered and readable as wp_get_term reads it
 	 * (public, or assign_terms), and the term editable (edit_term, which maps
@@ -1962,7 +1994,8 @@ class AB_MCP_Tools_Search_Replace extends AB_MCP_Tools_Base {
 		}
 
 		$handler = static function ( $row ) use ( $engine, $f, &$res ) {
-			if ( ! self::post_row_allowed( $row ) ) {
+			// A snippet is counted in the scan of the posts.
+			if ( 'write' !== self::row_way( $row ) ) {
 				return false;
 			}
 			$id  = (int) $row['ID'];
@@ -2256,7 +2289,8 @@ class AB_MCP_Tools_Search_Replace extends AB_MCP_Tools_Base {
 		$res['kses_skipped']   = 0;
 
 		$handler = static function ( $row ) use ( $engine, $f, &$res ) {
-			if ( ! self::post_row_allowed( $row ) ) {
+			$do = self::row_way( $row );
+			if ( '' === $do ) {
 				return false;
 			}
 			$id   = (int) $row['ID'];
@@ -2270,6 +2304,10 @@ class AB_MCP_Tools_Search_Replace extends AB_MCP_Tools_Base {
 				$hits       += $h;
 			}
 			if ( $hits < 1 ) {
+				return false;
+			}
+			if ( 'snippet' === $do ) {
+				self::count_snippet( $res, $id );
 				return false;
 			}
 			$way = self::way( $id );
@@ -2564,10 +2602,12 @@ class AB_MCP_Tools_Search_Replace extends AB_MCP_Tools_Base {
 			// The reader's rules, all of them: the post (and a revision's
 			// parent), then the key — protected outside the allow-list,
 			// credential-like, edit_post_meta — as wp_search applies them.
-			if ( ! self::post_row_allowed( array( 'ID' => $pid, 'post_type' => $row['post_type'], 'post_parent' => $row['post_parent'] ) ) ) {
+			$do = self::row_way( array( 'ID' => $pid, 'post_type' => $row['post_type'], 'post_parent' => $row['post_parent'] ) );
+			if ( '' === $do ) {
 				return false;
 			}
-			if ( ! self::meta_hit_allowed( $pid, (string) $row['meta_key'] ) ) {
+			$key_ok = static fn() => self::meta_hit_allowed( $pid, (string) $row['meta_key'] );
+			if ( ! ( 'snippet' === $do ? AB_MCP_Code_Posts::unguarded( $key_ok ) : $key_ok() ) ) {
 				return false;
 			}
 			// A builder payload needs the capability the builder's own save path
@@ -2592,6 +2632,10 @@ class AB_MCP_Tools_Search_Replace extends AB_MCP_Tools_Base {
 			$hits = 0;
 			$new  = $engine->apply_value( $value, $hits );
 			if ( $hits < 1 ) {
+				return false;
+			}
+			if ( 'snippet' === $do ) {
+				self::count_snippet( $res, $pid );
 				return false;
 			}
 			// The page's own code that its page builder locks (custom CSS and

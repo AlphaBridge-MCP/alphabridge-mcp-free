@@ -14330,3 +14330,6 @@ msgstr "No se ha podido leer en este momento; repite la misma llamada una vez an
 
 msgid "The term could not be read from the database just now, so nothing was changed. Try again."
 msgstr "No se ha podido leer el término de la base de datos en este momento, así que no se ha cambiado nada. Inténtalo de nuevo."
+
+msgid "This is a code snippet of a snippet plugin: the site runs its content, so the content tools do not change it. The person can change it on the page of the snippet plugin in wp-admin."
+msgstr "Esto es un fragmento de código de un plugin de fragmentos: el sitio ejecuta su contenido, por eso las herramientas de contenido no lo cambian. La persona puede cambiarlo en la página de ese plugin en wp-admin."

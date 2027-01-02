@@ -285,6 +285,10 @@ class AB_MCP_Tools_Content extends AB_MCP_Tools_Base {
 		if ( ! $pto || ! current_user_can( $pto->cap->create_posts ) ) {
 			return AB_MCP_Guidance::role_refusal( __( 'Your account cannot create entries of this post type. Connect with an account whose role may create them, or ask an administrator for that right.', 'alphabridge-mcp' ) );
 		}
+		$refused = AB_MCP_Code_Posts::new_post_refusal( $src->post_type );
+		if ( null !== $refused ) {
+			return $refused;
+		}
 		// post_content_filtered holds what SeedProd's editor opens, as JSON
 		// (measured 30.09.2026). WordPress runs it through kses for an account
 		// without unfiltered_html, which breaks JSON, so it goes with the page
@@ -697,6 +701,10 @@ class AB_MCP_Tools_Content extends AB_MCP_Tools_Base {
 		}
 		if ( ! current_user_can( $pto->cap->create_posts ) ) {
 			return AB_MCP_Guidance::role_refusal( __( 'Your account cannot create entries of this post type. Connect with an account whose role may create them, or ask an administrator for that right.', 'alphabridge-mcp' ) );
+		}
+		$refused = AB_MCP_Code_Posts::new_post_refusal( $type );
+		if ( null !== $refused ) {
+			return $refused;
 		}
 		$refused = self::builder_meta_refusal( $a, null );
 		if ( null !== $refused ) {

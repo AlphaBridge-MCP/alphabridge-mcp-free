@@ -14330,3 +14330,6 @@ msgstr "Der Stand liess sich gerade nicht lesen; denselben Aufruf noch einmal ve
 
 msgid "The term could not be read from the database just now, so nothing was changed. Try again."
 msgstr "Der Begriff liess sich gerade nicht aus der Datenbank lesen, darum wurde nichts geändert. Bitte erneut versuchen."
+
+msgid "This is a code snippet of a snippet plugin: the site runs its content, so the content tools do not change it. The person can change it on the page of the snippet plugin in wp-admin."
+msgstr "Das ist ein Code-Snippet eines Snippet-Plugins: Die Website führt seinen Inhalt aus, darum ändern die Werkzeuge für Inhalte es nicht. Die Person kann es auf der Seite des Snippet-Plugins in wp-admin ändern."

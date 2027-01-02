@@ -58,6 +58,7 @@
             <file>SiteAddressJournalCloseTest.php</file>
             <file>SyncMediaUseTest.php</file>
             <file>UndoPointKeptTest.php</file>
+            <file>CodePostsTest.php</file>
             <file>OwnCopyPlaceTest.php</file>
             <file>OwnCopyCheckTest.php</file>
             <file>OwnCopyTablesTest.php</file>

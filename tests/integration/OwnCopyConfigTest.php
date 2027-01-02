@@ -345,7 +345,10 @@ final class OwnCopyConfigTest extends TestCase {
 			}
 		}
 		foreach ( array( '/wp-admin/setup-config.php', '/wp-admin/setup-config.php?step=2' ) as $path ) {
-			self::assertSame( 409, self::ask( $path, array(), array( 'dbname' => 'x', 'uname' => 'x', 'pwd' => 'x', 'dbhost' => 'x', 'prefix' => 'x_' ) )['status'] );
+			$said = self::ask( $path, array(), array( 'dbname' => 'x', 'uname' => 'x', 'pwd' => 'x', 'dbhost' => 'x', 'prefix' => 'x_' ) );
+			// Up to WordPress 7.1 the page says by itself that the file is there; from 7.2 on it loads that file first, and the guard answers.
+			self::assertContains( $said['status'], array( 409, 503 ), $path );
+			self::assertSame( 503 === $said['status'], '' === $said['body'], $path );
 		}
 		self::assertSame( $its, self::its_file() );
 
