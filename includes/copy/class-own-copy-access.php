@@ -8,12 +8,13 @@
  * in the copy cannot be told from inside, so a folder that has one does not go
  * along (AB_MCP_Own_Copy_Check::entry()). Named here is only what restricts
  * nothing; every other line does, one nobody understands too. The list:
- * comments and empty lines, the frame <IfModule>, Options, headers and times
- * of expiry, kinds of files, character sets and compression, php_flag and
+ * comments and empty lines, the frame <IfModule>, Options, what a list of the
+ * folder shows and which file stands for it, headers and times of expiry, kinds of files, character sets and compression, php_flag and
  * php_value, and who runs a file (SetHandler and its like): with those a
  * plugin turns programs off in its folder, and each file is still given out.
  * Any line may stand in a <Files> or <FilesMatch> that fits programs only
- * (PROGRAM), or those and pages (PAGE); in every other one only what may
+ * (PROGRAM), or those and pages (PAGE_RE), or the rules themselves (ITSELF);
+ * in every other one only what may
  * stand outside. In a web.config: staticContent, httpProtocol and caching.
  *
  * THE RULES OF THE COPY (rules()) are those WordPress writes for its folder,
@@ -36,12 +37,15 @@ final class AB_MCP_Own_Copy_Access {
 	const LONGEST = 65536;
 
 	/** Lines of a .htaccess that keep nobody out. */
-	const HARMLESS = '#^(?:(?:Options|Header|Expires(?:Active|ByType|Default)|FileETag|AddType|AddCharset|AddDefaultCharset|AddEncoding|(?:Set|Add|Remove)Handler|RemoveType|ForceType|(?:Deflate|Brotli)[A-Za-z]+|php_flag|php_value)\s|(?:AddOutputFilterByType|AddOutputFilter|SetOutputFilter)\s+(?:DEFLATE|BROTLI_COMPRESS)(?:;(?:DEFLATE|BROTLI_COMPRESS))*(?:\s|\z))#i';
+	const HARMLESS = '#^(?:(?:Options|Header|Expires(?:Active|ByType|Default)|FileETag|AddType|AddCharset|AddDefaultCharset|AddEncoding|(?:Set|Add|Remove)Handler|RemoveType|ForceType|IndexIgnore|IndexOptions|DirectoryIndex|(?:Deflate|Brotli)[A-Za-z]+|php_flag|php_value)\s|(?:AddOutputFilterByType|AddOutputFilter|SetOutputFilter)\s+(?:DEFLATE|BROTLI_COMPRESS)(?:;(?:DEFLATE|BROTLI_COMPRESS))*(?:\s|\z))#i';
 
 	/** The end of a name of a program, in a pattern of a shell and in a regular expression; and that of a page, which counts only beside a program: alone it may be somebody's invoice. */
 	const PROGRAM    = '(?:php[0-9]?|phtml|pht|phps|phar|f?cgi|pl|py|sh|aspx?|jsp|rb)';
 	const PROGRAM_RE = '(?:php(?:(?:[0-9]|\\\\d|\[[0-9-]+\])[?*+]?)?|phtml|pht|phps|phar|f?cgi|pl|py|sh|aspx?|jsp|rb)';
 	const PAGE_RE    = '(?:s?html?|js)';
+
+	/** The files of these rules themselves, in both kinds of patterns: who may not read them still reads the folder. */
+	const ITSELF = '#^(?:\.ht(?:access|passwd|\*)|\^?\\\\\.ht(?:(?:access|passwd)\$?)?|\^\\\\\.\((?:htaccess\|htpasswd|htpasswd\|htaccess)\)\$)\z#i';
 
 	/**
 	 * Whether a .htaccess or web.config may keep somebody out of its folder.
@@ -116,7 +120,7 @@ final class AB_MCP_Own_Copy_Access {
 				// No section for files stands in another one.
 				return false;
 			} elseif ( $free ) {
-				// For programs only, whatever it says.
+				// For those files only, whatever it says.
 				continue;
 			} elseif ( 1 === preg_match( '#^<IfModule\s[^>]+>\z#i', $says ) ) {
 				$in[] = 'ifmodule';
@@ -131,7 +135,8 @@ final class AB_MCP_Own_Copy_Access {
 	}
 
 	/**
-	 * Whether a section for files fits programs only, or those and pages.
+	 * Whether a section for files fits programs only, or those and pages, or
+	 * the rules themselves.
 	 *
 	 * @param string $kind files or filesmatch.
 	 * @param string $what What it fits.
@@ -144,6 +149,9 @@ final class AB_MCP_Own_Copy_Access {
 			return false;
 		}
 		$plain = end( $plain );
+		if ( 1 === preg_match( self::ITSELF, $plain ) ) {
+			return true;
+		}
 		if ( ! $expression ) {
 			return 1 === preg_match( '#^.*\.' . self::PROGRAM . '\z#is', $plain );
 		}
