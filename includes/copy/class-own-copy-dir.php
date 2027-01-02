@@ -143,12 +143,14 @@ final class AB_MCP_Own_Copy_Dir {
 		}
 		$this->sweep( dirname( $this->path( $path ) ) );
 		$beside = $this->beside( $path );
-		$file   = @fopen( $beside, 'xb' );
+		// Nobody else reads it before it has the rights it gets, from its first moment on.
+		$mask = umask( 0177 );
+		$file = @fopen( $beside, 'xb' );
+		umask( $mask );
 		if ( false === $file ) {
 			return 'file';
 		}
-		// Nobody else reads it before it has the rights it gets.
-		$done = @chmod( $beside, 0600 ) && strlen( $bytes ) === @fwrite( $file, $bytes );
+		$done = strlen( $bytes ) === @fwrite( $file, $bytes );
 		$done = fclose( $file ) && $done && @chmod( $beside, $mode )
 			&& self::holds_bytes( $beside, $bytes )
 			&& $this->inside( $path ) && @rename( $beside, $this->path( $path ) );

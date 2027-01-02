@@ -53,6 +53,9 @@ final class AB_MCP_Own_Copy_Config {
 	/** The header with which this site comes into its copy while the guard stands. */
 	const HEADER = 'X-AB-MCP-Copy';
 
+	/** How the file begins. */
+	const TOP = "<?php\n";
+
 	/** The first and the last line of the guard. */
 	const GUARD = "// The guard: until this copy is ready, only the site that makes it comes in.\n";
 	const READY = "// The end of the guard.\n";
@@ -75,6 +78,8 @@ final class AB_MCP_Own_Copy_Config {
 		'/COOKIE/i',
 		// Caches of this site: the copy would write to them or empty them.
 		'/CACHE|REDIS|MEMCACHE/i',
+		// The store outside this server that holds the media of this site: what the copy deletes there is gone here.
+		'/^(?:S3_UPLOADS|AS3CF|WPOS3|DBI_AWS|AWS|WP_STATELESS|ADVMO)_/i',
 		// The way to the files: an update in the copy would go to the folder of this site.
 		'/^(?:FTPS?|SSH|FS)_/i',
 		// What this site signs with.
@@ -131,13 +136,12 @@ final class AB_MCP_Own_Copy_Config {
 		if ( null === $text ) {
 			return 'not_ours';
 		}
-		// It stands before every value, so the first such lines are its own.
-		$parts = explode( self::GUARD, $text, 2 );
-		if ( ! isset( $parts[1] ) ) {
+		// Only at the very top it is the guard; further down such lines are part of a value.
+		if ( 0 !== strpos( $text, self::TOP . self::GUARD ) ) {
 			return '';
 		}
-		$rest = explode( self::READY, $parts[1], 2 );
-		return isset( $rest[1] ) ? $dir->put( AB_MCP_Own_Copy_Dir::BADGE, $parts[0] . $rest[1], self::mode() ) : 'not_ours';
+		$rest = explode( self::READY, $text, 2 );
+		return isset( $rest[1] ) ? $dir->put( AB_MCP_Own_Copy_Dir::BADGE, self::TOP . $rest[1], self::mode() ) : 'not_ours';
 	}
 
 	/**
@@ -174,7 +178,7 @@ final class AB_MCP_Own_Copy_Config {
 	 * @return string
 	 */
 	private static function text( array $order, array $set ) {
-		$text = "<?php\n" . self::GUARD . self::guard( hash( 'sha256', self::key( $order ) ) ) . self::READY
+		$text = self::TOP . self::GUARD . self::guard( hash( 'sha256', self::key( $order ) ) ) . self::READY
 			. "\n// The settings of this staging copy, written by AlphaBridge. Its database is the one of the live site, its tables are its own.\n\n"
 			. "// No task runs here, whoever calls wp-cron.php.\nif ( defined( 'DOING_CRON' ) ) {\n\texit;\n}\n\n";
 		foreach ( $set as $name => $value ) {

@@ -90,7 +90,7 @@ final class OwnCopyConfigTest extends TestCase {
 		}
 		self::assertSame( array( 'class-own-copy-dir.php' ), array_keys( $found ) );
 		sort( $found['class-own-copy-dir.php'] );
-		self::assertSame( array( 'chmod', 'chmod', 'chmod', 'fopen', 'fwrite', 'mkdir', 'rename', 'unlink', 'unlink' ), $found['class-own-copy-dir.php'] );
+		self::assertSame( array( 'chmod', 'chmod', 'fopen', 'fwrite', 'mkdir', 'rename', 'unlink', 'unlink' ), $found['class-own-copy-dir.php'] );
 	}
 
 	/** So the web server runs the one of a PHP file, as it runs the file. */
@@ -193,6 +193,8 @@ final class OwnCopyConfigTest extends TestCase {
 	#[TestWith( array( 'WPCACHEHOME', 'x', false ) )]
 	#[TestWith( array( 'WP_CACHE_KEY_SALT', 'x', false ) )]
 	#[TestWith( array( 'WP_REDIS_DATABASE', 0, false ) )]
+	#[TestWith( array( 'S3_UPLOADS_BUCKET', 'x', false ) )]
+	#[TestWith( array( 'AS3CF_PROVIDER', 'x', false ) )]
 	#[TestWith( array( 'FTP_BASE', 'x', false ) )]
 	#[TestWith( array( 'FTP_USER', 'x', false ) )]
 	#[TestWith( array( 'FS_METHOD', 'direct', false ) )]
