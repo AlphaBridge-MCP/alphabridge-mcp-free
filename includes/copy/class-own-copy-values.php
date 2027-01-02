@@ -68,6 +68,9 @@ final class AB_MCP_Own_Copy_Values {
 	/** What a serialized value begins with. */
 	const SERIALIZED = '/\A\s*(?:a:[0-9]+:\{|[sSOCE]:[0-9]+:")/';
 
+	/** A text of a serialized value inside another way of writing, as JSON has it: its length, then a quote with a stroke before it. */
+	const WRAPPED = '/(?<![a-z0-9])s:\d+:\\\\+"/i';
+
 	/** One record of it, up to what has a length. */
 	const RECORD = '/\G(?:N;|b:[01];|[iRr]:[+-]?[0-9]+;|d:(?:[0-9.eE+-]+|-?INF|NAN);|a:(0|[1-9][0-9]{0,17}):\{|[sSOCE]:(0|[1-9][0-9]{0,17}):")/';
 
@@ -227,6 +230,11 @@ final class AB_MCP_Own_Copy_Values {
 			return $text;
 		}
 		if ( 1 !== preg_match( self::SERIALIZED, $text ) ) {
+			if ( 1 === preg_match( self::WRAPPED, $text ) ) {
+				// Its length would be wrong then, and the whole of it lost: better with the address of this site.
+				$kept = $kept || 0 !== preg_match( $this->pattern, $text );
+				return $text;
+			}
 			$new = preg_replace_callback( $this->pattern, array( $this, 'put' ), $text );
 			if ( null === $new ) {
 				$kept = true;
