@@ -371,10 +371,10 @@ final class ProtectedStoreTest extends TestCase {
 	private const COPY = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 
 	/** Where the store of the WordPress in this folder would lie beside it, after what happens first (support/own-copy-store-probe.php). */
-	private function beside( string $in, array $do = array(), array $more = array() ): string {
+	private function beside( string $in, array $do = array(), array $more = array(), string $sees = '' ): string {
 		is_dir( $this->dir . $in ) || mkdir( $this->dir . $in, 0700, true );
 		$case = $more + array( 'abspath' => $this->dir . $in, 'home' => 'https://example.com/' . basename( $in ), 'own' => true, 'id' => self::COPY, 'do' => $do );
-		$run  = proc_open( array( PHP_BINARY, '-d', 'display_errors=stderr', '-d', 'error_reporting=-1', __DIR__ . '/support/own-copy-store-probe.php', (string) json_encode( $case ) ), array( 1 => array( 'pipe', 'w' ), 2 => array( 'pipe', 'w' ) ), $pipes );
+		$run  = proc_open( array( PHP_BINARY, '-d', 'display_errors=stderr', '-d', 'error_reporting=-1', '-d', 'open_basedir=' . $sees, __DIR__ . '/support/own-copy-store-probe.php', (string) json_encode( $case ) ), array( 1 => array( 'pipe', 'w' ), 2 => array( 'pipe', 'w' ) ), $pipes );
 		$out  = (string) stream_get_contents( $pipes[1] );
 		self::assertSame( '', (string) stream_get_contents( $pipes[2] ) );
 		proc_close( $run );
@@ -416,6 +416,7 @@ final class ProtectedStoreTest extends TestCase {
 		self::assertSame( $its, $this->beside( '/h/site/staging', array(), array( 'home' => 'https://example.com' ) ), 'an address without a folder' );
 		self::assertSame( $its, $this->beside( '/h/site/staging', array(), array( 'own' => false ) ), 'not a copy this site made' );
 		self::assertSame( '/h/site/deeper/ab-mcp-store', $this->beside( '/h/site/deeper/staging' ), 'the copy was moved' );
+		self::assertSame( $its, $this->beside( '/h/site/staging', array(), array(), dirname( __DIR__ ) . PATH_SEPARATOR . $this->dir . '/h/site' ), 'PHP may not see it' );
 
 		$dir = $this->site();
 		file_put_contents( $dir . '/owner.json', str_repeat( ' ', 4097 ), FILE_APPEND );

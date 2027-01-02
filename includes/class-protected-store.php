@@ -4597,7 +4597,7 @@ final class AB_MCP_Protected_Store {
 		$site = dirname( untrailingslashit( ABSPATH ) );
 		if ( defined( 'AB_MCP_OWN_COPY' ) ) {
 			$shared = dirname( $site ) . '/' . self::PARENT;
-			if ( ( '' !== $id && file_exists( $shared . '/' . $id ) && 'foreign' !== self::owner_of( $shared . '/' . $id, $id ) ) || self::site_keeps( $shared, $site ) ) {
+			if ( ( '' !== $id && @file_exists( $shared . '/' . $id ) && 'foreign' !== self::owner_of( $shared . '/' . $id, $id ) ) || self::site_keeps( $shared, $site ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a folder PHP may not see: none.
 				return $shared;
 			}
 		}
