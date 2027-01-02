@@ -8,7 +8,9 @@
  *
  * In two pieces: the order stores that it is about to make the folder, then
  * the folder is made and the file written (AB_MCP_Own_Copy_Dir). A file of
- * this order that is there stays as it is, so the keys in it stay too.
+ * this order that is there stays as it is, so the keys in it stay too. Right
+ * after it comes the .htaccess of the copy, where this site has addresses a
+ * web server has to rewrite (AB_MCP_Own_Copy_Access::rules()).
  *
  * WHO COMES IN. At the top stands the guard: every request that reaches the
  * file ends there with 503 and nothing else, before WordPress loads, but one
@@ -42,6 +44,7 @@
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/class-own-copy.php';
+require_once __DIR__ . '/class-own-copy-access.php';
 require_once __DIR__ . '/class-own-copy-db.php';
 require_once __DIR__ . '/class-own-copy-dir.php';
 
@@ -117,6 +120,12 @@ final class AB_MCP_Own_Copy_Config {
 			}
 			if ( '' !== $code ) {
 				return self::says( $code, 'folder_there' === $code ? array() : $order['at'] );
+			}
+		}
+		if ( AB_MCP_Own_Copy_Access::rewritten() ) {
+			$code = $dir->put( '.htaccess', AB_MCP_Own_Copy_Access::rules( $order['url'] ), (int) @fileperms( ABSPATH . 'index.php' ) & 0777 | 0644 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- the rights WordPress gives such a file (FS_CHMOD_FILE).
+			if ( '' !== $code ) {
+				return self::says( $code, $order['at'] );
 			}
 		}
 		unset( $its['set'] );

@@ -19,6 +19,7 @@ namespace AlphaBridge\Tests\Integration;
 use AB_MCP_IT_Process;
 use AB_MCP_IT_Sites;
 use AB_MCP_Own_Copy as Copy;
+use AB_MCP_Own_Copy_Access as Access;
 use AB_MCP_Own_Copy_Config as Config;
 use AB_MCP_Own_Copy_Dir as Dir;
 use mysqli;
@@ -240,6 +241,48 @@ final class OwnCopyConfigTest extends TestCase {
 		unlink( self::folder( '/wp-config.php' ) );
 		self::assertSame( 'not_ours', $put( 'x.php' ), 'without the badge' );
 		self::assertSame( 'x', file_get_contents( self::folder( '/x.php' ) ) );
+	}
+
+	/** The rules WordPress has for a folder, and nothing of those of this site. */
+	public function testItsOwnRulesOfAddressesComeRightAfterItsSettings(): void {
+		$this->file( ABSPATH . '.htaccess', "# BEGIN it-live\nOptions -Indexes\nDeny from 192.0.2.1\nphp_value auto_prepend_file /srv/waf.php\n# END it-live\n" );
+		self::at_config();
+		$this->pretty( '/%postname%/' );
+		$pieces = array();
+		self::config( static function ( array $order ) use ( &$pieces ): array {
+			$said     = Config::run( $order );
+			$pieces[] = file_exists( self::folder( '/.htaccess' ) );
+			if ( 2 === count( $pieces ) ) {
+				// As if the request had ended between the two files.
+				unlink( self::folder( '/.htaccess' ) );
+				return array( 'done' => false, 'at' => $order['at'], 'code' => '' );
+			}
+			return $said;
+		} );
+		self::assertSame( array( 'files', array( false, true, true ) ), array( Copy::state()['step'], $pieces ) );
+		self::assertSame( array( '.', '..', '.htaccess', 'wp-config.php' ), scandir( self::folder() ) );
+		$text = (string) file_get_contents( self::folder( '/.htaccess' ) );
+		self::assertSame( Access::rules( self::address() . '/staging' ), $text );
+		self::assertStringContainsString( "\nRewriteBase /staging/\n", $text );
+		self::assertStringContainsString( "\nRewriteRule . /staging/index.php [L]\n", $text );
+		self::assertDoesNotMatchRegularExpression( '/it-live|Options|Deny|php_value/', $text );
+		self::assertSame( 0644, fileperms( self::folder( '/.htaccess' ) ) & 0777 );
+	}
+
+	#[TestWith( array( '' ) )]
+	#[TestWith( array( '/index.php/%postname%/' ) )]
+	public function testWithoutSuchAddressesItHasNoRules( string $structure ): void {
+		self::at_config();
+		$this->pretty( $structure );
+		self::made();
+		self::assertSame( array( '.', '..', 'wp-config.php' ), scandir( self::folder() ) );
+	}
+
+	private function pretty( string $structure ): void {
+		$was          = (string) self::one( "SELECT option_value FROM {$GLOBALS['wpdb']->options} WHERE option_name = 'permalink_structure'" );
+		$this->undo[] = static fn() => $GLOBALS['wpdb']->update( $GLOBALS['wpdb']->options, array( 'option_value' => $was ), array( 'option_name' => 'permalink_structure' ) );
+		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->options, array( 'option_value' => $structure ), array( 'option_name' => 'permalink_structure' ) );
+		wp_cache_flush();
 	}
 
 	/* ------------------------------------------------- where it breaks off */
