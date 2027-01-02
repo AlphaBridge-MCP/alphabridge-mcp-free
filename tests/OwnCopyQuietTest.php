@@ -119,7 +119,7 @@ final class OwnCopyQuietTest extends TestCase {
 
 	/** Functions of WordPress, which has none of them yet where the file names them. */
 	public function testNoMailNoTaskAndNoWebhook(): void {
-		foreach ( array( 'pre_wp_mail' => '__return_true' ) as $hook => $with ) {
+		foreach ( array( 'pre_wp_mail' => '__return_true', 'action_scheduler_queue_runner_concurrent_batches' => '__return_zero' ) as $hook => $with ) {
 			self::assertSame( $with, self::hook( $hook ), $hook );
 		}
 	}

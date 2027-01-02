@@ -199,4 +199,20 @@ final class OwnCopyQuietTest extends TestCase {
 	}
 
 	/* -------------------------------------------------------------- a shop */
+
+	/** Neither the list itself nor the request a page of wp-admin starts for it takes a task; «Run» at a single one still does. */
+	public function testATaskThatIsDueWaits(): void {
+		$this->shop( 'htaccess', $this->noted() );
+		$task = $this->call( '/staging', 'as_enqueue_async_action', array( 'it_due', array( 'waits' ) ) );
+		self::assertGreaterThan( 0, $task );
+		$ran = static fn(): array => self::took( 'abs1_', 'it_ran_' );
+		$this->call( '/staging', 'do_action', array( 'action_scheduler_run_queue', 'WP Cron' ) );
+		self::assertSame( array(), $ran() );
+		$this->goes( '/staging/wp-admin/index.php' );
+		$nonce = $this->call( '/staging', 'wp_create_nonce', array( 'as_async_request_queue_runner' ) );
+		self::assertSame( 200, $this->goes( '/staging/wp-admin/admin-ajax.php?action=as_async_request_queue_runner&nonce=' . $nonce )['status'] );
+		self::assertSame( array(), $ran() );
+		$this->call( '/staging', 'ab_it_run', array( $task ) );
+		self::assertSame( array( 'waits' ), $ran() );
+	}
 }

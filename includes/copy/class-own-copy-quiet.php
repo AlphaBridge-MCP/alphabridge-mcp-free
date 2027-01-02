@@ -82,6 +82,12 @@ $GLOBALS['wp_filter']['pre_wp_mail'][ PHP_INT_MAX ][] = array(
 	'accepted_args' => 0,
 );
 
+// The list of tasks of WooCommerce waits.
+$GLOBALS['wp_filter']['action_scheduler_queue_runner_concurrent_batches'][ PHP_INT_MAX ][] = array(
+	'function'      => '__return_zero',
+	'accepted_args' => 0,
+);
+
 PHP;
 		return strtr(
 			$text,
