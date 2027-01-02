@@ -1,0 +1,103 @@
+<?php
+/**
+ * What somebody does in a staging copy this site makes of itself reaches
+ * nobody: a part of its wp-config.php (AB_MCP_Own_Copy_Config), as hooks that
+ * stand before WordPress loads (WP_Hook::build_preinitialized_hooks()). So
+ * they hold whatever runs in the copy, without AlphaBridge too, and no row of
+ * its database says so: one could go live with the rest.
+ *
+ * THE WAY OUT. One rule for everything that sends, not one for each plugin. A
+ * request to another server may read (GET, HEAD). One that says something goes
+ * to the servers of the site and the copy, to wordpress.org, and to those that
+ * check a captcha: without them no form that has one could be sent in the
+ * copy, and nobody could log in. Every other one gets an error and never
+ * leaves. Mails end in wp_mail(), which says that they are sent, so whoever
+ * sends one goes on.
+ *
+ * A SHOP goes on too. Its checkout offers the ways to pay by hand, and bank
+ * transfer always, so an order can be tried; no webhook is called, so none is
+ * switched off after too many failures; and its list of tasks waits, like the
+ * one of WordPress. What a single task or a payment would still send, the way
+ * out holds. Without WooCommerce nobody asks these hooks.
+ *
+ * NOT HELD: a plugin that sends past WordPress, with a connection of its own,
+ * and a service that acts on being read.
+ *
+ * @package AlphaBridge_MCP
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Class AB_MCP_Own_Copy_Quiet
+ */
+final class AB_MCP_Own_Copy_Quiet {
+
+	/**
+	 * Servers a request that says something may go to, beside the own ones,
+	 * wordpress.org and the folder /recaptcha/ of www.google.com: this
+	 * computer, and those that check a captcha, each as its maker names it.
+	 */
+	const ASKED = array( 'localhost', '127.0.0.1', '[::1]', 'www.recaptcha.net', 'recaptchaenterprise.googleapis.com', 'api.hcaptcha.com', 'hcaptcha.com', 'challenges.cloudflare.com' );
+
+	/**
+	 * The hooks.
+	 *
+	 * @param array $order Order.
+	 * @return string PHP.
+	 */
+	public static function text( array $order ) {
+		$hosts = self::ASKED;
+		foreach ( array( $order['url'], get_option( 'home' ), get_option( 'siteurl' ) ) as $address ) {
+			$hosts[] = strtolower( (string) wp_parse_url( (string) $address, PHP_URL_HOST ) );
+		}
+		$hosts = array_map(
+			static function ( $host ) {
+				return var_export( $host, true ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export -- PHP is written here.
+			},
+			array_values( array_unique( array_filter( $hosts, 'strlen' ) ) )
+		);
+		$text  = <<<'PHP'
+
+// Nothing leaves this copy. A request to another server may read; one that says something gets an error, but to this server, to wordpress.org and to those that check a captcha.
+$GLOBALS['wp_filter']['pre_http_request'][ PHP_INT_MAX ][] = array(
+	'function'      => static function ( $answer, $args, $url ) {
+		$host = strtolower( (string) parse_url( $url, PHP_URL_HOST ) );
+		if ( false !== $answer
+			|| in_array( strtoupper( $args['method'] ?? 'GET' ), array( 'GET', 'HEAD' ), true )
+			|| in_array( $host, array( %hosts% ), true )
+			|| 1 === preg_match( '/(?:^|\.)wordpress\.org\z/', $host )
+			|| ( 'www.google.com' === $host && 0 === strpos( (string) parse_url( $url, PHP_URL_PATH ), '/recaptcha/' ) )
+		) {
+			return $answer;
+		}
+		return new WP_Error( 'http_request_not_executed', %says% );
+	},
+	'accepted_args' => 3,
+);
+
+PHP;
+		return strtr(
+			$text,
+			array(
+				'%hosts%' => implode( ', ', $hosts ),
+				'%says%'  => var_export( self::says(), true ), // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export -- PHP is written here.
+			)
+		);
+	}
+
+	/**
+	 * What a request gets that does not leave, in the language of the site:
+	 * who makes the copy may read wp-admin in another one.
+	 *
+	 * @return string
+	 */
+	private static function says() {
+		$switched = switch_to_locale( get_locale() );
+		$says     = __( 'This is a staging copy. It sends nothing to other services; this works only on the live site.', 'alphabridge-mcp' );
+		if ( $switched ) {
+			restore_previous_locale();
+		}
+		return $says;
+	}
+}

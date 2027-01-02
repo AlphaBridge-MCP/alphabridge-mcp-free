@@ -6,7 +6,8 @@
  * (AB_MCP_Own_Copy_Db), its rows (AB_MCP_Own_Copy_Rows), what their values say
  * there (AB_MCP_Own_Copy_Values), what stays away (AB_MCP_Own_Copy_Left), the
  * one place that writes to its folder (AB_MCP_Own_Copy_Dir), its
- * wp-config.php with the guard (AB_MCP_Own_Copy_Config), its files
+ * wp-config.php with the guard (AB_MCP_Own_Copy_Config) and with what holds
+ * all it would send (AB_MCP_Own_Copy_Quiet), its files
  * (AB_MCP_Own_Copy_Files), the rules of a web server in a folder
  * (AB_MCP_Own_Copy_Access), and what this site hands on to it and the copy
  * takes (AB_MCP_Own_Copy_Forward, AB_MCP_Own_Copy_Inside).
@@ -27,6 +28,7 @@ $files = 'includes/copy/class-own-copy-files.php';
 $rules = 'includes/copy/class-own-copy-access.php';
 $hands = 'includes/copy/class-own-copy-forward.php';
 $in    = 'includes/copy/class-own-copy-inside.php';
+$quiet = 'includes/copy/class-own-copy-quiet.php';
 $test  = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyTest::' . $name . '( |$)/' );
 
 $value = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyValuesTest::' . $name . '( |$)/' );
@@ -36,6 +38,7 @@ $names = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-
 $comes = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyFilesTest::' . $name . '( |$)/' );
 $lines = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyAccessTest::' . $name . '( |$)/' );
 $goes  = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyForwardTest::' . $name . '( |$)/' );
+$sends = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyQuietTest::' . $name . '( |$)/' );
 $it    = static fn( string $class, string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '-c', 'tests/integration/phpunit.xml.dist', '--filter', '/[^A-Za-z0-9_]' . $class . '::' . $name . '( |$)/' );
 
 return array(
@@ -362,5 +365,14 @@ return array(
 		'replace' => "'#^[a-z]",
 		'run'     => $goes( 'testTheCopyTakesOnlyTheRestOfAnAddressOfItsOwn' ),
 		'expect'  => '/testTheCopyTakesOnlyTheRestOfAnAddressOfItsOwn/',
+	),
+	array(
+		'id'      => 'own-copy/what-says-something-stays',
+		'clause'  => 'text(): a request that says something to another server gets an error and does not leave',
+		'file'    => $quiet,
+		'search'  => "return new WP_Error( 'http_request_not_executed', %says% );",
+		'replace' => 'return $answer;',
+		'run'     => $sends( 'testWhichRequestLeavesTheCopy' ),
+		'expect'  => '/testWhichRequestLeavesTheCopy/',
 	),
 );

@@ -1,0 +1,189 @@
+<?php
+/**
+ * What somebody does in a staging copy this site makes of itself reaches
+ * nobody: no mail, no task that waits, no payment and no call of a webhook
+ * leaves it, while a form, an order paid by bank transfer and every page work
+ * (AB_MCP_Own_Copy_Quiet). It holds without AlphaBridge in the copy, and
+ * nothing of this site is held.
+ *
+ * On two WordPress over HTTP, with what leaves each of them noted where it
+ * leaves (support/own-copy-outside.php). Which request may go, one by one:
+ * tests/OwnCopyQuietTest.php.
+ *
+ * @package AlphaBridge_MCP
+ */
+
+declare( strict_types = 1 );
+
+namespace AlphaBridge\Tests\Integration;
+
+use AB_MCP_IT_Sites;
+use AB_MCP_Own_Copy_Quiet as Quiet;
+use PHPUnit\Framework\TestCase;
+use WP_Locale_Switcher;
+
+require_once __DIR__ . '/support/trait-own-copy-stands.php';
+
+final class OwnCopyQuietTest extends TestCase {
+
+	use OwnCopyFolder {
+		setUpBeforeClass as private anew;
+	}
+	use OwnCopyStands;
+
+	private const ITS = 'The copy';
+
+	/** What a request gets that the copy does not send. */
+	private const HELD = array( 'http_request_not_executed', 'This is a staging copy. It sends nothing to other services; this works only on the live site.' );
+
+	/** Who buys. */
+	private const WHO = array( 'first_name' => 'Ada', 'last_name' => 'Example', 'address_1' => 'Street 1', 'city' => 'Bern', 'state' => 'BE', 'postcode' => '3000', 'country' => 'CH', 'email' => 'ada@example.com', 'phone' => '0310000000' );
+
+	public static function setUpBeforeClass(): void {
+		self::anew();
+		foreach ( array( 'permalink_structure' => '/%postname%/', 'rewrite_rules' => '' ) as $name => $value ) {
+			$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->options, array( 'option_value' => $value ), array( 'option_name' => $name ) );
+		}
+		wp_cache_flush();
+	}
+
+	public static function tearDownAfterClass(): void {
+		AB_MCP_IT_Sites::reset( 'a' );
+	}
+
+	/* ------------------------------------------------------------ helpers */
+
+	/** Both have the plugin that notes what leaves them; goes into stands() and shop(). */
+	private function noted(): callable {
+		return function (): void {
+			$live         = WP_CONTENT_DIR . '/mu-plugins/it-outside.php';
+			$this->undo[] = static function () use ( $live ): void {
+				unlink( $live );
+				self::sql( "DELETE FROM {$GLOBALS['wpdb']->options} WHERE option_name LIKE 'it\\_sent\\_%'" );
+			};
+			copy( __DIR__ . '/support/own-copy-outside.php', $live );
+			copy( __DIR__ . '/support/own-copy-outside.php', self::folder( '/wp-content/mu-plugins/it-outside.php' ) );
+		};
+	}
+
+	/** What a function gives in the copy, or in this site (''). */
+	private function call( string $in, string $name, array $args = array(), string $path = '/' ) {
+		$said = $this->goes( $in . $path, array( 'method' => 'POST', 'body' => array( 'it_call' => $name, 'it_args' => wp_json_encode( $args ) ) ) );
+		self::assertSame( 200, $said['status'], $name );
+		$all = json_decode( $said['body'], true );
+		self::assertSame( JSON_ERROR_NONE, json_last_error(), $said['body'] );
+		return $all;
+	}
+
+	/** What left the WordPress with this prefix since the last time. */
+	private static function left( string $prefix = 'abs1_' ): array {
+		$left = self::took( $prefix, 'it_sent_' );
+		self::sql( "DELETE FROM {$prefix}options WHERE option_name LIKE 'it\\_sent\\_%'" );
+		return $left;
+	}
+
+	/** Whatever a shop asks for by itself, nothing that says something left the copy. */
+	private static function nothing_left( string $why = '' ): void {
+		self::assertSame( array(), array_values( preg_grep( '#^(?:GET|HEAD) |^POST (?:' . preg_quote( self::address(), '#' ) . '/|https?://[a-z.]*\bwordpress\.org/)#', self::left(), PREG_GREP_INVERT ) ), $why );
+	}
+
+	private static function row( string $name ): ?string {
+		return self::one( "SELECT option_value FROM abs1_options WHERE option_name = '$name'" );
+	}
+
+	private static function rest(): string {
+		return self::address() . '/staging/wp-json/';
+	}
+
+	/** One cup lies in the cart of somebody who is not logged in. What the block of the checkout needs to order. */
+	private function buys( array $cup ): array {
+		$this->cookies = array();
+		$this->goes( '/staging/?wc-ajax=add_to_cart', array( 'method' => 'POST', 'body' => array( 'product_id' => $cup['id'], 'quantity' => 1 ) ) );
+		$cart = $this->goes( self::rest() . 'wc/store/v1/cart' );
+		self::assertCount( 1, json_decode( $cart['body'], true )['items'] ?? array(), $cart['body'] );
+		return array( 'Content-Type' => 'application/json', 'Nonce' => (string) ( $cart['headers']['nonce'] ?? '' ) );
+	}
+
+	/** An order at the checkout of blocks. */
+	private function orders( array $cup, string $way ): array {
+		$headers = $this->buys( $cup );
+		$said    = $this->goes( self::rest() . 'wc/store/v1/checkout', array( 'method' => 'POST', 'headers' => $headers, 'body' => (string) wp_json_encode( array( 'payment_method' => $way, 'billing_address' => self::WHO ) ) ) );
+		return array( $said['status'], json_decode( $said['body'], true ) );
+	}
+
+	/** An order at the other checkout, a page of the copy with its shortcode: what the page says, and what the order gives. */
+	private function orders_at( int $page, array $cup, string $way ): array {
+		$this->buys( $cup );
+		$html = $this->goes( "/staging/?page_id=$page" )['body'];
+		self::assertSame( 1, preg_match( '#name="woocommerce-process-checkout-nonce" value="([^"]+)"#', $html, $nonce ), 'the checkout is there' );
+		$body = array( 'payment_method' => $way, 'woocommerce-process-checkout-nonce' => $nonce[1], '_wp_http_referer' => '/' );
+		foreach ( self::WHO as $name => $value ) {
+			$body[ 'billing_' . $name ] = $value;
+		}
+		$said = $this->goes( '/staging/?wc-ajax=checkout', array( 'method' => 'POST', 'body' => $body ) );
+		return array( $html, json_decode( $said['body'], true ) );
+	}
+
+	/** A page with the checkout as WooCommerce had it before its blocks. */
+	private function page(): int {
+		$made = $this->calls( self::rest(), 'wp/v2/pages', array( 'title' => 'Pay here', 'status' => 'publish', 'content' => '<!-- wp:shortcode -->[woocommerce_checkout]<!-- /wp:shortcode -->' ) );
+		self::assertSame( 201, $made['status'], $made['body'] );
+		return (int) $made['data']['id'];
+	}
+
+	/* ------------------------------------------------------- what goes out */
+
+	public function testOnlyWhatReadsOrComesBackLeavesTheCopy(): void {
+		$this->stands( 'htaccess', $this->noted() );
+		$foreign = 'http://example.org/it-outside';
+		$own     = self::address() . '/?p=1';
+		$stays   = array( 'POST ' . $foreign, 'post ' . $foreign, 'PUT ' . $foreign, 'DELETE ' . $foreign, 'POST http://wordpress.org.example.org/', 'POST http://www.google.com/it-outside' );
+		$goes    = array( 'GET ' . $foreign, 'get ' . $foreign, 'HEAD ' . $foreign, 'POST ' . $own, 'POST ' . self::address() . '/staging/', 'POST http://localhost/?p=1', 'POST http://api.wordpress.org/it-updates', 'POST http://www.google.com/recaptcha/api/siteverify', 'POST http://www.recaptcha.net/recaptcha/api/siteverify', 'POST http://recaptchaenterprise.googleapis.com/v1/projects/it/assessments', 'POST http://api.hcaptcha.com/siteverify', 'POST http://hcaptcha.com/siteverify', 'POST http://challenges.cloudflare.com/turnstile/v0/siteverify' );
+		$ask     = function ( string $in, string $request ) {
+			list( $method, $url ) = explode( ' ', $request );
+			return $this->call( $in, 'wp_remote_request', array( $url, array( 'method' => $method, 'redirection' => 0, 'timeout' => 30 ) ) );
+		};
+		// This site sends whatever it is asked to.
+		foreach ( $stays as $request ) {
+			self::assertNotSame( self::HELD, $ask( '', $request ), $request );
+		}
+		self::assertEqualsCanonicalizing( $stays, self::left( self::live_prefix() ) );
+		self::assertContains( 'live POST /it-outside', self::ran(), 'it gets there' );
+		foreach ( array( true, false ) as $with ) {
+			$with || self::sql( "UPDATE abs1_options SET option_value = 'a:0:{}' WHERE option_name = 'active_plugins'" );
+			$page = $this->goes( '/staging/' );
+			self::assertSame( 200, $page['status'] );
+			self::assertDoesNotMatchRegularExpression( '#<b>(?:Warning|Notice|Deprecated|Fatal error)</b>#', $page['body'] );
+			self::left();
+			self::ran();
+			foreach ( $stays as $request ) {
+				self::assertSame( self::HELD, $ask( '/staging', $request ), $request );
+			}
+			self::assertSame( array(), self::left() );
+			foreach ( $goes as $request ) {
+				self::assertNotSame( self::HELD, $ask( '/staging', $request ), $request );
+			}
+			self::assertEqualsCanonicalizing( $goes, self::left() );
+			$ran = self::ran();
+			self::assertSame( array(), preg_grep( '#^live (?!GET|HEAD).* /it-outside#i', $ran ) );
+			self::assertContains( 'live GET /it-outside', $ran );
+			self::assertContains( 'live POST /turnstile/v0/siteverify', $ran );
+		}
+	}
+
+	/** Whoever makes the copy may read wp-admin in another language. */
+	public function testWhatARequestGetsIsSaidInTheLanguageOfTheSite(): void {
+		$this->filter( 'get_available_languages', static fn( array $all ): array => array_merge( $all, array( 'de_DE' ) ) );
+		$this->filter( 'locale', static fn(): string => 'de_DE' );
+		$this->filter( 'pre_determine_locale', static fn(): string => 'en_US' );
+		$own                           = $GLOBALS['wp_locale_switcher'];
+		$this->undo[]                  = static function () use ( $own ): void {
+			$GLOBALS['wp_locale_switcher'] = $own;
+		};
+		$GLOBALS['wp_locale_switcher'] = new WP_Locale_Switcher();
+		self::assertStringContainsString( "new WP_Error( 'http_request_not_executed', 'Das ist eine Staging-Kopie; sie sendet nichts", Quiet::text( array( 'url' => self::address() . '/staging' ) ) );
+		self::assertSame( self::HELD[1], __( self::HELD[1], 'alphabridge-mcp' ), 'the person reads on in English' ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- the sentence of this file.
+	}
+
+	/* -------------------------------------------------------------- a shop */
+}

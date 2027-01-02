@@ -1,0 +1,119 @@
+<?php
+/**
+ * What leaves a staging copy this site makes of itself, one by one
+ * (AB_MCP_Own_Copy_Quiet): its hooks are run here as they stand in its
+ * wp-config.php. With WordPress, mails and a shop behind them, over HTTP:
+ * tests/integration/OwnCopyQuietTest.php.
+ *
+ * @package AlphaBridge_MCP
+ */
+
+declare( strict_types = 1 );
+
+namespace AlphaBridge\Tests;
+
+use AB_MCP_Own_Copy_Quiet as Quiet;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+use WP_Error;
+
+require_once __DIR__ . '/sync-run-stubs.php';
+require_once __DIR__ . '/../includes/copy/class-own-copy-quiet.php';
+
+final class OwnCopyQuietTest extends TestCase {
+
+	private const ORDER = array( 'url' => 'https://example.com/staging' );
+
+	private const SAYS = 'This is a staging copy. It sends nothing to other services; this works only on the live site.';
+
+	/** @var array The request before the case. */
+	private $server = array();
+
+	protected function setUp(): void {
+		ab_test_reset();
+		$this->server               = $_SERVER;
+		$GLOBALS['ab_test_switched'] = array();
+	}
+
+	protected function tearDown(): void {
+		$_SERVER = $this->server;
+		$_GET    = array();
+		ab_test_reset();
+		$GLOBALS['ab_test_using_themes'] = true;
+	}
+
+	/** The function the file puts behind this hook, last of all. */
+	private static function hook( string $name ) {
+		$was                  = $GLOBALS['wp_filter'] ?? null;
+		$GLOBALS['wp_filter'] = array();
+		eval( Quiet::text( self::ORDER ) ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- the text under test.
+		$all                  = $GLOBALS['wp_filter'];
+		$GLOBALS['wp_filter'] = $was;
+		self::assertSame( array( PHP_INT_MAX ), array_keys( $all[ $name ] ) );
+		self::assertCount( 1, $all[ $name ][ PHP_INT_MAX ] );
+		return $all[ $name ][ PHP_INT_MAX ][0]['function'];
+	}
+
+	/** What it gives. */
+	private static function says( string $hook, ...$args ) {
+		return self::hook( $hook )( ...$args );
+	}
+
+	#[TestWith( array( 'POST', 'https://example.org/', false ) )]
+	#[TestWith( array( 'post', 'https://example.org/', false ) )]
+	#[TestWith( array( 'PUT', 'https://example.org/', false ) )]
+	#[TestWith( array( 'OPTIONS', 'https://example.org/', false ) )]
+	#[TestWith( array( '', 'https://example.org/', false ) )]
+	#[TestWith( array( 'GET', 'https://example.org/', true ) )]
+	#[TestWith( array( 'get', 'https://example.org/', true ) )]
+	#[TestWith( array( 'Head', 'https://example.org/', true ) )]
+	#[TestWith( array( null, 'https://example.org/', true ) )]
+	#[TestWith( array( 'POST', 'https://example.com/wp-cron.php', true ) )]
+	#[TestWith( array( 'POST', 'http://EXAMPLE.com:8080/staging/', true ) )]
+	#[TestWith( array( 'POST', 'https://shop.example.com/', false ) )]
+	#[TestWith( array( 'POST', 'https://example.com.example.org/', false ) )]
+	#[TestWith( array( 'POST', 'https://example.org/?to=example.com', false ) )]
+	#[TestWith( array( 'POST', 'http://localhost:9000/', true ) )]
+	#[TestWith( array( 'POST', 'http://127.0.0.1/', true ) )]
+	#[TestWith( array( 'POST', 'http://[::1]:80/', true ) )]
+	#[TestWith( array( 'POST', 'http://192.0.2.1/', false ) )]
+	#[TestWith( array( 'POST', 'https://wordpress.org/', true ) )]
+	#[TestWith( array( 'POST', 'https://api.wordpress.org/plugins/update-check/1.1/', true ) )]
+	#[TestWith( array( 'POST', 'https://notwordpress.org/', false ) )]
+	#[TestWith( array( 'POST', 'https://wordpressxorg/', false ) )]
+	#[TestWith( array( 'POST', 'https://www.google.com/recaptcha/api/siteverify', true ) )]
+	#[TestWith( array( 'POST', 'https://www.google.com/recaptcha', false ) )]
+	#[TestWith( array( 'POST', 'https://www.google.com/x/recaptcha/', false ) )]
+	#[TestWith( array( 'POST', 'https://www.google.com', false ) )]
+	#[TestWith( array( 'POST', 'https://www.recaptcha.net/recaptcha/api/siteverify', true ) )]
+	#[TestWith( array( 'POST', 'https://recaptchaenterprise.googleapis.com/v1/projects/x/assessments?key=x', true ) )]
+	#[TestWith( array( 'POST', 'https://storage.googleapis.com/', false ) )]
+	#[TestWith( array( 'POST', 'https://api.hcaptcha.com/siteverify', true ) )]
+	#[TestWith( array( 'POST', 'https://hcaptcha.com/siteverify', true ) )]
+	#[TestWith( array( 'POST', 'https://challenges.cloudflare.com/turnstile/v0/siteverify', true ) )]
+	#[TestWith( array( 'POST', 'https://api.cloudflare.com/client/v4/', false ) )]
+	#[TestWith( array( 'POST', '', false ) )]
+	public function testWhichRequestLeavesTheCopy( ?string $method, string $url, bool $goes ): void {
+		$said = self::says( 'pre_http_request', false, null === $method ? array() : array( 'method' => $method ), $url );
+		if ( $goes ) {
+			self::assertFalse( $said );
+			return;
+		}
+		self::assertInstanceOf( WP_Error::class, $said );
+		self::assertSame( array( 'http_request_not_executed', self::SAYS ), array( $said->get_error_code(), $said->get_error_message() ) );
+	}
+
+	/** Something in the copy answers for the other server already: nothing would leave. */
+	public function testAnAnswerThatIsThereStays(): void {
+		$there = array( 'response' => array( 'code' => 200 ) );
+		self::assertSame( $there, self::says( 'pre_http_request', $there, array( 'method' => 'POST' ), 'https://example.org/' ) );
+	}
+
+	/** In the language of the site, whatever signs it has. */
+	public function testItSaysSoInTheLanguageOfTheSite(): void {
+		$GLOBALS['ab_test_locale']       = 'fr_FR';
+		$GLOBALS['ab_test_translations'] = array( self::SAYS => "L'autre \\ texte ?> \$x" );
+		self::assertSame( "L'autre \\ texte ?> \$x", self::says( 'pre_http_request', false, array( 'method' => 'POST' ), 'https://example.org/' )->get_error_message() );
+		self::assertSame( array( 'fr_FR', null ), $GLOBALS['ab_test_switched'] );
+	}
+}

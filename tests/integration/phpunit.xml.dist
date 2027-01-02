@@ -67,6 +67,7 @@
             <file>OwnCopyConfigTest.php</file>
             <file>OwnCopyFilesTest.php</file>
             <file>OwnCopyAddressesTest.php</file>
+            <file>OwnCopyQuietTest.php</file>
         </testsuite>
         <testsuite name="click">
             <file>PutLiveTest.php</file>
