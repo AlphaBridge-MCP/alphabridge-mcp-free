@@ -4,8 +4,10 @@
  * where it goes (AB_MCP_Own_Copy_Place), whether there can be one
  * (AB_MCP_Own_Copy_Check), the one place that writes to its tables
  * (AB_MCP_Own_Copy_Db), its rows (AB_MCP_Own_Copy_Rows), what their values say
- * there (AB_MCP_Own_Copy_Values), what stays away (AB_MCP_Own_Copy_Left) and
- * its wp-config.php with the guard (AB_MCP_Own_Copy_Config).
+ * there (AB_MCP_Own_Copy_Values), what stays away (AB_MCP_Own_Copy_Left), the
+ * one place that writes to its folder (AB_MCP_Own_Copy_Dir), its
+ * wp-config.php with the guard (AB_MCP_Own_Copy_Config) and its files
+ * (AB_MCP_Own_Copy_Files).
  *
  * @package AlphaBridge_MCP
  */
@@ -18,11 +20,15 @@ $rows  = 'includes/copy/class-own-copy-rows.php';
 $says  = 'includes/copy/class-own-copy-values.php';
 $left  = 'includes/copy/class-own-copy-left.php';
 $conf  = 'includes/copy/class-own-copy-config.php';
+$dir   = 'includes/copy/class-own-copy-dir.php';
+$files = 'includes/copy/class-own-copy-files.php';
 $test  = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyTest::' . $name . '( |$)/' );
 
 $value = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyValuesTest::' . $name . '( |$)/' );
 $stays = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyLeftTest::' . $name . '( |$)/' );
 $its   = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyConfigTest::' . $name . '( |$)/' );
+$names = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyCheckTest::' . $name . '( |$)/' );
+$comes = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyFilesTest::' . $name . '( |$)/' );
 $it    = static fn( string $class, string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '-c', 'tests/integration/phpunit.xml.dist', '--filter', '/[^A-Za-z0-9_]' . $class . '::' . $name . '( |$)/' );
 
 return array(
@@ -250,6 +256,51 @@ return array(
 		'replace' => 'serialize( $all )',
 		'run'     => $stays( 'testOfTheSettingsOnlyTheOnesNamedGoAndWriteAccessIsOff' ),
 		'expect'  => '/testOfTheSettingsOnlyTheOnesNamedGoAndWriteAccessIsOff/',
+	),
+	array(
+		'id'      => 'own-copy/beside-its-place-it-ends-the-same',
+		'clause'  => 'beside(): the name a PHP file has until it takes its place is one the web server runs',
+		'file'    => $dir,
+		'search'  => "( '' === \$end || strlen( \$end ) > 32 ? '' : '.' . \$end )",
+		'replace' => "'.tmp'",
+		'run'     => $its( 'testTheNameBesideAPlaceEndsAsTheOneThere' ),
+		'expect'  => '/testTheNameBesideAPlaceEndsAsTheOneThere/',
+	),
+	array(
+		'id'      => 'own-copy/no-way-to-the-files-of-this-site',
+		'clause'  => 'NEVER: the way this site reaches its files with is none of its copy',
+		'file'    => $conf,
+		'search'  => "'/^(?:FTPS?|SSH|FS)_/i',",
+		'replace' => "'/^SSH_/i',",
+		'run'     => $its( 'testWhichConstantsGoAlong' ),
+		'expect'  => '/testWhichConstantsGoAlong/',
+	),
+	array(
+		'id'      => 'own-copy/not-into-itself',
+		'clause'  => 'entry(): the folder of the copy is not part of it',
+		'file'    => $check,
+		'search'  => 'if ( $copy === $path || ',
+		'replace' => 'if ( ',
+		'run'     => $names( 'testTheFolderOfTheCopyIsNotPartOfIt' ),
+		'expect'  => '/testTheFolderOfTheCopyIsNotPartOfIt/',
+	),
+	array(
+		'id'      => 'own-copy/no-password-beside-it',
+		'clause'  => 'left_out(): what is left of a wp-config.php stays away as it does',
+		'file'    => $check,
+		'search'  => "1 === preg_match( '#^\\.?wp-config#', \$name )",
+		'replace' => "'wp-config.php' === \$name",
+		'run'     => $names( 'testWhatACopyLeavesOutByItsName' ),
+		'expect'  => '/testWhatACopyLeavesOutByItsName/',
+	),
+	array(
+		'id'      => 'own-copy/protected-before-anything-lies-in-it',
+		'clause'  => 'order(): what protects a folder comes first',
+		'file'    => $files,
+		'search'  => "'.htaccess' === \$low ? '0'",
+		'replace' => "'.htaccess' === \$low ? '3'",
+		'run'     => $comes( 'testWhatProtectsAFolderComesFirstAndTheRestByItsBytes' ),
+		'expect'  => '/testWhatProtectsAFolderComesFirstAndTheRestByItsBytes/',
 	),
 	array(
 		'id'      => 'own-copy/nobody-comes-in',
