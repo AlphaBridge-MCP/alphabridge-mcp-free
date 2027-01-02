@@ -620,12 +620,13 @@ final class AB_MCP_Sync_Translations {
 	 * as the report a person read has it. So they go with the next question,
 	 * and one this site changed since that report stays still. Nothing is
 	 * written into the table. Who asks knows that this account may
-	 * (taken_here()).
+	 * (taken_here()), and keeps what comes back for a «Cancel» of the question
+	 * that follows (withdraw()).
 	 *
 	 * @param string $report_id The report.
 	 * @param string $source_id The source of the confirmed key.
 	 * @param string $language  The language.
-	 * @return true|WP_Error
+	 * @return array<string,array<string,array{0:string|null,1:string|null}>>|WP_Error By ref and key what it was before (null for nothing), and what it is from now on.
 	 */
 	public static function release( $report_id, $source_id, $language ) {
 		$found = AB_MCP_Sync_Report::find( $report_id, $source_id );
@@ -642,6 +643,7 @@ final class AB_MCP_Sync_Translations {
 				$open = AB_MCP_Sync_Run::open_run();
 				return null !== $open ? $open : AB_MCP_Sync_Pairs::transaction(
 					static function () use ( $source_id, $lines, $here ) {
+						$chosen = array();
 						foreach ( $lines as $line ) {
 							$live = $here[ $line['ref'] ] ?? null;
 							$pair = null === $live ? null : AB_MCP_Sync_Pairs::find_live( $source_id, self::KIND, $line['ref'] );
@@ -657,6 +659,49 @@ final class AB_MCP_Sync_Translations {
 								continue;
 							}
 							$done = self::rebased( $pair, $line, $live, self::packed( array_intersect_key( $is[1], $stay ) + array_diff_key( $is[2], $stay ) ) );
+							if ( is_wp_error( $done ) ) {
+								return $done;
+							}
+							foreach ( $stay as $key => $any ) {
+								$chosen[ $line['ref'] ][ $key ] = array( $is[2][ $key ] ?? null, $is[1][ $key ] ?? null );
+							}
+						}
+						return $chosen;
+					}
+				);
+			},
+			AB_MCP_Sync_Pickup::said( 'pairs' )->get_error_message()
+		);
+	}
+
+	/**
+	 * «Cancel» after release(): each of these texts has again what both sites
+	 * began from before it, where the pair still has what release() put there.
+	 *
+	 * @param string $source_id The source of the confirmed key.
+	 * @param array  $chosen    What release() gave.
+	 * @return true|WP_Error
+	 */
+	public static function withdraw( $source_id, array $chosen ) {
+		return AB_MCP_Sync_Run::under_lock(
+			static function () use ( $source_id, $chosen ) {
+				$open = AB_MCP_Sync_Run::open_run();
+				return null !== $open ? $open : AB_MCP_Sync_Pairs::transaction(
+					static function () use ( $source_id, $chosen ) {
+						foreach ( $chosen as $ref => $texts ) {
+							$pair = AB_MCP_Sync_Pairs::find_live( $source_id, self::KIND, (string) $ref );
+							$base = is_array( $pair ) && 'active' === $pair['state'] ? self::kept( $pair ) : null;
+							if ( is_wp_error( $pair ) ) {
+								return $pair;
+							}
+							$now = (array) $base;
+							foreach ( null === $base ? array() : $texts as $key => list( $was, $is ) ) {
+								if ( ( $base[ $key ] ?? null ) === $is ) {
+									unset( $now[ $key ] );
+									$now += null === $was ? array() : array( $key => $was );
+								}
+							}
+							$done = $now === (array) $base ? true : self::rebased( $pair, array( 'hash' => $pair['base_staging'] ), array( 'hash' => $pair['base_live'] ), self::packed( $now ) );
 							if ( is_wp_error( $done ) ) {
 								return $done;
 							}
