@@ -49,6 +49,9 @@ final class AB_MCP_Put_Live_Way {
 	const SETTINGS = 'settings:';
 	const FORM     = 'form:';
 
+	/** To the editor of TranslatePress, over this site as visitors see it. */
+	const TRANSLATIONS = 'translations';
+
 	/** To all of a kind, whose kind and type follow it (language()), and to the plugins. */
 	const ALL     = 'all:';
 	const PLUGINS = 'plugins';
@@ -305,6 +308,23 @@ final class AB_MCP_Put_Live_Way {
 	}
 
 	/**
+	 * The editor of TranslatePress, at the address the plugin itself gives it:
+	 * that of the home page without a language in it.
+	 *
+	 * @return string Its address, not escaped; '' where the plugin does not run, or for an account that may not translate here.
+	 */
+	private static function translations() {
+		if ( null === AB_MCP_Sync_Translations::query() || ! AB_MCP_Sync_Translations::may() ) {
+			return '';
+		}
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- a filter of TranslatePress.
+		add_filter( 'trp_add_language_to_home_url_check_for_admin', '__return_false' );
+		$url = add_query_arg( 'trp-edit-translation', 'true', home_url() );
+		remove_filter( 'trp_add_language_to_home_url_check_for_admin', '__return_false' );
+		return $url;
+	}
+
+	/**
 	 * Where a way leads.
 	 *
 	 * @param string $way The way.
@@ -329,6 +349,9 @@ final class AB_MCP_Put_Live_Way {
 		}
 		if ( self::SITE === $way ) {
 			return home_url( '/' );
+		}
+		if ( self::TRANSLATIONS === $way ) {
+			return self::translations();
 		}
 		if ( self::COPY_EDITOR === $way || self::COPY_WIDGETS === $way ) {
 			return self::on_copy( self::COPY_EDITOR === $way ? 'site-editor.php' : 'widgets.php' );
@@ -394,6 +417,8 @@ final class AB_MCP_Put_Live_Way {
 				return __( 'Open your live site', 'alphabridge-mcp' );
 			case self::PLUGINS:
 				return __( 'Open Plugins on the live site', 'alphabridge-mcp' );
+			case self::TRANSLATIONS:
+				return __( 'Open the translation editor on the live site', 'alphabridge-mcp' );
 		}
 		if ( 0 === strpos( $way, self::ALL ) ) {
 			$name = (string) ( self::listed( substr( $way, strlen( self::ALL ) ) )->labels->name ?? '' );

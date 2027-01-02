@@ -14296,6 +14296,36 @@ msgstr "El objeto tiene en el sitio de staging otro idioma que en este sitio. Da
 msgid "Translations made with TranslatePress stay on the copy. On the translated pages of the live site, a new or changed text can therefore appear in its original language, or translated differently than on the copy, until you translate it there."
 msgstr "Las traducciones hechas con TranslatePress se quedan en la copia. Por eso, en las páginas traducidas del sitio de producción, un texto nuevo o modificado puede aparecer en su idioma original, o traducido de otra forma que en la copia, hasta que lo traduzcas allí."
 
+#, php-format
+msgid "%1$d translation (%2$s)"
+msgid_plural "%1$d translations (%2$s)"
+msgstr[0] "%1$d traducción (%2$s)"
+msgstr[1] "%1$d traducciones (%2$s)"
+
+msgid "A translation applies on every page of the live site that shows the same text, and replaces the previous one there."
+msgstr "Una traducción se aplica en cada página del sitio de producción que muestra el mismo texto, y sustituye allí a la anterior."
+
+#, php-format
+msgid "%1$d translation (%2$s) stays on the copy, because the live site has a different one for the same text, or none."
+msgid_plural "%1$d translations (%2$s) stay on the copy, because the live site has different ones for the same texts, or none."
+msgstr[0] "%1$d traducción (%2$s) se queda en la copia, porque el sitio de producción tiene otra para el mismo texto, o ninguna."
+msgstr[1] "%1$d traducciones (%2$s) se quedan en la copia, porque el sitio de producción tiene otras para los mismos textos, o ninguna."
+
+#, php-format
+msgid "%1$d translation (%2$s) stays on the copy, because the live site has a different one for the same text, or none: %3$s."
+msgid_plural "%1$d translations (%2$s) stay on the copy, because the live site has different ones for the same texts, or none: %3$s."
+msgstr[0] "%1$d traducción (%2$s) se queda en la copia, porque el sitio de producción tiene otra para el mismo texto, o ninguna: %3$s."
+msgstr[1] "%1$d traducciones (%2$s) se quedan en la copia, porque el sitio de producción tiene otras para los mismos textos, o ninguna: %3$s."
+
+msgid "Some translations stay on the copy: machine translations, those with a link, an image or formatting, and those in a language the live site does not have. On the translated pages of the live site, such a text can therefore appear in its original language, or translated differently than on the copy, until you translate it there."
+msgstr "Una parte de las traducciones se queda en la copia: las automáticas, las que tienen un enlace, una imagen o formato y las de un idioma que el sitio de producción no tiene. Por eso, en las páginas traducidas del sitio de producción, un texto así puede aparecer en su idioma original, o traducido de otra forma que en la copia, hasta que lo traduzcas allí."
+
+msgid "Open the translation editor on the live site"
+msgstr "Abrir el editor de traducción del sitio de producción"
+
+msgid "Use the translations from the copy"
+msgstr "Usar las traducciones de la copia"
+
 msgid "What blocked lists as changed_since was changed after the change you are undoing, and it was left as it is: restoring it would throw that newer work away. Tell the person what was changed since and ask whether the older version should replace it. Call wp_undo again with force=true only after the person has said yes."
 msgstr "Lo que blocked indica con changed_since se cambió después del cambio que se quiere deshacer y se ha dejado como está: restaurarlo haría perder ese trabajo más reciente. Di a la persona qué se ha cambiado desde entonces y pregúntale si la versión anterior debe sustituirlo. Vuelve a llamar a wp_undo con force=true solo después de que la persona haya dicho que sí."
 

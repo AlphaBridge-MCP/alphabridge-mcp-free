@@ -77,6 +77,9 @@ final class AB_MCP_Sync_Translations {
 	/** Keys of texts that stay an entry of the report names at most. */
 	const NAMED = 3;
 
+	/** Letters of an original a sentence shows. */
+	const SHOWN = 40;
+
 	/** Seconds after which settle() leaves the next language to the next step. */
 	const SETTLE = 5;
 
@@ -123,14 +126,15 @@ final class AB_MCP_Sync_Translations {
 
 	/**
 	 * Whether this site takes them, and so announces it with its orders: its
-	 * click has an entrance, and something here writes them.
+	 * click has an entrance, something here writes them, and this account may
+	 * translate here.
 	 *
 	 * @return bool
 	 */
 	public static function taken_here() {
 		require_once dirname( __DIR__ ) . '/class-put-live.php';
 		require_once __DIR__ . '/class-sync-engine.php';
-		return null !== AB_MCP_Put_Live::admitted() && null !== AB_MCP_Sync_Engine::writer( self::KIND, '' );
+		return null !== AB_MCP_Put_Live::admitted() && null !== AB_MCP_Sync_Engine::writer( self::KIND, '' ) && self::may();
 	}
 
 	/**
@@ -141,6 +145,11 @@ final class AB_MCP_Sync_Translations {
 	public static function right() {
 		$may = apply_filters( 'trp_translating_capability', 'manage_options' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- a filter of TranslatePress.
 		return is_string( $may ) && '' !== $may ? $may : 'manage_options';
+	}
+
+	/** @return bool Whether this account may translate here. */
+	public static function may() {
+		return current_user_can( self::right() );
 	}
 
 	/* ------------------------------------------------------------ the refs */
@@ -248,6 +257,47 @@ final class AB_MCP_Sync_Translations {
 		$all   = null === self::query() ? null : TRP_Translate_Press::get_trp_instance()->get_component( 'languages' );
 		$names = is_callable( array( $all, 'get_language_names' ) ) ? (array) $all->get_language_names( array( $language ), 'english_name' ) : array();
 		return isset( $names[ $language ] ) && is_string( $names[ $language ] ) && '' !== $names[ $language ] ? $names[ $language ] : (string) $language;
+	}
+
+	/**
+	 * The language of a bundle by the key of its entry (kind|ref).
+	 *
+	 * @param mixed $key The key.
+	 * @return string '' for the key of anything else.
+	 */
+	public static function language_of( $key ) {
+		$is = 0 === strpos( (string) $key, self::KIND . '|' ) ? self::of( substr( (string) $key, strlen( self::KIND ) + 1 ) ) : null;
+		return null === $is ? '' : $is['language'];
+	}
+
+	/**
+	 * Originals of this site by their keys, as the sentence on what stays names
+	 * them: shortened, and none this site has not, or one that holds a
+	 * credential.
+	 *
+	 * @param string   $language The language.
+	 * @param string[] $keys     Keys of texts without an address (STAYS of compare()).
+	 * @return string[] Plain text.
+	 */
+	public static function originals( $language, array $keys ) {
+		global $wpdb;
+		$table = self::table( $language );
+		$keys  = array_slice( array_map( 'strval', $keys ), 0, self::NAMED );
+		if ( null === $table || array() === $keys ) {
+			return array();
+		}
+		require_once __DIR__ . '/class-sync-export.php';
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- the table of the plugin (table()); read past every cache.
+		$all = (array) $wpdb->get_col( $wpdb->prepare( "SELECT original FROM `$table` WHERE LEFT( MD5( original ), %d ) IN ( " . implode( ', ', array_fill( 0, count( $keys ), '%s' ) ) . ' ) ORDER BY id LIMIT 20', self::KEY, ...$keys ) );
+		$out = array();
+		foreach ( $all as $one ) {
+			// The database only finds it; what it is says PHP (key_of()).
+			$key = self::key_of( $one );
+			if ( in_array( $key, $keys, true ) && AB_MCP_Sync_Export::clean( self::KIND, array( array( $one, '' ) ) ) ) {
+				$out[ $key ] = trim( (string) preg_replace( '/\s+/u', ' ', wp_html_excerpt( $one, self::SHOWN, '…' ) ) );
+			}
+		}
+		return array_values( array_filter( $out, 'strlen' ) );
 	}
 
 	/* ------------------------------------------------------------- the key */
@@ -451,6 +501,22 @@ final class AB_MCP_Sync_Translations {
 	}
 
 	/**
+	 * Whether the copy has a translation in a language this site has no bundle
+	 * of, which so stays there.
+	 *
+	 * @param array[] $lines The lines of the copy.
+	 * @param array[] $here  Those of this site.
+	 * @return bool|null Null where the copy sends no translations at all.
+	 */
+	public static function lacking( array $lines, array $here ) {
+		$is    = static fn( array $line ): bool => self::KIND === ( $line['kind'] ?? null );
+		$lines = array_filter( $lines, $is );
+		$known = array_flip( array_filter( array_column( array_filter( $here, $is ), 'ref' ), 'is_string' ) );
+		$alone = array_filter( $lines, static fn( array $line ): bool => ! isset( $known[ $line['ref'] ?? '' ] ) && ( '' !== ( $line['texts'] ?? '' ) || ! empty( $line['identity']['machine'] ) ) );
+		return array() === $lines ? null : array() !== $alone;
+	}
+
+	/**
 	 * What both sites began from, as it is from now on: what is the same on
 	 * both is it, also where both have none; of everything else it stays as it
 	 * was. Without one of before (null) a text that differs is UNKNOWN, and so
@@ -531,12 +597,7 @@ final class AB_MCP_Sync_Translations {
 			if ( array() !== $pair && 'active' === $pair['state'] && AB_MCP_Sync_Canon::VERSION === $pair['canon'] && ( $pair['base_extra']['texts'] ?? null ) === $now ) {
 				continue;
 			}
-			$values = array(
-				'canon'        => AB_MCP_Sync_Canon::VERSION,
-				'base_live'    => (string) $live['hash'],
-				'base_staging' => (string) $line['hash'],
-				'base_extra'   => array( 'texts' => $now ) + (array) ( $pair['base_extra'] ?? array() ),
-			);
+			$values = self::values( $pair, $line, $live, $now );
 			if ( is_wp_error( AB_MCP_Sync_Pairs::encode_json( 'base_extra', $values['base_extra'] ) ) ) {
 				// More texts than a pair keeps: they stay with their site.
 				continue;
@@ -544,14 +605,103 @@ final class AB_MCP_Sync_Translations {
 			if ( array() === $pair ) {
 				$done = AB_MCP_Sync_Pairs::create( array( 'source_id' => $source_id, 'kind' => self::KIND, 'live_ref' => $ref, 'staging_ref' => $ref, 'base_origin' => 'clone' ) + $values );
 			} else {
-				$hash = AB_MCP_Sync_Pairs::snapshot_hash( AB_MCP_Sync_Pairs::snapshot( $pair['id'] ) );
-				$done = 'active' === $pair['state'] ? AB_MCP_Sync_Pairs::rebase( $pair['id'], $values + array( 'base_origin' => 'clone' ), $hash ) : AB_MCP_Sync_Pairs::realign( $pair['id'], $values, $hash, true );
+				$done = self::rebased( $pair, $line, $live, $now );
 			}
 			if ( is_wp_error( $done ) ) {
 				return $done;
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * Of the texts of a language that stay as this site has another
+	 * translation, or none: what both sites began from is what this site has,
+	 * as the report a person read has it. So they go with the next question,
+	 * and one this site changed since that report stays still. Nothing is
+	 * written into the table.
+	 *
+	 * @param string $report_id The report.
+	 * @param string $source_id The source of the confirmed key.
+	 * @param string $language  The language.
+	 * @return true|WP_Error
+	 */
+	public static function release( $report_id, $source_id, $language ) {
+		if ( ! self::taken_here() ) {
+			return new WP_Error( 'ab_mcp_sync_texts_right', __( 'Insufficient permissions.', 'alphabridge-mcp' ) );
+		}
+		$found = AB_MCP_Sync_Report::find( $report_id, $source_id );
+		$copy  = is_wp_error( $found ) ? $found : AB_MCP_Sync_Proposal::staging( (array) $found['head']['packages'] );
+		$here  = is_wp_error( $copy ) ? $copy : AB_MCP_Sync_Proposal::live( $found );
+		if ( is_wp_error( $here ) ) {
+			return $here;
+		}
+		$of    = static fn( array $line ): bool => self::KIND === ( $line['kind'] ?? null ) && ! empty( $line['complete'] ) && ( self::of( $line['ref'] ?? null )['language'] ?? null ) === $language;
+		$here  = array_column( array_filter( $here['lines'], $of ), null, 'ref' );
+		$lines = array_filter( $copy['lines'], $of );
+		return AB_MCP_Sync_Run::under_lock(
+			static function () use ( $source_id, $lines, $here ) {
+				$open = AB_MCP_Sync_Run::open_run();
+				return null !== $open ? $open : AB_MCP_Sync_Pairs::transaction(
+					static function () use ( $source_id, $lines, $here ) {
+						foreach ( $lines as $line ) {
+							$live = $here[ $line['ref'] ] ?? null;
+							$pair = null === $live ? null : AB_MCP_Sync_Pairs::find_live( $source_id, self::KIND, $line['ref'] );
+							$is   = array( self::unpacked( $line['texts'] ?? null ), self::unpacked( $live['texts'] ?? null ), is_array( $pair ) && 'active' === $pair['state'] ? self::kept( $pair ) : null );
+							if ( is_wp_error( $pair ) ) {
+								return $pair;
+							}
+							if ( in_array( null, $is, true ) ) {
+								continue;
+							}
+							$stay = array_fill_keys( array_keys( self::compare( ...$is ), self::STAYS, true ), true );
+							if ( array() === $stay ) {
+								continue;
+							}
+							$done = self::rebased( $pair, $line, $live, self::packed( array_intersect_key( $is[1], $stay ) + array_diff_key( $is[2], $stay ) ) );
+							if ( is_wp_error( $done ) ) {
+								return $done;
+							}
+						}
+						return true;
+					}
+				);
+			},
+			AB_MCP_Sync_Pickup::said( 'pairs' )->get_error_message()
+		);
+	}
+
+	/**
+	 * A pair with another list of what both sites began from.
+	 *
+	 * @param array  $pair The pair; an unclear one counts again.
+	 * @param array  $line The line of the copy.
+	 * @param array  $live That of this site.
+	 * @param string $now  The list (packed()).
+	 * @return array|WP_Error
+	 */
+	private static function rebased( array $pair, array $line, array $live, $now ) {
+		$values = self::values( $pair, $line, $live, $now );
+		$hash   = AB_MCP_Sync_Pairs::snapshot_hash( AB_MCP_Sync_Pairs::snapshot( $pair['id'] ) );
+		return 'active' === $pair['state'] ? AB_MCP_Sync_Pairs::rebase( $pair['id'], $values + array( 'base_origin' => 'clone' ), $hash ) : AB_MCP_Sync_Pairs::realign( $pair['id'], $values, $hash, true );
+	}
+
+	/**
+	 * What the pair of a bundle keeps.
+	 *
+	 * @param array  $pair The pair; empty for a new one.
+	 * @param array  $line The line of the copy.
+	 * @param array  $live That of this site.
+	 * @param string $now  The list (packed()).
+	 * @return array
+	 */
+	private static function values( array $pair, array $line, array $live, $now ) {
+		return array(
+			'canon'        => AB_MCP_Sync_Canon::VERSION,
+			'base_live'    => (string) $live['hash'],
+			'base_staging' => (string) $line['hash'],
+			'base_extra'   => array( 'texts' => $now ) + (array) ( $pair['base_extra'] ?? array() ),
+		);
 	}
 
 	/**

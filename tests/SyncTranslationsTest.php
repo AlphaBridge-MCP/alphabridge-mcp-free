@@ -195,4 +195,15 @@ final class SyncTranslationsTest extends TestCase {
 		self::assertSame( array(), $report( array(), array( self::side( $live ) ), self::side( $live, true ) ) );
 		self::assertSame( array(), $report( array( self::side( $copy ) ), array(), self::side( $live, true ) ) );
 	}
+
+	/** Prüft: whether the copy has translations in a language this site has no bundle of, also those of a machine; nothing where it sends none at all. */
+	public function testALanguageOnlyTheCopyHasIsFound(): void {
+		$here  = self::side( array() );
+		$there = static fn( array $texts, bool $machine ): array => array( 'ref' => AB_MCP_Sync_Translations::ref( 'de_DE', 'fr_FR', '1' ), 'identity' => array( 'machine' => $machine ) ) + self::side( $texts );
+		$text  = array( '1000000000000000' => 'aaaaaaaa' );
+		self::assertNull( AB_MCP_Sync_Translations::lacking( array( array( 'kind' => 'post', 'ref' => '7' ) ), array( $here ) ) );
+		self::assertFalse( AB_MCP_Sync_Translations::lacking( array( self::side( $text ), $there( array(), false ) ), array( $here ) ) );
+		self::assertTrue( AB_MCP_Sync_Translations::lacking( array( self::side( $text ), $there( $text, false ) ), array( $here ) ) );
+		self::assertTrue( AB_MCP_Sync_Translations::lacking( array( self::side( $text ), $there( array(), true ) ), array( $here ) ) );
+	}
 }
