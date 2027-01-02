@@ -24,6 +24,14 @@ foreach ( array( 'plugins_loaded', 'init' ) as $ab_it_hook ) {
 	);
 }
 
+// An address a plugin puts behind a page, as a shop has /my-account/orders/.
+add_action(
+	'init',
+	static function () {
+		add_rewrite_endpoint( 'it-orders', EP_PAGES );
+	}
+);
+
 add_action(
 	'wp_loaded',
 	static function () {

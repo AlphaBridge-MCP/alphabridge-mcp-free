@@ -95,12 +95,10 @@ final class AB_MCP_Own_Copy_Inside {
 	 */
 	public static function turn( $wp ) {
 		parse_str( (string) $wp->matched_query, $says );
-		$says = array_filter(
-			$says,
-			static function ( $value ) {
-				return '' !== $value;
-			}
-		);
+		// WordPress has a page= at the end of most rules, empty for the first one. Every other empty value says something, as orders= in /my-account/orders/.
+		if ( '' === ( $says['page'] ?? null ) ) {
+			unset( $says['page'] );
+		}
 		if ( array() === $says ) {
 			$says = array( 'pagename' => trim( self::$asked['rest'], '/' ) );
 		}

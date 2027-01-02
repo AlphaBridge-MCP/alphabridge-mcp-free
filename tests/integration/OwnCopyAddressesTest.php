@@ -334,6 +334,18 @@ final class OwnCopyAddressesTest extends TestCase {
 		self::assertSame( 302, $this->goes_once( '/staging/contact/', array( 'method' => 'HEAD' ) )['status'] );
 	}
 
+	/** What a plugin puts behind a page, with a value and without one: /my-account/orders/ is not /my-account/. */
+	public function testWhatAPluginPutsBehindAPageStaysInTheAddress(): void {
+		$this->stands( 'nginx' );
+		$this->goes( '/staging/?it_flush=1' );
+		foreach ( array( '' => '', '7/' => '7' ) as $value => $says ) {
+			$said = $this->goes( '/staging/contact/it-orders/' . $value );
+			parse_str( (string) wp_parse_url( $said['url'], PHP_URL_QUERY ), $query );
+			self::assertSame( array( 200, array( 'pagename' => 'contact', 'it-orders' => $says ) ), array( $said['status'], $query ), implode( ' > ', $said['hops'] ) );
+			self::assertStringContainsString( '<title>Contact', $said['body'] );
+		}
+	}
+
 	/** A form or a call for the copy that the web server hands to this site: nothing of this site takes it, and the copy takes it once. */
 	#[TestWith( array( 'POST' ) )]
 	#[TestWith( array( 'PUT' ) )]
