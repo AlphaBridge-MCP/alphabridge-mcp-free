@@ -67,7 +67,7 @@ final class OwnCopyCheckTest extends TestCase {
 	/** @return array<string,array{string[],bool}> */
 	public static function names(): array {
 		$root    = array( '.htaccess', '.HTACCESS', 'web.config', '.user.ini', 'php.ini', 'PHP.ini', 'wordfence-waf.php', '.env', '.env.production', 'debug.log', 'a.LOG', 'error_log', 'php_errorlog', 'a.sql', 'a.sql.gz', 'a.SQL.zip', "a\n.sql", 'a.wpress', 'a.jpa' );
-		$config  = array( 'wp-config.php', 'WP-Config.php', 'wp-config.php.bak', 'wp-config.php~', 'wp-config-2024.php', 'wp-config.txt', '.wp-config.php.swp', 'wp-config-sample.php.old' );
+		$config  = array( 'wp-config.php', 'WP-Config.php', 'wp-config.php.bak', 'wp-config.php~', 'wp-config-2024.php', 'wp-config.txt', '.wp-config.php.swp', 'wp-config-sample.php.old', '2026-01-02-wp-config.php.bak', 'my-wp-config.php', 'site_WP-CONFIG.zip' );
 		$secret  = array( '.env', '.ENV.local', '.git', '.svn', '.hg', 'a.sql', 'a.SQL.gz', 'a.sql.zip' );
 		$server  = array( 'web.config', '.user.ini', 'php.ini', 'wordfence-waf.php', 'debug.log', 'error_log', 'a.wpress', 'a.jpa' );
 		$content = array( 'object-cache.php', 'advanced-cache.php', 'DB.php', 'install.php', 'php-error.php', 'debug.log', 'error_log', 'php_errorlog' );
@@ -83,7 +83,7 @@ final class OwnCopyCheckTest extends TestCase {
 			'in a plugin, wherever those are'               => array( array_merge( $at( 'add-ons/a', array_merge( $root, $config, $content ) ), $at( 'add-ons/a/b/c', array_merge( $config, $root ) ) ), false ),
 			'in the must-use plugins'                       => array( $at( 'content/mu-plugins', array_merge( $root, $config, $content ) ), false ),
 			'in a theme'                                    => array( $at( 'content/themes/a', array_merge( $root, $config, $content ) ), false ),
-			'what only looks like it'                       => array( array( 'wp-config-sample.php', 'shop/wp-config-sample.php', 'my-wp-config.php', 'htaccess', 'a.sql.txt', 'a.login', 'environment.txt', 'index.php', 'wp-load.php', 'wp-admin/install.php', 'wp-admin/includes/setup-config.php', '.well-known', 'content/index.php', "content/\xff.log.jpg" ), false ),
+			'what only looks like it'                       => array( array( 'wp-config-sample.php', 'shop/wp-config-sample.php', 'wp-config-help.png', 'content/files/2026/how-to-edit-wp-config.pdf', 'htaccess', 'a.sql.txt', 'a.login', 'environment.txt', 'index.php', 'wp-load.php', 'wp-admin/install.php', 'wp-admin/includes/setup-config.php', '.well-known', 'content/index.php', "content/\xff.log.jpg" ), false ),
 		);
 	}
 
@@ -132,7 +132,7 @@ final class OwnCopyCheckTest extends TestCase {
 		Check::$disk       = new class() extends \AB_MCP_Own_Copy_Disk {
 			public $links = array();
 			public function stat( $path ) {
-				if ( 1 === preg_match( '#/(?:wp-load\.php|wp-includes/version\.php|\.htaccess|web\.config)\z#', $path ) ) {
+				if ( 1 === preg_match( '#/(?:wp-load\.php|wp-includes/version\.php|\.htaccess|web\.config)\z#', $path ) && ! array_key_exists( $path, $this->links ) ) {
 					return null;
 				}
 				return array( 'mode' => array_key_exists( $path, $this->links ) ? 0120755 : ( false === strpos( basename( $path ), '.' ) ? 0040755 : 0100644 ), 'size' => 7, 'dev' => 1, 'ino' => $this->same[ $path ] ?? crc32( $path ) );
@@ -159,6 +159,8 @@ final class OwnCopyCheckTest extends TestCase {
 	#[TestWith( array( 'wp-settings.php', '/opt/wordpress/wp-settings.php', 'file' ) )]
 	#[TestWith( array( 'xmlrpc.php', '/opt/wordpress/xmlrpc.php', 'file' ) )]
 	#[TestWith( array( 'index.php', '/srv/site/shop/index.php', 'links' ) )]
+	#[TestWith( array( 'add-ons/.htaccess', '/opt/shared/rules', 'links' ) )]
+	#[TestWith( array( 'content/mu-plugins/web.config', '/opt/shared/web.config', 'links' ) )]
 	#[TestWith( array( 'info.php', '/opt/tools/info.php', 'links' ) )]
 	#[TestWith( array( 'add-ons/a', '/srv/site-two/a', 'folder' ) )]
 	#[TestWith( array( 'add-ons/a', '/srv/site/shared/a', 'links' ) )]

@@ -157,6 +157,9 @@ final class AB_MCP_Own_Copy_Check {
 	/** What stays away in every folder but a plugin, a theme and the must-use plugins: passwords, the data of a database and a history; beside them each wp-config.php (left_out()). */
 	const SECRETS = '#^(?:\.env.*|\.git|\.svn|\.hg|.*\.sql(?:\.gz|\.zip)?)\z#is';
 
+	/** A file of these kinds only speaks of a wp-config.php, whatever its name; every other one with that in its name may be what is left of one. */
+	const SPEAKS = '#\.(?:jpe?g|png|gif|webp|avif|svg|pdf|docx?|html?|mp4|webm)\z#';
+
 	/** Logs, right in the folder of WordPress and right in wp-content. */
 	const LOGS = '#(?:\.log|^error_log|^php_errorlog)\z#i';
 
@@ -810,7 +813,8 @@ final class AB_MCP_Own_Copy_Check {
 	 * plugins, themes and WordPress itself in one place for all their sites.
 	 * Only one right in the folder of the plugins, the themes or the must-use
 	 * plugins, and wp-admin, wp-includes and the files of WordPress beside
-	 * them, so no link in it is followed, and it has an end. Never to what is part of the folder of WordPress, which
+	 * them, so no link in it is followed, and it has an end; what protects
+	 * such a folder is no plugin. Never to what is part of the folder of WordPress, which
 	 * comes by itself, or holds it: then the copy would go into itself.
 	 *
 	 * @param string $path   Path below the folder of WordPress.
@@ -821,6 +825,9 @@ final class AB_MCP_Own_Copy_Check {
 	private static function behind( $path, array $places ) {
 		$disk  = self::disk();
 		$above = (string) substr( $path, 0, (int) strrpos( $path, '/' ) );
+		if ( in_array( strtolower( basename( $path ) ), self::GUARDS, true ) ) {
+			return null;
+		}
 		if ( ! in_array( $path, self::CORE, true ) && 1 !== preg_match( self::CORE_FILES, $path ) && ( '' === $above || ! in_array( $above, array( $places['plugins'], $places['themes'], $places['mu'] ), true ) ) ) {
 			return null;
 		}
@@ -897,7 +904,7 @@ final class AB_MCP_Own_Copy_Check {
 		if ( 1 === preg_match( self::SECRETS, $name ) ) {
 			return true;
 		}
-		if ( ! $folder && ( 'wp-admin/setup-config.php' === strtolower( $path ) || ( 'wp-config-sample.php' !== $name && 1 === preg_match( '#^\.?wp-config#', $name ) ) ) ) {
+		if ( ! $folder && ( 'wp-admin/setup-config.php' === strtolower( $path ) || ( 'wp-config-sample.php' !== $name && false !== strpos( $name, 'wp-config' ) && 1 !== preg_match( self::SPEAKS, $name ) ) ) ) {
 			return true;
 		}
 		if ( 0 === strpos( $path, $places['uploads'] . '/' ) ) {

@@ -10,8 +10,11 @@
  * nothing; every other line does, one nobody understands too. The list:
  * comments and empty lines, the frame <IfModule>, Options, headers and times
  * of expiry, kinds of files, character sets and compression, php_flag and
- * php_value, and what stands in a <Files> or <FilesMatch> that fits programs
- * only (PROGRAM). In a web.config: staticContent, httpProtocol and caching.
+ * php_value, and who runs a file (SetHandler and its like): with those a
+ * plugin turns programs off in its folder, and each file is still given out.
+ * Any line may stand in a <Files> or <FilesMatch> that fits programs only
+ * (PROGRAM), or those and pages (PAGE); in every other one only what may
+ * stand outside. In a web.config: staticContent, httpProtocol and caching.
  *
  * THE RULES OF THE COPY (rules()) are those WordPress writes for its folder,
  * and nothing of those of this site. No line Options is among them: where the
@@ -33,11 +36,12 @@ final class AB_MCP_Own_Copy_Access {
 	const LONGEST = 65536;
 
 	/** Lines of a .htaccess that keep nobody out. */
-	const HARMLESS = '#^(?:(?:Options|Header|Expires(?:Active|ByType|Default)|FileETag|AddType|AddCharset|AddDefaultCharset|AddEncoding|(?:Deflate|Brotli)[A-Za-z]+|php_flag|php_value)\s|(?:AddOutputFilterByType|AddOutputFilter|SetOutputFilter)\s+(?:DEFLATE|BROTLI_COMPRESS)(?:;(?:DEFLATE|BROTLI_COMPRESS))*(?:\s|\z))#i';
+	const HARMLESS = '#^(?:(?:Options|Header|Expires(?:Active|ByType|Default)|FileETag|AddType|AddCharset|AddDefaultCharset|AddEncoding|(?:Set|Add|Remove)Handler|RemoveType|ForceType|(?:Deflate|Brotli)[A-Za-z]+|php_flag|php_value)\s|(?:AddOutputFilterByType|AddOutputFilter|SetOutputFilter)\s+(?:DEFLATE|BROTLI_COMPRESS)(?:;(?:DEFLATE|BROTLI_COMPRESS))*(?:\s|\z))#i';
 
-	/** The end of a name of a program, in a pattern of a shell and in a regular expression. */
-	const PROGRAM    = '(?:php[0-9]?|phtml|cgi|pl)';
-	const PROGRAM_RE = '(?:php(?:(?:[0-9]|\\\\d|\[[0-9-]+\])[?*+]?)?|phtml|cgi|pl)';
+	/** The end of a name of a program, in a pattern of a shell and in a regular expression; and that of a page, which counts only beside a program: alone it may be somebody's invoice. */
+	const PROGRAM    = '(?:php[0-9]?|phtml|pht|phps|phar|f?cgi|pl|py|sh|aspx?|jsp|rb)';
+	const PROGRAM_RE = '(?:php(?:(?:[0-9]|\\\\d|\[[0-9-]+\])[?*+]?)?|phtml|pht|phps|phar|f?cgi|pl|py|sh|aspx?|jsp|rb)';
+	const PAGE_RE    = '(?:s?html?|js)';
 
 	/**
 	 * Whether a .htaccess or web.config may keep somebody out of its folder.
@@ -90,6 +94,7 @@ final class AB_MCP_Own_Copy_Access {
 			return false;
 		}
 		$in   = array();
+		$free = false;
 		$line = '';
 		foreach ( explode( "\n", $text ) as $part ) {
 			if ( '' === $line && '#' === substr( ltrim( $part ), 0, 1 ) ) {
@@ -101,21 +106,23 @@ final class AB_MCP_Own_Copy_Access {
 			}
 			$says = trim( $line . $part );
 			$line = '';
-			$last = (string) end( $in );
 			if ( '' === $says ) {
 				continue;
 			}
-			if ( 0 === strcasecmp( "</$last>", $says ) ) {
+			if ( array() !== $in && 0 === strcasecmp( '</' . end( $in ) . '>', $says ) ) {
 				array_pop( $in );
-			} elseif ( 0 === strpos( $last, 'files' ) ) {
-				// What stands here is for programs only, but no other section for files may.
-				if ( 0 === stripos( $says, '<files' ) ) {
-					return false;
-				}
+				$free = false;
+			} elseif ( array() !== array_intersect( $in, array( 'files', 'filesmatch' ) ) && 0 === stripos( $says, '<files' ) ) {
+				// No section for files stands in another one.
+				return false;
+			} elseif ( $free ) {
+				// For programs only, whatever it says.
+				continue;
 			} elseif ( 1 === preg_match( '#^<IfModule\s[^>]+>\z#i', $says ) ) {
 				$in[] = 'ifmodule';
-			} elseif ( 1 === preg_match( '#^<(Files|FilesMatch)\s(.+)>\z#is', $says, $files ) && self::programs( strtolower( $files[1] ), trim( $files[2] ) ) ) {
+			} elseif ( 1 === preg_match( '#^<(Files|FilesMatch)\s(.+)>\z#is', $says, $files ) ) {
 				$in[] = strtolower( $files[1] );
+				$free = self::programs( strtolower( $files[1] ), trim( $files[2] ) );
 			} elseif ( 1 !== preg_match( self::HARMLESS, $says ) ) {
 				return false;
 			}
@@ -124,7 +131,7 @@ final class AB_MCP_Own_Copy_Access {
 	}
 
 	/**
-	 * Whether a section for files fits programs only.
+	 * Whether a section for files fits programs only, or those and pages.
 	 *
 	 * @param string $kind files or filesmatch.
 	 * @param string $what What it fits.
@@ -137,12 +144,14 @@ final class AB_MCP_Own_Copy_Access {
 			return false;
 		}
 		$plain = end( $plain );
-		return 1 === preg_match(
-			$expression
-				? '#^(?:\(\?i\))?\^?(?:\.[*+])?\\\\\.(?:' . self::PROGRAM_RE . '|\((?:\?i?:)?' . self::PROGRAM_RE . '(?:\|' . self::PROGRAM_RE . ')*\))\$\z#i'
-				: '#^.*\.' . self::PROGRAM . '\z#is',
-			$plain
-		);
+		if ( ! $expression ) {
+			return 1 === preg_match( '#^.*\.' . self::PROGRAM . '\z#is', $plain );
+		}
+		// One or more whole ends, each alone or several in one group.
+		$one  = '(?:' . self::PROGRAM_RE . '|' . self::PAGE_RE . ')\??';
+		$ends = '\^?(?:\.[*+])?\\\\\.(?:' . $one . '|\((?:\?i?:)?' . $one . '(?:\|' . $one . ')*\))\$';
+		return 1 === preg_match( '#^(?:\(\?i\))?' . $ends . '(?:\|' . $ends . ')*\z#i', $plain )
+			&& 1 === preg_match( '#(?:\.|[(|:])' . self::PROGRAM_RE . '\??[$|)]#i', $plain );
 	}
 
 	/**
@@ -152,7 +161,8 @@ final class AB_MCP_Own_Copy_Access {
 	 * @return bool
 	 */
 	private static function open_by_iis( $text ) {
-		$rest = preg_replace( '#<!--.*?-->|^\s*<\?xml\s[^>]*\?>#s', '', $text );
+		// Editors of Windows put three bytes before the first sign.
+		$rest = preg_replace( '#<!--.*?-->|^(?:\xef\xbb\xbf)?\s*<\?xml\s[^>]*\?>|^\xef\xbb\xbf#s', '', $text );
 		$rest = preg_replace( '#<(staticContent|httpProtocol|caching)(?:\s[^>]*?)?(?:/>|>.*?</\1\s*>)#s', '', (string) $rest );
 		return 1 === preg_match( '#^\s*<configuration\s*(?:/>|>\s*(?:<system\.webServer\s*(?:/>|>\s*</system\.webServer\s*>)\s*)*</configuration\s*>)\s*\z#', (string) $rest );
 	}
