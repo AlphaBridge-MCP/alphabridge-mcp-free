@@ -267,6 +267,50 @@ final class OwnCopyAddressesTest extends TestCase {
 		}
 	}
 
+	/** An AI whose servers follow no redirect signs in to the copy and calls a tool there, from nothing but the address of its endpoint. */
+	public function testAnAiThatFollowsNoRedirectSignsInToTheCopyAndCallsATool(): void {
+		self::assertSame( 'plain', $this->stands( 'nginx' ) );
+		$tokens   = static fn(): ?string => self::one( "SELECT option_value FROM {$GLOBALS['wpdb']->options} WHERE option_name = 'ab_mcp_tokens'" );
+		$before   = $tokens();
+		$copy     = self::address() . '/staging';
+		$endpoint = $copy . '/index.php?rest_route=/alphabridge/v1/mcp';
+		$asks     = function ( string $url, array $args = array(), int $status = 200 ): array {
+			self::assertStringStartsWith( self::address() . '/', $url );
+			$said = $this->goes_once( substr( $url, strlen( self::address() ) ), $args );
+			self::assertSame( $status, $said['status'], $url . ' ' . ( $said['headers']['location'] ?? '' ) . ' ' . substr( $said['body'], 0, 300 ) );
+			return array( 'data' => json_decode( $said['body'], true ) ) + $said;
+		};
+		$json     = static fn( array $body, array $headers = array() ): array => array( 'method' => 'POST', 'headers' => $headers + array( 'Content-Type' => 'application/json', 'Accept' => 'application/json, text/event-stream' ), 'body' => (string) wp_json_encode( $body ) );
+		$call     = array( 'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => array( 'name' => 'wp_site_info', 'arguments' => (object) array() ) );
+
+		$first = $asks( $endpoint, $json( $call ), 401 );
+		self::assertSame( 1, preg_match( '#resource_metadata="([^"]+)"#', $first['headers']['www-authenticate'] ?? '', $named ) );
+		$resource = $asks( $named[1] )['data'];
+		self::assertSame( array( $endpoint, array( $copy ) ), array( $resource['resource'], $resource['authorization_servers'] ) );
+		// RFC 8414: the path of the issuer behind the name, at the root of the host, so this site answers.
+		$server = $asks( self::address() . '/.well-known/oauth-authorization-server/staging' )['data'];
+		self::assertSame( $copy, $server['issuer'] );
+		$client = $asks( $server['registration_endpoint'], $json( array( 'client_name' => 'An AI', 'redirect_uris' => array( 'https://example.com/back' ), 'token_endpoint_auth_method' => 'none' ) ), 201 )['data'];
+
+		// The person, in a browser where the copy knows them.
+		$this->logs_in();
+		$secret  = str_repeat( 'a-long-word-of-the-ai-', 3 );
+		$asked   = array( 'response_type' => 'code', 'client_id' => $client['client_id'], 'redirect_uri' => 'https://example.com/back', 'state' => 'it', 'code_challenge' => rtrim( strtr( base64_encode( hash( 'sha256', $secret, true ) ), '+/', '-_' ), '=' ), 'code_challenge_method' => 'S256', 'resource' => $endpoint );
+		$cookies = array( 'Cookie' => implode( '; ', $this->cookies ) );
+		$page    = $asks( $server['authorization_endpoint'] . '&' . http_build_query( $asked ), array( 'headers' => $cookies ) )['body'];
+		self::assertSame( 1, preg_match( '#name="_wpnonce" value="([^"]+)"#', $page, $nonce ) );
+		self::assertSame( 1, preg_match( '#<form method="post" action="([^"]+)"#', $page, $form ) );
+		$back = $asks( html_entity_decode( $form[1] ), array( 'method' => 'POST', 'headers' => $cookies, 'body' => $asked + array( '_wpnonce' => $nonce[1], 'ab_allow' => '1' ) ), 302 )['headers']['location'];
+		self::assertStringStartsWith( 'https://example.com/back?', $back );
+		parse_str( (string) wp_parse_url( $back, PHP_URL_QUERY ), $gives );
+		self::assertSame( array( $copy, 'it' ), array( $gives['iss'], $gives['state'] ) );
+
+		$token = $asks( $server['token_endpoint'], array( 'method' => 'POST', 'body' => array( 'grant_type' => 'authorization_code', 'code' => $gives['code'], 'redirect_uri' => 'https://example.com/back', 'client_id' => $client['client_id'], 'code_verifier' => $secret, 'resource' => $endpoint ) ) )['data'];
+		$said  = $asks( $endpoint, $json( $call, array( 'Authorization' => 'Bearer ' . $token['access_token'] ) ) );
+		self::assertSame( array( false, $copy ), array( $said['data']['result']['isError'] ?? null, json_decode( $said['data']['result']['content'][0]['text'] ?? '', true )['home_url'] ?? null ), $said['body'] );
+		self::assertSame( $before, $tokens(), 'this site knows nothing of it' );
+	}
+
 	public function testOnlyWhatIsForTheCopyIsHandedOnAndOnlyWhileItStands(): void {
 		$this->stands( 'nginx' );
 		self::assertSame( '/staging', self::option_of_this_site() );
