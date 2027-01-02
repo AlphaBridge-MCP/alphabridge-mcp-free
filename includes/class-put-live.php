@@ -2534,8 +2534,9 @@ final class AB_MCP_Put_Live {
 			return 'stop';
 		}
 		if ( 'step' !== $said && ! $finish ) {
-			// The translations before the pages: a page is never live without the one a person made for it.
-			$e['pro']['part']  = array( 'code' => 'texts', 'texts' => 'chain' )[ $part ] ?? '';
+			// The translations before the pages, where the list has any: a page is never live without the one a person made for it.
+			$texts             = array() !== preg_grep( '/^' . AB_MCP_Sync_Translations::KIND . '\|/', array_map( 'strval', array_keys( (array) $e['pro']['list'] ) ) );
+			$e['pro']['part']  = array( 'code' => $texts ? 'texts' : 'chain', 'texts' => 'chain' )[ $part ] ?? '';
 			$e['pro']['fetch'] = 'wrote' === $said;
 		}
 		$entries[ $at ] = self::took( $e );
