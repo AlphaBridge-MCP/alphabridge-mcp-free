@@ -304,6 +304,9 @@ final class OwnCopyAddressesTest extends TestCase {
 	/** An address with a name, as it stands in a text, a bookmark or a mail. */
 	public function testAnAddressWithANameLeadsToThePageOfTheCopy(): void {
 		$this->stands( 'nginx' );
+		// The first one writes the rules anew.
+		$this->goes( '/staging/?it_flush=1' );
+		self::ran();
 		foreach ( array(
 			'/staging/contact/'                    => array( 200, '<title>Contact' ),
 			'/staging/contact'                     => array( 200, '<title>Contact' ),
@@ -325,12 +328,18 @@ final class OwnCopyAddressesTest extends TestCase {
 			$ran = self::ran();
 			self::assertSame( array( 'live GET ' . rawurldecode( $path ) ), array_map( 'rawurldecode', array_values( preg_grep( '/^live/', $ran ) ) ), $why );
 			self::assertCount( 2, $ran, $why );
-			self::assertStringNotContainsString( 'href="' . self::address() . '/staging/post-', $said['body'], 'its links have no names' );
+			self::assertDoesNotMatchRegularExpression( '#href="' . preg_quote( self::address(), '#' ) . '/staging/(?:post-|contact|links|staging-tipps|author|feed)#', $said['body'], 'its links have no names' );
 			if ( false !== strpos( $path, 'a=1' ) ) {
 				parse_str( (string) wp_parse_url( $said['url'], PHP_URL_QUERY ), $query );
 				self::assertSame( array( '1', array( '2' ) ), array( $query['a'], $query['b'] ) );
 			}
 		}
+		// From the second part of a list back to the first.
+		self::assertSame( 1, preg_match( '#<a [^>]*href="([^"]+)"[^>]*query-pagination-previous|<a href="([^"]+)"[^>]*>[^<]*(?:Previous|Newer)#i', $this->goes( '/staging/category/news/page/2/' )['body'], $back ) );
+		$said = $this->goes( html_entity_decode( '' === $back[1] ? $back[2] : $back[1] ) );
+		self::assertSame( 200, $said['status'] );
+		self::assertStringContainsString( self::ITS . '</title>', $said['body'] );
+		self::assertStringNotContainsString( 'Page 2', $said['body'] );
 		$first = $this->goes_once( '/staging/contact/' );
 		self::assertSame( array( 302, 'no-store', '' ), array( $first['status'], $first['headers']['cache-control'], $first['body'] ) );
 		self::assertSame( 302, $this->goes_once( '/staging/contact/', array( 'method' => 'HEAD' ) )['status'] );

@@ -78,8 +78,15 @@ final class AB_MCP_Own_Copy_Inside {
 	 * there.
 	 */
 	public static function found() {
+		$rules = $GLOBALS['wp_rewrite'];
 		add_filter( self::HOOK, self::EMPTY );
-		$GLOBALS['wp_rewrite']->permalink_structure = '';
+		$rules->permalink_structure = '';
+		// What it has worked out of the structure, where it wrote its rules anew just now.
+		foreach ( array( 'author', 'date', 'page', 'search', 'feed', 'comment_feed' ) as $of ) {
+			$rules->{$of . '_structure'} = null;
+		}
+		// A link to another part of a list adds paged= to this address, and the one to the first part adds nothing.
+		$_SERVER['REQUEST_URI'] = preg_replace( '#/' . preg_quote( rawurlencode( $rules->pagination_base ), '#' ) . '/[0-9]+/?(?=\?|\z)#', '/', $_SERVER['REQUEST_URI'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- begin() wrote it.
 		remove_action( 'template_redirect', 'redirect_canonical' );
 	}
 
