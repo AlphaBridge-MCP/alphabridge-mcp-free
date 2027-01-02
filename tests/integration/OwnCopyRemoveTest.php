@@ -6,8 +6,8 @@
  * belongs to somebody else stays: another site in the same database that
  * holds the same order, tables without the badge, another WordPress.
  *
- * Every case compares all the other tables of the database before and after
- * (live() of OwnCopyHelpers).
+ * After every case all the other tables of the database are as they were
+ * before it (live() of OwnCopyHelpers), those of both sites.
  *
  * @package AlphaBridge_MCP
  */
@@ -40,12 +40,28 @@ require_once AB_MCP_DIR . 'includes/copy/class-own-copy-remove.php';
 
 final class OwnCopyRemoveTest extends TestCase {
 
-	use OwnCopyHelpers;
+	use OwnCopyHelpers {
+		setUp as private begins;
+		tearDown as private ends;
+	}
+
+	/** @var array All tables but those of a copy, before the case. */
+	private $site = array();
 
 	/** The order of somebody else. */
 	private const OTHER = '0123456789abcdef0123456789abcdef';
 
 	private const GONE = array( 'state' => 'gone', 'code' => '', 'left' => array(), 'table' => '' );
+
+	protected function setUp(): void {
+		$this->begins();
+		$this->site = self::live( 'abs' );
+	}
+
+	protected function tearDown(): void {
+		$this->ends();
+		self::assertSame( $this->site, self::live( 'abs' ), 'this site is as it was' );
+	}
 
 	public static function tearDownAfterClass(): void {
 		AB_MCP_IT_Sites::reset( 'b' );
@@ -271,6 +287,8 @@ final class OwnCopyRemoveTest extends TestCase {
 		$order = self::there();
 		$this->option( 'ab_mcp_options', get_option( 'ab_mcp_options' ) );
 		if ( $by_role ) {
+			// The role brings a key with it.
+			$this->undo[] = static fn() => array_map( 'delete_option', array( 'ab_mcp_sync_secret', 'ab_mcp_sync_mac', 'ab_mcp_sync_source' ) );
 			self::assertIsArray( AB_MCP_Staging::save( 'staging', '', null, get_current_user_id(), AB_MCP_Staging::SOURCE_FORM ) );
 		} else {
 			$this->option( AB_MCP_Sync_Copy::OPTION_MARK, array( 'origin' => bin2hex( 'https://live.example.org' ), 'until' => time() + 100 ) );
