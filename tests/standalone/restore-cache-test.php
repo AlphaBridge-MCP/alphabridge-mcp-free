@@ -152,6 +152,7 @@ $GLOBALS['wpdb'] = new class {
 };
 $GLOBALS['ab_opts']       = array( 'blogname' => 'New' );
 $GLOBALS['ab_opt_refuse'] = false;   // true: the site keeps the value it has (a pre_update_option filter)
+function maybe_unserialize( $v ) { return $v; }
 function maybe_serialize( $v ) { return is_array( $v ) || is_object( $v ) ? serialize( $v ) : $v; }
 function get_option( $k, $d = false ) { return array_key_exists( $k, $GLOBALS['ab_opts'] ) ? $GLOBALS['ab_opts'][ $k ] : $d; }
 function update_option( $k, $v, $autoload = null ) {
@@ -291,6 +292,7 @@ class AB_MCP_Undo {
 	public static function field_state( $fields ) { $out = array(); foreach ( $fields as $k => $v ) { $out[ 'field:' . $k ] = self::fingerprint( $v ); } return $out; }
 	public static function option_loc( $name ) { return 'option:' . $name; }
 	public static function option_state( $names ) { $out = array(); foreach ( $names as $n ) { $out[ self::option_loc( $n ) ] = self::fingerprint( $GLOBALS['ab_opts'][ $n ] ?? null ); } return $out; }
+	public static function stored_option( $name ) { return array_key_exists( $name, $GLOBALS['ab_opts'] ) ? array( 'name' => $name, 'value' => $GLOBALS['ab_opts'][ $name ], 'autoload' => 'yes' ) : false; }
 	public static function write_option( $name, $value ) { update_option( $name, $value ); return self::option_holds( $name, $value ); }
 	public static function option_holds( $name, $value ) { return ( $GLOBALS['ab_opts'][ $name ] ?? null ) === $value; }
 	// The row of a WordPress option is there (the settings of the tool always are).
@@ -303,6 +305,7 @@ class AB_MCP_Tool_Registry {
 /* ---- the theme and the theme tool, reduced to what a theme restore asks (free since 4.11.0) ---- */
 $GLOBALS['ab_stylesheet']     = 'new';
 $GLOBALS['ab_switch_refused'] = false;   // true: switch_theme() leaves the theme as it was
+function get_template() { return get_stylesheet(); }
 function get_stylesheet() { return $GLOBALS['ab_stylesheet']; }
 function switch_theme( $s ) {
 	if ( empty( $GLOBALS['ab_switch_refused'] ) ) {

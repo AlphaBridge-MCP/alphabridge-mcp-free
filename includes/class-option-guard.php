@@ -355,6 +355,11 @@ class AB_MCP_Option_Guard {
 			'siteurl'                      => 'address',
 			'home'                         => 'address',
 			'cron'                         => 'cron',
+			// The code WPCode runs: it keeps every active snippet here and runs
+			// it from this row, not from the post (its source 2.4.4:
+			// includes/class-wpcode-snippet-cache.php). The snippet tools write
+			// it through WPCode, with test requests (AB_MCP_Code_Posts).
+			'wpcode_snippets'              => 'code',
 			'mailserver_url'               => 'mail',
 			'mailserver_login'             => 'mail',
 			'mailserver_pass'              => 'mail',

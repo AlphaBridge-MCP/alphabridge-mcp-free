@@ -236,6 +236,9 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 			AB_MCP_Undo::finish_apply( $token, $nonce, false, $opts['interrupted'] );
 			return $res;
 		}
+		// Whether a write of what failed had begun; for this tool, not for the answer.
+		$begun = ( $res['begun'] ?? ! empty( $res['failed'] ) ) || $opts['interrupted'];
+		unset( $res['begun'] );
 		if ( ! empty( $res['taken_over'] ) ) {
 			// Another request holds the point now and decides its fate:
 			// no rest point here, nothing consumed or released.
@@ -261,9 +264,9 @@ class AB_MCP_Tools_Undo_Core extends AB_MCP_Tools_Base {
 		$complete   = empty( $res['blocked'] ) && empty( $res['failed'] );
 		$consume    = $complete;
 		$rest_token = null;
-		// Failed on the way and nothing left for the person to decide: the
-		// next call continues it (interrupted()).
-		$halfway = ! empty( $res['failed'] ) && empty( $res['blocked'] );
+		// Failed on the way, after the first write, and nothing left for the
+		// person to decide: the next call continues it (interrupted()).
+		$halfway = $begun && ! empty( $res['failed'] ) && empty( $res['blocked'] );
 		if ( ! $complete ) {
 			$rest = AB_MCP_Undo_Restore::remaining( $claim['entry'], $claim['data'], $res, $opts['parts'] );
 			if ( null !== $rest ) {

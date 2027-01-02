@@ -10,6 +10,8 @@ defined( 'ABSPATH' ) || exit;
 // The credential rule of is_sensitive_meta_key(). Loaded here as well as by
 // the plugin file, for whatever loads the tool classes on their own.
 require_once dirname( __DIR__ ) . '/class-redactor.php';
+// The rule for posts that are code, for the same reason.
+require_once dirname( __DIR__ ) . '/class-code-posts.php';
 
 /**
  * Class AB_MCP_Tools_Base

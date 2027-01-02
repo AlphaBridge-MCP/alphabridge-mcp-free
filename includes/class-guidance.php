@@ -385,7 +385,8 @@ class AB_MCP_Guidance {
 	 * that an administrator can change the account's role under Users, the
 	 * direct link there and the handover(), so the assistant leads the person
 	 * to it instead of answering with a bare «no». The role itself is never
-	 * changed here.
+	 * changed here. Where the post is a snippet of a snippet plugin, the
+	 * role is not the reason, and the answer says what is (AB_MCP_Code_Posts).
 	 *
 	 * @param string $message What was refused and who may do it, as the tool says it.
 	 * @param array  $args {
@@ -401,7 +402,8 @@ class AB_MCP_Guidance {
 		$steps     = isset( $args['steps'] ) ? (string) $args['steps'] : self::role_steps( $translate );
 		$url       = isset( $args['url'] ) ? (string) $args['url'] : admin_url( 'users.php' );
 		$code      = isset( $args['code'] ) && '' !== (string) $args['code'] ? (string) $args['code'] : 'ab_mcp_forbidden';
-		return new WP_Error( $code, self::compose( (string) $message, $steps, $url, $translate ) );
+		$refusal   = new WP_Error( $code, self::compose( (string) $message, $steps, $url, $translate ) );
+		return class_exists( 'AB_MCP_Code_Posts', false ) ? AB_MCP_Code_Posts::why( $refusal ) : $refusal;
 	}
 
 	/**

@@ -81,7 +81,7 @@ final class OptionGuardStageTwoTest extends TestCase {
 	private const CLOSED = array(
 		'active_plugins', 'template', 'stylesheet', 'active_sitewide_plugins', 'cron', 'siteurl', 'home',
 		'ab_mcp_tokens', 'ab_mcp_pro_undo_index', 'auth_key', 'auth_salt', 'secret', 'secret_key', 'alloptions', 'notoptions',
-		'wp_user_roles', 'mailserver_url', 'mailserver_login', 'mailserver_pass', 'mailserver_port', 'stripe_secret_key',
+		'wp_user_roles', 'wpcode_snippets', 'mailserver_url', 'mailserver_login', 'mailserver_pass', 'mailserver_port', 'stripe_secret_key',
 		'secure_auth_key', 'secure_auth_salt', 'logged_in_key', 'logged_in_salt', 'nonce_key', 'nonce_salt', 'fs_accounts', 'my_plugin_salt',
 	);
 
