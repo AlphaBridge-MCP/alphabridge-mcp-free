@@ -1029,9 +1029,9 @@ final class AB_MCP_Sync_Decision {
 				$items[ $i ]['locks'][] = self::lock( 'custom_css:create' );
 			}
 			if ( 'post' === $item['kind'] && $writes ) {
-				// An entry goes where this site has it, as the type it has here; a new one stays as before, and so does one the copy turned into another type.
+				// An entry keeps the type it has here: one the copy turned into another type stays. A new one goes where the writer of its type makes one.
 				$types = array( $item['subtype'], $item['s']['identity']['post_type'] ?? $item['subtype'] );
-				if ( ( 'create' === $item['action'] || $types[0] !== $types[1] ) && array() !== array_filter( $types, array( 'AB_MCP_Sync_Types', 'goes' ) ) ) {
+				if ( array() !== array_filter( $types, array( 'AB_MCP_Sync_Types', 'goes' ) ) && ( $types[0] !== $types[1] || ( 'create' === $item['action'] && ! AB_MCP_Sync_Types::can( $types[0], 'new' ) ) ) ) {
 					$items[ $i ]['locks'][] = AB_MCP_Sync_Types::lock();
 				}
 			}

@@ -1530,8 +1530,23 @@ AlphaBridge Pro, das seinen Schreiber für diese Typen anmeldet.
 - Alles andere bleibt auf der Kopie, mit dem Satz von vorher: Typen anderer Plugins und Themes, ein Name, den zwei
   Plugins anmelden, ein Typ aus einer Datei von ACF (`acf-json`), Einträge, die ein Besucher einsandte
   (`submit_date` von Strong Testimonials), das Portfolio von Phlox.
-- Neue Einträge, Einträge im Papierkorb und neue oder geänderte Kategorien dieser Typen gehen noch nicht mit. Eine
-  Kategorie hat nur ein Paar, damit der Eintrag sie auf der anderen Website findet.
+- Einträge im Papierkorb und neue oder geänderte Kategorien dieser Typen gehen noch nicht mit. Eine Kategorie hat nur
+  ein Paar, damit der Eintrag sie auf der anderen Website findet.
+- **Ein neuer Eintrag** geht wie eine neue Seite: zuerst als Entwurf, dann öffentlich, und «Undo» legt ihn in den
+  Papierkorb. Ob das Pro auf Live das kann, sagt sein Schreiber (`CAN`, `AB_MCP_Sync_Types::can()`); mit einem älteren
+  bleibt der neue Eintrag auf der Kopie, mit dem Satz von vorher.
+- Er bleibt auch, wenn sein Plugin auf Live fehlt oder aus ist. Bringt erst derselbe Klick das Plugin, geht der Eintrag
+  mit dem nächsten.
+- **Ein Typwechsel auf der Kopie ist nichts Neues** (eine Seite wurde zum Projekt, oder umgekehrt): Der Eintrag bleibt
+  dort, auch vor dem ersten Abholen (`AB_MCP_Sync_Start::turned()`). Welcher Typ er war, sagt der Stand, mit dem die Kopie
+  begann. Kennt der die Nummer nicht, oder gibt es keinen (mit einem Code verbunden), gilt der Beitrag von Live mit
+  derselben Nummer und demselben Namen als derselbe; wurde er auf einer der zwei Websites umbenannt oder auf Live
+  gelöscht, geht der gewechselte Eintrag dann als neuer mit.
+- Was eine neue Seite über ihre Nummer nennt und heute mitgeht (Menüpunkt, Navigationsblock, `?p=…`), geht auch für einen
+  neuen Eintrag mit. Ein Link mit der ausgeschriebenen Adresse wird wie bei einer Seite nur auf die Adresse von Live
+  umgeschrieben: Heisst die Adressbasis des Typs auf den zwei Websites verschieden (`/projekte/`, `/portfolio/`), führt er
+  auf Live ins Leere. Ein Feld von ACF oder Elementor, das einen Eintrag auswählt, wird nicht als Verweis gelesen, wie
+  vorher.
 - Ganz oder gar nicht: Fehlt auf Live das Beitragsbild oder eine Kategorie, bleibt der ganze Eintrag. Bei Seiten und
   Beiträgen fällt beides einzeln weg. Ein neues Bild der Kopie geht mit demselben Klick.
 - Wer einen Typ in Custom Post Type UI samt Einträgen umbenennt, hat auf beiden Websites verschiedene Typen; der Eintrag

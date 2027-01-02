@@ -17,7 +17,10 @@ use AB_MCP_Sync_Canon;
 use AB_MCP_Sync_Decision;
 use AB_MCP_Sync_Exclusions;
 use AB_MCP_Sync_Kinds;
+use AB_MCP_Sync_Post_Writer;
+use AB_MCP_Sync_Start;
 use AB_MCP_Sync_Types;
+use AB_MCP_Sync_Writers;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
@@ -148,6 +151,66 @@ final class SyncTypesTest extends TestCase {
 			self::assertFalse( AB_MCP_Sync_Exclusions::post_meta( $key ) );
 			AB_MCP_Sync_Exclusions::$forms = true;
 		}
+	}
+
+	/**
+	 * Prüft: a new entry goes where the writer registered for its type says that
+	 * it makes one. The one of a version before, which only writes over an entry
+	 * both sites have, does not say so, and with it the new one keeps the lock of
+	 * every other type, while an entry with a pair goes. A new page is asked
+	 * nothing of it.
+	 * Sonst: an older AlphaBridge Pro makes entries «Undo» cannot take away.
+	 */
+	public function testANewEntryGoesOnlyWithAWriterThatSaysItMakesOne(): void {
+		require_once dirname( __DIR__ ) . '/includes/sync/class-sync-engine.php';
+		require_once dirname( __DIR__ ) . '/includes/sync/class-sync-decision.php';
+		AB_MCP_Sync_Types::$answers = false;
+		self::seen( array( 'portfolio' => array( 'portfolio-post-type' ) ) );
+		$all    = new ReflectionProperty( AB_MCP_Sync_Writers::class, 'writers' );
+		$kept   = $all->getValue();
+		$before = new class() extends AB_MCP_Sync_Post_Writer {};
+		$now    = new class() extends AB_MCP_Sync_Post_Writer {
+			const CAN = array( 'new' );
+		};
+		$line   = static fn( string $type ): array => array( 'kind' => 'post', 'ref' => '7', 'identity' => array( 'post_type' => $type, 'post_name' => 'neu', 'theme' => '' ), 'post_status' => 'publish', 'complete' => true, 'canon' => AB_MCP_Sync_Canon::VERSION, 'hash' => str_repeat( 'a', 64 ), 'refs' => array() );
+		$locks  = static fn( string $type ): array => array_column( AB_MCP_Sync_Decision::report( array( $line( $type ) ), array(), array(), static fn(): bool => true )['entries'][0]['locks'] ?? array(), 'key' );
+		try {
+			foreach ( array( array( get_class( $before ), false ), array( get_class( $now ), true ) ) as list( $writer, $makes ) ) {
+				$all->setValue( null, array( 'post' => array( 'portfolio' => $writer ) + $kept['post'] ) + $kept );
+				self::assertSame( array( true, $makes, false, false ), array( AB_MCP_Sync_Types::goes( 'portfolio' ), AB_MCP_Sync_Types::can( 'portfolio', 'new' ), AB_MCP_Sync_Types::can( 'portfolio', 'other' ), AB_MCP_Sync_Types::can( 'page', 'new' ) ) );
+				self::assertSame( array( $makes ? array() : array( 'post_type:*' ), array() ), array( $locks( 'portfolio' ), $locks( 'page' ) ) );
+			}
+		} finally {
+			$all->setValue( null, $kept );
+		}
+	}
+
+	/**
+	 * Prüft: without a state of the copy, a page of this site that has the
+	 * number and the name of an entry of the copy no pair names is that entry,
+	 * turned into another type there: it gets the lock. One of another name is
+	 * another one, one with a pair is asked elsewhere, and a post turned into a
+	 * page goes as before.
+	 * Sonst: the live site has both, the page and the entry made of it.
+	 */
+	public function testAPageTurnedIntoAnEntryIsNoNewEntry(): void {
+		require_once dirname( __DIR__ ) . '/includes/sync/class-sync-start.php';
+		require_once dirname( __DIR__ ) . '/includes/sync/class-sync-order.php';
+		require_once dirname( __DIR__ ) . '/includes/sync/class-sync-post-writer.php';
+		self::seen( array( 'portfolio' => array( 'portfolio-post-type' ) ) );
+		$line = static fn( string $type, string $name, string $ref = '7' ): array => array( 'kind' => 'post', 'ref' => $ref, 'identity' => array( 'post_type' => $type, 'post_name' => $name ) );
+		$lock = static fn( array $copy, array $live, array $pairs = array() ): bool => isset( AB_MCP_Sync_Start::turned( '', array( $copy ), array( $live ), $pairs )[0]['locks'] );
+		self::assertSame(
+			array( true, true, false, false, false, false ),
+			array(
+				$lock( $line( 'portfolio', 'haus' ), $line( 'page', 'haus' ) ),
+				$lock( $line( 'page', 'haus' ), $line( 'portfolio', 'haus' ) ),
+				$lock( $line( 'portfolio', 'haus' ), $line( 'page', 'anderes' ) ),
+				$lock( $line( 'portfolio', 'haus' ), $line( 'page', 'haus', '8' ) ),
+				$lock( $line( 'page', 'haus' ), $line( 'post', 'haus' ) ),
+				$lock( $line( 'portfolio', 'haus' ), $line( 'page', 'haus' ), array( array( 'kind' => 'post', 'id' => 1, 'staging_ref' => '7', 'live_ref' => '7' ) ) ),
+			)
+		);
 	}
 
 	/**

@@ -455,9 +455,11 @@ final class SyncWritersTest extends TestCase {
 				array( 'class-sync-translations.php', 'taken_here', "''" ),
 				// Whether an entry of a type of its own goes here.
 				array( 'class-sync-types.php', 'goes', '$type' ),
+				// What the writer of such a type does beside writing over an entry.
+				array( 'class-sync-types.php', 'can', '$type' ),
 			),
 			$calls,
-			'the twenty-nine calls, each in its function with the subtype it asks' . $hint
+			'the thirty calls, each in its function with the subtype it asks' . $hint
 		);
 		$substitute = array_values( array_filter( $calls, static fn( array $call ): bool => false !== strpos( $call[2], '??' ) || 0 === strpos( $call[2], 'self::subtype_in(' ) ) );
 		self::assertSame( array( 'writer_of', 'check_item', 'planned_parents', 'verdict' ), array_column( $substitute, 1 ), 'four calls give a substitute for a missing subtype' . $hint );

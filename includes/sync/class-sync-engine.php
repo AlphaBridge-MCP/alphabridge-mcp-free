@@ -2602,8 +2602,9 @@ final class AB_MCP_Sync_Engine {
 	 * object deviated and the part is not as the backup), not_reached
 	 * (settled()). decide() reads none of them.
 	 *
-	 * A new post or page whose target is public (draft_first() of the writer)
-	 * is made as a draft, under the takeover lock from then on; before its
+	 * A new post or page, or an entry taken like one
+	 * (AB_MCP_Sync_Post_Writer::like_a_page()), whose target is public
+	 * (draft_first() of the writer) is made as a draft, under the takeover lock from then on; before its
 	 * first field every right is asked at it (precheck()), and right before
 	 * its last part publishes it the whole of it is compared with its target
 	 * as a draft. So whatever deviates before that leaves a draft no visitor
@@ -2646,7 +2647,7 @@ final class AB_MCP_Sync_Engine {
 		$files_seen = method_exists( $w, 'files_state' ) ? ( isset( $journal['files_seen'] ) && is_array( $journal['files_seen'] ) ? $journal['files_seen'] : $w::files_state( $journal ) ) : null;
 		// A new post or page as the draft it is before its last part.
 		$draft = self::splits( $journal ) ? $w::draft_of( $prepared ) : null;
-		$new   = null === $current && in_array( $prepared['type'] ?? '', AB_MCP_Sync_Post_Writer::TYPES, true );
+		$new   = null === $current && AB_MCP_Sync_Post_Writer::like_a_page( $prepared['type'] ?? '' );
 		foreach ( $journal['parts'] as $i => $part ) {
 			$name        = (string) $part['part'];
 			$target      = (string) $part['target'];
