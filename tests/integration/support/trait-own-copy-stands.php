@@ -162,7 +162,7 @@ trait OwnCopyStands {
 	private function logs_in( string $in = '/staging' ): void {
 		$this->goes( "$in/wp-login.php" );
 		$said = $this->goes( "$in/wp-login.php", array( 'method' => 'POST', 'body' => array( 'log' => AB_MCP_IT_Sites::credential( 'a', 'login' ), 'pwd' => AB_MCP_IT_Sites::credential( 'a', 'password' ), 'testcookie' => '1', 'redirect_to' => self::address() . "$in/wp-admin/" ) ) );
-		self::assertSame( 200, $said['status'] );
+		self::assertSame( 200, $said['status'], substr( $said['body'], 0, 300 ) );
 		self::assertStringContainsString( 'id="adminmenu"', $said['body'] );
 	}
 

@@ -2,12 +2,13 @@
 /**
  * What plugins of this site would do past WordPress from a staging copy it
  * makes of itself: a newsletter that waits is not sent a second time
- * (MailPoet), and of the pictures that lie in a store outside the server none
+ * (MailPoet), the checkout of blocks offers no way to pay but those by hand
+ * (WooCommerce), and of the pictures that lie in a store outside the server none
  * is deleted and none is written over (WP Offload Media), while the copy shows
  * them from there (AB_MCP_Own_Copy_Quiet, AB_MCP_Own_Copy_Left).
  *
  * With the plugins themselves, where the environment names their folders
- * (AB_IT_MAILPOET, AB_IT_OFFLOAD_MEDIA); the store is a stand-in on this
+ * (AB_IT_MAILPOET, AB_IT_WOOCOMMERCE, AB_IT_OFFLOAD_MEDIA); the store is a stand-in on this
  * computer (support/own-copy-store.php). What holds without them is a case of
  * its own.
  *
@@ -138,6 +139,18 @@ final class OwnCopyPluginsTest extends TestCase {
 			self::assertSame( $held, $this->call( $in, 'apply_filters', array( 'as3cf_pre_handle_item_remove-provider', false ) ) );
 			self::assertSame( $held, 'http_request_not_executed' === ( ( (array) $this->call( $in, 'apply_filters', array( 'as3cf_pre_handle_item_upload', false ) ) )[0] ) );
 		}
+	}
+
+	/* -------------------------------------------------- the checkout of blocks */
+
+	/** It has a list of its own, where WooCommerce puts PayPal and a plugin its express button. */
+	public function testTheCheckoutOfBlocksKnowsOnlyWhatIsPaidByHand(): void {
+		$puts = $this->with( array( 'outside' ), 'AB_IT_WOOCOMMERCE', 'woocommerce.php' );
+		$this->logs_in( '' );
+		$this->switches_on( 'woocommerce', '' );
+		self::assertEqualsCanonicalizing( array( 'bacs', 'cheque', 'cod', 'paypal', 'it_express' ), $this->call( '', 'ab_it_in_blocks' ) );
+		$this->stands( 'htaccess', $puts );
+		self::assertEqualsCanonicalizing( array( 'bacs', 'cheque', 'cod' ), $this->call( '/staging', 'ab_it_in_blocks' ) );
 	}
 
 	/* ------------------------------------------------- pictures in a store */

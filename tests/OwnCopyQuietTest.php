@@ -141,6 +141,29 @@ final class OwnCopyQuietTest extends TestCase {
 		self::assertSame( array( 'WC_Gateway_BACS', 'WC_Gateway_Cheque', 'WC_Gateway_COD' ), self::says( 'woocommerce_payment_gateways' ) );
 	}
 
+	/** The checkout of blocks has a list of its own, which a plugin may have shortened already. */
+	#[TestWith( array( array( 'cheque', 'paypal', 'bacs', 'cod', 'express' ), array( 'paypal', 'express' ) ) )]
+	#[TestWith( array( array( 'bacs', 'BACS', '7' ), array( 'BACS', '7' ) ) )]
+	#[TestWith( array( array(), array() ) )]
+	public function testOnlyWhatIsPaidByHandIsInTheCheckoutOfBlocks( array $there, array $goes ): void {
+		$list = new class( $there ) {
+			public $went = array();
+			private $there;
+			public function __construct( array $there ) {
+				$this->there = array_fill_keys( $there, new \stdClass() );
+			}
+			public function get_all_registered(): array {
+				return $this->there;
+			}
+			public function unregister( $name ): void {
+				$this->went[] = (string) $name;
+				unset( $this->there[ $name ] );
+			}
+		};
+		self::says( 'woocommerce_blocks_payment_method_type_registration', $list );
+		self::assertSame( $goes, $list->went );
+	}
+
 	/** On a page for visitors and where the checkout asks; else the settings are those that are stored. */
 	#[TestWith( array( '/staging/?page_id=5', true ) )]
 	#[TestWith( array( '/staging/checkout/', true ) )]

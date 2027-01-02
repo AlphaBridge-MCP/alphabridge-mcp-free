@@ -22,7 +22,7 @@
  * copy comes without (AB_MCP_Own_Copy_Left::STORES). What is uploaded in the
  * copy stays in it.
  *
- * A SHOP goes on too. Its checkout offers the ways to pay by hand, and bank
+ * A SHOP goes on too. Both its checkouts offer the ways to pay by hand, and bank
  * transfer always, so an order can be tried; no webhook is called, so none is
  * switched off after too many failures; and its list of tasks waits, like the
  * one of WordPress. What a single task or a payment would still send, the way
@@ -129,6 +129,16 @@ $GLOBALS['wp_filter']['woocommerce_payment_gateways'][ PHP_INT_MAX ][] = array(
 		return array( 'WC_Gateway_BACS', 'WC_Gateway_Cheque', 'WC_Gateway_COD' );
 	},
 	'accepted_args' => 0,
+);
+
+// The checkout of blocks has a list of its own, with the express buttons of PayPal and of plugins.
+$GLOBALS['wp_filter']['woocommerce_blocks_payment_method_type_registration'][ PHP_INT_MAX ][] = array(
+	'function'      => static function ( $all ) {
+		foreach ( array_diff( array_keys( $all->get_all_registered() ), array( 'bacs', 'cheque', 'cod' ) ) as $way ) {
+			$all->unregister( $way );
+		}
+	},
+	'accepted_args' => 1,
 );
 
 // Bank transfer is always one of them, for every order. Only on a page for visitors and in the REST API of the checkout: elsewhere its settings are those that are stored.

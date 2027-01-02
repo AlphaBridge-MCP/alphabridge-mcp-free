@@ -9,13 +9,19 @@
  *
  * A request can have a function called (it_call, it_args) and gets what it
  * gives. Where there is a shop it has two ways to pay of a plugin, one it
- * names and one it makes itself.
+ * names and one it makes itself, and an express one in the checkout of blocks.
  *
  * @package AlphaBridge_MCP
  */
 
 function ab_it_sent( $what, $name = 'it_sent_' ) {
 	add_option( $name . bin2hex( random_bytes( 8 ) ), $what, '', false );
+}
+
+// WordPress would take another way to a server than cURL where PHP has none, and that one is led nowhere: it would reach whoever is asked.
+if ( ! WpOrg\Requests\Transport\Curl::test( array( 'ssl' => true ) ) ) {
+	http_response_code( 500 );
+	exit( 'This case needs PHP with cURL and SSL: every request of it is led to this computer there.' );
 }
 
 // These sites send nothing by themselves (bin/install-site.php); here they do.
@@ -75,6 +81,17 @@ add_action(
 				return array_merge( $all, array( 'AB_IT_Pay', new AB_IT_Pay( 'it_made' ) ) );
 			}
 		);
+		add_action(
+			'woocommerce_blocks_payment_method_type_registration',
+			static function ( $all ) {
+				$all->register(
+					new class() extends Automattic\WooCommerce\Blocks\Payments\Integrations\AbstractPaymentMethodType {
+						protected $name = 'it_express';
+						public function initialize() {}
+					}
+				);
+			}
+		);
 	}
 );
 
@@ -85,6 +102,11 @@ add_action(
 	}
 );
 add_filter( 'action_scheduler_async_request_sleep_seconds', '__return_zero' );
+
+/** The ways to pay the checkout of blocks knows. */
+function ab_it_in_blocks() {
+	return array_keys( Automattic\WooCommerce\Blocks\Package::container()->get( Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry::class )->get_all_registered() );
+}
 
 /** «Run» at one task of the list. */
 function ab_it_run( $task ) {

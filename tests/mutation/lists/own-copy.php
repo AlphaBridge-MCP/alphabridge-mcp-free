@@ -411,4 +411,13 @@ return array(
 		'run'     => $sends( 'testNoNewsletterThatWaitsIsLetGo' ),
 		'expect'  => '/testNoNewsletterThatWaitsIsLetGo/',
 	),
+	array(
+		'id'      => 'own-copy/paid-by-hand-in-blocks',
+		'clause'  => 'text(): the checkout of blocks knows no way to pay but those by hand',
+		'file'    => $quiet,
+		'search'  => '$all->unregister( $way );',
+		'replace' => '$all->get_all_registered();',
+		'run'     => $sends( 'testOnlyWhatIsPaidByHandIsInTheCheckoutOfBlocks' ),
+		'expect'  => '/testOnlyWhatIsPaidByHandIsInTheCheckoutOfBlocks/',
+	),
 );
