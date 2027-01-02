@@ -62,22 +62,25 @@ final class OwnCopyCheckTest extends TestCase {
 	}
 
 	/** Where the folders of the content lie in these cases: the plugins not in it. */
-	private const PLACES = array( 'root' => '/srv/site', 'content' => 'content', 'uploads' => 'content/files', 'plugins' => 'add-ons', 'mu' => 'content/mu-plugins' );
+	private const PLACES = array( 'root' => '/srv/site', 'content' => 'content', 'uploads' => 'content/files', 'plugins' => 'add-ons', 'themes' => 'content/themes', 'mu' => 'content/mu-plugins' );
 
 	/** @return array<string,array{string[],bool}> */
 	public static function names(): array {
 		$root    = array( '.htaccess', '.HTACCESS', 'web.config', '.user.ini', 'php.ini', 'PHP.ini', 'wordfence-waf.php', '.env', '.env.production', 'debug.log', 'a.LOG', 'error_log', 'php_errorlog', 'a.sql', 'a.sql.gz', 'a.SQL.zip', "a\n.sql", 'a.wpress', 'a.jpa' );
 		$config  = array( 'wp-config.php', 'WP-Config.php', 'wp-config.php.bak', 'wp-config.php~', 'wp-config-2024.php', 'wp-config.txt', '.wp-config.php.swp', 'wp-config-sample.php.old' );
+		$secret  = array( '.env', '.ENV.local', '.git', '.svn', '.hg', 'a.sql', 'a.SQL.gz', 'a.sql.zip' );
+		$server  = array( 'web.config', '.user.ini', 'php.ini', 'wordfence-waf.php', 'debug.log', 'error_log', 'a.wpress', 'a.jpa' );
 		$content = array( 'object-cache.php', 'advanced-cache.php', 'DB.php', 'install.php', 'php-error.php', 'debug.log', 'error_log', 'php_errorlog' );
 		$at      = static fn( string $folder, array $names ): array => array_map( static fn( string $name ): string => $folder . '/' . $name, $names );
 		return array(
 			'right in the folder of WordPress'              => array( array_merge( $root, $config ), true ),
-			'a wp-config.php further down'                  => array( array_merge( $at( 'shop', $config ), $at( 'a/b/c', $config ) ), true ),
+			'a wp-config.php and other secrets further down' => array( array_merge( ...array_map( static fn( string $folder ): array => $at( $folder, array_merge( $config, $secret ) ), array( 'shop', 'a/b/c', 'content', 'content/other', 'content/files', 'content/files/2026', 'wp-includes' ) ) ), true ),
+			'beside the plugins and the themes'             => array( array_merge( $at( 'add-ons', array_merge( $config, $secret ) ), $at( 'content/themes', array_merge( $config, $secret ) ) ), true ),
 			'the setup, which loads past the wp-config.php' => array( array( 'wp-admin/setup-config.php', 'wp-admin/Setup-Config.php' ), true ),
 			'right in wp-content'                           => array( $at( 'content', $content ), true ),
 			'what people sent, and caches'                  => array( $at( 'content/files', array( 'forminator/a.pdf', 'WPForms/a.pdf', 'wc-logs/a', 'elementor/css/post-1.css' ) ), true ),
-			'further down'                                  => array( array_merge( $at( 'shop', $root ), $at( 'content/other', array_merge( $root, $content, $config ) ), $at( 'content/files/2026', $content ) ), false ),
-			'in a plugin, wherever those are'               => array( array_merge( $at( 'add-ons/a', array_merge( $root, $config, $content ) ), $at( 'add-ons', array_merge( $config, $root ) ) ), false ),
+			'further down'                                   => array( array_merge( $at( 'shop', $server ), $at( 'content/other', array_merge( $server, $content ) ), $at( 'content/files/2026', $content ), $at( 'add-ons', $server ) ), false ),
+			'in a plugin, wherever those are'               => array( array_merge( $at( 'add-ons/a', array_merge( $root, $config, $content ) ), $at( 'add-ons/a/b/c', array_merge( $config, $root ) ) ), false ),
 			'in the must-use plugins'                       => array( $at( 'content/mu-plugins', array_merge( $root, $config, $content ) ), false ),
 			'in a theme'                                    => array( $at( 'content/themes/a', array_merge( $root, $config, $content ) ), false ),
 			'what only looks like it'                       => array( array( 'wp-config-sample.php', 'shop/wp-config-sample.php', 'my-wp-config.php', 'htaccess', 'a.sql.txt', 'a.login', 'environment.txt', 'index.php', 'wp-load.php', 'wp-admin/install.php', 'wp-admin/includes/setup-config.php', '.well-known', 'content/index.php', "content/\xff.log.jpg" ), false ),
@@ -101,7 +104,9 @@ final class OwnCopyCheckTest extends TestCase {
 	#[TestWith( array( 'content/files', false ) )]
 	#[TestWith( array( 'content', false ) )]
 	#[TestWith( array( 'add-ons', false ) )]
-	#[TestWith( array( 'shop/.git', false ) )]
+	#[TestWith( array( 'shop/.git', true ) )]
+	#[TestWith( array( 'add-ons/.git', true ) )]
+	#[TestWith( array( 'shop/wp-config-old', false ) )]
 	#[TestWith( array( 'add-ons/a/.git', false ) )]
 	#[TestWith( array( 'add-ons/cache', false ) )]
 	public function testWhichFoldersACopyLeavesOutByTheirNames( string $path, bool $out ): void {

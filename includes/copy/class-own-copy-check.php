@@ -123,8 +123,11 @@ final class AB_MCP_Own_Copy_Check {
 	/** Folders right in wp-content that are caches or backups; those in the uploads: AB_MCP_Sync_Env. */
 	const CONTENT_LEFT = '#^(?:cache|upgrade|ai1wm-backups|updraft|backups[^/]*|wpvividbackups)\z#i';
 
-	/** What stays away right in the folder of WordPress: what tells this server how to serve this site, its history and its backups. */
-	const ROOT_LEFT = '#^(?:\.htaccess|web\.config|\.user\.ini|php\.ini|wordfence-waf\.php|\.env.*|\.git|\.svn|\.hg|.*\.(?:sql(?:\.gz|\.zip)?|wpress|jpa))\z#is';
+	/** What stays away right in the folder of WordPress: what tells this server how to serve this site, and its backups. */
+	const ROOT_LEFT = '#^(?:\.htaccess|web\.config|\.user\.ini|php\.ini|wordfence-waf\.php|.*\.(?:wpress|jpa))\z#is';
+
+	/** What stays away in every folder but a plugin, a theme and the must-use plugins: passwords, the data of a database and a history; beside them each wp-config.php (left_out()). */
+	const SECRETS = '#^(?:\.env.*|\.git|\.svn|\.hg|.*\.sql(?:\.gz|\.zip)?)\z#is';
 
 	/** Logs, right in the folder of WordPress and right in wp-content. */
 	const LOGS = '#(?:\.log|^error_log|^php_errorlog)\z#i';
@@ -582,7 +585,7 @@ final class AB_MCP_Own_Copy_Check {
 	/**
 	 * The folder of WordPress and, below it, those a copy asks for by name.
 	 *
-	 * @return array{root:string,content:string,uploads:string,plugins:string,mu:string}
+	 * @return array{root:string,content:string,uploads:string,plugins:string,themes:string,mu:string}
 	 */
 	public static function places() {
 		$root = (string) realpath( ABSPATH );
@@ -594,6 +597,7 @@ final class AB_MCP_Own_Copy_Check {
 				'content' => WP_CONTENT_DIR,
 				'uploads' => self::uploads(),
 				'plugins' => WP_PLUGIN_DIR,
+				'themes'  => self::themes(),
 				'mu'      => WPMU_PLUGIN_DIR,
 			)
 		);
@@ -668,11 +672,12 @@ final class AB_MCP_Own_Copy_Check {
 	 * Whether a copy leaves a file or folder out by its name, in any spelling:
 	 * a cache, a backup, a log, what people sent this site (the lists of the
 	 * takeover for the uploads), the folders of this plugin, each
-	 * wp-config.php outside wp-content and what is left of one (the password
-	 * of the database is in it), the setup of WordPress, which loads past the
-	 * wp-config.php, and what belongs to this site or its server alone: the
-	 * drop-ins and ROOT_LEFT. Nothing in a plugin, a theme or the must-use
-	 * plugins: the takeover compares those as a whole.
+	 * wp-config.php and what is left of one (the password of the database is
+	 * in it) and the other SECRETS, the setup of WordPress, which loads past
+	 * the wp-config.php, and what belongs to this site or its server alone:
+	 * the drop-ins and ROOT_LEFT. Nothing in a plugin, a theme or the must-use
+	 * plugins: the takeover compares those as a whole. What lies beside the
+	 * plugins or the themes is in none of them.
 	 *
 	 * @param string $path   Path below the folder of WordPress.
 	 * @param bool   $folder Whether it is a folder.
@@ -680,12 +685,20 @@ final class AB_MCP_Own_Copy_Check {
 	 * @return bool
 	 */
 	public static function left_out( $path, $folder, array $places ) {
-		if ( 0 === strpos( $path, $places['plugins'] . '/' ) || 0 === strpos( $path, $places['mu'] . '/' ) ) {
+		if ( 0 === strpos( $path, $places['mu'] . '/' ) ) {
 			return false;
+		}
+		foreach ( array( $places['plugins'], $places['themes'] ) as $units ) {
+			if ( 0 === strpos( $path, $units . '/' ) && false !== strpos( $path, '/', strlen( $units ) + 1 ) ) {
+				return false;
+			}
 		}
 		$in_content = 0 === strpos( $path, $places['content'] . '/' );
 		$name       = strtolower( substr( $path, (int) strrpos( '/' . $path, '/' ) ) );
-		if ( ! $folder && ! $in_content && ( 'wp-admin/setup-config.php' === strtolower( $path ) || ( 'wp-config-sample.php' !== $name && 1 === preg_match( '#^\.?wp-config#', $name ) ) ) ) {
+		if ( 1 === preg_match( self::SECRETS, $name ) ) {
+			return true;
+		}
+		if ( ! $folder && ( 'wp-admin/setup-config.php' === strtolower( $path ) || ( 'wp-config-sample.php' !== $name && 1 === preg_match( '#^\.?wp-config#', $name ) ) ) ) {
 			return true;
 		}
 		if ( 0 === strpos( $path, $places['uploads'] . '/' ) ) {
@@ -714,6 +727,13 @@ final class AB_MCP_Own_Copy_Check {
 	private static function below( $root, $dir ) {
 		$real = realpath( $dir );
 		return false === $real ? "\0" : str_replace( '\\', '/', ltrim( substr( $real, strlen( $root ) ), '/\\' ) );
+	}
+
+	/**
+	 * @return string The folder of the themes, as the takeover reads them (AB_MCP_Sync_File_Manifest).
+	 */
+	private static function themes() {
+		return WP_CONTENT_DIR . '/themes';
 	}
 
 	/**
