@@ -999,6 +999,43 @@ final class AB_MCP_Sync_Pickup {
 	}
 
 	/**
+	 * Before the first report of a fetching: what both sites began from, of
+	 * what a person translated by hand (AB_MCP_Sync_Translations::settle()), a
+	 * language after the other, under the lock of the runs and in one
+	 * transaction of the pairs each. Only where this site takes them. While a
+	 * run is open, and on a table without transactions, they stay as they are:
+	 * the report goes on, and the next fetching does it.
+	 *
+	 * @param array $state State (changed): texts, how many languages are done, or done.
+	 * @return null|WP_Error
+	 */
+	private static function texts_settled( array &$state ) {
+		$of   = AB_MCP_Sync_Translations::taken_here() ? array_chunk( AB_MCP_Sync_Translations::refs(), count( AB_MCP_Sync_Translations::BUNDLES ) ) : array();
+		$at   = (int) ( $state['texts'] ?? 0 );
+		$copy = ! isset( $of[ $at ] ) ? null : AB_MCP_Sync_Proposal::staging( $state['packages'] );
+		if ( is_wp_error( $copy ) ) {
+			return $copy;
+		}
+		$until = self::now() + AB_MCP_Sync_Translations::SETTLE;
+		for ( $source = self::source(); isset( $of[ $at ] ) && self::now() < $until; ++$at ) {
+			$lines = array_filter( $copy['lines'], static fn( array $line ): bool => AB_MCP_Sync_Translations::KIND === $line['kind'] && in_array( $line['ref'] ?? null, $of[ $at ], true ) );
+			$here  = array() === $lines ? array() : AB_MCP_Sync_Proposal::bundles_now( $of[ $at ] );
+			$done  = is_wp_error( $here ) || array() === $here ? $here : AB_MCP_Sync_Run::under_lock(
+				static function () use ( $source, $lines, $here ) {
+					$open = AB_MCP_Sync_Run::open_run();
+					return null !== $open ? $open : AB_MCP_Sync_Pairs::transaction( static fn() => AB_MCP_Sync_Translations::settle( $source, $lines, $here ) );
+				},
+				self::said( 'pairs' )->get_error_message()
+			);
+			if ( is_wp_error( $done ) && 'ab_mcp_staging_pairs_engine' !== $done->get_error_code() ) {
+				return $done;
+			}
+		}
+		$state['texts'] = isset( $of[ $at ] ) ? $at : 'done';
+		return null;
+	}
+
+	/**
 	 * One step of the report of the person: begun with the packages of the
 	 * series and of the environment, gone on with its report_id.
 	 *
@@ -1006,6 +1043,12 @@ final class AB_MCP_Sync_Pickup {
 	 * @return null|WP_Error
 	 */
 	private static function report_step( array &$state ) {
+		if ( null === $state['report_id'] && 'done' !== ( $state['texts'] ?? 0 ) ) {
+			$settled = self::texts_settled( $state );
+			if ( is_wp_error( $settled ) || 'done' !== $state['texts'] ) {
+				return $settled;
+			}
+		}
 		$answer = null === $state['report_id']
 			? AB_MCP_Sync_Report::call(
 				array(

@@ -6035,7 +6035,8 @@ final class AB_MCP_Sync_Engine {
 			);
 		}
 		$now_hash = AB_MCP_Sync_Pairs::snapshot_hash( $snapshot );
-		if ( ! $all_back || null === $forward['pair_before'] ) {
+		// A bundle of translations guards each text alone: one this site changed since stays, and the pair goes back all the same.
+		if ( null === $forward['pair_before'] || ( ! $all_back && AB_MCP_Sync_Translations::KIND !== $pair['kind'] ) ) {
 			AB_MCP_Sync_Pairs::set_state( $pair_id, 'unclear', $now_hash );
 			return array( $all_back, '', null, array() );
 		}
@@ -6044,7 +6045,7 @@ final class AB_MCP_Sync_Engine {
 			/* translators: %s: the error of the object pairs (one or more whole sentences). */
 			return array( false, ' ' . sprintf( __( 'The pair did not go back to its state before. %s', 'alphabridge-mcp' ), $restored->get_error_message() ), null, array() );
 		}
-		return array( true, '', null, array() );
+		return array( $all_back, '', null, array() );
 	}
 
 	/**

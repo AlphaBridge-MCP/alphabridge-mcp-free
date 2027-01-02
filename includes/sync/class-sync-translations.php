@@ -19,6 +19,12 @@
  * translation (texts), never a word of it. A text that holds a credential is on
  * the copy in no list, no content and no message; on the live site it is held.
  *
+ * WHAT IS DONE with a text says compare(), from three lists: that of the copy,
+ * that of this site, and the one the pair of the bundle keeps (base_extra
+ * texts), what both had when the copy was made or when they were last the
+ * same (settle()). Only the work of a person on the copy goes, and never over
+ * what this site changed itself.
+ *
  * Measured at TranslatePress 3.4.5.
  *
  * @package AlphaBridge_MCP
@@ -59,6 +65,20 @@ final class AB_MCP_Sync_Translations {
 
 	/** Bytes of an original or a translation that goes at most. */
 	const LONGEST = 20000;
+
+	/** What becomes of a text the copy has new or changed (compare()). */
+	const GOES  = 'goes';
+	const STAYS = 'stays';
+	const KEPT  = 'held';
+
+	/** The value of a text in the list of a pair where nobody knows what it began as. */
+	const UNKNOWN = '????????';
+
+	/** Keys of texts that stay an entry of the report names at most. */
+	const NAMED = 3;
+
+	/** Seconds after which settle() leaves the next language to the next step. */
+	const SETTLE = 5;
 
 	/** What the copy reports as not read where the table does not answer. */
 	const UNREAD = 'translations';
@@ -291,6 +311,28 @@ final class AB_MCP_Sync_Translations {
 	 * @return array<string,string>|null
 	 */
 	public static function unpacked( $list ) {
+		return self::taken_apart( $list, '/^[0-9a-f]{16}(?:x[0-9a-f]{7}|[0-9a-f]{8})\z/' );
+	}
+
+	/**
+	 * The list a pair keeps by key, as unpacked(), also with a text of which
+	 * nobody knows what it began as (UNKNOWN); null where it keeps none.
+	 *
+	 * @param array $pair AB_MCP_Sync_Pairs::get().
+	 * @return array<string,string>|null
+	 */
+	public static function kept( array $pair ) {
+		return self::taken_apart( $pair['base_extra']['texts'] ?? null, '/^[0-9a-f]{16}(?:x[0-9a-f]{7}|[0-9a-f]{8}|\?{8})\z/' );
+	}
+
+	/**
+	 * The texts of a list, each of a form.
+	 *
+	 * @param mixed  $list packed().
+	 * @param string $form What a text and its value look like.
+	 * @return array<string,string>|null
+	 */
+	private static function taken_apart( $list, $form ) {
 		$each = self::KEY + self::VALUE;
 		if ( ! is_string( $list ) || 0 !== strlen( $list ) % $each ) {
 			return null;
@@ -299,7 +341,7 @@ final class AB_MCP_Sync_Translations {
 		$last = '';
 		foreach ( '' === $list ? array() : str_split( $list, $each ) as $one ) {
 			$key = substr( $one, 0, self::KEY );
-			if ( 1 !== preg_match( '/^[0-9a-f]{16}(?:x[0-9a-f]{7}|[0-9a-f]{8})\z/', $one ) || strcmp( $last, $key ) >= 0 ) {
+			if ( 1 !== preg_match( $form, $one ) || strcmp( $last, $key ) >= 0 ) {
 				return null;
 			}
 			$out[ $key ] = substr( $one, self::KEY );
@@ -328,6 +370,188 @@ final class AB_MCP_Sync_Translations {
 	 */
 	public static function held( $value ) {
 		return is_string( $value ) && '' !== $value && self::HELD === $value[0];
+	}
+
+	/* ------------------------------------------------- what becomes of each */
+
+	/**
+	 * What becomes of each text the copy has new or changed: it goes where
+	 * this site has it as it began, also where that is not at all; it stays
+	 * where this site has another one by now, or none any more, or where nobody
+	 * knows what it began as; and it stays as held where one of the two sites
+	 * never lets it go. A text the copy did not touch, or has no more, is not
+	 * named: this site keeps what it has.
+	 *
+	 * @param array $copy The list of the copy, by key.
+	 * @param array $live The list of this site.
+	 * @param array $base What both began from (kept()).
+	 * @return array<string,string> By key GOES, STAYS or KEPT.
+	 */
+	public static function compare( array $copy, array $live, array $base ) {
+		$out = array();
+		foreach ( $copy as $key => $value ) {
+			$here = $live[ $key ] ?? null;
+			$was  = $base[ $key ] ?? null;
+			if ( $value === $here || $value === $was ) {
+				continue;
+			}
+			$out[ $key ] = self::held( $value ) || self::held( $here ) ? self::KEPT : ( self::UNKNOWN !== $was && $here === $was ? self::GOES : self::STAYS );
+		}
+		return $out;
+	}
+
+	/**
+	 * The same of the two lines of a bundle and its pair, in numbers, with the
+	 * first texts that stay. Null where one of them does not say it.
+	 *
+	 * @param array      $pair The pair.
+	 * @param array|null $s    The line of the copy.
+	 * @param array|null $l    The line of this site.
+	 * @return array{goes:int,stays:int,held:int,keys:string[]}|null
+	 */
+	public static function counted( array $pair, $s, $l ) {
+		$copy = self::unpacked( empty( $s['complete'] ) ? null : $s['texts'] ?? null );
+		$live = self::unpacked( empty( $l['complete'] ) ? null : $l['texts'] ?? null );
+		$base = 'active' === $pair['state'] ? self::kept( $pair ) : null;
+		if ( null === $copy || null === $live || null === $base ) {
+			return null;
+		}
+		$all = self::compare( $copy, $live, $base );
+		$out = array_count_values( $all ) + array( self::GOES => 0, self::STAYS => 0, self::KEPT => 0 );
+		return array(
+			'goes'  => $out[ self::GOES ],
+			'stays' => $out[ self::STAYS ],
+			'held'  => $out[ self::KEPT ],
+			'keys'  => array_map( 'strval', array_slice( array_keys( $all, self::STAYS, true ), 0, self::NAMED ) ),
+		);
+	}
+
+	/**
+	 * What both sites began from, as it is from now on: what is the same on
+	 * both is it, also where both have none; of everything else it stays as it
+	 * was. Without one of before (null) a text that differs is UNKNOWN, and so
+	 * is one only the copy has where this site has the original, open or
+	 * emptied: the two do not look different.
+	 *
+	 * @param array      $copy The list of the copy, by key.
+	 * @param array      $live The list of this site.
+	 * @param array|null $was  What it was (kept(), AB_MCP_Sync_Start::translations()).
+	 * @param callable   $open function( string $key ): bool, whether this site has the original without a translation.
+	 * @return array<string,string>
+	 */
+	public static function began( array $copy, array $live, $was, callable $open ) {
+		$out = (array) $was;
+		foreach ( $copy + $live + $out as $key => $any ) {
+			$there = $copy[ $key ] ?? null;
+			$here  = $live[ $key ] ?? null;
+			if ( $there === $here ) {
+				unset( $out[ $key ] );
+				$out += null === $here ? array() : array( $key => $here );
+			} elseif ( null === $was && null !== $there && ( null !== $here || $open( (string) $key ) ) ) {
+				$out[ $key ] = self::UNKNOWN;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Give each bundle both sites have its pair, and the pair what both began
+	 * from, as it is now (began()): before the report of a fetching, within the
+	 * lock of the runs. A pair a way back left unclear counts again, for the
+	 * list guards each text alone. Only what changes is written; a bundle that
+	 * does not read on one of the two stays as it is.
+	 *
+	 * @param string  $source_id The source of the confirmed key.
+	 * @param array[] $lines     The lines of the copy (AB_MCP_Sync_Proposal::staging()).
+	 * @param array[] $here      Those of this site by ref (AB_MCP_Sync_Proposal::bundles_now()).
+	 * @return true|WP_Error
+	 */
+	public static function settle( $source_id, array $lines, array $here ) {
+		$began = null;
+		$open  = array();
+		foreach ( $lines as $line ) {
+			$ref  = self::KIND === $line['kind'] && is_string( $line['ref'] ?? null ) ? $line['ref'] : null;
+			$live = $here[ (string) $ref ] ?? null;
+			$list = array( self::unpacked( empty( $line['complete'] ) ? null : $line['texts'] ?? null ), self::unpacked( empty( $live['complete'] ) ? null : $live['texts'] ?? null ) );
+			if ( null === $ref || in_array( null, $list, true ) ) {
+				continue;
+			}
+			$pair = AB_MCP_Sync_Pairs::find_live( $source_id, self::KIND, $ref );
+			$pair = null === $pair ? array() : $pair;
+			if ( is_wp_error( $pair ) ) {
+				return $pair;
+			}
+			if ( ! in_array( $pair['state'] ?? 'active', array( 'active', 'unclear' ), true ) ) {
+				continue;
+			}
+			$was = self::kept( $pair );
+			if ( null === $was ) {
+				$began = $began ?? AB_MCP_Sync_Start::translations( $source_id );
+				if ( is_wp_error( $began ) ) {
+					return $began;
+				}
+				$was = $began[ $ref ] ?? null;
+			}
+			$language = self::of( $ref )['language'];
+			$now      = self::packed(
+				self::began(
+					$list[0],
+					$list[1],
+					$was,
+					static function ( $key ) use ( &$open, $language, $live ) {
+						$open[ $language ] = $open[ $language ] ?? self::open( $language, $live['ctx'] );
+						return isset( $open[ $language ][ $key ] );
+					}
+				)
+			);
+			if ( array() !== $pair && 'active' === $pair['state'] && AB_MCP_Sync_Canon::VERSION === $pair['canon'] && ( $pair['base_extra']['texts'] ?? null ) === $now ) {
+				continue;
+			}
+			$values = array(
+				'canon'        => AB_MCP_Sync_Canon::VERSION,
+				'base_live'    => (string) $live['hash'],
+				'base_staging' => (string) $line['hash'],
+				'base_extra'   => array( 'texts' => $now ) + (array) ( $pair['base_extra'] ?? array() ),
+			);
+			if ( is_wp_error( AB_MCP_Sync_Pairs::encode_json( 'base_extra', $values['base_extra'] ) ) ) {
+				// More texts than a pair keeps: they stay with their site.
+				continue;
+			}
+			if ( array() === $pair ) {
+				$done = AB_MCP_Sync_Pairs::create( array( 'source_id' => $source_id, 'kind' => self::KIND, 'live_ref' => $ref, 'staging_ref' => $ref, 'base_origin' => 'clone' ) + $values );
+			} else {
+				$hash = AB_MCP_Sync_Pairs::snapshot_hash( AB_MCP_Sync_Pairs::snapshot( $pair['id'] ) );
+				$done = 'active' === $pair['state'] ? AB_MCP_Sync_Pairs::rebase( $pair['id'], $values + array( 'base_origin' => 'clone' ), $hash ) : AB_MCP_Sync_Pairs::realign( $pair['id'], $values, $hash, true );
+			}
+			if ( is_wp_error( $done ) ) {
+				return $done;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * The originals of a language this site has without a translation, open or
+	 * emptied by a person, by their keys.
+	 *
+	 * @param string $language The language.
+	 * @param array  $ctx      AB_MCP_Sync_Canon::context().
+	 * @return array<string,true>
+	 */
+	private static function open( $language, array $ctx ) {
+		global $wpdb;
+		$table = self::table( $language );
+		$out   = array();
+		$after = 0;
+		do {
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- the table of the plugin (table()); read past every cache.
+			$rows = null === $table ? array() : (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, original FROM `$table` WHERE id > %d AND status NOT IN ( %d, %d ) ORDER BY id LIMIT %d", $after, self::BY_MACHINE[0], self::BY_MACHINE[1], self::PAGE ), ARRAY_A );
+			foreach ( $rows as $row ) {
+				$after = (int) $row['id'];
+				$out[ self::key_of( (string) $row['original'], $ctx ) ] = true;
+			}
+		} while ( count( $rows ) === self::PAGE );
+		return $out;
 	}
 
 	/* ------------------------------------------------------------- reading */

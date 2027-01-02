@@ -12,6 +12,7 @@ declare( strict_types = 1 );
 namespace AlphaBridge\Tests;
 
 use AB_MCP_Sync_Canon;
+use AB_MCP_Sync_Decision;
 use AB_MCP_Sync_Import;
 use AB_MCP_Sync_Translations;
 use PHPUnit\Framework\TestCase;
@@ -20,6 +21,7 @@ require_once dirname( __DIR__ ) . '/includes/sync/class-sync-import.php';
 require_once dirname( __DIR__ ) . '/includes/sync/class-sync-export.php';
 require_once dirname( __DIR__ ) . '/includes/sync/class-sync-db-kinds.php';
 require_once dirname( __DIR__ ) . '/includes/sync/class-sync-translations.php';
+require_once dirname( __DIR__ ) . '/includes/sync/class-sync-decision.php';
 
 if ( ! function_exists( 'trp_sanitize_string' ) ) {
 	/** As TranslatePress 3.4.5 cleans a translation: no script, no octets. */
@@ -131,5 +133,66 @@ final class SyncTranslationsTest extends TestCase {
 		self::assertSame( array( true, true ), AB_MCP_Sync_Translations::for_order( true, $told ) );
 		self::assertSame( array( false, true ), AB_MCP_Sync_Translations::for_order( '1', $told ) );
 		self::assertSame( array( false, true ), $told() );
+	}
+
+	/** Prüft: what becomes of a text says what each site did to it since both began: only the work of a person on the copy goes, and never over what this site did itself. */
+	public function testWhatBecomesOfEachText(): void {
+		list( $a, $b, $c, $x, $y ) = array( 'aaaaaaaa', 'bbbbbbbb', 'cccccccc', 'x1111111', 'x2222222' );
+		foreach ( array(
+			'new, and nobody had one here'             => array( $b, null, null, 'goes' ),
+			'changed, and this site has it as it was'  => array( $b, $a, $a, 'goes' ),
+			'changed, and this site changed it'        => array( $b, $c, $a, 'stays' ),
+			'changed, and this site emptied it'        => array( $b, null, $a, 'stays' ),
+			'new, and this site has another by now'    => array( $b, $c, null, 'stays' ),
+			'nobody knows what it began as'            => array( $b, $a, '????????', 'stays' ),
+			'nobody knows, and this site has none'     => array( $b, null, '????????', 'stays' ),
+			'the same on both'                         => array( $b, $b, $a, null ),
+			'not touched, changed here'                => array( $a, $c, $a, null ),
+			'not touched, emptied here'                => array( $a, null, $a, null ),
+			'removed on the copy'                      => array( null, $a, $a, null ),
+			'never goes, new on the copy'              => array( $x, null, null, 'held' ),
+			'never goes here'                          => array( $b, $x, $x, 'held' ),
+			'never goes, not touched'                  => array( $x, $y, $x, null ),
+		) as $case => $of ) {
+			$lists = array_map( static fn( $value ): array => null === $value ? array() : array( '1234567890123456' => $value ), array_slice( $of, 0, 3 ) );
+			self::assertSame( null === $of[3] ? array() : array( 1234567890123456 => $of[3] ), AB_MCP_Sync_Translations::compare( ...$lists ), $case );
+		}
+	}
+
+	/** Prüft: what is the same on both is what they begin from, also where both have none; the rest stays as it was, and without one of before a text that differs is unknown. */
+	public function testWhatBothBeganFromFollowsWhatIsTheSame(): void {
+		$copy = array( 'same' => 'aaaaaaaa', 'other' => 'bbbbbbbb', 'new' => 'cccccccc', 'open' => 'dddddddd' );
+		$live = array( 'same' => 'aaaaaaaa', 'other' => 'eeeeeeee', 'here' => 'ffffffff' );
+		$open = static fn( string $key ): bool => 'open' === $key;
+		$is   = AB_MCP_Sync_Translations::began( $copy, $live, null, $open );
+		ksort( $is );
+		self::assertSame( array( 'open' => '????????', 'other' => '????????', 'same' => 'aaaaaaaa' ), $is );
+		self::assertSame( array( 'other' => 'stays', 'new' => 'goes', 'open' => 'stays' ), AB_MCP_Sync_Translations::compare( $copy, $live, $is ) );
+		// With one of before, nobody asks for the open ones, and what both lost is forgotten.
+		$is = AB_MCP_Sync_Translations::began( $copy, $live, array( 'same' => '00000000', 'other' => 'eeeeeeee', 'gone' => '11111111' ), static fn() => self::fail( 'asked' ) );
+		ksort( $is );
+		self::assertSame( array( 'other' => 'eeeeeeee', 'same' => 'aaaaaaaa' ), $is );
+		self::assertSame( array( 'other' => 'goes', 'new' => 'goes', 'open' => 'goes' ), AB_MCP_Sync_Translations::compare( $copy, $live, $is ) );
+	}
+
+	/** A line of a bundle, or a pair of it. */
+	private static function side( array $texts, bool $pair = false ): array {
+		$ref  = AB_MCP_Sync_Translations::ref( 'de_DE', 'en_US', '1' );
+		$list = AB_MCP_Sync_Translations::packed( $texts );
+		return $pair
+			? array( 'id' => 7, 'kind' => 'translations', 'live_ref' => $ref, 'staging_ref' => $ref, 'state' => 'active', 'canon' => AB_MCP_Sync_Canon::VERSION, 'base_live' => hash( 'sha256', 'l' ), 'base_staging' => hash( 'sha256', 's' ), 'base_origin' => 'clone', 'override' => null, 'last_run' => null, 'base_extra' => array( 'texts' => $list ) )
+			: array( 'kind' => 'translations', 'ref' => $ref, 'status' => 'z8', 'locks' => array(), 'complete' => true, 'canon' => AB_MCP_Sync_Canon::VERSION, 'hash' => hash( 'sha256', $list ), 'identity' => array( 'plugin' => 'translatepress-multilingual', 'main' => 'de_DE', 'language' => 'en_US', 'bundle' => '1', 'machine' => false ), 'refs' => array(), 'texts' => $list );
+	}
+
+	/** Prüft: in the report a bundle is taken over where a text goes and never a choice; it says how many go and stay, with three keys at most; one only a single site names is no entry, for nothing was removed. */
+	public function testTheReportTakesABundleWhereATextGoes(): void {
+		$keys   = array_map( static fn( int $i ): string => '100000000000000' . $i, range( 0, 5 ) );
+		$copy   = array_fill_keys( $keys, 'aaaaaaaa' );
+		$live   = array_fill_keys( array_slice( $keys, 1, 4 ), 'bbbbbbbb' ) + array( $keys[5] => 'x1111111' );
+		$report = static fn( array $s, array $l, array $pair ): array => array_map( static fn( array $one ): array => array( $one['action'], $one['result'], $one['texts'] ?? null, $one['locks'] ?? array() ), AB_MCP_Sync_Decision::report( $s, $l, array( $pair ), static fn(): bool => true )['entries'] );
+		self::assertSame( array( array( 'take_over', 'changed_on_staging', array( 'goes' => 1, 'stays' => 4, 'held' => 1, 'keys' => array_slice( $keys, 1, 3 ) ), array() ) ), $report( array( self::side( $copy ) ), array( self::side( $live ) ), self::side( array(), true ) ) );
+		self::assertSame( array( array( 'none', 'equal', array( 'goes' => 0, 'stays' => 0, 'held' => 0, 'keys' => array() ), array() ) ), $report( array( self::side( $copy ) ), array( self::side( $live ) ), self::side( $copy, true ) ) );
+		self::assertSame( array(), $report( array(), array( self::side( $live ) ), self::side( $live, true ) ) );
+		self::assertSame( array(), $report( array( self::side( $copy ) ), array(), self::side( $live, true ) ) );
 	}
 }

@@ -358,12 +358,12 @@ final class AB_MCP_Sync_Decision {
 			if ( in_array( $pair['kind'], self::UNIT_KINDS, true ) ) {
 				continue;
 			}
-			// A bundle of translations is no object of its own in the report.
-			if ( AB_MCP_Sync_Translations::KIND === $pair['kind'] ) {
-				continue;
-			}
 			$s = self::lookup( $by['s'], $pair['kind'], $pair['staging_ref'] );
 			$l = self::lookup( $by['l'], $pair['kind'], $pair['live_ref'] );
+			// A bundle of translations only one of the two sites names is nothing a copy removed.
+			if ( AB_MCP_Sync_Translations::KIND === $pair['kind'] && ( null === $s || null === $l || null === AB_MCP_Sync_Translations::counted( $pair, $staging[ $s ], $live[ $l ] ) ) ) {
+				continue;
+			}
 			if ( null !== $s ) {
 				$taken['s'][ $s ] = true;
 			}
@@ -488,6 +488,9 @@ final class AB_MCP_Sync_Decision {
 		if ( $b9 && null !== $s && ! isset( $s['held'] ) ) {
 			$s = AB_MCP_Sync_Proposal::reduced( $s, 'credential_name' );
 		}
+		if ( AB_MCP_Sync_Translations::KIND === $pair['kind'] ) {
+			return self::texts_item( $pair, $s, $l );
+		}
 		$subtype = self::subtype( null !== $l ? $l : $s );
 		$ss      = self::side_state( 's', $s, $pair, $pair['base_staging'], $ctx, $subtype );
 		$ls      = self::side_state( 'l', $l, $pair, $pair['base_live'], $ctx, $subtype );
@@ -569,6 +572,36 @@ final class AB_MCP_Sync_Decision {
 			$item['back'] = self::comes_back( $pair, $s, $l, $ctx );
 		}
 		return self::table_result( $item, '3', $row, null );
+	}
+
+	/**
+	 * The item of a bundle of translations: taken over where at least one of
+	 * its texts goes, else nothing is done; never a choice, for each text is
+	 * decided alone (AB_MCP_Sync_Translations::compare()). Its entry says how
+	 * many go and how many stay (texts).
+	 *
+	 * @param array $pair Pair.
+	 * @param array $s    Its staging line.
+	 * @param array $l    Its line on this site.
+	 * @return array
+	 */
+	private static function texts_item( array $pair, array $s, array $l ) {
+		$is   = AB_MCP_Sync_Translations::counted( $pair, $s, $l );
+		$row  = $is['goes'] > 0 ? 2 : 1;
+		$item = array(
+			'kind'    => (string) $pair['kind'],
+			'subtype' => null,
+			's'       => $s,
+			'l'       => $l,
+			'pair'    => $pair,
+			'sides'   => array(
+				'staging' => self::TABLE[ $row ][0],
+				'live'    => self::TABLE[ $row ][1],
+			),
+			'b9'      => false,
+			'texts'   => $is,
+		);
+		return self::result( $item, self::TABLE[ $row ][2], '3', $row, self::TABLE[ $row ][3] );
 	}
 
 	/**
@@ -1944,7 +1977,7 @@ final class AB_MCP_Sync_Decision {
 		if ( isset( $item['single'] ) ) {
 			$out['single'] = $item['single'];
 		}
-		foreach ( array( 'trashed', 'gone', 'struck', 'anew', 'back', 'with', 'mixed', 'given', 'form', 'popup', 'plugins', 'silent', 'apart', 'language' ) as $field ) {
+		foreach ( array( 'trashed', 'gone', 'struck', 'anew', 'back', 'with', 'mixed', 'given', 'form', 'popup', 'plugins', 'silent', 'apart', 'language', 'texts' ) as $field ) {
 			if ( isset( $item[ $field ] ) ) {
 				$out[ $field ] = $item[ $field ];
 			}

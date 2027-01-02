@@ -1120,6 +1120,25 @@ final class AB_MCP_Sync_Proposal {
 	}
 
 	/**
+	 * The bundles of translations of this site as they are now
+	 * (AB_MCP_Sync_Translations::settle()), each with the context its texts are
+	 * known by.
+	 *
+	 * @param string[] $refs Their refs.
+	 * @return array<string,array>|WP_Error By ref.
+	 */
+	public static function bundles_now( array $refs ) {
+		$source = self::inventory_source();
+		$kind   = AB_MCP_Sync_Db_Kinds::for_pair( AB_MCP_Sync_Translations::KIND );
+		$out    = array();
+		foreach ( is_wp_error( $source ) || null === $kind ? array() : $refs as $ref ) {
+			$read = $kind->canonical( array( 'ref' => $ref, 'source' => $source ) );
+			$out += is_array( $read ) ? array( $ref => $read + array( 'ctx' => $source['ctx'] ) ) : array();
+		}
+		return is_wp_error( $source ) ? $source : $out;
+	}
+
+	/**
 	 * Store one part of the production inventory: its lines in files of at
 	 * most SLICE bytes, then the file that closes the part (its cursor, its
 	 * count of credentials with the kind and SHA-256 of the ref of each, the
