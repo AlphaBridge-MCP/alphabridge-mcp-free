@@ -64,6 +64,9 @@
             <file>OwnCopyTablesTest.php</file>
             <file>OwnCopyRowsTest.php</file>
             <file>OwnCopyLeftTest.php</file>
+            <file>OwnCopyConfigTest.php</file>
+            <file>OwnCopyFilesTest.php</file>
+            <file>OwnCopyAddressesTest.php</file>
         </testsuite>
         <testsuite name="click">
             <file>PutLiveTest.php</file>

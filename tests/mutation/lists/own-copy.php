@@ -4,7 +4,12 @@
  * where it goes (AB_MCP_Own_Copy_Place), whether there can be one
  * (AB_MCP_Own_Copy_Check), the one place that writes to its tables
  * (AB_MCP_Own_Copy_Db), its rows (AB_MCP_Own_Copy_Rows), what their values say
- * there (AB_MCP_Own_Copy_Values) and what stays away (AB_MCP_Own_Copy_Left).
+ * there (AB_MCP_Own_Copy_Values), what stays away (AB_MCP_Own_Copy_Left), the
+ * one place that writes to its folder (AB_MCP_Own_Copy_Dir), its
+ * wp-config.php with the guard (AB_MCP_Own_Copy_Config), its files
+ * (AB_MCP_Own_Copy_Files), the rules of a web server in a folder
+ * (AB_MCP_Own_Copy_Access), and what this site hands on to it and the copy
+ * takes (AB_MCP_Own_Copy_Forward, AB_MCP_Own_Copy_Inside).
  *
  * @package AlphaBridge_MCP
  */
@@ -16,10 +21,21 @@ $db    = 'includes/copy/class-own-copy-db.php';
 $rows  = 'includes/copy/class-own-copy-rows.php';
 $says  = 'includes/copy/class-own-copy-values.php';
 $left  = 'includes/copy/class-own-copy-left.php';
+$conf  = 'includes/copy/class-own-copy-config.php';
+$dir   = 'includes/copy/class-own-copy-dir.php';
+$files = 'includes/copy/class-own-copy-files.php';
+$rules = 'includes/copy/class-own-copy-access.php';
+$hands = 'includes/copy/class-own-copy-forward.php';
+$in    = 'includes/copy/class-own-copy-inside.php';
 $test  = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyTest::' . $name . '( |$)/' );
 
 $value = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyValuesTest::' . $name . '( |$)/' );
 $stays = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyLeftTest::' . $name . '( |$)/' );
+$its   = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyConfigTest::' . $name . '( |$)/' );
+$names = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyCheckTest::' . $name . '( |$)/' );
+$comes = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyFilesTest::' . $name . '( |$)/' );
+$lines = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyAccessTest::' . $name . '( |$)/' );
+$goes  = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyForwardTest::' . $name . '( |$)/' );
 $it    = static fn( string $class, string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '-c', 'tests/integration/phpunit.xml.dist', '--filter', '/[^A-Za-z0-9_]' . $class . '::' . $name . '( |$)/' );
 
 return array(
@@ -247,5 +263,104 @@ return array(
 		'replace' => 'serialize( $all )',
 		'run'     => $stays( 'testOfTheSettingsOnlyTheOnesNamedGoAndWriteAccessIsOff' ),
 		'expect'  => '/testOfTheSettingsOnlyTheOnesNamedGoAndWriteAccessIsOff/',
+	),
+	array(
+		'id'      => 'own-copy/beside-its-place-it-ends-the-same',
+		'clause'  => 'beside(): the name a PHP file has until it takes its place is one the web server runs',
+		'file'    => $dir,
+		'search'  => "( '' === \$end || strlen( \$end ) > 32 ? '' : '.' . \$end )",
+		'replace' => "'.tmp'",
+		'run'     => $its( 'testTheNameBesideAPlaceEndsAsTheOneThere' ),
+		'expect'  => '/testTheNameBesideAPlaceEndsAsTheOneThere/',
+	),
+	array(
+		'id'      => 'own-copy/no-way-to-the-files-of-this-site',
+		'clause'  => 'NEVER: the way this site reaches its files with is none of its copy',
+		'file'    => $conf,
+		'search'  => "'/^(?:FTPS?|SSH|FS)_/i',",
+		'replace' => "'/^SSH_/i',",
+		'run'     => $its( 'testWhichConstantsGoAlong' ),
+		'expect'  => '/testWhichConstantsGoAlong/',
+	),
+	array(
+		'id'      => 'own-copy/not-into-itself',
+		'clause'  => 'entry(): the folder of the copy is not part of it',
+		'file'    => $check,
+		'search'  => 'if ( $copy === $path || ',
+		'replace' => 'if ( ',
+		'run'     => $names( 'testTheFolderOfTheCopyIsNotPartOfIt' ),
+		'expect'  => '/testTheFolderOfTheCopyIsNotPartOfIt/',
+	),
+	array(
+		'id'      => 'own-copy/no-password-beside-it',
+		'clause'  => 'left_out(): what is left of a wp-config.php stays away as it does',
+		'file'    => $check,
+		'search'  => "false !== strpos( \$name, 'wp-config' )",
+		'replace' => "'wp-config.php' === \$name",
+		'run'     => $names( 'testWhatACopyLeavesOutByItsName' ),
+		'expect'  => '/testWhatACopyLeavesOutByItsName/',
+	),
+	array(
+		'id'      => 'own-copy/protected-before-anything-lies-in-it',
+		'clause'  => 'order(): what protects a folder comes first',
+		'file'    => $files,
+		'search'  => "'.htaccess' === \$low ? '0'",
+		'replace' => "'.htaccess' === \$low ? '3'",
+		'run'     => $comes( 'testWhatProtectsAFolderComesFirstAndTheRestByItsBytes' ),
+		'expect'  => '/testWhatProtectsAFolderComesFirstAndTheRestByItsBytes/',
+	),
+	array(
+		'id'      => 'own-copy/what-nobody-knows-restricts',
+		'clause'  => 'open_by_apache(): a line that is none of those that keep nobody out does, whatever it says',
+		'file'    => $rules,
+		'search'  => '} elseif ( 1 !== preg_match( self::HARMLESS, $says ) ) {',
+		'replace' => "} elseif ( 1 === preg_match( '#^(?:Deny|Require)#i', \$says ) ) {",
+		'run'     => $lines( 'testWhichHtaccessKeepsSomebodyOut' ),
+		'expect'  => '/testWhichHtaccessKeepsSomebodyOut/',
+	),
+	array(
+		'id'      => 'own-copy/not-into-itself-by-a-link',
+		'clause'  => 'behind(): a link to what holds this site is not followed',
+		'file'    => $check,
+		'search'  => 'return self::holds( $to, $places[\'root\'] ) || ',
+		'replace' => 'return ',
+		'run'     => $names( 'testAFolderAboveThisOneIsKnownUnderAnotherNameToo' ),
+		'expect'  => '/testAFolderAboveThisOneIsKnownUnderAnotherNameToo/',
+	),
+	array(
+		'id'      => 'own-copy/nobody-comes-in',
+		'clause'  => 'guard(): a request without the key ends before WordPress loads',
+		'file'    => $conf,
+		'search'  => "if ( ! isset( \\\$_SERVER['\$field'] ) || ! hash_equals(",
+		'replace' => "if ( isset( \\\$_SERVER['\$field'] ) && ! hash_equals(",
+		'run'     => $its( 'testWithoutTheKeyNothingLoads' ),
+		'expect'  => '/testWithoutTheKeyNothingLoads/',
+	),
+	array(
+		'id'      => 'own-copy/no-form-for-the-copy-is-taken-here',
+		'clause'  => 'answer(): a request for the copy ends here whatever its method',
+		'file'    => $hands,
+		'search'  => 'if ( null === $to || ! self::stands( $its ) ) {',
+		'replace' => "if ( null === \$to || ! in_array( \$_SERVER['REQUEST_METHOD'], array( 'GET', 'HEAD' ), true ) || ! self::stands( \$its ) ) {",
+		'run'     => $goes( 'testARequestForTheCopyEndsHere' ),
+		'expect'  => '/testARequestForTheCopyEndsHere/',
+	),
+	array(
+		'id'      => 'own-copy/its-whole-name',
+		'clause'  => 'to(): an address that only begins like the copy is one of this site',
+		'file'    => $hands,
+		'search'  => "0 !== strpos( \$path . '/', \$at . '/' )",
+		'replace' => '0 !== strpos( $path, $at )',
+		'run'     => $goes( 'testWhereAnAddressOfThisSiteLeadsInTheCopy' ),
+		'expect'  => '/testWhereAnAddressOfThisSiteLeadsInTheCopy/',
+	),
+	array(
+		'id'      => 'own-copy/no-other-server',
+		'clause'  => 'leads_inside(): what begins with a stroke is no rest of an address of the copy',
+		'file'    => $in,
+		'search'  => "'#^[/\\\\\\\\]|^[a-z]",
+		'replace' => "'#^[a-z]",
+		'run'     => $goes( 'testTheCopyTakesOnlyTheRestOfAnAddressOfItsOwn' ),
+		'expect'  => '/testTheCopyTakesOnlyTheRestOfAnAddressOfItsOwn/',
 	),
 );

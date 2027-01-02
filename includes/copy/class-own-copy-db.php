@@ -126,6 +126,33 @@ final class AB_MCP_Own_Copy_Db {
 	}
 
 	/**
+	 * Whether the values in the wp-config.php of this site lead to the badge
+	 * of this order: over a connection of its own, made as WordPress makes one
+	 * (wpdb::db_connect()), that asks this and nothing else. A db.php of this
+	 * site may use other values.
+	 *
+	 * @return bool
+	 */
+	public function reached() {
+		global $wpdb;
+		try {
+			list( $host, $port, $socket, $ipv6 ) = $wpdb->parse_db_host( DB_HOST ) ?: array( DB_HOST, null, null, false );
+			$link = new mysqli(); // phpcs:ignore WordPress.DB.RestrictedClasses.mysql__mysqli -- wpdb ends the request where it does not connect.
+			$link->options( MYSQLI_OPT_CONNECT_TIMEOUT, 10 );
+			if ( ! @$link->real_connect( $ipv6 && extension_loaded( 'mysqlnd' ) ? "[$host]" : $host, DB_USER, DB_PASSWORD, DB_NAME, $port, $socket, defined( 'MYSQL_CLIENT_FLAGS' ) ? MYSQL_CLIENT_FLAGS : 0 ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- no is an answer.
+				return false;
+			}
+			$rows  = $link->query( "SELECT TABLE_COMMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '" . $link->real_escape_string( $this->prefix . self::BADGE ) . "'" );
+			$badge = $rows ? $rows->fetch_row() : null;
+			$link->close();
+			return $this->id === ( $badge[0] ?? null );
+		} catch ( Throwable $e ) {
+			// A constant that is not there, or mysqli where it throws.
+			return false;
+		}
+	}
+
+	/**
 	 * Take the prefix for this order, or know again that it is taken for it.
 	 *
 	 * @return string Code; taken also where something without a badge stands
