@@ -126,4 +126,63 @@ final class OwnCopyCheckTest extends TestCase {
 		$kinds = array_map( static fn( string $path ): string => Check::entry( $path, self::PLACES, 'staging' )[0], array( 'staging', 'staging-2', 'shop/staging', 'gone' ) );
 		self::assertSame( array( '', 'folder', 'folder', '' ), $kinds );
 	}
+
+	/** A disk with these links, each with where it leads; what has a point in its name is a file, all else a folder. */
+	private static function links( array $links ): void {
+		Check::$disk       = new class() extends \AB_MCP_Own_Copy_Disk {
+			public $links = array();
+			public function stat( $path ) {
+				if ( 1 === preg_match( '#/(?:wp-load\.php|wp-includes/version\.php|\.htaccess|web\.config)\z#', $path ) ) {
+					return null;
+				}
+				return array( 'mode' => array_key_exists( $path, $this->links ) ? 0120755 : ( false === strpos( basename( $path ), '.' ) ? 0040755 : 0100644 ), 'size' => 7, 'dev' => 1, 'ino' => $this->same[ $path ] ?? crc32( $path ) );
+			}
+			public $same = array();
+			public function real( $path ) {
+				return array_key_exists( $path, $this->links ) ? $this->links[ $path ] : $path;
+			}
+			public function readable( $path ) {
+				return false === strpos( $path, 'shut' );
+			}
+		};
+		foreach ( $links as $path => $to ) {
+			Check::$disk->links[ self::PLACES['root'] . '/' . $path ] = $to;
+		}
+	}
+
+	#[TestWith( array( 'add-ons/a', '/opt/shared/a', 'folder' ) )]
+	#[TestWith( array( 'add-ons/a.php', '/opt/shared/a.php', 'file' ) )]
+	#[TestWith( array( 'content/themes/a', '/opt/shared/a', 'folder' ) )]
+	#[TestWith( array( 'content/mu-plugins/a.php', '/opt/shared/a.php', 'file' ) )]
+	#[TestWith( array( 'wp-includes', '/opt/wordpress/wp-includes', 'folder' ) )]
+	#[TestWith( array( 'wp-admin', '/opt/wordpress/wp-admin', 'folder' ) )]
+	#[TestWith( array( 'add-ons/a', '/srv/site-two/a', 'folder' ) )]
+	#[TestWith( array( 'add-ons/a', '/srv/site/shared/a', 'links' ) )]
+	#[TestWith( array( 'add-ons/a', '/srv/site/staging/a', 'links' ) )]
+	#[TestWith( array( 'add-ons/a', '/srv/site', 'links' ) )]
+	#[TestWith( array( 'add-ons/a', '/srv', 'links' ) )]
+	#[TestWith( array( 'add-ons/a', '/', 'links' ) )]
+	#[TestWith( array( 'add-ons/a', '/opt/shut/a', 'links' ) )]
+	#[TestWith( array( 'add-ons/a', null, 'links' ) )]
+	#[TestWith( array( 'add-ons/a/b', '/opt/shared/b', 'links' ) )]
+	#[TestWith( array( 'content/a', '/opt/shared/a', 'links' ) )]
+	#[TestWith( array( 'content/files/a.jpg', '/opt/shared/a.jpg', 'links' ) )]
+	#[TestWith( array( 'content/languages', '/opt/shared/languages', 'links' ) )]
+	#[TestWith( array( 'shop', '/opt/shop', 'links' ) )]
+	#[TestWith( array( 'shop/wp-admin', '/opt/wordpress/wp-admin', 'links' ) )]
+	public function testWhichLinksGoAlongAsWhatTheyLeadTo( string $path, ?string $to, string $kind ): void {
+		self::links( array( $path => $to ) );
+		$said = Check::entry( $path, self::PLACES, 'staging' );
+		self::assertSame( $kind, $said[0] );
+		if ( 'links' !== $kind ) {
+			self::assertSame( $to, $said[2] );
+		}
+	}
+
+	/** A folder that has two names is known by what it is: else the copy would go into itself. */
+	public function testAFolderAboveThisOneIsKnownUnderAnotherNameToo(): void {
+		self::links( array( 'add-ons/a' => '/mnt/b', 'add-ons/c' => '/mnt/d/e' ) );
+		Check::$disk->same = array( '/srv' => 5, '/mnt/b' => 5, '/srv/site' => 6, '/mnt/d' => 6 );
+		self::assertSame( array( 'links', 'links' ), array( Check::entry( 'add-ons/a', self::PLACES )[0], Check::entry( 'add-ons/c', self::PLACES )[0] ) );
+	}
 }

@@ -18,7 +18,10 @@
  *  - content_outside: wp-content, the plugins, the must-use plugins or the
  *    uploads lie outside the folder of WordPress, by a link too;
  *  - not_writable: the folder of WordPress takes no new folder;
- *  - unread: the tables do not read, or the folder of WordPress does not;
+ *  - unread: the tables do not read, or the folder of WordPress does not, or
+ *    one the copy would not run without (at names it: folder): the content,
+ *    the plugins, the themes, the must-use plugins, the uploads, wp-admin and
+ *    wp-includes, in percent signs;
  *  - engine: a table of this site is neither InnoDB nor MyISAM nor Aria (at
  *    names it: table);
  *  - shared_users: the accounts are in the tables of another installation, or
@@ -33,9 +36,10 @@
  *
  * The files are counted over as many pieces as it takes (walk()), by the same
  * answer the step files goes by (entry()). Done, at holds the figures: name,
- * url, bytes and files, closed (folders and files that do not read),
- * installations (folders of another WordPress, left out), tables (bytes) and
- * free (null where the server does not say). An order that stopped begins with
+ * url, bytes and files, closed (folders and files that do not read), guarded
+ * (folders this site keeps people out of, left out), installations (folders of
+ * another WordPress, left out), tables (bytes) and free (null where the server
+ * does not say). An order that stopped begins with
  * the first question again.
  *
  * @package AlphaBridge_MCP
@@ -46,6 +50,7 @@ defined( 'ABSPATH' ) || exit;
 require_once dirname( __DIR__ ) . '/class-protected-store.php';
 require_once dirname( __DIR__ ) . '/sync/class-sync-copy.php';
 require_once dirname( __DIR__ ) . '/sync/class-sync-env.php';
+require_once __DIR__ . '/class-own-copy-access.php';
 require_once __DIR__ . '/class-own-copy-dir.php';
 require_once __DIR__ . '/class-own-copy-place.php';
 require_once __DIR__ . '/class-own-copy-values.php';
@@ -85,6 +90,29 @@ class AB_MCP_Own_Copy_Disk {
 	 */
 	public function readable( $path ) {
 		return is_readable( $path ) && ( '\\' === DIRECTORY_SEPARATOR || ! is_dir( $path ) || is_executable( $path ) );
+	}
+
+	/**
+	 * Where a link leads in the end.
+	 *
+	 * @param string $path Path.
+	 * @return string|null Null where it leads nowhere, or PHP may not know.
+	 */
+	public function real( $path ) {
+		$real = @realpath( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a place the server does not let PHP look at: null.
+		return false === $real ? null : $real;
+	}
+
+	/**
+	 * The text of a small file.
+	 *
+	 * @param string $path  Path.
+	 * @param int    $bytes Its size, as stat() says.
+	 * @return string|null Null where less or more than that comes.
+	 */
+	public function text( $path, $bytes ) {
+		$text = @file_get_contents( $path, false, null, 0, $bytes + 1 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a file of this server that may not read: null.
+		return is_string( $text ) && strlen( $text ) === $bytes ? $text : null;
 	}
 
 	/**
@@ -131,6 +159,9 @@ final class AB_MCP_Own_Copy_Check {
 
 	/** Logs, right in the folder of WordPress and right in wp-content. */
 	const LOGS = '#(?:\.log|^error_log|^php_errorlog)\z#i';
+
+	/** The folders WordPress itself is made of. */
+	const CORE = array( 'wp-admin', 'wp-includes' );
 
 	/** What protects a folder; where it does not read, the folder would be open in the copy. */
 	const GUARDS = array( '.htaccess', 'web.config' );
@@ -218,6 +249,10 @@ final class AB_MCP_Own_Copy_Check {
 		if ( ! is_writable( ABSPATH ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- asked only.
 			return self::stop( 'not_writable' );
 		}
+		$shut = self::shut();
+		if ( null !== $shut ) {
+			return self::stop( 'unread', array( 'folder' => rawurlencode( $shut ) ) );
+		}
 		$all = self::all_tables();
 		if ( null === $all ) {
 			return self::stop( 'unread' );
@@ -240,6 +275,7 @@ final class AB_MCP_Own_Copy_Check {
 					'bytes'         => 0,
 					'files'         => 0,
 					'closed'        => 0,
+					'guarded'       => 0,
 					'installations' => 0,
 				),
 			)
@@ -293,6 +329,32 @@ final class AB_MCP_Own_Copy_Check {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * A folder the copy would not run without and that does not read. One that
+	 * is not there yet is as open as the nearest folder above it.
+	 *
+	 * @return string|null Its path below the folder of WordPress; null for none.
+	 */
+	private static function shut() {
+		$disk   = self::disk();
+		$places = self::places();
+		foreach ( array( WP_CONTENT_DIR, WP_PLUGIN_DIR, self::themes(), WPMU_PLUGIN_DIR, self::uploads(), ABSPATH . 'wp-admin', ABSPATH . 'wp-includes' ) as $dir ) {
+			while ( null === $disk->stat( $dir ) && dirname( $dir ) !== $dir ) {
+				$dir = dirname( $dir );
+			}
+			if ( ! $disk->readable( $dir ) ) {
+				return 0 === strpos( $dir, ABSPATH ) ? substr( $dir, strlen( ABSPATH ) ) : basename( $dir );
+			}
+		}
+		foreach ( self::CORE as $folder ) {
+			// Also a link that leads to a place no copy takes.
+			if ( null !== $disk->stat( $places['root'] . '/' . $folder ) && 'folder' !== self::entry( $folder, $places )[0] ) {
+				return $folder;
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -397,6 +459,7 @@ final class AB_MCP_Own_Copy_Check {
 					'bytes'         => $at['walk']['bytes'],
 					'files'         => $at['walk']['files'],
 					'closed'        => $at['walk']['closed'],
+					'guarded'       => $at['walk']['guarded'],
 					'installations' => $at['walk']['installations'],
 					'tables'        => $at['tables'],
 					'free'          => $at['free'],
@@ -541,9 +604,9 @@ final class AB_MCP_Own_Copy_Check {
 	 * A folder is written in percent signs: its name need not be UTF-8, and
 	 * JSON holds nothing else.
 	 *
-	 * @param array{stack:array,bytes:int,files:int,closed:int,installations:int} $walk  Where it stands.
-	 * @param float                                                               $until When the time is used up.
-	 * @return array{stack:array,bytes:int,files:int,closed:int,installations:int}
+	 * @param array{stack:array,bytes:int,files:int,closed:int,guarded:int,installations:int} $walk  Where it stands.
+	 * @param float                                                                           $until When the time is used up.
+	 * @return array{stack:array,bytes:int,files:int,closed:int,guarded:int,installations:int}
 	 */
 	private static function walk( array $walk, $until ) {
 		$disk   = self::disk();
@@ -569,7 +632,7 @@ final class AB_MCP_Own_Copy_Check {
 					$walk['stack'][]          = array( rawurlencode( $path ), 0 );
 					continue 2;
 				}
-				if ( 'closed' === $kind || 'installations' === $kind ) {
+				if ( in_array( $kind, array( 'closed', 'guarded', 'installations' ), true ) ) {
 					++$walk[ $kind ];
 				} elseif ( 'file' === $kind ) {
 					$walk['bytes'] += $bytes;
@@ -610,20 +673,29 @@ final class AB_MCP_Own_Copy_Check {
 	 * @param string $path   Path below the folder of WordPress.
 	 * @param array  $places places().
 	 * @param string $copy   The name of the folder of the copy; '' while there is none.
-	 * @return array{0:string,1:int} file and folder go along; links,
-	 *         installations (another WordPress as a whole) and closed (it does
-	 *         not read, or what protects the folder does not) stay away and
-	 *         are counted; '' stays away, or is gone. And the bytes of a file.
+	 * @return array{0:string,1:int,2?:string} file and folder go along; links,
+	 *         installations (another WordPress as a whole), guarded (a folder
+	 *         this site keeps people out of) and closed (it does not read, or
+	 *         what protects the folder does not) stay away and are counted; ''
+	 *         stays away, or is gone. Then the bytes of a file, and of both
+	 *         that go along the place they are read from: that of a link which
+	 *         comes as what it leads to (behind()) is where it leads.
 	 */
 	public static function entry( $path, array $places, $copy = '' ) {
-		$disk   = self::disk();
-		$at     = $places['root'] . '/' . $path;
-		$stat   = $disk->stat( $at );
-		$kind   = null === $stat ? 0 : $stat['mode'] & 0170000;
-		$folder = 0040000 === $kind;
+		$disk = self::disk();
+		$at   = $places['root'] . '/' . $path;
+		$stat = $disk->stat( $at );
+		$kind = self::kind( $stat );
 		if ( $copy === $path || ! in_array( $kind, array( 0040000, 0100000, 0120000 ), true ) ) {
 			return array( '', 0 );
 		}
+		$to = 0120000 === $kind ? self::behind( $path, $places ) : null;
+		if ( null !== $to ) {
+			$at   = $to;
+			$stat = $disk->stat( $to );
+			$kind = self::kind( $stat );
+		}
+		$folder = 0040000 === $kind;
 		if ( $folder && self::other_installation( $at ) ) {
 			return array( 'installations', 0 );
 		}
@@ -638,19 +710,135 @@ final class AB_MCP_Own_Copy_Check {
 			return array( 'closed', 0 );
 		}
 		if ( ! $folder ) {
-			return array( 'file', $stat['size'] );
+			return array( 'file', $stat['size'], $at );
 		}
 		// Another copy this site made of itself, or began to.
 		if ( false === strpos( $path, '/' ) && null !== $disk->stat( $at . '/' . AB_MCP_Own_Copy_Dir::BADGE ) && AB_MCP_Own_Copy_Dir::marked( $at ) ) {
 			return array( '', 0 );
 		}
-		foreach ( self::GUARDS as $guard ) {
-			$stat = $disk->stat( $at . '/' . $guard );
-			if ( null !== $stat && ( 0120000 === ( $stat['mode'] & 0170000 ) || ! $disk->readable( $at . '/' . $guard ) ) ) {
-				return array( 'closed', 0 );
+		$why = self::protected_by_itself( $path, $at, $places );
+		return '' === $why ? array( 'folder', 0, $at ) : array( $why, 0 );
+	}
+
+	/**
+	 * @param array|null $stat What stat() of the disk says.
+	 * @return int What it is; 0 where it is gone.
+	 */
+	private static function kind( ?array $stat ) {
+		return null === $stat ? 0 : $stat['mode'] & 0170000;
+	}
+
+	/**
+	 * Whether a folder is one the copy would not run without, or leads to one:
+	 * the content, the plugins, the themes, the must-use plugins, the uploads
+	 * and those WordPress is made of.
+	 *
+	 * @param string $path   Path below the folder of WordPress.
+	 * @param array  $places places().
+	 * @return bool
+	 */
+	public static function main( $path, array $places ) {
+		foreach ( array_merge( array_diff_key( $places, array( 'root' => '' ) ), self::CORE ) as $main ) {
+			if ( 0 === strpos( $main . '/', $path . '/' ) ) {
+				return true;
 			}
 		}
-		return array( 'folder', 0 );
+		return false;
+	}
+
+	/**
+	 * Whether a folder stays away for what its own .htaccess or web.config
+	 * says. The server may heed neither in the copy, so a folder that has a
+	 * rule of its own does not go (AB_MCP_Own_Copy_Access::restricts()): in the
+	 * uploads, and wherever files are that are not WordPress's. In the rest of
+	 * the content lies what the plugins keep there: a folder goes with its
+	 * rule, and stays away where that does not read. The main folders, and what
+	 * leads to them, never do: a copy would not run without them.
+	 *
+	 * @param string $path   Path below the folder of WordPress.
+	 * @param string $at     The place it is read from.
+	 * @param array  $places places().
+	 * @return string guarded or closed; '' where it goes.
+	 */
+	private static function protected_by_itself( $path, $at, array $places ) {
+		$disk  = self::disk();
+		$below = static function ( array $folders ) use ( $path, $places ) {
+			foreach ( $folders as $folder ) {
+				if ( 0 === strpos( $path, ( $places[ $folder ] ?? $folder ) . '/' ) ) {
+					return true;
+				}
+			}
+			return false;
+		};
+		if ( self::main( $path, $places ) ) {
+			return '';
+		}
+		$asked = ! $below( array_merge( array( 'plugins', 'themes', 'mu' ), self::CORE ) ) && ( $below( array( 'uploads' ) ) || ! $below( array( 'content' ) ) );
+		foreach ( self::GUARDS as $guard ) {
+			$stat = $disk->stat( $at . '/' . $guard );
+			if ( null === $stat ) {
+				continue;
+			}
+			$reads = 0120000 !== self::kind( $stat ) && $disk->readable( $at . '/' . $guard );
+			if ( ! $asked ) {
+				if ( ! $reads ) {
+					return 'closed';
+				}
+				continue;
+			}
+			$text = $reads && 0100000 === self::kind( $stat ) && $stat['size'] <= AB_MCP_Own_Copy_Access::LONGEST ? $disk->text( $at . '/' . $guard, $stat['size'] ) : null;
+			if ( null === $text || AB_MCP_Own_Copy_Access::restricts( $guard, $text ) ) {
+				return 'guarded';
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Where a link leads that comes as what it leads to: some hosts keep
+	 * plugins, themes and WordPress itself in one place for all their sites.
+	 * Only one right in the folder of the plugins, the themes or the must-use
+	 * plugins, and wp-admin and wp-includes, so no link in it is followed, and
+	 * it has an end. Never to what is part of the folder of WordPress, which
+	 * comes by itself, or holds it: then the copy would go into itself.
+	 *
+	 * @param string $path   Path below the folder of WordPress.
+	 * @param array  $places places().
+	 * @return string|null Null for every other link, and where no file and no
+	 *                     folder is that reads.
+	 */
+	private static function behind( $path, array $places ) {
+		$disk  = self::disk();
+		$above = (string) substr( $path, 0, (int) strrpos( $path, '/' ) );
+		if ( ! in_array( $path, self::CORE, true ) && ( '' === $above || ! in_array( $above, array( $places['plugins'], $places['themes'], $places['mu'] ), true ) ) ) {
+			return null;
+		}
+		$to = $disk->real( $places['root'] . '/' . $path );
+		if ( null === $to || ! in_array( self::kind( $disk->stat( $to ) ), array( 0040000, 0100000 ), true ) || ! $disk->readable( $to ) ) {
+			return null;
+		}
+		return self::holds( $to, $places['root'] ) || self::holds( $places['root'], $to ) ? null : $to;
+	}
+
+	/**
+	 * Whether a folder is another one or lies above it: by their paths, and by
+	 * what the disk says they are, as one folder can have two paths.
+	 *
+	 * @param string $above Path, no link in it.
+	 * @param string $path  Another one.
+	 * @return bool
+	 */
+	private static function holds( $above, $path ) {
+		$disk = self::disk();
+		$it   = $disk->stat( $above );
+		for ( $last = ''; $last !== $path; $path = dirname( $path ) ) {
+			$stat = $disk->stat( $path );
+			if ( $above === $path || ( null !== $it && null !== $stat && 0 !== ( $it['ino'] ?? 0 ) && $it['ino'] === ( $stat['ino'] ?? 0 ) && ( $it['dev'] ?? 0 ) === ( $stat['dev'] ?? 0 ) ) ) {
+				return true;
+			}
+			$last = $path;
+		}
+		return false;
 	}
 
 	/**

@@ -7,10 +7,13 @@
  * AB_MCP_Own_Copy_Dir alone.
  *
  * In each folder what protects it comes first (order()), so nothing lies in a
- * protected folder of the copy before that does. Where this site protects a
- * folder by a rule at another place (its main folder, its server), the copy
- * has none of it. A link is neither followed nor made. A folder or a file PHP
- * may not read stays away, and the rest goes on.
+ * protected folder of the copy before that does; where that does not come,
+ * the rest of the folder stays away (needs()). A folder this site keeps
+ * people out of by a rule of its own stays away. Where the rule stands at
+ * another place (its main folder, its server), nobody knows it from inside,
+ * and the folder goes along without it. No link is made, and none is followed
+ * but those the check names (behind()): a plugin that is a link comes as
+ * files. A folder or a file PHP may not read stays away, and the rest goes on.
  *
  * WHERE IT STANDS is a name, never a number, as this site goes on meanwhile:
  * way holds, for each folder from that of WordPress down to the one it is in,
@@ -27,6 +30,7 @@
  *
  * Done, at says files and bytes (what the copy has), closed (folders and files
  * that did not read), links (how many) and linked (the first NAMED of them),
+ * guarded (folders this site keeps people out of) and guarded_names,
  * changed (files that were never still, so what came is from several moments)
  * and installations (folders of another WordPress).
  *
@@ -43,7 +47,7 @@ require_once __DIR__ . '/class-own-copy-dir.php';
  */
 final class AB_MCP_Own_Copy_Files {
 
-	/** Links at names. */
+	/** Links, and folders that are guarded, at names. */
 	const NAMED = 5;
 
 	/** @var array The order. */
@@ -76,6 +80,8 @@ final class AB_MCP_Own_Copy_Files {
 			'closed'        => 0,
 			'links'         => 0,
 			'linked'        => array(),
+			'guarded'       => 0,
+			'guarded_names' => array(),
 			'changed'       => 0,
 			'installations' => 0,
 		);
@@ -155,8 +161,10 @@ final class AB_MCP_Own_Copy_Files {
 	}
 
 	/**
-	 * Read a folder on the way, and make the one of the copy. What is no
-	 * folder (any more), or a link by now, has no names, and none is made.
+	 * Read a folder on the way, and make the one of the copy. What does not go
+	 * along (any more) has no names, and none is made: each folder on the way
+	 * is asked for again, as a request may have ended since, and what
+	 * protects it may be new.
 	 *
 	 * @param string $folder Path below the folder of WordPress; '' for that one.
 	 * @param int    $top    Its place on the way.
@@ -165,27 +173,51 @@ final class AB_MCP_Own_Copy_Files {
 	private function open( $folder, $top ) {
 		$disk                = AB_MCP_Own_Copy_Check::disk();
 		$at                  = $this->places['root'];
-		$stat                = array( 'mode' => 0 );
 		$this->names[ $top ] = array();
+		$way                 = '';
 		foreach ( '' === $folder ? array() : explode( '/', $folder ) as $name ) {
-			$at  .= '/' . $name;
-			$stat = $disk->stat( $at );
-			if ( in_array( $name, array( '', '.', '..' ), true ) || null === $stat || 0040000 !== ( $stat['mode'] & 0170000 ) ) {
+			$way  = ltrim( $way . '/' . $name, '/' );
+			$said = in_array( $name, array( '', '.', '..' ), true ) ? array( '' ) : AB_MCP_Own_Copy_Check::entry( $way, $this->places, $this->order['name'] );
+			if ( 'folder' !== $said[0] ) {
+				// One above it is asked itself when its turn comes.
+				$way !== $folder || $this->stays( $said[0], $way );
 				return '';
 			}
+			$at = $said[2];
 		}
-		$names = $disk->names( $at );
+		$stat  = $disk->stat( $at );
+		$names = null === $stat ? array() : $disk->names( rtrim( $this->places['root'] . '/' . $folder, '/' ) );
 		if ( null === $names && '' === $folder ) {
 			// Its end would be the end of all.
 			unset( $this->names[ $top ] );
 			return 'unread';
 		}
-		if ( null === $names ) {
-			++$this->at['closed'];
+		if ( null === $stat || null === $names ) {
+			$this->stays( null === $stat ? '' : 'closed', $folder );
 			return '';
 		}
 		$this->names[ $top ] = self::order( $names, rawurldecode( $this->at['way'][ $top ] ) );
 		return $this->dir->folder( $folder, $stat['mode'], rawurldecode( $this->at['part']['beside'] ?? '' ) );
+	}
+
+	/**
+	 * Count what stays away, as far as it is counted, and name the first ones.
+	 *
+	 * @param string $kind The answer of entry() of the check.
+	 * @param string $path Path below the folder of WordPress.
+	 */
+	private function stays( $kind, $path ) {
+		if ( ! in_array( $kind, array( 'links', 'guarded', 'closed', 'installations' ), true ) ) {
+			return;
+		}
+		++$this->at[ $kind ];
+		$names = array(
+			'links'   => 'linked',
+			'guarded' => 'guarded_names',
+		)[ $kind ] ?? '';
+		if ( '' !== $names && count( $this->at[ $names ] ) < self::NAMED ) {
+			$this->at[ $names ][] = rawurlencode( $path );
+		}
 	}
 
 	/**
@@ -228,7 +260,9 @@ final class AB_MCP_Own_Copy_Files {
 	 * @return string Code.
 	 */
 	private function entry( $path, $name, $top ) {
-		$kind = AB_MCP_Own_Copy_Check::entry( $path, $this->places, $this->order['name'] )[0];
+		$its  = AB_MCP_Own_Copy_Check::entry( $path, $this->places, $this->order['name'] );
+		$kind = $its[0];
+		$came = false;
 		if ( 'file' !== $kind || rawurlencode( $path ) !== ( $this->at['part']['path'] ?? '' ) ) {
 			// The large file it was in the middle of is gone, or another one comes before it by now.
 			$code = $this->drop();
@@ -237,8 +271,7 @@ final class AB_MCP_Own_Copy_Files {
 			}
 		}
 		if ( 'file' === $kind ) {
-			$from             = $this->places['root'] . '/' . $path;
-			$said             = $this->dir->take_over( $from, $path, $this->at['part'] );
+			$said             = $this->dir->take_over( $its[2], $path, $this->at['part'] );
 			$this->at['part'] = $said['part'];
 			if ( '' !== $said['code'] ) {
 				return $said['code'];
@@ -247,24 +280,45 @@ final class AB_MCP_Own_Copy_Files {
 				$this->names[ $top ][] = $name;
 				return '';
 			}
-			if ( null !== $said['bytes'] ) {
+			$came = null !== $said['bytes'];
+			if ( $came ) {
 				++$this->at['files'];
 				$this->at['bytes']   += $said['bytes'];
 				$this->at['changed'] += $said['changed'] ? 1 : 0;
-			} elseif ( null !== AB_MCP_Own_Copy_Check::disk()->stat( $from ) ) {
+			} elseif ( null !== AB_MCP_Own_Copy_Check::disk()->stat( $its[2] ) ) {
 				++$this->at['closed'];
 			}
-		} elseif ( 'links' === $kind || 'closed' === $kind || 'installations' === $kind ) {
-			++$this->at[ $kind ];
-			if ( 'links' === $kind && count( $this->at['linked'] ) < self::NAMED ) {
-				$this->at['linked'][] = rawurlencode( $path );
-			}
+		} else {
+			$this->stays( $kind, $path );
+		}
+		if ( ! $came && $this->needs( $path, $name, $top ) ) {
+			// Nothing more of that folder, in no later request either.
+			unset( $this->names[ $top ] );
+			array_pop( $this->at['way'] );
+			return '';
 		}
 		$this->at['way'][ $top ] = rawurlencode( $name );
 		if ( 'folder' === $kind ) {
 			$this->at['way'][] = '';
 		}
 		return '';
+	}
+
+	/**
+	 * Whether a folder may not go on without what has this name in it: it
+	 * protects the folder, is there and did not come, whatever the reason. A
+	 * main folder goes on without it.
+	 *
+	 * @param string $path Path below the folder of WordPress.
+	 * @param string $name Its name.
+	 * @param int    $top  The place of its folder on the way.
+	 * @return bool
+	 */
+	private function needs( $path, $name, $top ) {
+		return $top > 0
+			&& in_array( strtolower( $name ), AB_MCP_Own_Copy_Check::GUARDS, true )
+			&& null !== AB_MCP_Own_Copy_Check::disk()->stat( $this->places['root'] . '/' . $path )
+			&& ! AB_MCP_Own_Copy_Check::main( dirname( $path ), $this->places );
 	}
 
 	/**

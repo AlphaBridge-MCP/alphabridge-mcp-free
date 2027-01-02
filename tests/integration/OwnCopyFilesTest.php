@@ -44,6 +44,13 @@ final class OwnCopyFilesDisk extends Disk {
 	/** @var bool Whether the folder of WordPress does not read. */
 	public $shut = false;
 
+	/** @var bool Whether it says of everything that it reads. */
+	public $promises = false;
+
+	public function readable( $path ) {
+		return $this->promises || parent::readable( $path );
+	}
+
 	private static function below( string $path ): string {
 		return trim( substr( $path, strlen( (string) realpath( ABSPATH ) ) ), '/' );
 	}
@@ -150,7 +157,7 @@ final class OwnCopyFilesTest extends TestCase {
 
 	/** What the check counts. */
 	private static function counted(): array {
-		$walk = array( 'stack' => array( array( '', 0 ) ), 'bytes' => 0, 'files' => 0, 'closed' => 0, 'installations' => 0 );
+		$walk = array( 'stack' => array( array( '', 0 ) ), 'bytes' => 0, 'files' => 0, 'closed' => 0, 'guarded' => 0, 'installations' => 0 );
 		$said = Check::run( array( 'name' => 'staging', 'at' => array( 'tables' => 0, 'walk' => $walk ) ), INF );
 		return array_diff_key( $said['at']['walk'], array( 'stack' => '' ) );
 	}
@@ -169,7 +176,7 @@ final class OwnCopyFilesTest extends TestCase {
 	private static function taken( ?callable $with = null, bool $changes = false ): array {
 		self::assertSame( array( 'no_worker', 'report' ), array( self::step( $with, $changes ), Copy::state()['step'] ) );
 		$figures = Copy::state()['figures']['files'];
-		self::assertSame( array( 'files', 'bytes', 'closed', 'links', 'linked', 'changed', 'installations' ), array_keys( $figures ) );
+		self::assertSame( array( 'files', 'bytes', 'closed', 'links', 'linked', 'guarded', 'guarded_names', 'changed', 'installations' ), array_keys( $figures ) );
 		return $figures;
 	}
 
@@ -232,7 +239,8 @@ final class OwnCopyFilesTest extends TestCase {
 		$figures = self::taken();
 		self::assertAsCounted( $counted, $figures );
 		self::assertGreaterThan( 4000, $figures['files'] );
-		self::assertSame( array( 0, 1, array( 'wp-content%2Fplugins%2Falphabridge-mcp' ), 0, 0 ), array( $figures['closed'], $figures['links'], $figures['linked'], $figures['changed'], $figures['installations'] ), 'the plugin is a link here' );
+		self::assertSame( array( 0, 0, array(), 0, array(), 0, 0 ), array_values( array_diff_key( $figures, array( 'files' => 0, 'bytes' => 0 ) ) ) );
+		self::assertTrue( is_link( WP_PLUGIN_DIR . '/alphabridge-mcp' ), 'the plugin is a link here' );
 		$its = self::its();
 		self::assertCount( $figures['files'], $its );
 		self::assertIts( $its );
@@ -244,6 +252,8 @@ final class OwnCopyFilesTest extends TestCase {
 		self::assertStringContainsString( '</html>', $front['body'] );
 		self::assertStringContainsString( self::address() . '/staging/wp-includes/', $front['body'] );
 		self::assertSame( array( 503, '' ), array_slice( array_values( self::ask( '/index.php' ) ), 0, 2 ) );
+		$says = json_decode( self::ask( '/index.php?it_probe=1&constants=AB_MCP_DIR', self::key() )['body'], true );
+		self::assertSame( self::folder( '/wp-content/plugins/alphabridge-mcp/' ), $says['constants']['AB_MCP_DIR'], 'the plugin runs there, from files of the copy' );
 	}
 
 	/** Some files and folders with everything that can be told apart of them. */
@@ -278,7 +288,7 @@ final class OwnCopyFilesTest extends TestCase {
 		$calls   = 0;
 		$figures = self::taken( self::slowly( null, $calls ) );
 		self::assertAsCounted( $counted, $figures );
-		self::assertSame( array( count( $files ), 0, 0, array(), 0, 0 ), array_values( array_diff_key( $figures, array( 'bytes' => 0 ) ) ) );
+		self::assertSame( array( count( $files ), 0, 0, array(), 0, array(), 0, 0 ), array_values( array_diff_key( $figures, array( 'bytes' => 0 ) ) ) );
 		self::assertGreaterThan( count( $files ) + 6, $calls );
 		self::assertDirectoryExists( self::folder( '/it-files/none' ), 'an empty folder too' );
 		self::assertIts( $files );
@@ -322,7 +332,8 @@ final class OwnCopyFilesTest extends TestCase {
 
 	public function testWhatProtectsAFolderComesFirstIntoIt(): void {
 		$names = array( '.a', '.htaccess', '0.txt', 'INDEX.html', 'a', 'index.php', 'sub/file', 'web.config' );
-		$this->live( array_fill_keys( array_map( static fn( string $name ): string => 'it-files/' . $name, $names ), 'x' ) );
+		$this->live( array_fill_keys( array_map( static fn( string $name ): string => 'it-files/' . $name, $names ), '# x' ) );
+		file_put_contents( ABSPATH . 'it-files/web.config', '<configuration/>' );
 		self::at_files();
 		$came = array();
 		self::taken( self::slowly( static function () use ( &$came ): void {
@@ -400,17 +411,172 @@ final class OwnCopyFilesTest extends TestCase {
 	public function testWhatStaysAwayAndWhatGoesByTheSameNameInAPlugin(): void {
 		$root    = array( '.htaccess', 'web.config', '.user.ini', 'php.ini', 'wordfence-waf.php', '.env', '.env.local', '.git/config', '.svn/entries', '.hg/store', 'debug.log', 'error_log', 'php_errorlog', 'dump.sql', 'dump.SQL.gz', 'dump.sql.zip', 'site.wpress', 'site.jpa', 'wp-config.php.bak', '.wp-config.php.swp', 'WP-Config.old' );
 		$content = array( 'maintenance.php', 'Fatal-Error-Handler.php', 'debug.log', 'error_log', 'php_errorlog', 'cache/x', 'upgrade/x', 'backups-of-may/x', 'uploads/wc-logs/x', 'uploads/forminator/x', 'uploads/ab-mcp-undo/x' );
+		$secret  = array( '.env', '.env.local', '.git/config', '.svn/entries', '.hg/store', 'dump.sql', 'dump.SQL.gz', 'dump.sql.zip', 'wp-config.php.bak', '.wp-config.php.swp' );
 		$stay    = array_merge( $root, array_map( static fn( string $path ): string => "wp-content/$path", $content ), array( 'it-files/wp-config.php', 'it-files/deep/wp-config-old.php' ) );
+		foreach ( array( 'it-files', 'wp-content', 'wp-content/it-state', 'wp-content/uploads', 'wp-content/uploads/2026', 'wp-content/plugins' ) as $folder ) {
+			$stay = array_merge( $stay, array_map( static fn( string $path ): string => "$folder/$path", $secret ) );
+		}
 		$plugin  = array_map( static fn( string $path ): string => "wp-content/plugins/it-plugin/$path", array_merge( $root, $content, array( 'wp-config.php', 'wp-admin/setup-config.php' ) ) );
-		$go      = array_merge( array_unique( $plugin ), array( 'it-files/.htaccess', 'it-files/debug.log', 'it-files/dump.sql', 'it-files/.env', '.well-known/x', 'wp-content/uploads/debug.txt' ) );
-		$this->live( array_fill_keys( array_merge( $stay, $go ), 'x' ) );
+		$go      = array_merge( array_unique( $plugin ), array_map( static fn( string $path ): string => "wp-content/themes/it-theme/$path", $secret ), array( 'it-files/.htaccess', 'it-files/debug.log', 'it-files/dump.sql.txt', '.well-known/x', 'wp-content/uploads/debug.txt', 'wp-content/it-state/data.txt' ) );
+		$this->live( array_fill_keys( array_merge( $stay, $go ), '# x' ) );
 		$this->disk->only = array_merge( $this->disk->only, array( 'wp-config.php', 'wp-config-sample.php', 'wp-admin/setup-config.php', 'wp-admin/index.php' ) );
 		self::at_files();
 		$counted = self::counted();
 		$figures = self::taken();
 		self::assertAsCounted( $counted, $figures );
 		self::assertIts( array_merge( $go, array( 'wp-config-sample.php', 'wp-admin/index.php' ) ) );
-		self::assertSame( array( 0, 0, 0 ), array( $figures['closed'], $figures['links'], $figures['installations'] ) );
+		self::assertSame( array( 0, 0, 0, 0 ), array( $figures['closed'], $figures['links'], $figures['guarded'], $figures['installations'] ) );
+	}
+
+	/** What keeps people out of a folder by its own rule, each with the one line that does. */
+	private const RULES = array(
+		'it-customers/.htaccess'                 => "AuthType Basic\nAuthName \"Customers\"\nAuthUserFile /srv/.htpasswd\nRequire valid-user\n",
+		'it-files/deep/it-iis/web.config'        => '<?xml version="1.0"?><configuration><system.webServer><security><authorization><remove users="*" roles="" verbs="" /></authorization></security></system.webServer></configuration>',
+		'wp-content/uploads/it-address/.htaccess' => "Order allow,deny\nAllow from 192.0.2.1\n",
+		'wp-content/uploads/it-away/.htaccess'   => "Redirect 403 /\n",
+		'wp-content/uploads/it-deny/.htaccess'   => "# nobody\nOptions -Indexes\nDeny from all\n",
+		'wp-content/uploads/it-php/.htaccess'    => "RewriteEngine On\nRewriteRule ^(.*)$ download.php?file=$1 [L]\n",
+		'wp-content/uploads/it-users/.htaccess'  => "Require valid-user\n",
+	);
+
+	public function testAFolderThisSiteProtectsStaysAwayAsAWholeAndIsCounted(): void {
+		$this->live( self::RULES );
+		foreach ( array_keys( self::RULES ) as $rule ) {
+			$this->live( array( dirname( $rule ) . '/invoice.pdf' => 'of a customer', dirname( $rule ) . '/sub/invoice.pdf' => 'of a customer' ) );
+		}
+		$this->live( array( 'it-files/a.txt' => 'a', 'it-files/it-link/invoice.pdf' => 'of a customer', 'it-files/it-long/invoice.pdf' => 'x', 'it-files/it-long/.htaccess' => str_repeat( "# long\n", 20000 ) ) );
+		$this->leads( 'it-files/it-link/.htaccess', ABSPATH . 'it-files/a.txt' );
+		self::at_files();
+		$counted = self::counted();
+		$figures = self::taken();
+		self::assertIts( array( 'it-files/a.txt' ) );
+		self::assertSame( array( 'bytes' => 1, 'files' => 1, 'closed' => 0, 'guarded' => 9, 'installations' => 0 ), $counted );
+		self::assertAsCounted( $counted, $figures );
+		self::assertSame( array( 'it-customers', 'it-files%2Fdeep%2Fit-iis', 'it-files%2Fit-link', 'it-files%2Fit-long', 'wp-content%2Fuploads%2Fit-address' ), $figures['guarded_names'] );
+		self::assertSame( array( '.', '..', 'deep', 'a.txt' ), array_values( array_intersect( array( '.', '..', 'deep', 'a.txt', 'it-link', 'it-long' ), (array) scandir( self::folder( '/it-files' ) ) ) ) );
+	}
+
+	public function testARuleThatKeepsNobodyOutIsNoReason(): void {
+		$go = array(
+			'wp-content/uploads/it-noexec/.htaccess' => "<Files *.php>\nOrder allow,deny\nDeny from all\n</Files>\n",
+			'wp-content/uploads/it-list/.htaccess'   => "Options -Indexes\n",
+			'it-files/web.config'                    => '<configuration><system.webServer><staticContent><mimeMap fileExtension=".webp" mimeType="image/webp" /></staticContent></system.webServer></configuration>',
+			'wp-content/uploads/it-noexec/a.jpg'     => 'a',
+			'wp-content/uploads/it-list/b.jpg'       => 'b',
+			'it-files/c.jpg'                         => 'c',
+		);
+		$this->live( $go );
+		self::at_files();
+		self::assertSame( array( 6, 0 ), array_values( array_intersect_key( self::taken(), array( 'files' => 0, 'guarded' => 0 ) ) ) );
+		self::assertIts( array_keys( $go ) );
+	}
+
+	/** The folders WordPress does not run without, and the state of a plugin in wp-content. */
+	public function testTheMainFoldersAndWhatPluginsKeepInTheContentNeverStayAwayForARule(): void {
+		$deny = "Deny from all\n";
+		$iis  = self::RULES['it-files/deep/it-iis/web.config'];
+		$go   = array();
+		foreach ( array( 'wp-content', 'wp-content/uploads', 'wp-content/plugins', 'wp-content/themes', 'wp-content/mu-plugins', 'wp-admin', 'wp-includes' ) as $folder ) {
+			$go += array( "$folder/.htaccess" => $deny, "$folder/web.config" => $iis, "$folder/it-file.txt" => 'x' );
+		}
+		foreach ( array( 'wp-content/it-state', 'wp-content/plugins/it-plugin', 'wp-content/plugins/it-plugin/data', 'wp-admin/it-sub' ) as $folder ) {
+			$go += array( "$folder/.htaccess" => $deny, "$folder/it-file.txt" => 'x' );
+		}
+		$this->live( $go );
+		self::at_files();
+		$counted = self::counted();
+		$figures = self::taken();
+		self::assertAsCounted( $counted, $figures );
+		self::assertSame( array( count( $go ), 0, 0 ), array( $figures['files'], $figures['guarded'], $figures['closed'] ) );
+		self::assertIts( array_keys( $go ) );
+	}
+
+	public function testOfAMainFolderWhoseRuleDoesNotReadOnlyTheRuleStaysAway(): void {
+		self::not_as_root();
+		$this->live( array_fill_keys( array( 'wp-content/.htaccess', 'wp-content/it-file.txt', 'wp-content/uploads/web.config', 'wp-content/uploads/a.jpg', 'wp-content/plugins/it-plugin/p.php', 'wp-includes/it-file.txt' ), 'x' ) );
+		$this->leads( 'wp-includes/.htaccess', ABSPATH . 'wp-content/it-file.txt' );
+		$this->rights( 'wp-content/.htaccess', 0 );
+		$this->rights( 'wp-content/uploads/web.config', 0200 );
+		self::at_files();
+		$counted = self::counted();
+		$figures = self::taken();
+		self::assertAsCounted( $counted, $figures );
+		self::assertSame( array( 4, 2, 1, 0 ), array( $figures['files'], $figures['closed'], $figures['links'], $figures['guarded'] ) );
+		self::assertIts( array( 'wp-content/it-file.txt', 'wp-content/uploads/a.jpg', 'wp-content/plugins/it-plugin/p.php', 'wp-includes/it-file.txt' ) );
+	}
+
+	/** It is there and seemed to read, and then it gives nothing: the folder would lie open in the copy. */
+	public function testWhereWhatProtectsAFolderDoesNotComeTheRestOfTheFolderStaysAway(): void {
+		self::not_as_root();
+		$shut = array( 'wp-content/it-state/.htaccess', 'wp-content/plugins/it-plugin/data/web.config', 'wp-content/uploads/.htaccess' );
+		$go   = array( 'wp-content/it-state.txt', 'wp-content/plugins/it-plugin/data.txt', 'wp-content/plugins/it-plugin/data/.htaccess', 'wp-content/plugins/it-plugin/z.php', 'wp-content/uploads/a.jpg', 'wp-content/uploads/sub/b.jpg' );
+		$this->live( array_fill_keys( array_merge( $shut, $go, array( 'wp-content/it-state/a.log', 'wp-content/it-state/sub/b.log', 'wp-content/plugins/it-plugin/data/c.csv' ) ), '# x' ) );
+		foreach ( $shut as $path ) {
+			$this->rights( $path, 0 );
+		}
+		$this->disk->promises = true;
+		self::at_files();
+		$figures = self::taken( self::slowly() );
+		self::assertIts( $go );
+		self::assertSame( array( count( $go ), 3, 0 ), array( $figures['files'], $figures['closed'], $figures['guarded'] ) );
+	}
+
+	/** The rule of a folder is asked for again where a request goes on in it. */
+	#[TestWith( array( 'before anything of it came' ) )]
+	#[TestWith( array( 'after a file of it came' ) )]
+	public function testAFolderThatIsProtectedMeanwhileGivesNothingMore( string $when ): void {
+		$first = 'before anything of it came' === $when;
+		$this->live( array( 'it-files/docs/.htaccess' => '# open', 'it-files/docs/a.pdf' => 'a', 'it-files/docs/b.pdf' => 'b', 'it-files/docs/sub/c.pdf' => 'c', 'it-files/z.txt' => 'z' ) );
+		self::at_files();
+		$figures = self::taken( self::slowly( static function ( array $order ) use ( $first ): void {
+			if ( array( 'it-files', 'docs', $first ? '' : 'a.pdf' ) === ( $order['at']['way'] ?? null ) ) {
+				file_put_contents( ABSPATH . 'it-files/docs/.htaccess', "Require valid-user\n" );
+			}
+		} ), true );
+		self::assertSame( $first ? array( 'it-files/z.txt' ) : array( 'it-files/docs/.htaccess', 'it-files/docs/a.pdf', 'it-files/z.txt' ), self::its() );
+		self::assertSame( array( 1, array( 'it-files%2Fdocs' ), 0 ), array( $figures['guarded'], $figures['guarded_names'], $figures['closed'] ) );
+	}
+
+	/** Some hosts keep plugins and themes in one place for all their sites. */
+	public function testAPluginThatIsALinkComesAsFilesAndNoLinkInItIsFollowed(): void {
+		$shared       = AB_MCP_IT_Process::temp_dir();
+		$this->undo[] = static fn() => AB_MCP_IT_Process::remove_tree( $shared );
+		foreach ( array( 'plugin/it-plugin.php', 'plugin/inc/deep/a.php', 'plugin/inc/.git/config', 'theme/style.css', 'one.php', 'must.php', 'secret.txt', 'other/b.php', 'shut/c.php' ) as $path ) {
+			is_dir( dirname( "$shared/$path" ) ) || mkdir( dirname( "$shared/$path" ), 0755, true );
+			file_put_contents( "$shared/$path", "<?php // $path" );
+			touch( "$shared/$path", 1700000000 + strlen( $path ) );
+		}
+		symlink( "$shared/other", "$shared/plugin/inc/other" );
+		symlink( "$shared/secret.txt", "$shared/plugin/secret.txt" );
+		symlink( "$shared/plugin", "$shared/chain" );
+		mkdir( WPMU_PLUGIN_DIR );
+		$this->goes( WPMU_PLUGIN_DIR );
+		$this->live( array( 'it-files/real/a.txt' => 'a', 'wp-content/uploads/a.txt' => 'a' ) );
+		$this->leads( 'wp-content/plugins/it-chain', "$shared/chain" );
+		$this->leads( 'wp-content/plugins/it-one.php', "$shared/one.php" );
+		$this->leads( 'wp-content/themes/it-theme', "$shared/theme" );
+		$this->leads( 'wp-content/mu-plugins/it-must.php', "$shared/must.php" );
+		// None of these is one of its own, or has an end.
+		$this->leads( 'wp-content/plugins/it-none', "$shared/none" );
+		$this->leads( 'wp-content/plugins/it-site', rtrim( ABSPATH, '/' ) );
+		$this->leads( 'wp-content/plugins/it-above', dirname( ABSPATH ) );
+		$this->leads( 'wp-content/plugins/it-within', ABSPATH . 'it-files/real' );
+		$this->leads( 'wp-content/uploads/it-one', "$shared/other" );
+		$this->leads( 'it-files/it-one', "$shared/other" );
+		$this->leads( 'wp-content/plugins/it-shut', "$shared/shut" );
+		$away = array( 'it-files/it-one', 'wp-content/plugins/it-above', 'wp-content/plugins/it-chain/inc/other', 'wp-content/plugins/it-chain/secret.txt', 'wp-content/plugins/it-none' );
+		chmod( "$shared/shut", 0 );
+		$this->undo[] = static fn() => chmod( "$shared/shut", 0755 );
+		self::at_files();
+		$counted = self::counted();
+		$figures = self::taken( self::slowly() );
+		self::assertAsCounted( $counted, $figures );
+		self::assertIts( array( 'it-files/real/a.txt', 'wp-content/uploads/a.txt', 'wp-content/mu-plugins/it-must.php', 'wp-content/plugins/it-chain/inc/.git/config', 'wp-content/plugins/it-chain/inc/deep/a.php', 'wp-content/plugins/it-chain/it-plugin.php', 'wp-content/plugins/it-one.php', 'wp-content/themes/it-theme/style.css' ) );
+		foreach ( array( 'plugins/it-chain', 'plugins/it-one.php', 'themes/it-theme', 'mu-plugins/it-must.php' ) as $path ) {
+			self::assertFalse( is_link( self::folder( "/wp-content/$path" ) ), $path );
+		}
+		self::assertSame( 0755, fileperms( self::folder( '/wp-content/plugins/it-chain' ) ) & 0777, 'the rights of the folder, not of the link' );
+		self::assertSame( array( 0 === posix_geteuid() ? 8 : 9, $away ), array( $figures['links'], array_map( 'rawurldecode', $figures['linked'] ) ) );
 	}
 
 	public function testALinkIsNeitherFollowedNorMade(): void {
@@ -441,7 +607,7 @@ final class OwnCopyFilesTest extends TestCase {
 		self::at_files();
 		$counted = self::counted();
 		$figures = self::taken();
-		self::assertSame( array( 'bytes' => 2, 'files' => 2, 'closed' => 6, 'installations' => 0 ), $counted );
+		self::assertSame( array( 'bytes' => 2, 'files' => 2, 'closed' => 3, 'guarded' => 3, 'installations' => 0 ), $counted );
 		self::assertAsCounted( $counted, $figures );
 		self::assertIts( array( 'it-files/a.txt', 'it-files/z.txt' ) );
 	}
@@ -452,7 +618,7 @@ final class OwnCopyFilesTest extends TestCase {
 		self::at_files();
 		$counted = self::counted();
 		$figures = self::taken();
-		self::assertSame( array( 'bytes' => 4, 'files' => 1, 'closed' => 0, 'installations' => 3 ), $counted );
+		self::assertSame( array( 'bytes' => 4, 'files' => 1, 'closed' => 0, 'guarded' => 0, 'installations' => 3 ), $counted );
 		self::assertAsCounted( $counted, $figures );
 		self::assertIts( array( 'it-next/wp-load.php' ) );
 	}
