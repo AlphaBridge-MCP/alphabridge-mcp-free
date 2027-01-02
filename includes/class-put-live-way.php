@@ -76,7 +76,7 @@ final class AB_MCP_Put_Live_Way {
 		AB_MCP_Sync_Forms::WPFORMS => array( 'wpforms-builder', '&view=settings&form_id=%d' ),
 	);
 
-	/** On the copy: to the thing itself the sentence is of, where it is edited there; to the site editor; to the widgets. */
+	/** On the copy: to the thing itself the sentence is of, where it is edited there, of a plugin or theme to the list of all; to the site editor; to the widgets. */
 	const COPY         = 'copy';
 	const COPY_EDITOR  = 'copy_editor';
 	const COPY_WIDGETS = 'copy_widgets';
@@ -94,6 +94,12 @@ final class AB_MCP_Put_Live_Way {
 		self::WRITING    => array( 'options-writing.php', 'manage_options' ),
 		self::CUSTOMIZER => array( 'customize.php', 'customize' ),
 		self::PLUGINS    => array( 'plugins.php', 'activate_plugins' ),
+	);
+
+	/** The screen of the copy for a plugin or theme, by its kind: the list of all, as neither has a page of its own there. */
+	const LISTS = array(
+		'plugin' => 'plugins.php',
+		'theme'  => 'themes.php',
 	);
 
 	/**
@@ -262,13 +268,17 @@ final class AB_MCP_Put_Live_Way {
 	}
 
 	/**
-	 * Where a page, a post or an image is edited on the copy.
+	 * Where a page, a post or an image is edited on the copy, and where it
+	 * lists its plugins or themes.
 	 *
 	 * @param array $one Kind, subtype and ref, its number there.
 	 * @return string The address, not escaped; '' where it has no such page.
 	 */
 	private static function piece_on_copy( array $one ) {
 		$kind = (string) ( $one['kind'] ?? '' );
+		if ( isset( self::LISTS[ $kind ] ) ) {
+			return self::on_copy( self::LISTS[ $kind ] );
+		}
 		$type = 'post' === $kind ? (string) ( $one['subtype'] ?? '' ) : $kind;
 		$type = in_array( $kind, array( 'post', 'attachment' ), true ) ? get_post_type_object( $type ) : null;
 		$id   = (int) ( $one['ref'] ?? 0 );

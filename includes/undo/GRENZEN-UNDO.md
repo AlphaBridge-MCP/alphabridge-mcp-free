@@ -182,3 +182,6 @@ es steht ausdrücklich da.
 - Ändert ein Plugin während eines erzwungenen «Undo» einen anderen Beitrag
   derselben Gruppe genau auf den Stand, den das «Undo» ihm geben wollte, so
   nimmt das Zurücknehmen dieses «Undo» auch diese Änderung zurück.
+- Ein Undo-Punkt, den ein Inhalts-Werkzeug für ein Snippet von WPCode oder Woody
+  angelegt hat, lässt sich nicht zurückspielen, auch mit `force` nicht: Snippets
+  ändern nur die Snippet-Werkzeuge (AB_MCP_Code_Posts). Der Punkt läuft ab.

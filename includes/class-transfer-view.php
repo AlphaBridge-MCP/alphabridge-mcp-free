@@ -2484,7 +2484,14 @@ final class AB_MCP_Transfer_View {
 		foreach ( $stays as $key => $one ) {
 			// A form the next click takes stands with the page that shows it, under one sentence.
 			$why  = AB_MCP_Sync_Forms::NEXT === ( $one['held']['facts']['form'] ?? null ) ? 'row' : (string) ( $one['why'] ?? '' );
+			$base = self::base_put_back( $one, $stays );
 			$text = self::stays_text( (string) $key, 'struck' === $why ? array( 'why' => '' ) + $one : $one, $in, $way );
+			if ( '' !== $base ) {
+				// Made on the live site by hand, it would run there with the old version of the plugin it needs.
+				$way = '';
+				/* translators: %s: name of a plugin. */
+				$text = sprintf( __( 'It needs the plugin “%s”, which stays on the copy. It can only go live once that one is live.', 'alphabridge-mcp' ), $base );
+			}
 			$one += array( 'awaits' => self::awaited_by( (string) $key, $one, $in ) );
 			$text = self::awaited_text( $one['awaits'], $text );
 			if ( '' === $why && ( AB_MCP_Transfer_Held::UNPUBLISHED === ( $one['held']['lock'] ?? null ) || isset( $one['held']['name'] ) ) ) {
@@ -2721,6 +2728,27 @@ final class AB_MCP_Transfer_View {
 	}
 
 	/**
+	 * The plugin another one that stays needs, where the old version of that
+	 * plugin went back at once (AB_MCP_Transfer_Held::BROKE). Also where it stays
+	 * for a reason of its own, as that sentence would send the person to the live
+	 * site with it; but for one turned off or removed on the copy.
+	 *
+	 * @param array   $one   What stays.
+	 * @param array[] $stays All that stays.
+	 * @return string Its name; '' for none.
+	 */
+	private static function base_put_back( array $one, array $stays ) {
+		$back = static fn( array $of ): bool => 'plugin' === ( $of['kind'] ?? null ) && AB_MCP_Transfer_Held::BROKE === ( $of['held']['lock'] ?? null );
+		$own  = in_array( $one['why'] ?? '', array( 'switch', 'removed', 'out' ), true );
+		foreach ( empty( $one['needs'] ) || $own || $back( $one ) ? array() : array_filter( $stays, $back ) as $base ) {
+			if ( in_array( basename( strtok( (string) $base['ref'], '/' ), '.php' ), $one['needs'], true ) ) {
+				return self::plugin_names( array( (string) $base['ref'] ) )[0];
+			}
+		}
+		return '';
+	}
+
+	/**
 	 * The plugin a piece waits for whose row says why it has no button.
 	 *
 	 * @param array $piece The piece.
@@ -2910,6 +2938,12 @@ final class AB_MCP_Transfer_View {
 	private static function stays_text( $key, array $one, array $in, &$way = '' ) {
 		$way = '';
 		$put = (array) ( $in['unpaired']['put'] ?? array() );
+		if ( AB_MCP_Transfer_Held::BROKE === ( $one['held']['lock'] ?? null ) ) {
+			// Before any other reason: no other sentence may send the person to do the same on the live site.
+			$way = AB_MCP_Put_Live_Way::COPY;
+			/* translators: «Put this state live» is the button of this page. */
+			return __( 'With the new version, the live site showed an error, so AlphaBridge put the previous version back at once. Check on the copy whether it needs an update or another plugin first, then click “Put this state live” again.', 'alphabridge-mcp' );
+		}
 		switch ( (string) ( $one['why'] ?? '' ) ) {
 			case 'draft':
 				return AB_MCP_Transfer_Held::text( AB_MCP_Transfer_Held::finding( (int) $one['live'] ) );

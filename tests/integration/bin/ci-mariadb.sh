@@ -20,7 +20,13 @@ if [ -z "$image" ]; then
 	exit 1
 fi
 
+# The files of the database lie in a folder of the runner and belong to it:
+# a case of OwnCopyRowsTest puts bytes into a table that no statement takes.
+files="${RUNNER_TEMP:?}/$name"
+mkdir "$files"
+echo "AB_IT_DB_FILES=$files" >> "${GITHUB_ENV:?}"
 docker run --detach --name "$name" --publish 127.0.0.1:3306:3306 \
+	--user "$(id -u):$(id -g)" --volume "$files:/var/lib/mysql" \
 	--env MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 --env MARIADB_DATABASE=ab_it \
 	--health-cmd='healthcheck.sh --connect --innodb_initialized' \
 	--health-interval=5s --health-timeout=5s --health-retries=30 "$image"

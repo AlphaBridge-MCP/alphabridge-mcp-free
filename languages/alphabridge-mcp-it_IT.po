@@ -14360,3 +14360,13 @@ msgstr "Al momento la lettura non è riuscita; ripeti la stessa chiamata una vol
 
 msgid "The term could not be read from the database just now, so nothing was changed. Try again."
 msgstr "Al momento non è stato possibile leggere il termine dal database, quindi non è stato modificato nulla. Riprova."
+
+msgid "With the new version, the live site showed an error, so AlphaBridge put the previous version back at once. Check on the copy whether it needs an update or another plugin first, then click “Put this state live” again."
+msgstr "Con la nuova versione il sito di produzione mostrava un errore, quindi AlphaBridge ha rimesso subito quella precedente. Controlla sulla copia se prima serve un aggiornamento o un altro plugin, poi fai di nuovo clic su “Metti online questo stato”."
+
+#, php-format
+msgid "It needs the plugin “%s”, which stays on the copy. It can only go live once that one is live."
+msgstr "Ha bisogno del plugin “%s”, che resta sulla copia. Può andare online solo quando quello è online."
+
+msgid "This is a code snippet of a snippet plugin: the site runs its content, so the content tools do not change it. The person can change it on the page of the snippet plugin in wp-admin."
+msgstr "Questo è uno snippet di codice di un plugin per snippet: il sito ne esegue il contenuto, quindi gli strumenti per i contenuti non lo modificano. La persona può modificarlo nella pagina del plugin per snippet in wp-admin."
