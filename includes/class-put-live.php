@@ -2309,7 +2309,8 @@ final class AB_MCP_Put_Live {
 	/**
 	 * The parts of the round of a click with an entrance, as far as one
 	 * request goes (H1 of the probe K1): a fetching where one goes on or the
-	 * part before wrote; then the part where it stands: code and content one
+	 * part before wrote; then the part where it stands: code, texts (what a
+	 * person translated, AB_MCP_Sync_Translations) and content one
 	 * step of the entrance (never after a fetching in the same request),
 	 * the chain one piece (begun over the entrance fetched, or of the
 	 * question); a part with nothing to do is left out and the next goes on
@@ -2324,7 +2325,7 @@ final class AB_MCP_Put_Live {
 	 */
 	private static function pro_go( array $entries, $at, $fetcher, $in = null ) {
 		$fetched = false;
-		for ( $turn = 0; $turn < 6; $turn++ ) {
+		for ( $turn = 0; $turn < 7; $turn++ ) {
 			$e = $entries[ $at ];
 			if ( ! empty( $e['fetch'] ) || ! empty( $e['pro']['fetch'] ) ) {
 				if ( $fetched ) {
@@ -2405,7 +2406,7 @@ final class AB_MCP_Put_Live {
 				$entries[ $at ]    = $e;
 				continue;
 			}
-			if ( in_array( $part, array( 'code', 'content' ), true ) ) {
+			if ( in_array( $part, array( 'code', 'texts', 'content' ), true ) ) {
 				if ( $fetched ) {
 					// No step of a part after a fetching in the same request (H1).
 					break;
@@ -2533,7 +2534,8 @@ final class AB_MCP_Put_Live {
 			return 'stop';
 		}
 		if ( 'step' !== $said && ! $finish ) {
-			$e['pro']['part']  = 'code' === $part ? 'chain' : '';
+			// The translations before the pages: a page is never live without the one a person made for it.
+			$e['pro']['part']  = array( 'code' => 'texts', 'texts' => 'chain' )[ $part ] ?? '';
 			$e['pro']['fetch'] = 'wrote' === $said;
 		}
 		$entries[ $at ] = self::took( $e );

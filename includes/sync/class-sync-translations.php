@@ -222,18 +222,32 @@ final class AB_MCP_Sync_Translations {
 	 * The table of the texts of a language, as the plugin names it, from the
 	 * main language of this site; null where it is not there.
 	 *
-	 * @param string $language The language.
+	 * @param string      $language The language.
+	 * @param string|null $main     The main language as well, for the way back: so its table is found where the plugin does not run any more.
 	 * @return string|null
 	 */
-	public static function table( $language ) {
+	public static function table( $language, $main = null ) {
 		global $wpdb;
 		$query = self::query();
-		$name  = null === $query ? '' : $query->get_table_name( $language );
+		$name  = null === $query ? ( null === $main ? '' : $wpdb->prefix . 'trp_dictionary_' . strtolower( $main ) . '_' . strtolower( $language ) ) : $query->get_table_name( $language, $main );
 		if ( ! is_string( $name ) || 1 !== preg_match( '/^[A-Za-z0-9_$-]{1,64}\z/', $name ) ) {
 			return null;
 		}
 		$there = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $name ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- asks for a table of the plugin.
 		return is_string( $there ) && strtolower( $there ) === strtolower( $name ) ? $name : null;
+	}
+
+	/**
+	 * A language by its name, as TranslatePress shows it; by its code where it
+	 * has none.
+	 *
+	 * @param string $language The language.
+	 * @return string
+	 */
+	public static function name_of( $language ) {
+		$all   = null === self::query() ? null : TRP_Translate_Press::get_trp_instance()->get_component( 'languages' );
+		$names = is_callable( array( $all, 'get_language_names' ) ) ? (array) $all->get_language_names( array( $language ), 'english_name' ) : array();
+		return isset( $names[ $language ] ) && is_string( $names[ $language ] ) && '' !== $names[ $language ] ? $names[ $language ] : (string) $language;
 	}
 
 	/* ------------------------------------------------------------- the key */
@@ -250,6 +264,16 @@ final class AB_MCP_Sync_Translations {
 	 */
 	public static function key_of( $original, array $ctx = array() ) {
 		return substr( md5( self::addressed( $original ) ? self::neutral( $original, $ctx ) : (string) $original ), 0, self::KEY );
+	}
+
+	/**
+	 * The value of a text that goes: the beginning of the MD5 of its translation.
+	 *
+	 * @param string $translated The translation, as stored.
+	 * @return string
+	 */
+	public static function value_of( $translated ) {
+		return substr( md5( (string) $translated ), 0, self::VALUE );
 	}
 
 	/**
@@ -677,7 +701,7 @@ final class AB_MCP_Sync_Translations {
 				$pairs[ $key ] = array( $original, $words[0] );
 			}
 			sort( $words, SORT_STRING );
-			$texts[ $key ][] = $goes ? substr( md5( $words[0] ), 0, self::VALUE ) : self::HELD . substr( md5( implode( "\n", array_map( static fn( string $one ): string => self::addressed( $one ) ? self::neutral( $one, $ctx ) : $one, $words ) ) ), 0, self::VALUE - 1 );
+			$texts[ $key ][] = $goes ? self::value_of( $words[0] ) : self::HELD . substr( md5( implode( "\n", array_map( static fn( string $one ): string => self::addressed( $one ) ? self::neutral( $one, $ctx ) : $one, $words ) ) ), 0, self::VALUE - 1 );
 		}
 		foreach ( $texts as $key => $values ) {
 			sort( $values, SORT_STRING );
