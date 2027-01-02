@@ -72,6 +72,10 @@ final class TRP_Translate_Press {
 // A page below the address of the other language, each of its texts by the table.
 if ( 1 === preg_match( '~^/en(/.*)$~', (string) ( $_SERVER['REQUEST_URI'] ?? '' ), $ab_it_to ) ) {
 	$_SERVER['REQUEST_URI'] = $ab_it_to[1];
+	foreach ( array( 'PATH_INFO', 'PHP_SELF' ) as $ab_it_name ) {
+		// The server of the tests names the path there as well, and WordPress reads it first.
+		$_SERVER[ $ab_it_name ] = preg_replace( '~^((?:/index\.php)?)/en/~', '$1/', (string) ( $_SERVER[ $ab_it_name ] ?? '' ) );
+	}
 	add_action(
 		'template_redirect',
 		static function () {
