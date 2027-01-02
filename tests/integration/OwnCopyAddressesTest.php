@@ -18,6 +18,7 @@ declare( strict_types = 1 );
 namespace AlphaBridge\Tests\Integration;
 
 use AB_MCP_IT_Sites;
+use AB_MCP_Own_Copy_Config as Config;
 use AB_MCP_Own_Copy_Forward as Forward;
 use AB_MCP_Own_Copy_Inside as Inside;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -151,6 +152,9 @@ final class OwnCopyAddressesTest extends TestCase {
 	/** An address with a name, as it stands in a text, a bookmark or a mail. */
 	public function testAnAddressWithANameLeadsToThePageOfTheCopy(): void {
 		$this->stands( 'nginx' );
+		// The first one writes the rules anew.
+		$this->goes( '/staging/?it_flush=1' );
+		self::ran();
 		foreach ( array(
 			'/staging/contact/'                    => array( 200, '<title>Contact' ),
 			'/staging/contact'                     => array( 200, '<title>Contact' ),
@@ -158,6 +162,7 @@ final class OwnCopyAddressesTest extends TestCase {
 			'/staging/post-3/'                     => array( 200, '<title>Post-3' ),
 			'/staging/category/news/page/2/'       => array( 200, 'Page 2' ),
 			'/staging/category/news/feed/'         => array( 200, '<rss' ),
+			'/staging/search/rote%20Sch%C3%BChe/'  => array( 200, 'rote Schühe' ),
 			'/staging/nowhere/at/all/'             => array( 404, self::ITS ),
 			'/staging/wp-content/uploads/gone.jpg' => array( 404, self::ITS ),
 			'/staging/wp-json/wp/v2/pages/' . self::$ids['contact'] => array( 200, '"slug":"contact"' ),
@@ -166,16 +171,23 @@ final class OwnCopyAddressesTest extends TestCase {
 			$why  = $path . ': ' . implode( ' > ', $said['hops'] );
 			self::assertSame( $status, $said['status'], $why );
 			self::assertStringContainsString( $says, $said['body'], $why );
-			self::assertMatchesRegularExpression( '#/staging/(?:index\.php)?\?(?!.*ab_mcp_at)#', $said['url'], $why );
-			self::assertCount( 2, $said['hops'], $why );
+			self::assertStringStartsWith( self::address() . '/staging/?ab_mcp_at=', $said['url'], $why );
+			self::assertCount( 1, $said['hops'], $why );
 			$ran = self::ran();
-			self::assertSame( array( 'live GET ' . $path ), array_map( 'rawurldecode', array_values( preg_grep( '/^live/', $ran ) ) ), $why );
-			self::assertCount( 3, $ran, $why );
+			self::assertSame( array( 'live GET ' . rawurldecode( $path ) ), array_map( 'rawurldecode', array_values( preg_grep( '/^live/', $ran ) ) ), $why );
+			self::assertCount( 2, $ran, $why );
+			self::assertDoesNotMatchRegularExpression( '#href="' . preg_quote( self::address(), '#' ) . '/staging/(?:post-|contact|links|staging-tipps|author|feed)#', $said['body'], 'its links have no names' );
 			if ( false !== strpos( $path, 'a=1' ) ) {
 				parse_str( (string) wp_parse_url( $said['url'], PHP_URL_QUERY ), $query );
 				self::assertSame( array( '1', array( '2' ) ), array( $query['a'], $query['b'] ) );
 			}
 		}
+		// From the second part of a list back to the first.
+		self::assertSame( 1, preg_match( '#<a [^>]*href="([^"]+)"[^>]*query-pagination-previous|<a href="([^"]+)"[^>]*>[^<]*(?:Previous|Newer)#i', $this->goes( '/staging/category/news/page/2/' )['body'], $back ) );
+		$said = $this->goes( html_entity_decode( '' === $back[1] ? $back[2] : $back[1] ) );
+		self::assertSame( 200, $said['status'] );
+		self::assertStringContainsString( self::ITS . '</title>', $said['body'] );
+		self::assertStringNotContainsString( 'Page 2', $said['body'] );
 		$first = $this->goes_once( '/staging/contact/' );
 		self::assertSame( array( 302, 'no-store', '' ), array( $first['status'], $first['headers']['cache-control'], $first['body'] ) );
 		self::assertSame( 302, $this->goes_once( '/staging/contact/', array( 'method' => 'HEAD' ) )['status'] );
@@ -185,12 +197,21 @@ final class OwnCopyAddressesTest extends TestCase {
 	public function testWhatAPluginPutsBehindAPageStaysInTheAddress(): void {
 		$this->stands( 'nginx' );
 		$this->goes( '/staging/?it_flush=1' );
-		foreach ( array( '' => '', '7/' => '7' ) as $value => $says ) {
-			$said = $this->goes( '/staging/contact/it-orders/' . $value );
-			parse_str( (string) wp_parse_url( $said['url'], PHP_URL_QUERY ), $query );
-			self::assertSame( array( 200, array( 'pagename' => 'contact', 'it-orders' => $says ) ), array( $said['status'], $query ), implode( ' > ', $said['hops'] ) );
+		foreach ( array( '' => '[]', 'it-orders/' => '[]', 'it-orders/7/' => '[7]' ) as $value => $says ) {
+			$said = $this->goes( '/staging/contact/' . $value );
+			self::assertSame( array( 200, '' === $value ? null : $says ), array( $said['status'], $said['headers']['x-it-orders'] ?? null ), implode( ' > ', $said['hops'] ) );
 			self::assertStringContainsString( '<title>Contact', $said['body'] );
 		}
+	}
+
+	/** A plugin for languages puts one into the address of the site. */
+	public function testAPluginThatChangesTheAddressOfTheSiteSendsNobodyRound(): void {
+		$this->stands( 'nginx' );
+		self::sql( "INSERT INTO abs1_options (option_name, option_value, autoload) VALUES ('it_language', 'de', 'on')" );
+		$said = $this->goes( '/staging/contact/' );
+		self::assertSame( array( 200, 1 ), array( $said['status'], count( $said['hops'] ) ), implode( ' > ', $said['hops'] ) );
+		self::assertStringContainsString( '<title>Contact', $said['body'] );
+		self::assertStringContainsString( self::address() . '/staging/de/', $said['body'], 'the plugin is at work' );
 	}
 
 	/** A form or a call for the copy that the web server hands to this site: nothing of this site takes it, and the copy takes it once. */
@@ -203,10 +224,10 @@ final class OwnCopyAddressesTest extends TestCase {
 		$first = $this->goes_once( '/staging/contact/', array( 'method' => $method, 'body' => $body ) );
 		self::assertSame( array( 307, 'no-store', '' ), array( $first['status'], $first['headers']['cache-control'], $first['body'] ) );
 		$said = $this->goes( '/staging/contact/?it_add=1', array( 'method' => $method, 'body' => $body ) );
-		self::assertSame( array( 200, 2 ), array( $said['status'], count( $said['hops'] ) ), implode( ' > ', $said['hops'] ) );
+		self::assertSame( array( 200, 1 ), array( $said['status'], count( $said['hops'] ) ), implode( ' > ', $said['hops'] ) );
 		self::assertStringContainsString( self::ITS, $said['body'] );
 		self::assertSame( array( array(), array() ), array( self::took( self::live_prefix() ), self::took( self::live_prefix(), 'it_added_' ) ) );
-		// PHP reads only the body of a POST into $_POST.
+		// PHP reads only the body of a POST as a form.
 		$once = 'POST' === $method ? array( 'init POST mine', 'plugins_loaded POST mine' ) : array();
 		self::assertSame( array( $once, array( 'init 1', 'plugins_loaded 1' ) ), array( self::took( 'abs1_' ), self::took( 'abs1_', 'it_added_' ) ) );
 		if ( 'POST' === $method ) {
@@ -232,7 +253,9 @@ final class OwnCopyAddressesTest extends TestCase {
 		}
 		self::assertSame( self::address() . '/staging/', $this->goes_once( '/staging/?ab_mcp_at[]=x' )['headers']['location'] ?? '' );
 		// As PHP reads a name, this is the same parameter; it does not go round in circles.
-		self::assertSame( array( '302 ' . self::address() . '/staging/?pagename=contact&a=1' ), $this->goes( '/staging/?ab.mcp.at=contact&a=1' )['hops'] );
+		$said = $this->goes( '/staging/?ab.mcp.at=contact&a=1' );
+		self::assertSame( array( 200, array() ), array( $said['status'], $said['hops'] ) );
+		self::assertStringContainsString( '<title>Contact', $said['body'] );
 		self::only_the_copy();
 		foreach ( array( '/staging//foreign.example', '/staging/%5Cforeign.example', '/staging/%0d%0aX-It:1', '/staging/https://foreign.example/' ) as $path ) {
 			$said = $this->goes( $path );
@@ -268,35 +291,39 @@ final class OwnCopyAddressesTest extends TestCase {
 	}
 
 	/** Where WordPress lies in a folder of its own, its copy lies in that folder. */
-	public function testTheAddressOfTheCopyBeginsWithTheFolderOfWordPress(): void {
+	#[TestWith( array( 'blog', '/blog' ) )]
+	#[TestWith( array( 'mein blög', '/mein%20bl%C3%B6g' ) )]
+	public function testTheAddressOfTheCopyBeginsWithTheFolderOfWordPress( string $folder, string $path ): void {
 		$this->web_server( 'nginx' );
 		$file         = ABSPATH . 'wp-config.php';
 		$text         = (string) file_get_contents( $file );
 		$at           = (int) filemtime( $file );
-		$this->undo[] = static function () use ( $file, $text, $at ): void {
+		$this->undo[] = static function () use ( $file, $text, $at, $folder ): void {
 			file_put_contents( $file, $text );
 			touch( $file, $at );
-			unlink( ABSPATH . 'blog' );
+			unlink( ABSPATH . $folder );
 		};
-		symlink( '.', ABSPATH . 'blog' );
-		file_put_contents( $file, str_replace( "'" . self::address() . "'", "'" . self::address() . "/blog'", $text ) );
+		symlink( '.', ABSPATH . $folder );
+		file_put_contents( $file, str_replace( "'" . self::address() . "'", "'" . self::address() . "$path'", $text ) );
 		foreach ( array( 'home', 'siteurl' ) as $name ) {
-			$this->filter( 'option_' . $name, static fn(): string => self::address() . '/blog' );
-			self::sql( "UPDATE {$GLOBALS['wpdb']->options} SET option_value = '" . self::address() . "/blog' WHERE option_name = '$name'" );
+			$this->filter( 'option_' . $name, static fn(): string => self::address() . $path );
+			self::sql( "UPDATE {$GLOBALS['wpdb']->options} SET option_value = '" . self::address() . "$path' WHERE option_name = '$name'" );
 			$this->undo[] = static fn() => self::sql( "UPDATE {$GLOBALS['wpdb']->options} SET option_value = '" . self::address() . "' WHERE option_name = '$name'" );
 		}
 		self::assertSame( 'plain', $this->stands( 'nginx' ) );
-		self::assertSame( '/blog/staging', self::option_of_this_site() );
-		$said = $this->goes( '/blog/staging/contact/' );
-		self::assertSame( array( 200, 2 ), array( $said['status'], count( $said['hops'] ) ), implode( ' > ', $said['hops'] ) );
-		self::assertStringStartsWith( self::address() . '/blog/staging/?', $said['url'] );
+		self::assertSame( $path . '/staging', self::option_of_this_site() );
+		$said = $this->goes( $path . '/staging/contact/', array( 'method' => 'POST', 'body' => array( 'it_form' => 'mine' ) ) );
+		self::assertSame( array( 200, 1 ), array( $said['status'], count( $said['hops'] ) ), implode( ' > ', $said['hops'] ) );
+		self::assertStringStartsWith( self::address() . $path . '/staging/?', $said['url'] );
+		self::assertStringContainsString( '<title>Contact', $said['body'] );
 		self::assertStringContainsString( self::ITS, $said['body'] );
+		self::assertSame( array( 2, array() ), array( count( self::took( 'abs1_' ) ), self::took( self::live_prefix() ) ) );
 	}
 
-	/** With index.php before the names, which not every server hands to the folder either; and without any name there is nothing to hand on, even where somebody gives the copy some. */
+	/** With index.php before the names, which not every server hands to the folder either; and without any name there is nothing to ask, and the copy has none either, even where somebody gives it some. */
 	#[TestWith( array( '/index.php/%postname%/', 'plain', '/staging' ) )]
-	#[TestWith( array( '', 'same', null ) )]
-	public function testWhatTheAddressesOfThisSiteLookLikeDecides( string $structure, string $has, ?string $row ): void {
+	#[TestWith( array( '', 'same', '/staging' ) )]
+	public function testWhatTheAddressesOfThisSiteLookLikeDecides( string $structure, string $has, string $row ): void {
 		foreach ( array( 'permalink_structure' => $structure, 'rewrite_rules' => '' ) as $name => $value ) {
 			$was          = (string) self::one( "SELECT option_value FROM {$GLOBALS['wpdb']->options} WHERE option_name = '$name'" );
 			$this->undo[] = static function () use ( $name, $was ): void {
@@ -312,10 +339,12 @@ final class OwnCopyAddressesTest extends TestCase {
 			self::sql( "UPDATE abs1_options SET option_value = '/%postname%/' WHERE option_name = 'permalink_structure'" );
 			self::assertStringNotContainsString( '/staging/contact/', $this->goes( '/staging/' )['body'] );
 			self::only_the_copy();
+			$this->goes( '/staging/contact/', array( 'method' => 'POST', 'body' => array( 'it_form' => 'mine' ) ) );
+			self::assertSame( array( 2, array() ), array( count( self::took( 'abs1_' ) ), self::took( self::live_prefix() ) ) );
 			return;
 		}
 		$said = $this->goes( '/staging/index.php/contact/', array( 'method' => 'POST', 'body' => array( 'it_form' => 'mine' ) ) );
-		self::assertSame( array( 200, 2 ), array( $said['status'], count( $said['hops'] ) ), implode( ' > ', $said['hops'] ) );
+		self::assertSame( array( 200, 1 ), array( $said['status'], count( $said['hops'] ) ), implode( ' > ', $said['hops'] ) );
 		self::assertStringContainsString( '<title>Contact', $said['body'] );
 		self::assertStringContainsString( self::ITS, $said['body'] );
 		self::assertSame( array( 2, array() ), array( count( self::took( 'abs1_' ) ), self::took( self::live_prefix() ) ) );
@@ -367,6 +396,19 @@ final class OwnCopyAddressesTest extends TestCase {
 		self::assertFalse( strpos( (string) file_get_contents( self::folder( '/wp-config.php' ) ), 'pre_option_permalink_structure' ) );
 	}
 
+	/** The piece broke off once the copy had its names, and now this site cannot ask it: what was found out holds. */
+	public function testNamesTheCopyHasAlreadyStay(): void {
+		$has = $this->stands( 'htaccess', function (): void {
+			$file = self::folder( '/wp-config.php' );
+			$text = (string) file_get_contents( $file );
+			file_put_contents( $file, explode( Config::PLAIN, $text )[0] . explode( Config::NAMES, $text )[1] );
+			$this->filter( 'pre_http_request', static fn() => new WP_Error( 'http_request_failed', 'closed' ) );
+		} );
+		array_pop( $this->undo )();
+		self::assertSame( array( 'pretty', null ), array( $has, self::option_of_this_site() ) );
+		self::assertSame( array( 200, array() ), array_values( array_intersect_key( $this->goes( '/staging/contact/' ), array( 'status' => 0, 'hops' => 0 ) ) ) );
+	}
+
 	/** Where this site cannot ask its copy, it takes the way that leads to the right page on every server. */
 	public function testWhereThisSiteCannotAskTheCopyItsAddressesHaveNoNames(): void {
 		$deaf = $this->stands( 'htaccess', function (): void {
@@ -379,7 +421,7 @@ final class OwnCopyAddressesTest extends TestCase {
 			$n && $this->goes( '/staging/?it_flush=1' );
 			foreach ( array( '/staging/contact/' => '<title>Contact', '/staging/category/news/page/2/' => 'Page 2' ) as $path => $title ) {
 				$said = $this->goes( $path );
-				self::assertSame( array( 200, 1 ), array( $said['status'], count( $said['hops'] ) ), "$path $why" );
+				self::assertSame( array( 200, array() ), array( $said['status'], $said['hops'] ), "$path $why" );
 				self::assertStringContainsString( $title, $said['body'], $why );
 				self::assertStringContainsString( self::ITS, $said['body'], $why );
 			}
@@ -436,6 +478,14 @@ final class OwnCopyAddressesTest extends TestCase {
 		foreach ( array( '', "\x1f\x8b\x08" . $page . "\0", '<a href="/con', '<script>x = \'<a href="/contact/">\';</script>', '<!-- <a href="/contact/"> -->', '<a href="/{{ name }}/">a</a>', '<a href="/../x">a</a>', '<a href="/\\foreign.example">a</a>', str_repeat( 'x', Inside::LONGEST + 1 ) . $page ) as $html ) {
 			self::assertTrue( $html === $its( $html ), substr( $html, 0, 60 ) );
 		}
+	}
+
+	/** A theme sends its page in two parts, and the second begins within a script. */
+	public function testAPageThatGoesOutInPartsStaysAsItIs(): void {
+		$this->stands( 'nginx' );
+		$said = $this->goes( '/staging/?page_id=' . self::$ids['links'] . '&it_parts=1' )['body'];
+		self::assertSame( array( '/contact/', '/search/' ), array( self::of( $said, 'short', 'href' ), self::of( $said, 'form', 'action' ) ) );
+		self::assertStringContainsString( "it = '<a href=\"/contact/\">a</a>';", $said );
 	}
 
 	/* -------------------------------------------------------------- a shop */

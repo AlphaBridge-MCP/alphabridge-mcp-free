@@ -18,8 +18,9 @@
  * run() has the form of a worker of AB_MCP_Own_Copy, and is asked once the
  * files of the copy are there, before its guard goes. Done, at says
  * addresses: pretty, plain, or same where this site has no names in its own
- * addresses; then there is nothing to ask and nothing to hand on, and the copy
- * stays without them too. Codes: store, where the row of this site was not
+ * addresses; then there is nothing to ask, and the copy stays without them
+ * too. Where the copy has its names already, from a piece that broke off after
+ * that, it keeps them. Codes: store, where the row of this site was not
  * written, and those of AB_MCP_Own_Copy_Config::names().
  *
  * @package AlphaBridge_MCP
@@ -47,7 +48,11 @@ final class AB_MCP_Own_Copy_Addresses {
 	 */
 	public static function run( array $order ) {
 		if ( '' === (string) get_option( 'permalink_structure' ) ) {
-			return self::says( '', 'same' );
+			return self::says( AB_MCP_Own_Copy_Forward::on( $order ) ? '' : 'store', 'same' );
+		}
+		if ( AB_MCP_Own_Copy_Config::has_names( $order ) ) {
+			AB_MCP_Own_Copy_Forward::off();
+			return self::says( '', 'pretty' );
 		}
 		// As this site writes its own: with index.php before the name, some servers hand it on and others do not.
 		$name = ( AB_MCP_Own_Copy_Access::rewritten() ? '/' : '/index.php/' ) . 'ab-mcp-' . bin2hex( random_bytes( 8 ) ) . '/';
