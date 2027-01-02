@@ -39,4 +39,14 @@ final class OwnCopyRowsTest extends TestCase {
 		self::assertSame( bin2hex( $bytes( $marked ) ), bin2hex( $said ) );
 		self::assertSame( strlen( $bytes( $text ) ), strlen( $said ) );
 	}
+
+	/** Half a pair of UTF-16 is a sign for some servers and none for others; a whole one in UTF-8 stays. */
+	public function testHalfAPairIsNoSignWhereTheServerSaysSo(): void {
+		foreach ( array( 'utf8mb4', 'utf8mb3' ) as $charset ) {
+			self::assertSame( "a\xed\xa0\xbd\xed\xb8\x80\xed\x9f\xbf\xee\x80\x80", Rows::marked( "a\xed\xa0\xbd\xed\xb8\x80\xed\x9f\xbf\xee\x80\x80", $charset ) );
+			self::assertSame( "a??????\xed\x9f\xbf\xee\x80\x80", Rows::marked( "a\xed\xa0\xbd\xed\xb8\x80\xed\x9f\xbf\xee\x80\x80", $charset, true ) );
+		}
+		self::assertSame( "\xf0\x9f\x98\x80?", Rows::marked( "\xf0\x9f\x98\x80\xff", 'utf8mb4', true ) );
+		self::assertSame( "\xed\xa0\xbd", Rows::marked( "\xed\xa0\xbd", 'sjis', true ) );
+	}
 }

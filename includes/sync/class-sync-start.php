@@ -915,7 +915,7 @@ final class AB_MCP_Sync_Start {
 		return is_string( $copy['hash'] ?? null ) && is_string( $live['hash'] ?? null )
 			&& ! empty( $copy['complete'] ) && ! empty( $live['complete'] )
 			&& hash_equals( $live['hash'], $copy['hash'] )
-			&& ( hash_equals( (string) ( $was['hash'] ?? '' ), $live['hash'] ) || AB_MCP_Sync_Proposal::mapped_same( $copy, $live ) );
+			&& ( AB_MCP_Sync_Canon::is_at( $was['hash'] ?? null, $live ) || AB_MCP_Sync_Proposal::mapped_same( $copy, $live ) );
 	}
 
 	/**
@@ -981,7 +981,7 @@ final class AB_MCP_Sync_Start {
 	 * @param array   $had     had().
 	 * @param array   $staging AB_MCP_Sync_Proposal::compose(): lines, complete and whole.
 	 * @param array[] $live    The lines of this site.
-	 * @return array<string,string> kind|ref on this site => its hash there.
+	 * @return array<string,string> kind|ref on this site => its hash there, without a pair that of then.
 	 */
 	public static function removed( array $had, array $staging, array $live ) {
 		$space = array();
@@ -1003,14 +1003,15 @@ final class AB_MCP_Sync_Start {
 			$ref  = is_scalar( $line['ref'] ?? null ) ? (string) $line['ref'] : '';
 			$one  = $had[ $kind . "\0" . $ref ] ?? null;
 			if ( null === $one || ! self::content( $kind, $is['subtype'] ) || empty( $line['complete'] ) || ! is_string( $line['hash'] ?? null ) || 'trash' === ( $line['post_status'] ?? '' )
-				|| ( $line['hash'] !== $one['hash'] && ( ! $one['paired'] || 'attachment' === $kind ) ) ) {
+				|| ( ! AB_MCP_Sync_Canon::is_at( $one['hash'], $line ) && ( ! $one['paired'] || 'attachment' === $kind ) ) ) {
 				continue;
 			}
 			$key         = $kind . '|' . $ref;
+			$hash        = $one['paired'] ? $line['hash'] : $one['hash'];
 			$named       = $one['paired'] || isset( $staging['complete'][ $kind . "\0" . $is['subtype'] ] );
-			$out[ $key ] = $named && ! isset( $unread[ $space[ $kind ] ] ) && AB_MCP_Sync_Report::complete( $staging, $kind, $is['subtype'] ) ? $line['hash'] : '';
+			$out[ $key ] = $named && ! isset( $unread[ $space[ $kind ] ] ) && AB_MCP_Sync_Report::complete( $staging, $kind, $is['subtype'] ) ? $hash : '';
 			// Its number on the copy, as a line names it and as a held one does.
-			$at[ $space[ $kind ] . "\0" . $one['ref'] ] = array( $key, $is, $line['hash'] );
+			$at[ $space[ $kind ] . "\0" . $one['ref'] ] = array( $key, $is, $hash );
 			$at[ $space[ $kind ] . "\0" . hash( 'sha256', AB_MCP_Sync_Canon::encode( $one['ref'] ) ) ] = array( $key, null, '' );
 		}
 		foreach ( array() === $at ? array() : $staging['lines'] as $line ) {
@@ -1374,35 +1375,56 @@ final class AB_MCP_Sync_Start {
 	}
 
 	/**
-	 * Of a state used up (used()) the lines of one kind that get their pair
+	 * Of a state used up (used()) the lines of these kinds that get their pair
 	 * after all, as what gives them one came after the first fetching: the one
 	 * way back to that state for the stage pairs, for each kind once
 	 * (late_done()). Of pages and posts only those removed on the copy before
 	 * the first fetching, as the newest report still proves (removed_on()):
 	 * without the entrance into the trash of this site they got none
 	 * (counts()). Of the settings of a theme every one: a version before gave
-	 * them none. Empty while the state is whole, and where it, or its row,
-	 * does not read: then the next fetching asks again.
+	 * them none; so of each type of content of its own, and of each of its
+	 * categories, as it goes the first time (AB_MCP_Sync_Types). Empty while the state is whole, and where it, or its row,
+	 * does not read: then the next fetching asks again. The state is read once
+	 * for all of them, and only while one of them is open.
 	 *
-	 * @param string $source_id The source of the confirmed key.
-	 * @param string $kind      Pair kind.
+	 * @param string          $source_id The source of the confirmed key.
+	 * @param string|string[] $kinds     Pair kinds, each with its subtype after a colon for one alone.
+	 * @param string[]|null   $none      Set to those of them the state was read for and has no line of: late_done() of them, and it is not read for them again.
 	 * @return array<string,array> As of().
 	 */
-	public static function late( $source_id, $kind ) {
+	public static function late( $source_id, $kinds, &$none = null ) {
+		$none  = array();
 		$bound = self::row( self::OPTION );
-		$only  = 'post' === $kind ? self::removed_on( $source_id ) : null;
-		if ( '' === (string) $source_id || $source_id !== ( $bound['source_id'] ?? null ) || ! isset( $bound['dates'] ) || array() === $only || in_array( $kind, (array) ( $bound['late'] ?? array() ), true ) ) {
+		if ( '' === (string) $source_id || $source_id !== ( $bound['source_id'] ?? null ) || ! isset( $bound['dates'] ) ) {
 			return array();
 		}
-		return array_filter(
-			(array) self::state( $bound ),
-			static fn( array $was ): bool => $kind === $was['kind'] && ( null === $only || isset( $only[ $kind . '|' . $was['ref'] ] ) )
-		);
+		$only  = self::removed_on( $source_id );
+		$open  = array_diff( (array) $kinds, (array) ( $bound['late'] ?? array() ), array() === $only ? array( 'post' ) : array() );
+		$state = array() === $open ? null : self::state( $bound );
+		if ( null === $state ) {
+			return array();
+		}
+		$open = array_fill_keys( $open, true );
+		$has  = array();
+		$out  = array();
+		foreach ( $state as $key => $was ) {
+			$of = array_filter(
+				array( $was['kind'], $was['kind'] . ':' . $was['subtype'] ),
+				static fn( string $kind ): bool => isset( $open[ $kind ] ) && ( 'post' !== $kind || isset( $only[ 'post|' . $was['ref'] ] ) )
+			);
+			if ( array() !== $of ) {
+				$out[ $key ] = $was;
+				$has        += array_fill_keys( $of, true );
+			}
+		}
+		$none = array_keys( array_diff_key( $open, $has ) );
+		return $out;
 	}
 
 	/**
 	 * Whether a line of late() is still the base of its object. A setting of a
-	 * theme is, as long as it counts (counts()): no click wrote one since. A
+	 * theme is, as long as it counts (counts()): no click wrote one since; so is
+	 * an entry of a type of its own and its category. A
 	 * page or post, where the copy just fetched has it in its trash, it
 	 * counts, and on this site it is as it was then, by its hash and by the
 	 * time of its last save. One taken out of the trash here since, or saved,
@@ -1416,11 +1438,11 @@ final class AB_MCP_Sync_Start {
 	 * @return bool
 	 */
 	public static function counts_late( array $was, $copy, $live ) {
-		if ( 'theme_mod' === $was['kind'] ) {
+		if ( 'theme_mod' === $was['kind'] || ( 'post' === $was['kind'] && AB_MCP_Sync_Types::goes( $was['subtype'] ) ) || ( 'term' === $was['kind'] && AB_MCP_Sync_Types::taxonomy( $was['subtype'] ) ) ) {
 			return self::counts( $was, $copy, $live );
 		}
 		return 'trash' === ( $copy['post_status'] ?? null ) && self::counts( $was, $copy, $live, true )
-			&& $was['hash'] === ( $live['hash'] ?? null )
+			&& AB_MCP_Sync_Canon::is_at( $was['hash'], $live )
 			&& null !== $was['modified'] && $was['modified'] === ( $live['modified'] ?? null );
 	}
 

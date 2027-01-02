@@ -348,7 +348,7 @@ final class SyncSafeCallsTest extends TestCase {
 			'update_post_meta'    => array( 1, 'begin(): the edit lock _edit_lock of a covered post, so an editor sees it taken (decision 19); excluded from every comparison.' ),
 		),
 		'class-sync-said.php' => array(
-			'__' => array( 319, 'text(): the reasons of the report, the locks of the environment among them, of the proposal of the pairs, the words and notes of the results and of the environment and the messages of AB_MCP_Outbound, said to a person in the language of the site where they are set into a refusal or a note or the copy of an answer (shown()); the stored English text is only the key, and the locale of the site and its bundled translation are read, no value the takeover compares or hashes (branch 13 text/z8, Codex rounds 2, 3 and 5; SyncSaidScanTest finds every such text).' ),
+			'__' => array( 321, 'text(): the reasons of the report, the locks of the environment among them, of the proposal of the pairs, the words and notes of the results and of the environment and the messages of AB_MCP_Outbound, said to a person in the language of the site where they are set into a refusal or a note or the copy of an answer (shown()); the stored English text is only the key, and the locale of the site and its bundled translation are read, no value the takeover compares or hashes (branch 13 text/z8, Codex rounds 2, 3 and 5; SyncSaidScanTest finds every such text).' ),
 			'_x' => array( 8, 'kind(): the word of a kind of an object in a note of the journal, as the page «Staging» says it; the locale of the site and its bundled translation are read, no value the takeover compares or hashes (branch 13 text/z8, Codex round 2, B1).' ),
 		),
 		'class-sync-resources.php' => array(
@@ -426,7 +426,9 @@ final class SyncSafeCallsTest extends TestCase {
 			'AB_MCP_Page_Cache::purge_site'  => array( 1, 'files_purged(): the page caches of the whole site once at the end of phase 7 or of a way back where a step changed files of the uploads (GM-9-1, the steering 13.12. 21:50); the call reads no stored value the takeover compares.' ),
 			'AB_MCP_Transfer_Held::refused'   => array( 1, 'of_piece(): whether the code of a refusal within a step is a rule of its piece alone, from the fixed lists of that class; it reads the error handed to it, no stored value.' ),
 			'AB_MCP_Transfer_All::visitor'    => array( 1, 'run_check(): the status of the front page an earlier run of the same chain kept; a number of the journal of this plugin.' ),
-			'AB_MCP_Php_Probe::run'           => array( 1, 'run_verify(): the PHP probe of the site (decision 33).' ),
+			'AB_MCP_Php_Probe::run'           => array( 2, 'run_verify(): the PHP probe of the site (decision 33); asked_again(): once more the pages that answered with an error of the server without a sign of WordPress. Both read only what the pages answer.' ),
+			'AB_MCP_Php_Probe::verdict'       => array( 1, 'asked_again(): the result of these answers together; it reads the rows handed to it, no stored value.' ),
+			'AB_MCP_Php_Probe::names_error'   => array( 1, 'sample_asked(): whether WordPress or PHP says itself that the published page ended in an error; it reads the body handed to it, no stored value.' ),
 			'AB_MCP_Protected_Store::available' => array( 1, 'run_check(): whether the store is proved (decision 7: no run without it).' ),
 			'AB_MCP_Protected_Store::cleanup' => array( 3, 'abort(), run_verify() and close_revert(): the retention of the backups after a close (decision 20).' ),
 			'AB_MCP_Protected_Store::refusal' => array( 1, 'run_check(): why the store is not proved.' ),
@@ -513,6 +515,22 @@ final class SyncSafeCallsTest extends TestCase {
 		),
 		'class-sync-grant.php' => array(
 			'__' => array( 1, 'the refusals and errors the tools wp_site_* pass on, in the language of the site as they are made; the locale of the site and its bundled translation are read, no value the takeover compares or hashes; checked_before() alone reads a placeholder of a value not shown, and a credential it finds there hides that value in the answer, never a write (branch 13 text/z8, Codex rounds 1 and 2).' ),
+		),
+		// What of the copy keeps its own language on this site.
+		'class-sync-languages.php' => array(
+			'__' => array( 4, 'text(): why an object stays on the copy for its language, for the person and the refusal of its write, in the language of the site as it is made; no value the takeover compares or hashes.' ),
+			'apply_filters' => array( 3, 'here(): the main language and all of them, as WPML gives them, and in_main(): the one the person had chosen; they decide whether an object stays, and go into no form.' ),
+			'do_action' => array( 2, 'in_main(): tells WPML the language a new object is made in, and then the one the person had.' ),
+			'get_locale' => array( 1, 'why(): the language of a site without a language plugin, whose own new pages have it; only compared with that of an object.' ),
+			'get_option' => array( 1, 'translates_pages(): in how many languages TranslatePress shows the site; only whether it is more than one comes of it.' ),
+			'get_term' => array( 2, 'wrong() and refusal(): the number of a term in its taxonomy, by which WPML names it.' ),
+			'pll_default_language' => array( 1, 'here(): the main language, as Polylang gives it; only compared with that of an object.' ),
+			'pll_get_term_language' => array( 1, 'in_main(): the language Polylang gave a new category; only compared with the main one.' ),
+			'pll_languages_list' => array( 1, 'here(): all languages, as Polylang gives them; likewise.' ),
+			'pll_set_term_language' => array( 1, 'in_main(): gives a new category the main language.' ),
+			'remove_filter' => array( 1, 'in_main(): takes away the filter that told WPML the same for a new post, while it was made.' ),
+			'wp_delete_post' => array( 1, 'wrong(): takes away the post this very call made in another language, before anything notes it.' ),
+			'wp_delete_term' => array( 1, 'wrong(): the same of a term.' ),
 		),
 		'class-sync-inventory.php' => array(
 			'__' => array( 2, 'the refusals and errors the tools wp_site_* pass on, in the language of the site as they are made; the locale of the site and its bundled translation are read, no value the takeover compares or hashes; checked_before() alone reads a placeholder of a value not shown, and a credential it finds there hides that value in the answer, never a write (branch 13 text/z8, Codex rounds 1 and 2).' ),
@@ -673,6 +691,12 @@ final class SyncSafeCallsTest extends TestCase {
 			'is_post_type_viewable' => array( 1, 'by_hand(): whether a type of a plugin has a page visitors can open, so that what the plugin writes by itself is never named as the work of a person; the types registered in this request, no stored value.' ),
 			'maybe_unserialize'     => array( 1, 'row(): the rows of this class as WordPress stored them, read past every cache (AB_MCP_Sync_Order::row_read()); ids, counts and codes, never written back.' ),
 			'update_option'         => array( 3, 'note(): where the noting stands (no content, no autoload); bind(): the copy the state holds for; note_of(): what was removed on that copy before its first fetching, and what no click may read and was named (kind, number, the SHA-256 of the identity and the time this site had saved it, no content).' ),
+		),
+		// Which content types of other plugins go like a page.
+		'class-sync-types.php' => array(
+			'get_taxonomy'          => array( 1, 'taxonomy(): the types a taxonomy is registered for in this request, no stored value.' ),
+			'is_post_type_viewable' => array( 1, 'of(): whether a type has a page visitors can open; the types registered in this request, no stored value.' ),
+			'plugin_basename'       => array( 1, 'caller(): the folder of the plugin whose file registers a type; a path of this request, no stored value.' ),
 		),
 		// What was deleted for good out of the trash of the staging copy (L1).
 		'class-sync-gone.php' => array(

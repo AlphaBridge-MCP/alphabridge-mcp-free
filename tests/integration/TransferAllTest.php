@@ -1420,7 +1420,7 @@ final class TransferAllTest extends TestCase {
 		$way  = ' is not free there, perhaps because an image or something in the trash already has it. Please give it another address on the copy, then click Put this state live again.';
 		$says = array(
 			'besetzt' => '"Alt" was not changed on the live site. Its address "besetzt"' . $way,
-			'belegt'  => '"Belegt" is not on the live site yet. Its address "belegt"' . $way,
+			'belegt'  => '"Belegt" is not on the live site yet. Its address "belegt" is not free there. If the same page is already there, make your change there. Otherwise, perhaps an image or something in the trash has the address: give this one another address on the copy, then click Put this state live again.',
 		);
 		self::assertSame( array( 'Alt Page · changed ' . $says['besetzt'], 'Belegt Page · new ' . $says['belegt'] ), array( self::row_now( 'besetzt' ), self::row_now( 'belegt' ) ) );
 		$note = self::text( AB_MCP_Transfer_View::html( AB_MCP_Transfer::view() ) );

@@ -122,6 +122,9 @@ final class AB_MCP_Sync_Engine {
 	/** Seconds the check and the verification keep for one more object; with less left, the next call goes on. */
 	const RESERVE = AB_MCP_Sync_Resources::WORK_RESERVE;
 
+	/** Seconds before the check after the run asks a page once more that a fault of the server may have kept (asked_again()). */
+	const PAUSE = 2;
+
 	/** Seconds a page a visitor asked for may still take once a position of a menu moved (pages_end()). */
 	const PAGE_SECONDS = 2;
 
@@ -1396,6 +1399,7 @@ final class AB_MCP_Sync_Engine {
 		$prepared += array_intersect_key( $item, array( 'over' => true, 'back' => true ) );
 		$ok        = $w::precheck( $prepared, $live_id, (int) $ctx['now'] );
 		$ok        = is_wp_error( $ok ) ? $ok : AB_MCP_Sync_Forms::refusal( $line, (string) $item['kind'], $live_id, $ctx );
+		$ok        = is_wp_error( $ok ) ? $ok : AB_MCP_Sync_Languages::refusal( $line, (string) $item['kind'], $live_id );
 		if ( is_wp_error( $ok ) ) {
 			return self::finding( $item, $ok->get_error_message(), $ok );
 		}
@@ -1880,10 +1884,11 @@ final class AB_MCP_Sync_Engine {
 		$prepared += array_intersect_key( $item, array( 'back' => true ) );
 		$ok        = $w::precheck( $prepared, $live_id, (int) $ctx['now'] );
 		$ok        = is_wp_error( $ok ) ? $ok : AB_MCP_Sync_Forms::refusal( $line, (string) $item['kind'], $live_id, $ctx );
+		$ok        = is_wp_error( $ok ) ? $ok : AB_MCP_Sync_Languages::refusal( $line, (string) $item['kind'], $live_id );
 		if ( is_wp_error( $ok ) ) {
-			// A page that became the home page since the check, or whose form this site does not have any more: the click leaves it and goes on (AB_MCP_Transfer_Held::drafts()).
+			// A page that became the home page since the check, whose form this site does not have any more, or that would not have its language here: the click leaves it and goes on (AB_MCP_Transfer_Held::drafts()).
 			$why  = (array) $ok->get_error_data();
-			$left = 'post:home' === ( $why['lock']['key'] ?? null ) || isset( $why['facts']['form'] );
+			$left = 'post:home' === ( $why['lock']['key'] ?? null ) || isset( $why['facts']['form'] ) || isset( $why['facts']['language'] );
 			return self::fail_step( $run_id, $seq, 'begun', $ok->get_error_message(), $journal, false, $left ? self::finding( $item + array( 'seq' => $seq ), $ok->get_error_message(), $ok ) : null );
 		}
 		$current = null === $live_id ? null : $w::current( $live_id );
@@ -1986,6 +1991,10 @@ final class AB_MCP_Sync_Engine {
 		}
 		// The writes, part by part, each read back under the lock.
 		$outcome = self::write_parts( $run_id, $seq, $journal, $prepared, $current, $live_id, $w, $ctx['source'], $stops );
+		if ( isset( $outcome['refused'] ) ) {
+			// Nothing of it is here: the click leaves it and goes on (AB_MCP_Transfer_Held::drafts()).
+			return self::fail_step( $run_id, $seq, 'begun', $outcome['message'], $journal, false, self::finding( $item + array( 'seq' => $seq ), $outcome['message'], $outcome['refused'] ) );
+		}
 		$journal = self::settled( $outcome['journal'] );
 		$live_id = $outcome['live_id'];
 		if ( $out && null === AB_MCP_Sync_Out::deleted( $live_id ) ) {
@@ -2618,7 +2627,7 @@ final class AB_MCP_Sync_Engine {
 	 * @param string     $w        The write side of the kind (writer()).
 	 * @param array      $source   AB_MCP_Sync_Inventory::source().
 	 * @param bool|null  $stops    Set: whether the cause of a deviation lies outside the piece (the database, a read, a right for every piece).
-	 * @return array{state:string,message:string,journal:array,live_id:int|null}
+	 * @return array{state:string,message:string,journal:array,live_id:int|null,refused?:WP_Error} refused: nothing of the new object is here, for its language.
 	 */
 	private static function write_parts( $run_id, $seq, array $journal, array &$prepared, $current, $live_id, $w, array $source, &$stops ) {
 		// A checkpoint of the journal; its result is checked at every use:
@@ -2674,7 +2683,21 @@ final class AB_MCP_Sync_Engine {
 				// With the state read right before it, for the last read and the
 				// comparison of the writer (AB_MCP_Sync_Write; Codex round 3 of
 				// branch 11, A6).
-				$id     = null === $draft ? $w::write_row( $prepared, $live_id, $pre_all ) : AB_MCP_Sync_Rows::heard( static fn() => $w::write_draft( $draft ), $stops );
+				$write = static function () use ( $w, $prepared, $live_id, $pre_all, $draft, &$stops ) {
+					return null === $draft ? $w::write_row( $prepared, $live_id, $pre_all ) : AB_MCP_Sync_Rows::heard( static fn() => $w::write_draft( $draft ), $stops );
+				};
+				$is    = (array) ( $prepared['identity'] ?? array() );
+				// A new one in the main language of this site; what has another one all the same is gone again, before the journal has its number.
+				$id = null === $live_id ? AB_MCP_Sync_Languages::in_main( (string) $journal['object']['kind'], (string) ( $is['post_type'] ?? $is['taxonomy'] ?? '' ), $write, static fn( $made ): int => (int) self::live_of( $w, $made ) ) : $write();
+				if ( null === $live_id && AB_MCP_Sync_Languages::refused( $id ) ) {
+					return array(
+						'state'   => 'failed',
+						'message' => $id->get_error_message(),
+						'journal' => $journal,
+						'live_id' => null,
+						'refused' => $id,
+					);
+				}
 				$nested = self::nested( $journal, $name );
 				if ( is_wp_error( $id ) ) {
 					$error   = $id;
@@ -4045,7 +4068,7 @@ final class AB_MCP_Sync_Engine {
 			foreach ( array_keys( $classes ) as $subtype ) {
 				$w = self::writer( $kind, $subtype );
 				if ( defined( $w . '::TAXONOMIES' ) ) {
-					$taxonomies = array_merge( $taxonomies, $w::TAXONOMIES );
+					$taxonomies = array_merge( $taxonomies, is_callable( array( $w, 'taxonomies' ) ) ? $w::taxonomies() : $w::TAXONOMIES );
 				}
 			}
 		}
@@ -4238,8 +4261,11 @@ final class AB_MCP_Sync_Engine {
 		$writes = array();
 		$last   = array();
 		$before = null;
+		$went   = null;
 		foreach ( $steps as $one ) {
 			$before = 'check' === $one['op'] && isset( $one['result']['visitor_status'] ) ? (int) $one['result']['visitor_status'] : $before;
+			// What answered before the first swap of code, where the run of the code keeps it.
+			$went   = $went ?? ( is_array( $one['result']['went'] ?? null ) ? $one['result']['went'] : null );
 			$counts = self::code_counts( $run, $one );
 			if ( is_string( $counts ) ) {
 				// counts() of the entrance gave no bool: a finding of the
@@ -4321,13 +4347,18 @@ final class AB_MCP_Sync_Engine {
 			$worked = true;
 			if ( is_array( $result['sample'] ) ) {
 				$live_id = (int) $result['sample']['live_ref'];
-				$answer  = self::probe( get_permalink( $live_id ) );
 				$title   = (string) $result['sample']['title'];
 				if ( '' === $title ) {
 					$row   = AB_MCP_Sync_Rows::post( $live_id );
 					$title = is_array( $row ) ? (string) $row['post_title'] : '';
 				}
-				$finding                      = self::sample_finding( $answer['status'], $answer['body'], $title, (string) ( $result['sample']['kind'] ?? 'post' ), $live_id );
+				$kind    = (string) ( $result['sample']['kind'] ?? 'post' );
+				$ask     = static function () use ( $live_id, $title, $kind ) {
+					$answer = self::probe( get_permalink( $live_id ) );
+					return $answer + array( 'finding' => self::sample_finding( $answer['status'], $answer['body'], $title, $kind, $live_id ) );
+				};
+				$answer  = self::sample_asked( $ask, static fn(): bool => self::answered( $before ) && $left() > self::PAUSE + self::RESERVE );
+				$finding                      = $answer['finding'];
 				$result['sample']['status']   = $answer['status'];
 				$result['sample']['asked']    = true;
 				$result['sample']['finding']  = $finding;
@@ -4337,7 +4368,7 @@ final class AB_MCP_Sync_Engine {
 						'key'     => 'sample',
 						'class'   => self::answer_class( $answer['status'], $before, true ),
 						'message' => $finding,
-					);
+					) + ( (int) $answer['status'] >= 500 && self::answered( $before ) ? array( 'down' => true ) : array() );
 				}
 			}
 			$result['stage'] = 'probe';
@@ -4350,19 +4381,22 @@ final class AB_MCP_Sync_Engine {
 			$worked = true;
 			$probe  = null;
 			if ( class_exists( 'AB_MCP_Php_Probe' ) ) {
-				$probe           = AB_MCP_Php_Probe::run( array(), true, array( 'until' => microtime( true ) + max( 1.0, (float) $left() ) ) );
+				// Past the first fatal error where a page before the dashboard had not run through before the run: it says nothing of the others.
+				$until           = microtime( true ) + max( 1.0, (float) $left() );
+				$probe           = self::asked_again( AB_MCP_Php_Probe::run( array(), null === $went || array() === array_diff( array( 'home', 'mcp', 'admin_post' ), $went ), array( 'until' => $until ) ), $until );
 				$result['probe'] = is_array( $probe ) && isset( $probe['result'] ) ? (string) $probe['result'] : 'unreachable';
 			} else {
 				$result['probe'] = 'unavailable';
 			}
 			if ( 'passed' !== $result['probe'] ) {
+				$targets              = is_array( $probe ) ? (array) ( $probe['targets'] ?? array() ) : array();
 				$result['findings'][] = array(
 					'seq'     => 0,
 					'key'     => 'probe',
-					'class'   => self::probe_class( $result['probe'], is_array( $probe ) ? (array) ( $probe['targets'] ?? array() ) : array(), $before ),
+					'class'   => self::probe_class( $result['probe'], $targets, $before ),
 					/* translators: %s: the result of the PHP probe, as the tools name it (partial, unreachable, unavailable). */
 					'message' => 'fatal' === $result['probe'] ? __( 'The PHP probe of the site found a fatal error after the run.', 'alphabridge-mcp' ) : sprintf( __( 'The PHP probe of the site did not pass whole after the run (%s): open the site and wp-admin in the browser; wp_site_health shows the probe.', 'alphabridge-mcp' ), $result['probe'] ),
-				);
+				) + ( self::goes_down( $targets, $before, $went ) ? array( 'down' => true ) : array() );
 			}
 			$result['stage'] = 'log';
 		}
@@ -4529,7 +4563,10 @@ final class AB_MCP_Sync_Engine {
 			/* translators: 1: kind of the object, as the tools name it (post), 2: its id on this site, 3: the HTTP status it answered. */
 			return sprintf( __( 'The published %1$s %2$d did not answer 200 (%3$d).', 'alphabridge-mcp' ), (string) $kind, (int) $id, (int) $status );
 		}
-		$title   = trim( (string) $title );
+		$title = trim( (string) $title );
+		if ( '' === $title && '' !== trim( (string) $body ) ) {
+			return null; // It has none to look for.
+		}
 		$needles = array( $title, esc_html( $title ) );
 		if ( function_exists( 'wptexturize' ) ) {
 			$needles[] = wptexturize( esc_html( $title ) );
@@ -4581,6 +4618,108 @@ final class AB_MCP_Sync_Engine {
 			}
 		}
 		return in_array( $result, array( 'partial', 'unreachable', 'unavailable' ), true ) ? 'unchecked' : 'wrong';
+	}
+
+	/**
+	 * The answer of the PHP probe after the run, each page that answered with a
+	 * status from 500 on and without a sign of WordPress (a proxy, PHP that
+	 * starts anew) asked once more after PAUSE, where the time of the call holds
+	 * it: what it answers then counts where it says that the page runs
+	 * (settles()), else the first. A fatal error WordPress or PHP reports stands
+	 * at once.
+	 *
+	 * @param mixed $probe AB_MCP_Php_Probe::run().
+	 * @param float $until When its requests have to be over (microtime()).
+	 * @return mixed
+	 */
+	private static function asked_again( $probe, $until ) {
+		$rows  = is_array( $probe ) ? (array) ( $probe['targets'] ?? array() ) : array();
+		$short = static fn( $row ): bool => ! empty( $row['no_report'] ) && (int) ( $row['http_status'] ?? 0 ) >= 500;
+		$names = array_column( array_filter( $rows, $short ), 'target' );
+		if ( array() === $names || $until - microtime( true ) <= self::PAUSE + 1 ) {
+			return $probe;
+		}
+		sleep( self::PAUSE );
+		$again = array_column( (array) ( AB_MCP_Php_Probe::run( $names, false, array( 'until' => $until ) )['targets'] ?? array() ), null, 'target' );
+		foreach ( $rows as $i => $row ) {
+			$rows[ $i ] = $short( $row ) && self::settles( $again[ $row['target'] ] ?? array() ) ? $again[ $row['target'] ] : $row;
+		}
+		return array(
+			'result'  => AB_MCP_Php_Probe::verdict( $rows ),
+			'targets' => $rows,
+		) + $probe;
+	}
+
+	/**
+	 * Whether the second answer of a page (asked_again()) takes the place of
+	 * its first, an error of the server: where the page runs by it, or
+	 * WordPress reports a fatal error. A redirect is one of the page itself,
+	 * never of the REST address; a refusal, a page of a firewall or a cache and
+	 * no answer say nothing of the page, so the first stands.
+	 *
+	 * @param array $again Its row at the second request; empty for none.
+	 * @return bool
+	 */
+	public static function settles( array $again ) {
+		$is = $again['result'] ?? null;
+		return in_array( $is, array( 'ok', 'fatal' ), true ) || ( 'stopped' === $is && 'mcp' !== $again['target'] && (int) $again['http_status'] < 400 );
+	}
+
+	/**
+	 * The answer of the published object after the run, by the same rule as
+	 * asked_again(): asked once more only for a status from 500 on without a
+	 * sign of WordPress or PHP, and the second answer counts only where
+	 * nothing is found in it.
+	 *
+	 * @param callable $ask The request: status, body and finding (sample_finding()).
+	 * @param callable $may Whether it may be asked again, after the first answer.
+	 * @return array What $ask answered.
+	 */
+	private static function sample_asked( callable $ask, callable $may ) {
+		$answer = $ask();
+		if ( (int) $answer['status'] < 500 || ! $may() || ! class_exists( 'AB_MCP_Php_Probe' ) || AB_MCP_Php_Probe::names_error( $answer['body'] ) ) {
+			return $answer;
+		}
+		sleep( self::PAUSE );
+		$again = $ask();
+		return null === $again['finding'] ? $again : $answer;
+	}
+
+	/**
+	 * Whether a page of the site that answered before the run ends in an error
+	 * after it (run_verify(), down of its finding; the click «Put this state
+	 * live» stops for it, AB_MCP_Put_Live::judged()): a fatal error, or a
+	 * status from 500 on. One that did not answer before, or of which that is
+	 * not known, is none: each page by what itself answered to the test requests
+	 * before the first swap, where the run of the code kept that; else the front
+	 * page and the REST address by what a visitor got before, the others not at
+	 * all. A page the site does not reach says nothing.
+	 *
+	 * @param array[]       $targets The rows of the PHP probe (AB_MCP_Php_Probe::run()).
+	 * @param int|null      $before  As answer_class().
+	 * @param string[]|null $went    The targets that ran through before the first swap; null where none kept it.
+	 * @return bool
+	 */
+	public static function goes_down( array $targets, $before, $went ) {
+		foreach ( $targets as $row ) {
+			$name = (string) ( $row['target'] ?? '' );
+			$ends = 'fatal' === ( $row['result'] ?? null ) || (int) ( $row['http_status'] ?? 0 ) >= 500;
+			$did  = null === $went ? in_array( $name, array( 'home', 'mcp' ), true ) && self::answered( $before ) : in_array( $name, $went, true );
+			if ( $ends && $did ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether a visitor got a page, as the check before the first write kept it.
+	 *
+	 * @param int|null $before As answer_class().
+	 * @return bool
+	 */
+	private static function answered( $before ) {
+		return null !== $before && (int) $before >= 200 && (int) $before < 500;
 	}
 
 	/**

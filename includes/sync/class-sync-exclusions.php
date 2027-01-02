@@ -75,9 +75,9 @@ final class AB_MCP_Sync_Exclusions {
 	 * Elementor 6.8.14, includes/Traits/Helper.php, eael_post_view_count()),
 	 * _ultp_post_views_count (PostX 5.2.8, classes/Initialization.php,
 	 * increase_post_view_count()), tpg-post-view-count (The Post Grid 7.9.12,
-	 * app/Helpers/Fns.php, update_post_views_count()).
+	 * app/Helpers/Fns.php, update_post_views_count()), _vp_views_count (Visual Portfolio 4.1.0, classes/class-custom-post-meta.php, at any post), which at every save counts the words as well (_vp_words_count).
 	 */
-	const POST_META_KEYS = array( '_edit_lock', '_edit_last', '_wp_old_slug', '_wp_old_date', '_wp_desired_post_slug', '_encloseme', '_pingme', '_trackbackme', 'rank_math_og_content_image', 'yoast-structured-data-blocks-images-cache', 'rank_math_analytic_object_id', 'rank_math_internal_links_processed', '_uag_page_assets', '_uag_css_file_name', '_uag_js_file_name', '_uagb_toc_options', '_uagb_previous_block_counts', '_acf_changed', '_eael_post_view_count', '_ultp_post_views_count', 'tpg-post-view-count' );
+	const POST_META_KEYS = array( '_edit_lock', '_edit_last', '_wp_old_slug', '_wp_old_date', '_wp_desired_post_slug', '_encloseme', '_pingme', '_trackbackme', 'rank_math_og_content_image', 'yoast-structured-data-blocks-images-cache', 'rank_math_analytic_object_id', 'rank_math_internal_links_processed', '_uag_page_assets', '_uag_css_file_name', '_uag_js_file_name', '_uagb_toc_options', '_uagb_previous_block_counts', '_acf_changed', '_eael_post_view_count', '_ultp_post_views_count', 'tpg-post-view-count', '_vp_views_count', '_vp_words_count' );
 
 	/**
 	 * The counter of page views of WP-PostViews, whose name others give a
@@ -118,6 +118,13 @@ final class AB_MCP_Sync_Exclusions {
 	const COUNTS = array(
 		'popup' => array( 'popup_open_count', 'popup_open_count_total', 'popup_last_opened', 'popup_conversion_count', 'popup_conversion_count_total', 'popup_last_conversion', 'popup_conversion_rate', 'popup_count_reset', '_pum_form_conversion_count', '_pum_link_click_count' ),
 	);
+
+	/**
+	 * Of POST_META_KEYS those a version before compared: a live site of such a
+	 * version is sent them (self::$forms), and the state it noted of a copy
+	 * holds them (AB_MCP_Sync_Kind_Post::with_before()).
+	 */
+	const COMPARED_BEFORE = array( '_vp_views_count', '_vp_words_count' );
 
 	/** @var bool Whether the forms of other plugins, and the numbers by which contents name them, are read as such; false only while this site answers a live site of an older version (AB_MCP_Sync_Forms::for_order()). */
 	public static $forms = true;
@@ -162,7 +169,7 @@ final class AB_MCP_Sync_Exclusions {
 	 */
 	public static function post_meta( $key ) {
 		$key = (string) $key;
-		return in_array( $key, self::POST_META_KEYS, true ) || self::form_meta( $key ) || self::starts( $key, self::POST_META_PREFIXES ) || AB_MCP_Sync_Elementor::generated( $key ) || ( in_array( $key, self::VIEWS, true ) && self::views() );
+		return ( in_array( $key, self::POST_META_KEYS, true ) && ( self::$forms || ! in_array( $key, self::COMPARED_BEFORE, true ) ) ) || self::form_meta( $key ) || self::starts( $key, self::POST_META_PREFIXES ) || AB_MCP_Sync_Elementor::generated( $key ) || ( in_array( $key, self::VIEWS, true ) && self::views() );
 	}
 
 	/**

@@ -490,7 +490,9 @@ final class AB_MCP_Put_Live {
 	 * Turn one plugin the page names off or on here (AB_MCP_Put_Live_Plugin),
 	 * behind the gates of step(): not while a click or its Undo goes on, of
 	 * whoever it is; a question that stands is none of them, and «Yes» goes on
-	 * from it as before, for its print binds what the report says.
+	 * from it as before, for its print binds what the report says. One that
+	 * «Undo» brought back and could not turn on again, without a report and
+	 * also while this live site is connected to no staging copy.
 	 *
 	 * @param string $ref       The plugin, as the form names it.
 	 * @param bool   $on        On, else off.
@@ -504,6 +506,10 @@ final class AB_MCP_Put_Live {
 				if ( self::is_busy() ) {
 					return self::busy();
 				}
+				$off = $on ? self::off_after_undo() : array();
+				if ( isset( $off[ $ref ] ) ) {
+					return AB_MCP_Put_Live_Plugin::turn( array( 'turned' => $off ), array(), $ref, true ) ?? self::stale();
+				}
 				$in = self::entrance();
 				if ( ! is_array( $in ) || empty( $in['report']['done'] ) ) {
 					return self::stale();
@@ -511,8 +517,25 @@ final class AB_MCP_Put_Live {
 				// What waits for a plugin, as the list of this page says it now.
 				$waits = $on ? AB_MCP_Transfer_View::awaited( (array) ( self::remains( $in, self::entries() )['stays'] ?? array() ), $in ) : array();
 				return AB_MCP_Put_Live_Plugin::turn( (array) ( $in['unpaired']['put'] ?? array() ), $waits, $ref, $on ) ?? self::stale();
-			}
+			},
+			true
 		);
+	}
+
+	/**
+	 * The plugins «Undo» of the person brought back and could not turn on
+	 * again, which the page names then (off of AB_MCP_Transfer_All::undo_said()).
+	 * Reads only.
+	 *
+	 * @return array<string,string[]>
+	 */
+	private static function off_after_undo() {
+		$me  = (int) get_current_user_id();
+		$out = array();
+		foreach ( self::entries() as $one ) {
+			$out += $me === (int) $one['user'] && is_array( $one['undo'] ) ? AB_MCP_Transfer_All::undo_said( $one['undo'] )['off'] : array();
+		}
+		return $out;
 	}
 
 	/**
@@ -3362,8 +3385,11 @@ final class AB_MCP_Put_Live {
 	/**
 	 * The entry with what the check of a closed run of the click found
 	 * (AB_MCP_Transfer_Held::came_to()): unsure; and the first new fatal
-	 * error in the log of this site, at which the click stops with that
-	 * cause, once: where the person lets it go on, a later one is only noted.
+	 * error in the log of this site, or the first page that answered before
+	 * and ends in an error now, at which the click stops with that cause,
+	 * once: where the person lets it go on, a later one is only noted. Of a
+	 * page that is down its end says so as well (check_said()), also where
+	 * nothing more is left to go live.
 	 *
 	 * @param array $e      The entry.
 	 * @param int   $run_id The run.
@@ -3375,8 +3401,10 @@ final class AB_MCP_Put_Live {
 			'fatal'  => false,
 			'unsure' => false,
 		);
+		$down        = ! empty( $came['down'] );
 		$e['unsure'] = $e['unsure'] || $came['unsure'];
-		if ( ! $came['fatal'] ) {
+		$e['fatals'] = $e['fatals'] || $down;
+		if ( ! $came['fatal'] && ! $down ) {
 			return $e;
 		}
 		if ( (int) $e['fatal'] > 0 ) {
@@ -3581,7 +3609,7 @@ final class AB_MCP_Put_Live {
 	 * What the check before the first write of a run of the entrance refused
 	 * for a reason the list «Stayed on the copy» has a sentence of its own for
 	 * (AB_MCP_Transfer_Held::NAVIGATION, UNPUBLISHED, VERSION and UNOFFERED; a plugin of a form or a
-	 * popup that does not run here, AB_MCP_Sync_Forms::PLUGINS), by key, as why()
+	 * popup that does not run here, AB_MCP_Sync_Forms::PLUGINS; its language, AB_MCP_Sync_Languages), by key, as why()
 	 * there. The settings of the home page go together or not at all, so what
 	 * holds one of them holds the three. Reads only.
 	 *
@@ -3601,11 +3629,12 @@ final class AB_MCP_Put_Live {
 				AB_MCP_Transfer_Held::UNOFFERED   => array( (string) ( $one['staging_ref'] ?? '' ) ),
 			);
 			$refs[ $lock ] = isset( AB_MCP_Sync_Forms::PLUGINS[ $one['facts']['form'] ?? '' ] ) ? array( (string) ( $one['staging_ref'] ?? '' ) ) : $refs[ $lock ] ?? array();
+			$refs[ $lock ] = isset( $one['facts']['language'] ) ? array( (string) ( $one['staging_ref'] ?? '' ) ) : $refs[ $lock ];
 			$refs[ $lock ] = 0 === strpos( $lock, 'plugin_settings:' ) ? array( (string) ( $one['staging_ref'] ?? '' ) ) : $refs[ $lock ];
 			foreach ( $refs[ $lock ] as $ref ) {
 				$out[ self::key( (string) $one['kind'], $ref ) ] = array(
 					'lock'  => $lock,
-					'facts' => array_intersect_key( (array) ( $one['facts'] ?? array() ), array( 'theme' => true, 'form' => true ) ),
+					'facts' => array_intersect_key( (array) ( $one['facts'] ?? array() ), array( 'theme' => true, 'form' => true, 'language' => true, 'of' => true ) ),
 				);
 			}
 		}
@@ -4235,7 +4264,8 @@ final class AB_MCP_Put_Live {
 	 * (trash_said()): each page and post removed on the copy with its line and
 	 * why it stays; forms, where the messages of each form that goes go
 	 * (AB_MCP_Sync_Forms::mails()); off, the names of the plugins that are off
-	 * on the copy and run on here; binds, the
+	 * on the copy and run on here; words, only where text goes and its
+	 * translations stay (AB_MCP_Sync_Languages::translates_pages()); binds, the
 	 * same and everything it says without the report (binds()). Null without a done report.
 	 *
 	 * @param array|null $in The entrance of the person.
@@ -4302,6 +4332,11 @@ final class AB_MCP_Put_Live {
 		// not one an entrance of an older version turns off, as its own line says.
 		$off          = array_map( 'strval', array_keys( (array) ( $put['off'] ?? array() ) + (array) ( $put['turned'] ?? array() ) ) );
 		$out['off']   = array_values( array_diff( AB_MCP_Transfer_View::plugin_names( $off ), (array) ( $listed['off'] ?? array() ) ) );
+		// Text goes, and the translations of it do not. Only then, so that on every other website the question and its print stay as they were.
+		$texts = array_filter( $going['goes'] + $going['brought'] + array_filter( $list, static fn( $one ): bool => self::TRASH !== ( $one[ self::LINE ] ?? null ) ), static fn( $key ): bool => in_array( explode( '|', (string) $key, 2 )[0], array( 'post', 'term', 'menu_item', 'widget_area' ), true ) || in_array( (string) $key, array( 'option|blogname', 'option|blogdescription' ), true ), ARRAY_FILTER_USE_KEY );
+		if ( array() !== $texts && AB_MCP_Sync_Languages::translates_pages() ) {
+			$out['words'] = true;
+		}
 		// What the click leaves on the copy, as the card and the list say it.
 		$left         = (array) self::remains( $in, array(), $listed );
 		$out['stay']  = (int) ( $left['stay'] ?? 0 );
@@ -4333,6 +4368,7 @@ final class AB_MCP_Put_Live {
 		$printed      = array() === $out['trash'] ? $printed : array_merge( $printed, array( $out['trash'] ) );
 		$printed      = array() === $out['forms'] ? $printed : array_merge( $printed, array( $out['forms'] ) );
 		$printed      = array() === $out['off'] ? $printed : array_merge( $printed, array( 'off' => $out['off'] ) );
+		$printed      = empty( $out['words'] ) ? $printed : array_merge( $printed, array( 'words' => true ) );
 		$printed      = null === $out['pro'] ? $printed : array_merge( $printed, array( hash( 'sha256', (string) wp_json_encode( $out['pro']['list'] ) ) ) );
 		$out['print'] = hash( 'sha256', (string) wp_json_encode( $printed ) );
 		return $out;
@@ -5370,6 +5406,7 @@ final class AB_MCP_Put_Live {
 			'trash'  => (array) $e['trash'],
 			'forms'  => (array) ( $e['forms'] ?? array() ),
 			'off'    => (array) ( $e['off'] ?? array() ),
+			'words'  => ! empty( $e['words'] ),
 			'switch' => self::switched( $e, $in ),
 			'pro'    => is_array( $e['pro'] ) ? array_intersect_key( $e['pro'], array_flip( array( 'groups', 'new', 'gone', 'on', 'off', 'theme', 'of' ) ) ) : null,
 			'taken'  => $taken,

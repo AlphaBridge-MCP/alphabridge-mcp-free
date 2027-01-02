@@ -666,6 +666,7 @@ final class AB_MCP_Sync_Report {
 		// limit 12, Steuerung 14.12. 11:15 (c2)); kept in the index for the plan.
 		$guarded = AB_MCP_Sync_Media::guarded_of( $environment['guarded'] ?? null, $staging['guards'], ! empty( $environment['guards_known'] ) );
 		$here    = null;
+		$lang    = null;
 		// The engine first, at which another plugin admits what the decision asks (AB_MCP_Sync_Out) and
 		// whose classes the three below and the count ask: a report over MCP loads neither before.
 		require_once __DIR__ . '/class-sync-engine.php';
@@ -693,7 +694,15 @@ final class AB_MCP_Sync_Report {
 			AB_MCP_Sync_Start::settings_removed( $head['source_id'], $staging['lines'], $live['lines'], $pairs ),
 			array_map( 'strval', array_keys( (array) ( $GLOBALS['wp_registered_widgets'] ?? array() ) ) ),
 			array( 'AB_MCP_Sync_Forms', 'judged' ),
-			AB_MCP_Sync_Forms::coming( $environment['entries'] )
+			AB_MCP_Sync_Forms::coming( $environment['entries'] ),
+			// The languages of this site, read once as well.
+			static function ( array $line, $kind, $subtype, $here ) use ( &$lang ) {
+				$lang = $lang ?? AB_MCP_Sync_Languages::here();
+				if ( null !== $here ) {
+					return AB_MCP_Sync_Languages::apart( $line['identity']['language'] ?? '', $here['identity']['language'] ?? '', $kind, $lang ) ? AB_MCP_Sync_Languages::APART : null;
+				}
+				return AB_MCP_Sync_Languages::why( $line, $kind, $subtype, $lang );
+			}
 		);
 		$removed = AB_MCP_Sync_Start::removed( AB_MCP_Sync_Start::had( $head['source_id'], $pairs ), $staging, $live['lines'] );
 		$locked  = AB_MCP_Sync_Start::locked_now( $head['source_id'], $staging['lines'], $live['lines'], $pairs );

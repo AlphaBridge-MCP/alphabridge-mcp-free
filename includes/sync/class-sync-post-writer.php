@@ -150,6 +150,37 @@ class AB_MCP_Sync_Post_Writer {
 	 */
 	const TYPES = array( 'post', 'page' );
 
+	/**
+	 * The post types this class writes, as the checks ask it: TYPES. A subclass
+	 * whose types only the site says (AB_MCP_Sync_Types) gives those.
+	 *
+	 * @return string[]
+	 */
+	protected static function types() {
+		return static::TYPES;
+	}
+
+	/**
+	 * The taxonomies this class writes the terms of, as the checks ask it:
+	 * TAXONOMIES, and with types() those of these types.
+	 *
+	 * @return string[]
+	 */
+	public static function taxonomies() {
+		return static::TAXONOMIES;
+	}
+
+	/**
+	 * Whether a post of this type is taken like a page: a post, a page, or an
+	 * entry of a type of its own that goes (AB_MCP_Sync_Types::goes()).
+	 *
+	 * @param mixed $type Post type.
+	 * @return bool
+	 */
+	public static function like_a_page( $type ) {
+		return in_array( $type, self::TYPES, true ) || AB_MCP_Sync_Types::goes( $type );
+	}
+
 	/** The calls of the way into the trash (the seam of T2-P4); only the tests put another object here. */
 	private static $naht_sync_post_trash = null;
 
@@ -402,7 +433,7 @@ class AB_MCP_Sync_Post_Writer {
 	 */
 	private static function type_refusal( array $backup, array $here ) {
 		foreach ( array_merge( $backup, array_filter( $here, static fn( $type ) => null !== $type ) ) as $type ) {
-			if ( 'attachment' !== $type && ! in_array( $type, static::TYPES, true ) ) {
+			if ( 'attachment' !== $type && ! in_array( $type, static::types(), true ) ) {
 				return (string) self::plan_lock( array( 'subtype' => is_scalar( $type ) ? (string) $type : '' ), false, static fn( $reason, $stage ) => $reason );
 			}
 		}
@@ -422,9 +453,9 @@ class AB_MCP_Sync_Post_Writer {
 	 */
 	public static function plan_lock( array $entry, $as_draft, callable $lock ) {
 		unset( $as_draft );
-		if ( ! in_array( (string) ( $entry['subtype'] ?? '' ), static::TYPES, true ) ) {
+		if ( ! in_array( (string) ( $entry['subtype'] ?? '' ), static::types(), true ) ) {
 			/* translators: 1: the post types the engine writes, separated by commas, 2: the post type of the entry. */
-			return $lock( sprintf( __( 'The engine of the kind post writes the types %1$s; the type %2$s waits for its field schema.', 'alphabridge-mcp' ), implode( ', ', static::TYPES ), (string) ( $entry['subtype'] ?? '' ) ), 'Z8d' );
+			return $lock( sprintf( __( 'The engine of the kind post writes the types %1$s; the type %2$s waits for its field schema.', 'alphabridge-mcp' ), implode( ', ', static::types() ), (string) ( $entry['subtype'] ?? '' ) ), 'Z8d' );
 		}
 		// The lock of a type of a subclass (type_plan_lock()): null, or a lock
 		// as verdict() makes it, which is the answer; any other answer locks
@@ -504,7 +535,7 @@ class AB_MCP_Sync_Post_Writer {
 				sprintf( __( 'Post type %s.', 'alphabridge-mcp' ), $type )
 			);
 		}
-		if ( ! in_array( $type, static::TYPES, true ) ) {
+		if ( ! in_array( $type, static::types(), true ) ) {
 			// A type of another kind (an attachment, a menu item, the
 			// additional CSS) is never written by the engine of the kind post
 			// (post:other_kind); since branch 9b every core type of the kind
@@ -512,6 +543,8 @@ class AB_MCP_Sync_Post_Writer {
 			/* translators: %s: a post type. */
 			return self::locked( 'post:other_kind', sprintf( __( 'Post type %s.', 'alphabridge-mcp' ), $type ) );
 		}
+		// The same type of another plugin is another one (AB_MCP_Sync_Types).
+		$line = AB_MCP_Sync_Types::received( $line );
 		// What the canonical form of the staging object found (a page builder
 		// that is not released, decision 31; a value it cannot read; a
 		// credential in a field): refused with that lock (branch 9).
@@ -787,7 +820,7 @@ class AB_MCP_Sync_Post_Writer {
 			'numbers'          => $numbers,
 			'acf'              => $fields,
 		);
-		return in_array( $type, self::TYPES, true ) ? self::keeping( $prepared, $line, $item, $ctx ) : $prepared;
+		return self::like_a_page( $type ) ? self::keeping( $prepared, $line, $item, $ctx ) : $prepared;
 	}
 
 	/**
@@ -994,7 +1027,7 @@ class AB_MCP_Sync_Post_Writer {
 		}
 		$named  = $pair['base_extra']['live_only'] ?? null;
 		$proven = is_array( $pair ) && 'active' === $pair['state'] && ( 'clone' === $pair['base_origin'] || ( 'push' === $pair['base_origin'] && is_array( $named ) ) )
-			&& hash_equals( (string) $pair['base_live'], (string) ( $item['live_hash'] ?? '' ) );
+			&& ( hash_equals( (string) $pair['base_live'], (string) ( $item['live_hash'] ?? '' ) ) || AB_MCP_Sync_Proposal::was_at( $pair['base_live'], 'post', $live_id ) );
 		$keep   = $proven ? array_values( array_filter( $only, static fn( $key ) => in_array( $key, AB_MCP_Sync_Exclusions::VIEWS, true ) || in_array( $key, (array) $named, true ) || in_array( 'meta:' . $key, (array) ( $line['b9'] ?? array() ), true ) ) ) : $only;
 
 		// The fields of Elementor say together what a page shows: one that stays
@@ -1616,7 +1649,7 @@ class AB_MCP_Sync_Post_Writer {
 			return $held;
 		}
 		foreach ( $current['terms'] as $term ) {
-			if ( ! in_array( $term['taxonomy'], static::TAXONOMIES, true ) ) {
+			if ( ! in_array( $term['taxonomy'], static::taxonomies(), true ) ) {
 				/* translators: %s: a taxonomy. */
 				return self::locked( 'post:taxonomy_rule', sprintf( __( 'Taxonomy %s of the post on this site.', 'alphabridge-mcp' ), $term['taxonomy'] ) );
 			}
@@ -2015,7 +2048,7 @@ class AB_MCP_Sync_Post_Writer {
 		if ( true !== self::rank_math_right( $key ) ) {
 			return false;
 		}
-		if ( in_array( $type, self::TYPES, true ) ) {
+		if ( self::like_a_page( $type ) ) {
 			return ! AB_MCP_Meta_Right::has_rule( $key, $type, '__return_false' );
 		}
 		if ( is_protected_meta( $key, 'post' ) ) {
@@ -3433,7 +3466,7 @@ class AB_MCP_Sync_Post_Writer {
 		$type = AB_MCP_Sync_Rows::post_type_of( (int) $live_id );
 		clean_post_cache( (int) $live_id );
 		wp_cache_delete( (int) $live_id, 'post_meta' );
-		foreach ( static::TAXONOMIES as $taxonomy ) {
+		foreach ( static::taxonomies() as $taxonomy ) {
 			wp_cache_delete( (int) $live_id, $taxonomy . '_relationships' );
 		}
 		$done = array( 'post', 'post_meta', 'term_relationships' );
@@ -4435,7 +4468,7 @@ class AB_MCP_Sync_Post_Writer {
 		$terms = array();
 		foreach ( $line['content']['terms'] as $term ) {
 			$taxonomy = self::bytes( $term['taxonomy'] );
-			if ( ! in_array( $taxonomy, static::TAXONOMIES, true ) ) {
+			if ( ! in_array( $taxonomy, static::taxonomies(), true ) ) {
 				/* translators: %s: a taxonomy. */
 				return self::locked( 'post:taxonomy_rule', sprintf( __( 'Taxonomy %s.', 'alphabridge-mcp' ), $taxonomy ) );
 			}

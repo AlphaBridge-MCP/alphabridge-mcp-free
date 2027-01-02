@@ -24,11 +24,12 @@
  * AN INTERRUPTED RUN (decision 18, way (b)), the same for both types of a
  * run (interrupted_plan()): where its way back had begun (a run of the type
  * revert, or the way back of the same run, of the type push), exactly that
- * way back is led on: the step the interruption left begun becomes unclear
- * and stays (nothing of it is put back again, its pair unclear), the steps
- * of the way back still planned go back one by one with next, each on a
- * fresh read (decision A), no step is added; where it had not (a forward
- * run), its way back begins as for an open run.
+ * way back is led on: the step the interruption left begun is tried once
+ * more where it takes back a plugin, a theme or a file; any other one
+ * becomes unclear and stays (nothing of it is put back again, its pair
+ * unclear); the steps of the way back still planned go back one by one with
+ * next, each on a fresh read (decision A), no step is added; where it had
+ * not (a forward run), its way back begins as for an open run.
  *
  * ONE LOCK PER CALL: plan with the token (begin(): the way back begun, led
  * on, or a run of the way back made) and next run under the lock of the
@@ -872,7 +873,10 @@ final class AB_MCP_Sync_Revert {
 	 * AB_MCP_Transfer::WAITS). Where it was laying a menu in again that a click
 	 * took out (op remove), it is so at once, as its writer lays in only what is
 	 * missing (take_in()), so the live site does not stay without its
-	 * navigation. A step of the code stays as it is: its files need their proof.
+	 * navigation. Of a step of the code its entrance says whether it begins once
+	 * more (code(), continue: it puts the step back to planned, as in a way back
+	 * led on over the connection), since its files need their proof; one it
+	 * leaves begun stays as it is.
 	 *
 	 * @param int $run_id The run of the way back.
 	 * @return true|WP_Error
@@ -889,7 +893,7 @@ final class AB_MCP_Sync_Revert {
 				}
 				$left = self::left_begun( $run, $steps );
 				if ( null === $left ) {
-					return true;
+					return self::code_again( $run, $steps );
 				}
 				list( $begun, $of ) = $left;
 				if ( 'menu' === $of['kind'] && 'remove' === $of['op'] ) {
@@ -911,6 +915,43 @@ final class AB_MCP_Sync_Revert {
 			/* translators: %d: run number. */
 			sprintf( __( 'Run %d takes no step of its way back.', 'alphabridge-mcp' ), (int) $run_id )
 		);
+	}
+
+	/**
+	 * begun_again() for the one step of the code left begun of an open way
+	 * back: where its entrance planned it again, the way back goes on with it,
+	 * once; ended there again, it is failed and open for the next click, as a
+	 * step of any other object. All of it in one transaction, so a request that
+	 * ends within it leaves the run as it was for the next click. One that stands
+	 * still with no step begun goes on as it is. Under the lock.
+	 *
+	 * @param array   $run   The run of the way back.
+	 * @param array[] $steps Its steps.
+	 * @return true|WP_Error
+	 */
+	private static function code_again( array $run, array $steps ) {
+		$begun = array_values( array_filter( $steps, static fn( array $step ): bool => 'begun' === $step['state'] ) );
+		if ( 'interrupted' !== $run['state'] || count( $begun ) > 1 || ( array() !== $begun && 'revert' !== $begun[0]['op'] ) ) {
+			return true;
+		}
+		$done = AB_MCP_Sync_Run::transaction(
+			static function () use ( $run, $begun ) {
+				if ( array() !== $begun ) {
+					$code = self::code( 'continue', $run, $begun[0] );
+					$now  = is_array( $code ) ? AB_MCP_Sync_Run::step( (int) $run['run_id'], (int) $begun[0]['seq'] ) : $code;
+					if ( ! is_array( $now ) || 'planned' !== $now['state'] ) {
+						return is_wp_error( $now ) && ! is_wp_error( $code ) ? $now : true;
+					}
+					$set  = empty( $now['parts']['ended'] ) ? array( 'parts' => array( 'ended' => true ) + (array) $now['parts'] ) : array( 'state' => 'failed', 'result' => array( 'again' => true, 'for' => 'ended' ) );
+					$open = AB_MCP_Sync_Run::update_step( (int) $run['run_id'], (int) $now['seq'], $set, 'planned' );
+					if ( is_wp_error( $open ) ) {
+						return $open;
+					}
+				}
+				return AB_MCP_Sync_Run::set_state( (int) $run['run_id'], 'interrupted', 'reverting' );
+			}
+		);
+		return is_wp_error( $done ) ? $done : true;
 	}
 
 	/**
@@ -1618,7 +1659,7 @@ final class AB_MCP_Sync_Revert {
 		$shown['limits']   = self::limits();
 		$shown['next']     = array() === $steps && $plan['same_run']
 			/* translators: 1: run number, 2: steps of the way back still to go. */
-			? sprintf( _n( 'The way back of run %1$d goes on: the step the interruption left begun stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d step of the way back is still to go, none added.', 'The way back of run %1$d goes on: the step the interruption left begun stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d steps of the way back are still to go, none added.', (int) $shown['counts']['planned'], 'alphabridge-mcp' ), (int) $now['run_id'], (int) $shown['counts']['planned'] )
+			? sprintf( _n( 'The way back of run %1$d goes on: the step the interruption left begun is tried once more where it takes back a plugin, a theme or a file; any other one stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d step of the way back is still to go, none added.', 'The way back of run %1$d goes on: the step the interruption left begun is tried once more where it takes back a plugin, a theme or a file; any other one stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d steps of the way back are still to go, none added.', (int) $shown['counts']['planned'], 'alphabridge-mcp' ), (int) $now['run_id'], (int) $shown['counts']['planned'] )
 				. sprintf( ' Call wp_site_revert action=next with run_id %d: each call takes one pair back under the lock (pairs of language, font and upload files several in one call where the run of the code here allows it, each a step of its own; the answer shows the last of them), byte for byte where the part is still what the run wrote; the call that finds none left closes the run with the findings.', (int) $now['run_id'] )
 			/* translators: %d: steps of the way back. */
 			: sprintf( _n( 'The way back has %d step and nothing is written yet.', 'The way back has %d steps and nothing is written yet.', count( $steps ), 'alphabridge-mcp' ), count( $steps ) )

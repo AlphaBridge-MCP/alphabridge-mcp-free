@@ -1535,7 +1535,8 @@ final class AB_MCP_Sync_Pickup {
 	 * or, a setting of a theme, only the one that says that no run writes it yet
 	 * (theme_mod:*, at theme_mod, as an older copy gives it to every one of
 	 * them), or, of the settings of a plugin, only that they stay on their site: the
-	 * pair says then which site changed them; any other, also that one at another place, says that
+	 * pair says then which site changed them; or, a term, only that its taxonomy
+	 * is one of a plugin (takes() says of which one it gets a pair); any other, also that one at another place, says that
 	 * it was not read as it stands, or holds what no site takes from another
 	 * (AB_MCP_Sync_Kind_Option::theme_mods()).
 	 *
@@ -1545,6 +1546,10 @@ final class AB_MCP_Sync_Pickup {
 	 */
 	public static function open_locks( $kind, $locks ) {
 		if ( 'plugin_settings' === $kind && is_array( $locks ) && array( 'plugin_settings:stays' ) === array_column( $locks, 'key' ) ) {
+			return true;
+		}
+		// A category of a type of its own is never written, and has a pair so that the entries find it (AB_MCP_Sync_Types).
+		if ( 'term' === $kind && is_array( $locks ) && array( 'taxonomy:*' ) === array_column( $locks, 'key' ) ) {
 			return true;
 		}
 		return array() === $locks || ( 'theme_mod' === $kind && is_array( $locks ) && array( array( 'theme_mod:*', 'theme_mod' ) ) === array_values( array_unique( array_map( static fn( $lock ): array => array( (string) ( $lock['key'] ?? '' ), (string) ( $lock['at'] ?? 'theme_mod' ) ), $locks ), SORT_REGULAR ) ) );
@@ -1694,13 +1699,15 @@ final class AB_MCP_Sync_Pickup {
 	/**
 	 * What of the state the copy began from is still to pair, though it is
 	 * used up (AB_MCP_Sync_Start::late()): of each of late_kinds() its lines.
+	 * A kind it has none of is through with that.
 	 *
 	 * @return array<string,array>
 	 */
 	private static function late() {
-		$out = array();
-		foreach ( self::late_kinds() as $kind ) {
-			$out += AB_MCP_Sync_Start::late( self::source(), $kind );
+		$source = self::source();
+		$out    = AB_MCP_Sync_Start::late( $source, self::late_kinds(), $none );
+		if ( array() !== $none ) {
+			AB_MCP_Sync_Start::late_done( $source, $none );
 		}
 		return $out;
 	}
@@ -1711,12 +1718,18 @@ final class AB_MCP_Sync_Pickup {
 	 * version before; and with a click that lays them into the trash of this
 	 * site (AB_MCP_Put_Live::trashes()) the pages and posts removed on the copy
 	 * before its first fetching, where no such click was there yet. Without it
-	 * what is there to do of them stays for later.
+	 * what is there to do of them stays for later. And each type of content of
+	 * its own that goes now, with each of its taxonomies (AB_MCP_Sync_Types).
 	 *
 	 * @return string[]
 	 */
 	private static function late_kinds() {
-		return array_merge( array( 'theme_mod' ), AB_MCP_Put_Live::trashes() ? array( 'post' ) : array() );
+		return array_merge(
+			array( 'theme_mod' ),
+			AB_MCP_Put_Live::trashes() ? array( 'post' ) : array(),
+			array_map( static fn( $type ): string => 'post:' . $type, array_values( array_filter( AB_MCP_Sync_Types::all(), array( 'AB_MCP_Sync_Types', 'goes' ) ) ) ),
+			array_map( static fn( $taxonomy ): string => 'term:' . $taxonomy, AB_MCP_Sync_Types::taxonomies() )
+		);
 	}
 
 	/**
@@ -2130,6 +2143,9 @@ final class AB_MCP_Sync_Pickup {
 	public static function takes( $kind, $subtype, $ref ) {
 		if ( 'option' === $kind ) {
 			return AB_MCP_Sync_Option_Schema::everyday( $ref );
+		}
+		if ( ( 'post' === $kind && AB_MCP_Sync_Types::goes( $subtype ) ) || ( 'term' === $kind && AB_MCP_Sync_Types::taxonomy( $subtype ) ) ) {
+			return true;
 		}
 		return array_key_exists( $kind, self::TAKES ) && ( null === self::TAKES[ $kind ] || in_array( (string) $subtype, self::TAKES[ $kind ], true ) );
 	}
