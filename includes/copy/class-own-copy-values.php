@@ -30,7 +30,8 @@
  * folder of this site stands in it, it is counted (kept).
  *
  * Everything else stays as on this site: what is encoded (Base64) or
- * encrypted, another name of its host ("www."), links that begin with "/",
+ * encrypted, another name of its host ("www."), links that begin with "/"
+ * (a page of the copy gives them out with its folder, AB_MCP_Own_Copy_Inside),
  * and bytes without a character set. JSON is a text: a serialized value in it
  * gets the address and keeps its lengths.
  *

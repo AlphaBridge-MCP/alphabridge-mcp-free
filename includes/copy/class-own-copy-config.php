@@ -17,6 +17,12 @@
  * with the header HEADER and the key of this order (key()). The file holds
  * the hash of that key only. open() takes the guard away and nothing else.
  *
+ * ITS ADDRESSES have no names (/staging/?page_id=5) until it is known that the
+ * web server hands one with a name to the copy (AB_MCP_Own_Copy_Addresses);
+ * then names() takes the lines away that say so. They stand below the guard
+ * and go before the structure that is stored, which stays as it is. Every
+ * answer that gets past the guard has the header SIGN.
+ *
  * WHAT THE COPY RUNS WITH:
  *  - the database of this site, under the prefix of the copy, asked before
  *    anything is made whether these values lead to it
@@ -62,6 +68,13 @@ final class AB_MCP_Own_Copy_Config {
 	/** The first and the last line of the guard. */
 	const GUARD = "// The guard: until this copy is ready, only the site that makes it comes in.\n";
 	const READY = "// The end of the guard.\n";
+
+	/** The header with the sign of the order (sign()) in every answer of the copy. */
+	const SIGN = 'X-AB-MCP-Copy-Is';
+
+	/** The first and the last line of what leaves the names out of its addresses. */
+	const PLAIN = "// Its addresses have no names: the web server would hand those to the live site.\n";
+	const NAMES = "// The end of what leaves the names out.\n";
 
 	/** The values of the database, each as far as this site has it. */
 	const DATABASE = array( 'DB_NAME', 'DB_USER', 'DB_PASSWORD', 'DB_HOST', 'DB_CHARSET', 'DB_COLLATE', 'MYSQL_CLIENT_FLAGS' );
@@ -140,17 +153,44 @@ final class AB_MCP_Own_Copy_Config {
 	 *                the file is not the one this order has written.
 	 */
 	public static function open( array $order ) {
+		return self::without( $order, self::GUARD, self::READY );
+	}
+
+	/**
+	 * Let the copy have names in its addresses, as they are stored; everything
+	 * else stays, byte for byte, the guard too.
+	 *
+	 * @param array $order Order.
+	 * @return string Code, as open() gives it.
+	 */
+	public static function names( array $order ) {
+		return self::without( $order, self::PLAIN, self::NAMES );
+	}
+
+	/**
+	 * The file without one of the two parts at its top. Only there they are
+	 * those parts; further down such lines are part of a value.
+	 *
+	 * @param array  $order Order.
+	 * @param string $first The first line of the part.
+	 * @param string $last  Its last line.
+	 * @return string Code.
+	 */
+	private static function without( array $order, $first, $last ) {
 		$dir  = new AB_MCP_Own_Copy_Dir( $order );
 		$text = $dir->badge();
 		if ( null === $text ) {
 			return 'not_ours';
 		}
-		// Only at the very top it is the guard; further down such lines are part of a value.
-		if ( 0 !== strpos( $text, self::TOP . self::GUARD ) ) {
+		$top = self::TOP;
+		if ( self::GUARD !== $first && 0 === strpos( $text, self::TOP . self::GUARD ) ) {
+			$top = explode( self::READY, $text, 2 )[0] . self::READY;
+		}
+		if ( 0 !== strpos( $text, $top . $first ) ) {
 			return '';
 		}
-		$rest = explode( self::READY, $text, 2 );
-		return isset( $rest[1] ) ? $dir->put( AB_MCP_Own_Copy_Dir::BADGE, self::TOP . $rest[1], self::mode() ) : 'not_ours';
+		$rest = explode( $last, substr( $text, strlen( $top ) ), 2 );
+		return isset( $rest[1] ) ? $dir->put( AB_MCP_Own_Copy_Dir::BADGE, $top . $rest[1], self::mode() ) : 'not_ours';
 	}
 
 	/**
@@ -162,6 +202,17 @@ final class AB_MCP_Own_Copy_Config {
 	 */
 	public static function key( array $order ) {
 		return hash_hmac( 'sha256', 'ab_mcp_own_copy|' . $order['id'], wp_salt( 'auth' ) );
+	}
+
+	/**
+	 * The sign by which this site knows an answer of its copy. It is no
+	 * secret: everybody gets it.
+	 *
+	 * @param array $order Order.
+	 * @return string
+	 */
+	public static function sign( array $order ) {
+		return substr( hash( 'sha256', 'ab_mcp_own_copy_sign|' . $order['id'] ), 0, 12 );
 	}
 
 	/**
@@ -188,6 +239,8 @@ final class AB_MCP_Own_Copy_Config {
 	 */
 	private static function text( array $order, array $set ) {
 		$text = self::TOP . self::GUARD . self::guard( hash( 'sha256', self::key( $order ) ) ) . self::READY
+			. self::PLAIN . self::unnamed() . self::NAMES
+			. "\n// By this the live site knows an answer of this copy.\nif ( ! headers_sent() ) {\n\theader( '" . self::SIGN . ': ' . self::sign( $order ) . "' );\n}\n"
 			. "\n// The settings of this staging copy, written by AlphaBridge. Its database is the one of the live site, its tables are its own.\n\n"
 			. "// No task runs here, whoever calls wp-cron.php.\nif ( defined( 'DOING_CRON' ) ) {\n\texit;\n}\n\n";
 		foreach ( $set as $name => $value ) {
@@ -241,6 +294,22 @@ header_register_callback(
 	static function () {
 		header( 'Cache-Control: private, no-store' );
 	}
+);
+
+PHP;
+	}
+
+	/**
+	 * What WordPress asks before it reads the structure of its addresses: none,
+	 * so none has a name.
+	 *
+	 * @return string PHP.
+	 */
+	private static function unnamed() {
+		return <<<'PHP'
+$GLOBALS['wp_filter']['pre_option_permalink_structure'][10][] = array(
+	'function'      => '__return_empty_string',
+	'accepted_args' => 0,
 );
 
 PHP;

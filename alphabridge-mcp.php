@@ -44,6 +44,20 @@ define( 'AB_MCP_REST_ROUTE', '/mcp' );
 // handshake and is served per request (see AB_MCP_REST_Controller).
 define( 'AB_MCP_PROTOCOL_VERSION', '2025-06-18' );
 
+// A staging copy this site made of itself lies in a folder below it, and some
+// web servers hand what is for the copy to this site. Here, before anything
+// else of this plugin and before plugins_loaded and init: in the copy, what
+// keeps its visitor there; on the site, what hands such a request on, loaded
+// only while a copy needs it. The row is one of the options WordPress has
+// loaded already, so without it no question goes to the database.
+if ( defined( 'AB_MCP_OWN_COPY' ) ) {
+	require_once AB_MCP_DIR . 'includes/copy/class-own-copy-inside.php';
+	AB_MCP_Own_Copy_Inside::begin();
+} elseif ( isset( wp_load_alloptions()['ab_mcp_own_copy_path'] ) ) {
+	require_once AB_MCP_DIR . 'includes/copy/class-own-copy-forward.php';
+	AB_MCP_Own_Copy_Forward::answer();
+}
+
 // Maximum number of JSON-RPC messages accepted in a single batch request.
 if ( ! defined( 'AB_MCP_MAX_BATCH' ) ) {
 	define( 'AB_MCP_MAX_BATCH', 25 );

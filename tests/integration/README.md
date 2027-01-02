@@ -147,6 +147,12 @@ its function, never held by its line (`support/class-it-core.php`).
 self-check of the protected store succeeds (`ProtectedStoreTest`). Without
 the file the self-check finds its test files served.
 
+While `AB_IT_ROOT/run/server-site-a` exists, a folder with a WordPress of its
+own is served as by the web server that file names, `nginx` or `htaccess`
+(`support/folder-router.php`, `OwnCopyAddressesTest`), and each request that
+runs PHP is noted in `server-site-a.log`. The case with a shop runs only where
+`AB_IT_WOOCOMMERCE` names the unpacked folder of WooCommerce.
+
 The sites' `wp-config.php` adds what a test environment needs and the
 plugin never sees: no mail leaves (`pre_wp_mail`), application passwords
 work over http, `WP_HTTP_BLOCK_EXTERNAL` keeps every request local,

@@ -146,6 +146,16 @@ final class OwnCopyConfigTest extends TestCase {
 		self::assertTrue( $key !== $other );
 	}
 
+	/** Whatever this site has, its copy has no names in its addresses until somebody takes these lines away; they stand right below the guard. */
+	public function testItsAddressesHaveNoNamesFromTheBeginning(): void {
+		$text = self::of( Config::class, 'text', self::ORDER, array( Dir::MARK => "'" . self::ORDER['id'] . "'" ) );
+		self::assertStringContainsString( "\n" . Config::READY . Config::PLAIN . "\$GLOBALS['wp_filter']['pre_option_permalink_structure'][10][] = array(", $text );
+		self::assertSame( 1, substr_count( $text, 'permalink_structure' ) );
+		self::assertStringContainsString( "header( '" . Config::SIGN . ': ' . Config::sign( self::ORDER ) . "' );", $text );
+		self::assertMatchesRegularExpression( '/^[0-9a-f]{12}\z/', Config::sign( self::ORDER ) );
+		self::assertNotSame( Config::sign( self::ORDER ), Config::sign( array( 'id' => str_repeat( 'f', 32 ) ) ) );
+	}
+
 	/* ------------------------------------------------------ the constants */
 
 	public function testAPlainValueGoesAlongWhereThisSiteHasIt(): void {
