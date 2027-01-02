@@ -133,6 +133,19 @@ final class OwnCopyQuietTest extends TestCase {
 
 	/* ------------------------------------------------------- what goes out */
 
+	public function testNoMailLeavesTheCopy(): void {
+		$this->stands( 'htaccess', $this->noted() );
+		$mail = array( 'ada@example.com', 'Hello', 'A text' );
+		self::assertTrue( $this->call( '', 'wp_mail', $mail ) );
+		self::assertSame( array( 'mail ada@example.com' ), self::left( self::live_prefix() ) );
+		foreach ( array( true, false ) as $with ) {
+			$with || self::sql( "UPDATE abs1_options SET option_value = 'a:0:{}' WHERE option_name = 'active_plugins'" );
+			self::assertSame( $with, $this->call( '/staging', 'defined', array( 'AB_MCP_VERSION' ) ), 'AlphaBridge runs in the copy' );
+			self::assertTrue( $this->call( '/staging', 'wp_mail', $mail ), 'whoever sends it goes on' );
+			self::assertSame( array(), self::left() );
+		}
+	}
+
 	public function testOnlyWhatReadsOrComesBackLeavesTheCopy(): void {
 		$this->stands( 'htaccess', $this->noted() );
 		$foreign = 'http://example.org/it-outside';

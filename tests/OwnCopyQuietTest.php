@@ -116,4 +116,11 @@ final class OwnCopyQuietTest extends TestCase {
 		self::assertSame( "L'autre \\ texte ?> \$x", self::says( 'pre_http_request', false, array( 'method' => 'POST' ), 'https://example.org/' )->get_error_message() );
 		self::assertSame( array( 'fr_FR', null ), $GLOBALS['ab_test_switched'] );
 	}
+
+	/** Functions of WordPress, which has none of them yet where the file names them. */
+	public function testNoMailNoTaskAndNoWebhook(): void {
+		foreach ( array( 'pre_wp_mail' => '__return_true' ) as $hook => $with ) {
+			self::assertSame( $with, self::hook( $hook ), $hook );
+		}
+	}
 }

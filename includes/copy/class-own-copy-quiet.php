@@ -76,6 +76,12 @@ $GLOBALS['wp_filter']['pre_http_request'][ PHP_INT_MAX ][] = array(
 	'accepted_args' => 3,
 );
 
+// No mail is sent, and who sends one goes on.
+$GLOBALS['wp_filter']['pre_wp_mail'][ PHP_INT_MAX ][] = array(
+	'function'      => '__return_true',
+	'accepted_args' => 0,
+);
+
 PHP;
 		return strtr(
 			$text,

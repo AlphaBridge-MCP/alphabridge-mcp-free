@@ -375,4 +375,13 @@ return array(
 		'run'     => $sends( 'testWhichRequestLeavesTheCopy' ),
 		'expect'  => '/testWhichRequestLeavesTheCopy/',
 	),
+	array(
+		'id'      => 'own-copy/no-mail',
+		'clause'  => 'text(): a mail ends before it is sent',
+		'file'    => $quiet,
+		'search'  => "'function'      => '__return_true',",
+		'replace' => "'function'      => '__return_null',",
+		'run'     => $sends( 'testNoMailNoTaskAndNoWebhook' ),
+		'expect'  => '/testNoMailNoTaskAndNoWebhook/',
+	),
 );
