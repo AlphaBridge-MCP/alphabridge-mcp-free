@@ -155,10 +155,7 @@ final class AB_MCP_Own_Copy_Dir {
 		}
 		$this->sweep( self::above( $path ) );
 		$beside = $this->beside( $path );
-		// Nobody else reads it before it has the rights it gets, from its first moment on.
-		$mask = umask( 0177 );
-		$file = @fopen( $beside, 'xb' );
-		umask( $mask );
+		$file   = self::fresh( $beside );
 		if ( false === $file ) {
 			return 'file';
 		}
@@ -167,7 +164,7 @@ final class AB_MCP_Own_Copy_Dir {
 			&& self::holds_bytes( $beside, $bytes )
 			&& $this->inside( $path ) && @rename( $beside, $this->path( $path ) );
 		if ( ! $done ) {
-			@unlink( $beside );
+			$this->remove( self::near( $path, self::last( $beside ) ) );
 			return 'file';
 		}
 		AB_MCP_Own_Files::invalidate_opcache( $this->path( $path ) );
@@ -396,10 +393,7 @@ final class AB_MCP_Own_Copy_Dir {
 			$this->remove( $near );
 		}
 		$part['at'] = 0;
-		// Nobody else reads it before it has the rights it gets, from its first moment on.
-		$mask = umask( 0177 );
-		$file = @fopen( $this->path( $near ), 'xb' );
-		umask( $mask );
+		$file       = self::fresh( $this->path( $near ) );
 		return false === $file ? 'file' : $file;
 	}
 
@@ -566,6 +560,20 @@ final class AB_MCP_Own_Copy_Dir {
 	 */
 	private static function near( $path, $name ) {
 		return ltrim( self::above( $path ) . '/' . $name, '/' );
+	}
+
+	/**
+	 * Make a file beside its place. Nobody else reads it before it has the
+	 * rights it gets, from its first moment on.
+	 *
+	 * @param string $beside The whole path.
+	 * @return resource|false
+	 */
+	private static function fresh( $beside ) {
+		$mask = umask( 0177 );
+		$file = @fopen( $beside, 'xb' );
+		umask( $mask );
+		return $file;
 	}
 
 	/**

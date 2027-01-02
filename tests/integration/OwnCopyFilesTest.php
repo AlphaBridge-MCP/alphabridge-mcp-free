@@ -149,19 +149,19 @@ final class OwnCopyFilesTest extends TestCase {
 		return array_diff_key( $said['at']['walk'], array( 'stack' => '' ) );
 	}
 
-	/** The order goes on with this worker for files, the one of its class unless named. Why it stops; no file of this site is another one then. */
-	private static function step( ?callable $with = null ): string {
+	/** The order goes on with this worker for files, the one of its class unless named. Why it stops; no file of this site is another one then, but where the case changes some. */
+	private static function step( ?callable $with = null, bool $changes = false ): string {
 		$was  = self::files();
 		$code = Copy::go_on( Copy::state()['id'], array( 'files' => $with ?? array( Files::class, 'run' ) ) )['code'];
-		if ( null === $with ) {
+		if ( ! $changes ) {
 			self::assertSame( $was, self::files() );
 		}
 		return $code;
 	}
 
 	/** The worker of files, or $with, gets to its end: what it counted, as the check did. */
-	private static function taken( ?callable $with = null ): array {
-		self::assertSame( array( 'no_worker', 'report' ), array( self::step( $with ), Copy::state()['step'] ) );
+	private static function taken( ?callable $with = null, bool $changes = false ): array {
+		self::assertSame( array( 'no_worker', 'report' ), array( self::step( $with, $changes ), Copy::state()['step'] ) );
 		$figures = Copy::state()['figures']['files'];
 		self::assertSame( array( 'files', 'bytes', 'closed', 'links', 'linked', 'changed', 'installations' ), array_keys( $figures ) );
 		return $figures;
@@ -343,7 +343,7 @@ final class OwnCopyFilesTest extends TestCase {
 			foreach ( array( 'a', 'd1', 'h', 'z' ) as $name ) {
 				file_put_contents( ABSPATH . "it-files/$name.txt", 'as it is now' );
 			}
-		} ) );
+		} ), true );
 		self::assertTrue( $changed );
 		self::assertSame( array_map( static fn( string $name ): string => "it-files/$name.txt", array( 'b', 'c', 'd', 'd1', 'e', 'g', 'h', 'i', 'j', 'z' ) ), self::its() );
 		self::assertSame( array( 'as it was', 'as it is now', 'as it is now' ), array_map( static fn( string $name ): string => (string) file_get_contents( self::folder( "/it-files/$name.txt" ) ), array( 'd', 'd1', 'h' ) ) );
@@ -367,7 +367,7 @@ final class OwnCopyFilesTest extends TestCase {
 				'a file' !== $what || file_put_contents( ABSPATH . 'it-files/sub', 'x' );
 				'a link' !== $what || symlink( $elsewhere, ABSPATH . 'it-files/sub' );
 			}
-		} ) );
+		} ), true );
 		self::assertSame( array( 'it-files/sub/a.txt', 'it-files/z.txt' ), self::its() );
 		self::assertSame( array( 2, 0 ), array( $figures['files'], $figures['closed'] ) );
 	}
@@ -505,9 +505,7 @@ final class OwnCopyFilesTest extends TestCase {
 				// Somebody cleaned up: it begins again.
 				unlink( $beside()[0] );
 			}
-			if ( function_exists( 'memory_reset_peak_usage' ) ) {
-				memory_reset_peak_usage();
-			}
+			memory_reset_peak_usage();
 			$has  = memory_get_usage();
 			$said = Files::run( $order, 0.0 );
 			$most = max( $most, memory_get_peak_usage() - $has );
@@ -537,7 +535,7 @@ final class OwnCopyFilesTest extends TestCase {
 				clearstatcache();
 				file_put_contents( ABSPATH . 'it-files/shrinks.bin', str_repeat( 's', (int) max( 10, filesize( ABSPATH . 'it-files/shrinks.bin' ) - 1500000 ) ) );
 			}
-		} ) );
+		} ), true );
 		self::assertSame( array( 3, 2 ), array( $figures['files'], $figures['changed'] ) );
 		self::assertSame( array( 'it-files/grows.log.txt', 'it-files/once.bin', 'it-files/shrinks.bin' ), self::its() );
 		self::assertTrue( str_repeat( 'b', 9000001 ) === file_get_contents( self::folder( '/it-files/once.bin' ) ) );
@@ -561,7 +559,7 @@ final class OwnCopyFilesTest extends TestCase {
 			if ( 'it-files%2Fgone.mp4' === $path && file_exists( ABSPATH . 'it-files/gone.mp4' ) ) {
 				unlink( ABSPATH . 'it-files/gone.mp4' );
 			}
-		} ) );
+		} ), true );
 		self::assertIts( array( 'it-files/a.txt', 'it-files/b.txt', 'it-files/film.mp4' ) );
 	}
 
@@ -649,16 +647,15 @@ final class OwnCopyFilesTest extends TestCase {
 		}
 		$this->live( array( 'it-files/a.txt' => 'a', 'it-files/b.bin' => str_repeat( 'b', 9000000 ) ) );
 		self::at_files();
-		$limits = posix_getrlimit( POSIX_RLIMIT_FSIZE );
-		$number = static fn( $limit ): int => is_int( $limit ) ? $limit : POSIX_RLIMIT_INFINITY;
-		$open   = static fn() => posix_setrlimit( POSIX_RLIMIT_FSIZE, $number( $limits[0] ), $number( $limits[1] ) );
+		$limits = posix_getrlimit();
+		list( $soft, $hard ) = array_map( static fn( string $name ): int => is_numeric( $limits[ $name ] ) ? (int) $limits[ $name ] : POSIX_RLIMIT_INFINITY, array( 'soft filesize', 'hard filesize' ) );
 		pcntl_signal( SIGXFSZ, SIG_IGN );
-		$code = self::step( static function ( array $order ) use ( $open, $number, $limits ): array {
-			posix_setrlimit( POSIX_RLIMIT_FSIZE, 6000000, $number( $limits[1] ) );
+		$code = self::step( static function ( array $order ) use ( $soft, $hard ): array {
+			self::assertTrue( posix_setrlimit( POSIX_RLIMIT_FSIZE, 6000000, $hard ) );
 			try {
 				return Files::run( $order, INF );
 			} finally {
-				$open();
+				posix_setrlimit( POSIX_RLIMIT_FSIZE, $soft, $hard );
 			}
 		} );
 		pcntl_signal( SIGXFSZ, SIG_DFL );
