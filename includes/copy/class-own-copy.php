@@ -60,7 +60,8 @@
  *    written;
  *  - running, stopped, there: begin() where an order stands already;
  *    going: begin() and go_on() where its copy goes;
- *  - other_site: the order is not one of this site;
+ *  - other_site: the order is not one of this site; is_copy: begin() on a
+ *    site that is a staging copy itself and has no order of its own;
  *  - no_place: no name or no prefix is free;
  *  - other: the order of this id is not here; expired: it is older than TTL;
  *  - no_worker: nobody does this step; error: a worker threw, or its answer
@@ -128,6 +129,11 @@ final class AB_MCP_Own_Copy {
 						return self::answer( 'done', 'there' );
 					}
 					return self::answer( $order['state'], 'going' !== $order['state'] && self::expired( $order ) ? 'expired' : $order['state'] );
+				}
+				// Here and not above: it loads the classes of the takeover with it.
+				require_once __DIR__ . '/class-own-copy-check.php';
+				if ( AB_MCP_Own_Copy_Check::is_copy() ) {
+					return self::answer( '', 'is_copy' );
 				}
 				$prefix = AB_MCP_Own_Copy_Place::prefix();
 				$name   = AB_MCP_Own_Copy_Place::name();

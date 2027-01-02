@@ -243,14 +243,15 @@ final class AB_MCP_Own_Copy_Db {
 	 * A table another one has a foreign key to comes once more after the
 	 * others, as long as a round removes any. Foreign keys are never switched
 	 * off: a table of this site may have one to a table of the copy, and that
-	 * one stays (drop).
+	 * one stays (drop). What comes under the prefix after the first round
+	 * began stays as well, and stops it (drop): a later call sees whose it is.
 	 *
 	 * @param float $until When the time is used up (microtime( true )): more,
 	 *                     after one table at least.
 	 * @return string Code.
 	 */
 	public function drop_all( $until = INF ) {
-		$gone = array();
+		$todo = null;
 		do {
 			$names = $this->names();
 			if ( null === $names ) {
@@ -259,7 +260,8 @@ final class AB_MCP_Own_Copy_Db {
 			if ( $this->shared( $names ) ) {
 				return 'outside';
 			}
-			if ( array() === $gone ) {
+			if ( null === $todo ) {
+				$todo  = $names;
 				$badge = $this->prefix . self::BADGE;
 				$code  = $this->write( 'REPLACE INTO ' . self::quoted( $badge ) . ' ( id ) VALUES ( 1 )', $badge, 'drop', $this->id );
 				// A database that is full takes no row, but removes tables.
@@ -268,13 +270,13 @@ final class AB_MCP_Own_Copy_Db {
 				}
 			}
 			$tied = null;
-			$had  = count( $gone );
+			$had  = count( $todo );
 			foreach ( $names as $name => $kind ) {
 				if ( ! $this->inside( $name ) || $this->is_badge( $name ) ) {
 					continue;
 				}
-				if ( isset( $gone[ $name ] ) ) {
-					// It went, and is there again.
+				if ( ! isset( $todo[ $name ] ) ) {
+					// It went and is there again, or it is new.
 					$this->refused = array(
 						'table' => $name,
 						'error' => 0,
@@ -289,12 +291,12 @@ final class AB_MCP_Own_Copy_Db {
 				if ( '' !== $code ) {
 					return $code;
 				}
-				$gone[ $name ] = true;
+				unset( $todo[ $name ] );
 				if ( microtime( true ) >= $until ) {
 					return 'more';
 				}
 			}
-		} while ( count( $gone ) > $had );
+		} while ( count( $todo ) < $had );
 		if ( null !== $tied ) {
 			$this->refused = $tied;
 			return 'drop';

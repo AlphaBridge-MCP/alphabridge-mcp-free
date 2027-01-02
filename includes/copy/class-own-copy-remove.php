@@ -77,7 +77,8 @@ final class AB_MCP_Own_Copy_Remove {
 
 	/**
 	 * Remove the tables of the copy. Those somebody else has under the prefix
-	 * by now stay, and are left.
+	 * by now stay, and are left; so is what still stands there once the badge
+	 * went.
 	 *
 	 * @param AB_MCP_Own_Copy_Db $db    The one place that writes.
 	 * @param float              $until When the time is used up.
@@ -89,8 +90,12 @@ final class AB_MCP_Own_Copy_Remove {
 			return self::said( '', true, array(), 'none' === $code ? array() : array( 'tables' ) );
 		}
 		$code = '' === $code ? $db->drop_all( $until ) : $code;
-		if ( '' === $code || 'more' === $code ) {
-			return self::said( '', '' === $code );
+		if ( '' === $code ) {
+			$rest = $db->whose();
+			return 'unread' === $rest ? self::said( $rest ) : self::said( '', true, array(), 'none' === $rest ? array() : array( 'tables' ) );
+		}
+		if ( 'more' === $code ) {
+			return self::said( '' );
 		}
 		return self::said( $code, false, in_array( $code, array( 'drop', 'outside' ), true ) ? $db->refused() : array() );
 	}

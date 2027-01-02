@@ -301,6 +301,14 @@ final class OwnCopyRemoveTest extends TestCase {
 		self::assertSame( $before, self::live( 'none' ) );
 	}
 
+	/** It would be an order nobody can go on with: a site that is a staging copy itself does nothing with one. */
+	public function testASiteThatIsAStagingCopyItselfBeginsNone(): void {
+		self::assertNull( self::row() );
+		$this->option( AB_MCP_Sync_Copy::OPTION_MARK, array( 'origin' => bin2hex( 'https://live.example.org' ), 'until' => time() + 100 ) );
+		self::assertSame( array( 'state' => '', 'code' => 'is_copy' ), Copy::begin() );
+		self::assertNull( self::row() );
+	}
+
 	/** Nothing without the badge of this order goes; the order does. */
 	#[TestWith( array( null ) )]
 	#[TestWith( array( self::OTHER ) )]
@@ -316,6 +324,38 @@ final class OwnCopyRemoveTest extends TestCase {
 		self::assertNull( self::row() );
 		self::assertSame( 'running', Copy::begin()['state'] );
 		self::assertSame( 'abs2_', Copy::state()['prefix'] );
+	}
+
+	/** The name of a table in capitals is none of the copy's: it stays, and the answer says so. */
+	public function testWhatStandsUnderThePrefixAtTheEndIsSaid(): void {
+		self::there();
+		$this->undo[] = static fn() => self::sql( 'DROP TABLE IF EXISTS ABS1_Plugin' );
+		self::sql( 'CREATE TABLE ABS1_Plugin ( id INT NOT NULL PRIMARY KEY )' );
+		if ( array( 'ABS1_Plugin' ) !== self::names( 'ABS1_' ) ) {
+			self::markTestSkipped( 'This server keeps the names of tables in small letters.' );
+		}
+		self::assertSame( array_merge( self::GONE, array( 'left' => array( 'tables' ) ) ), self::remove() );
+		self::assertSame( array( 'ABS1_Plugin' ), self::names( 'ABS1_' ) );
+		self::assertSame( array(), self::names( 'abs' ) );
+	}
+
+	/** Somebody puts a table there while they go: this request takes none it did not see at its beginning. */
+	public function testATableThatComesWhileTheyGoIsLeftAlone(): void {
+		self::there();
+		self::sql( 'CREATE TABLE abs1_a_parent ( id INT NOT NULL PRIMARY KEY ) ENGINE=InnoDB' );
+		self::sql( 'CREATE TABLE abs1_b_child ( id INT NOT NULL PRIMARY KEY, parent_id INT, CONSTRAINT it_of FOREIGN KEY (parent_id) REFERENCES abs1_a_parent (id) ) ENGINE=InnoDB' );
+		$this->undo[] = static fn() => self::sql( 'DROP TABLE IF EXISTS abs1_shop_orders, abs1_b_child, abs1_a_parent' );
+		$came         = false;
+		$this->filter( 'query', static function ( string $sql ) use ( &$came ): string {
+			if ( ! $came && false !== strpos( $sql, 'DROP TABLE IF EXISTS `abs1_users`' ) ) {
+				$came = true;
+				self::sql( 'CREATE TABLE abs1_shop_orders ( id INT NOT NULL PRIMARY KEY )' );
+			}
+			return $sql;
+		} );
+		self::assertSame( array( 'state' => 'going', 'code' => 'drop', 'left' => array(), 'table' => 'abs1_shop_orders' ), self::remove() );
+		self::assertContains( 'abs1_shop_orders', self::names( 'abs' ) );
+		self::assertContains( 'abs1_' . Db::BADGE, self::names( 'abs' ) );
 	}
 
 	public function testTablesSomebodyRemovedByHandAreNoReasonToStop(): void {
@@ -433,8 +473,8 @@ final class OwnCopyRemoveTest extends TestCase {
 		self::there();
 		$this->undo[] = static fn() => self::sql( 'DROP TABLE IF EXISTS abs1_c_child, abs1_b_child, abs1_a_parent' );
 		self::sql( 'CREATE TABLE abs1_a_parent ( id INT NOT NULL PRIMARY KEY ) ENGINE=InnoDB' );
-		self::sql( 'CREATE TABLE abs1_b_child ( id INT NOT NULL PRIMARY KEY, of INT, CONSTRAINT it_of FOREIGN KEY (of) REFERENCES abs1_a_parent (id) ) ENGINE=InnoDB' );
-		self::sql( 'CREATE TABLE abs1_c_child ( id INT NOT NULL PRIMARY KEY, of INT, CONSTRAINT it_of_too FOREIGN KEY (of) REFERENCES abs1_b_child (id) ) ENGINE=InnoDB' );
+		self::sql( 'CREATE TABLE abs1_b_child ( id INT NOT NULL PRIMARY KEY, parent_id INT, CONSTRAINT it_of FOREIGN KEY (parent_id) REFERENCES abs1_a_parent (id) ) ENGINE=InnoDB' );
+		self::sql( 'CREATE TABLE abs1_c_child ( id INT NOT NULL PRIMARY KEY, parent_id INT, CONSTRAINT it_of_too FOREIGN KEY (parent_id) REFERENCES abs1_b_child (id) ) ENGINE=InnoDB' );
 		$calls = 0;
 		do {
 			$said = $late ? self::remove_late() : self::remove();
@@ -449,7 +489,7 @@ final class OwnCopyRemoveTest extends TestCase {
 		global $wpdb;
 		self::there();
 		self::sql( 'CREATE TABLE abs1_a_parent ( id INT NOT NULL PRIMARY KEY ) ENGINE=InnoDB' );
-		$table = $this->own( 'it_child', '( id INT NOT NULL PRIMARY KEY, of INT, CONSTRAINT it_of FOREIGN KEY (of) REFERENCES abs1_a_parent (id) ) ENGINE=InnoDB' );
+		$table = $this->own( 'it_child', '( id INT NOT NULL PRIMARY KEY, parent_id INT, CONSTRAINT it_of FOREIGN KEY (parent_id) REFERENCES abs1_a_parent (id) ) ENGINE=InnoDB' );
 		$made  = self::made( $table );
 		self::assertSame( array( 'state' => 'going', 'code' => 'drop', 'left' => array(), 'table' => 'abs1_a_parent' ), self::remove() );
 		self::assertSame( array( 'abs1_a_parent', 'abs1_' . Db::BADGE ), self::names( 'abs' ), 'all the others went' );
