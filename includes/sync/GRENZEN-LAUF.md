@@ -476,7 +476,9 @@ Ablehnung entsteht, nennt sie den Weg.
   `post:meta_rule`, `post:taxonomy_rule`,
   `post:slug_collision`, `post:sanitizer`: Z9; `post:create_with_object_meta`:
   Z8d), auch ein vorhandener Live-Post mit einem Meta-Schlüssel ausserhalb der
-  Regel (er stünde sonst nach dem Schreiben nicht auf dem Sollwert).
+  Regel (er stünde sonst nach dem Schreiben nicht auf dem Sollwert). Ein
+  neues Objekt in einer anderen Sprache als der Hauptsprache dieser Website
+  schreibt kein Lauf (`*:language`, GRENZEN-INHALTE.md, «Sprachen»).
 - Ein Beitragsbild (`_thumbnail_id`) ist ein Verweis auf ein Attachment; der
   Bericht liess den Post in Zweig 8 und 9 darauf warten. Seit Zweig 10 ist
   das Attachment eine Art des Laufs: ein Beitragsbild mit Paar geht, eines,

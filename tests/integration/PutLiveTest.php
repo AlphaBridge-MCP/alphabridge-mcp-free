@@ -3050,7 +3050,7 @@ final class PutLiveTest extends TestCase {
 		$click = self::asked();
 		self::put_live( (string) $click['print'] );
 		self::assertSame( array( 'neu2' ), self::published(), (string) wp_json_encode( self::click_now() ) );
-		$says = 'Neu1 Page · new "Neu1" is not on the live site yet. Its address "neu1" is not free there, perhaps because an image or something in the trash already has it. Please give it another address on the copy, then click Put this state live again.';
+		$says = 'Neu1 Page · new "Neu1" is not on the live site yet. Its address "neu1" is not free there. If the same page is already there, make your change there. Otherwise, perhaps an image or something in the trash has the address: give this one another address on the copy, then click Put this state live again.';
 		self::assertSame( $says, $row() );
 		// As with more than 50 left, where its row stands on another page of the list.
 		$view = AB_MCP_Transfer::view( array( 'pieces_after' => self::n_of( AB_MCP_Transfer::view()['entrance'], 'neu1' ) ) );

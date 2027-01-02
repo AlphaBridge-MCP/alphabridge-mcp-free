@@ -459,7 +459,7 @@ final class StagingPieceRowsTest extends TestCase {
 		$x   = self::xpath( AB_MCP_Transfer_View::stays_html( array( 'post|301' => $one( '301' ), 'post|302' => $one( '302' ), 'post|303' => $one( '303' ), 'post|304' => $one( '304', array( 'next' => true ) ), 'post|305' => $one( '305' ) ), array( 'pieces' => array( self::piece( 4 ) ), 'unpaired' => array( 'rows' => array(), 'put' => $put ) ) ) );
 		self::assertSame(
 			array(
-				array( '"seite-301" is not on the live site yet.' . self::ADDRESS, 'page “seite-301”' ),
+				array( '"seite-301" is not on the live site yet.' . self::ADDRESS_NEW, 'page “seite-301”' ),
 				array( 'Please make this change directly on the live site.', 'page “seite-302”' ),
 				array( self::APART, 'page “seite-305”' ),
 			),
@@ -2071,6 +2071,9 @@ final class StagingPieceRowsTest extends TestCase {
 	private const STAYS = 'This page does not go live with the click, because it contains something a click does not take over. The other changes are not affected. Please add or change this page directly on the live site.';
 	private const ADDRESS = ' Its address "team" is not free there, perhaps because an image or something in the trash already has it. Please give it another address on the copy, then click Put this state live again.';
 
+	/** The same of a new one: the page may be there already. */
+	private const ADDRESS_NEW = ' Its address "team" is not free there. If the same page is already there, make your change there. Otherwise, perhaps an image or something in the trash has the address: give this one another address on the copy, then click Put this state live again.';
+
 	private const APART = 'The copy and the live site read the field “hero” of Advanced Custom Fields differently, so this stays on the copy. Bring AlphaBridge to the same version on both sites. If it is the same already: Advanced Custom Fields must be active on both sites, with the same field group: export it under ACF → Tools on the site where it is up to date (usually the copy) and import it on the other one. The import replaces the group there, so if it has changes of its own, export it first. Then click Put this state live again.';
 
 	private const ELSEWHERE = 'This file does not go live with the click, because a plugin on one of the two sites decides where uploads are kept. Upload it on the live site yourself, the same way as on the copy, and change the page it belongs to there as well.';
@@ -2083,7 +2086,7 @@ final class StagingPieceRowsTest extends TestCase {
 		$slug  = array( 'lock' => 'post:slug_collision', 'facts' => array( 'slug' => 'team' ) );
 		return array(
 			'the address, on the live site'      => array( $slug, false, '"About us" was not changed on the live site.' . self::ADDRESS ),
-			'the address, new'                   => array( $slug, true, '"About us" is not on the live site yet.' . self::ADDRESS ),
+			'the address, new'                   => array( $slug, true, '"About us" is not on the live site yet.' . self::ADDRESS_NEW ),
 			'no address at all'                  => array( array( 'facts' => array() ) + $slug, false, self::STAYS ),
 			'a field that names a page or image' => array( $field( 'post' ), false, '"About us" was not changed on the live site. Its field "hero" could point to the wrong image or page there, so everything stayed as it is. Please make this change directly on the live site.' ),
 			'the field of a new page'            => array( $field( 'post' ), true, self::STAYS ),

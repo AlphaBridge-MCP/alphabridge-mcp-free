@@ -92,6 +92,7 @@ defined( 'ABSPATH' ) || exit;
 require_once __DIR__ . '/class-sync-proposal.php';
 require_once __DIR__ . '/class-sync-file-kind.php';
 require_once __DIR__ . '/class-sync-forms.php';
+require_once __DIR__ . '/class-sync-languages.php';
 require_once __DIR__ . '/class-sync-single.php';
 require_once __DIR__ . '/class-sync-out.php';
 require_once __DIR__ . '/class-sync-widget-times.php';
@@ -324,9 +325,11 @@ final class AB_MCP_Sync_Decision {
 	 * @param callable|null $forms function( string[] $there, string[] $here ): bool, whether an
 	 *                           object stays for a form it shows (AB_MCP_Sync_Forms::judged()); null: not asked.
 	 * @param array<string,string> $on The plugins of forms the click turns on before what shows them (AB_MCP_Sync_Forms::coming()).
+	 * @param callable|null $language function( array $line, string $kind, string $subtype, ?array $live ): ?string, why an
+	 *                           object stays for its language, live null for a new one (AB_MCP_Sync_Languages::why(), apart()); null: not asked.
 	 * @return array entries (numbered), counts, blocked, pairs.
 	 */
-	public static function report( array $staging, array $live, array $pairs, callable $complete, array $b9 = array(), $guarded = array(), $apart = null, $here = null, $given = null, array $out = array(), $running = null, $forms = null, array $on = array() ) {
+	public static function report( array $staging, array $live, array $pairs, callable $complete, array $b9 = array(), $guarded = array(), $apart = null, $here = null, $given = null, array $out = array(), $running = null, $forms = null, array $on = array(), $language = null ) {
 		$ctx   = self::context( $complete, $b9, $pairs );
 		$by    = array(
 			's' => self::index( $staging ),
@@ -407,6 +410,7 @@ final class AB_MCP_Sync_Decision {
 		self::operation_locks( $items, $complete, $running );
 		self::guard_locks( $items, $guarded );
 		self::builder_locks( $items, $apart );
+		self::language_locks( $items, $language );
 		self::form_locks( $items, $forms, $on );
 		self::graph( $items, $pairs );
 		// The verdict of each item as a piece of its own (the run of one
@@ -781,7 +785,7 @@ final class AB_MCP_Sync_Decision {
 		if ( ( $line['canon'] ?? null ) !== $pair['canon'] ) {
 			return array( 'not_compared', 'The line is of another version of the comparison data than the bases of its pair. Make the inventory of both sites with the same version of AlphaBridge MCP.' );
 		}
-		return array( hash_equals( (string) $base, (string) $line['hash'] ) ? 'unchanged' : 'changed', null );
+		return array( AB_MCP_Sync_Canon::is_at( (string) $base, $line ) ? 'unchanged' : 'changed', null );
 	}
 
 	/**
@@ -987,6 +991,13 @@ final class AB_MCP_Sync_Decision {
 			if ( 'custom_css' === $item['kind'] && $writes && ( 'create' === $item['action'] || ! self::linked( $item['l'] ) ) ) {
 				$items[ $i ]['locks'][] = self::lock( 'custom_css:create' );
 			}
+			if ( 'post' === $item['kind'] && $writes ) {
+				// An entry goes where this site has it, as the type it has here; a new one stays as before, and so does one the copy turned into another type.
+				$types = array( $item['subtype'], $item['s']['identity']['post_type'] ?? $item['subtype'] );
+				if ( ( 'create' === $item['action'] || $types[0] !== $types[1] ) && array() !== array_filter( $types, array( 'AB_MCP_Sync_Types', 'goes' ) ) ) {
+					$items[ $i ]['locks'][] = AB_MCP_Sync_Types::lock();
+				}
+			}
 			if ( 'plugin_settings' === $item['kind'] && 'create' === $item['action'] && ! AB_MCP_Sync_Plugin_Settings::stays( $item['s']['ref'] ?? '' ) ) {
 				$items[ $i ]['locks'][] = self::lock( 'plugin_settings:create' );
 			}
@@ -1172,6 +1183,26 @@ final class AB_MCP_Sync_Decision {
 			$why = in_array( $item['action'], array( 'create', 'take_over', 'choose' ), true ) && ! empty( $item['s']['builder'] ) && empty( $item['s']['locks'] ) ? (string) $apart( $item['s']['builder'] ) : '';
 			if ( '' !== $why ) {
 				$items[ $i ]['locks'][] = self::lock( 'post:' . $why );
+			}
+		}
+	}
+
+	/**
+	 * The lock of a new object that would not have its language on this site,
+	 * also beside another one: what its sentence asks for, to create it here by
+	 * hand, is right whatever else holds it. An object with it holds what needs
+	 * it as well (AB_MCP_Sync_Single::place()). And the lock of one that is on
+	 * both sites, in another language on each.
+	 *
+	 * @param array[]       $items    Items (changed in place).
+	 * @param callable|null $language See report().
+	 */
+	private static function language_locks( array &$items, $language ) {
+		foreach ( null === $language ? array() : $items as $i => $item ) {
+			$why = in_array( $item['action'], array( 'create', 'take_over', 'choose' ), true ) && is_array( $item['s'] ) ? $language( $item['s'], (string) $item['kind'], (string) $item['subtype'], 'create' === $item['action'] ? null : (array) $item['l'] ) : null;
+			if ( null !== $why ) {
+				$items[ $i ]['locks'][]  = self::lock( AB_MCP_Sync_Languages::APART === $why ? AB_MCP_Sync_Languages::LOCK_APART : AB_MCP_Sync_Languages::LOCK );
+				$items[ $i ]['language'] = $why;
 			}
 		}
 	}
@@ -1909,7 +1940,7 @@ final class AB_MCP_Sync_Decision {
 		if ( isset( $item['single'] ) ) {
 			$out['single'] = $item['single'];
 		}
-		foreach ( array( 'trashed', 'gone', 'struck', 'anew', 'back', 'with', 'mixed', 'given', 'form', 'popup', 'plugins', 'silent', 'apart' ) as $field ) {
+		foreach ( array( 'trashed', 'gone', 'struck', 'anew', 'back', 'with', 'mixed', 'given', 'form', 'popup', 'plugins', 'silent', 'apart', 'language' ) as $field ) {
 			if ( isset( $item[ $field ] ) ) {
 				$out[ $field ] = $item[ $field ];
 			}
@@ -2015,7 +2046,7 @@ final class AB_MCP_Sync_Decision {
 		if ( ! is_array( $side ) ) {
 			return $side;
 		}
-		unset( $side['hash'], $side['mapped'], $side['mapped_possible'], $side['complete'], $side['locks'], $side['places'] );
+		unset( $side['hash'], $side['before'], $side['mapped'], $side['mapped_possible'], $side['complete'], $side['locks'], $side['places'] );
 		return $side;
 	}
 

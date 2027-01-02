@@ -1497,7 +1497,12 @@ final class AB_MCP_Transfer_View {
 		foreach ( $lines as $one ) {
 			$html .= '<p>' . esc_html( $one ) . '</p>';
 		}
-		$html .= self::mails_html( (array) ( $click['forms'] ?? array() ) ) . self::put_more( $click, $both ) . '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'ab_mcp_put_live_' . $print, '_wpnonce', true, false );
+		$html .= self::mails_html( (array) ( $click['forms'] ?? array() ) );
+		if ( ! empty( $click['words'] ) ) {
+			$html .= '<p>' . esc_html__( 'Translations made with TranslatePress stay on the copy. On the translated pages of the live site, a new or changed text can therefore appear in its original language, or translated differently than on the copy, until you translate it there.', 'alphabridge-mcp' ) . '</p>';
+			$html .= AB_MCP_Put_Live_Way::button( AB_MCP_Put_Live_Way::SETTINGS . 'translatepress-multilingual' );
+		}
+		$html .= self::put_more( $click, $both ) . '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'ab_mcp_put_live_' . $print, '_wpnonce', true, false );
 		$html .= '<input type="hidden" name="action" value="ab_mcp_put_live"><input type="hidden" name="state" value="' . esc_attr( $print ) . '">';
 		$html .= '<p><button class="ab-btn" name="do" value="go">' . esc_html__( 'Yes, put live', 'alphabridge-mcp' ) . '</button> <button class="ab-btn ab-btn--ghost" name="do" value="cancel">' . esc_html__( 'Cancel', 'alphabridge-mcp' ) . '</button></p></form>';
 		return $html . '</div>';
@@ -2935,6 +2940,10 @@ final class AB_MCP_Transfer_View {
 		if ( isset( $one['held']['facts']['silent'] ) ) {
 			return AB_MCP_Transfer_Held::text( $one['held'] );
 		}
+		if ( AB_MCP_Sync_Languages::UNCLEAR !== ( $one['held']['facts']['language'] ?? AB_MCP_Sync_Languages::UNCLEAR ) ) {
+			// A category, by the name the list has for it; a new draft has no address yet, so it goes by its number.
+			return AB_MCP_Transfer_Held::text( $one['held'], self::title_here( 'term' === $one['kind'] ? 0 : (int) $one['live'], '' === (string) $one['name'] ? '#' . (string) ( $one['ref'] ?? '' ) : (string) $one['name'] ), false, '', $way );
+		}
 		if ( isset( $one['held']['facts']['form'] ) ) {
 			// A widget area, a pattern or a template that shows a form: by the name the list has for it.
 			return AB_MCP_Transfer_Held::text( $one['held'], 'widget_area' === $one['kind'] ? (string) ( $GLOBALS['wp_registered_sidebars'][ (string) $one['ref'] ]['name'] ?? $one['ref'] ) : self::title_here( (int) $one['live'], (string) $one['name'] ), false, '', $way );
@@ -4323,6 +4332,8 @@ final class AB_MCP_Transfer_View {
 		if ( is_array( $refused['why'] ?? null ) ) {
 			// The contents of one the report locks are not here: its title on this site, else its address, as the list beside it calls it.
 			$name = isset( $refused['live'] ) && is_string( $piece['identity']['post_name'] ?? null ) ? self::title_here( $refused['live'], $piece['identity']['post_name'] ) : self::piece_name( $piece )[1];
+			// A new draft has neither: by its number there.
+			$name = '' === (string) $name && '' !== (string) ( $piece['ref'] ?? '' ) ? '#' . (string) $piece['ref'] : $name;
 			return AB_MCP_Transfer_Held::text( $refused['why'], $name, 'create' === ( $piece['action'] ?? null ), (string) ( $piece['kind'] ?? '' ), $way );
 		}
 		if ( is_array( $refused ) && null !== ( $refused['way'] ?? null ) ) {
@@ -4342,6 +4353,12 @@ final class AB_MCP_Transfer_View {
 		}
 		if ( is_array( $refused ) ) {
 			return self::look_again();
+		}
+		// Without the terms Polylang keeps its languages in: no word a person knows, and nothing to do about one.
+		$held          = (array) $piece['held'];
+		$piece['held'] = array_filter( $held, static fn( $site ): bool => 'term' !== ( $site['kind'] ?? null ) || ! in_array( $site['subtype'] ?? null, AB_MCP_Sync_Languages::TAXONOMIES, true ) );
+		if ( array() !== $held && array() === $piece['held'] ) {
+			return AB_MCP_Transfer_Held::text( array(), '', false, '', $way );
 		}
 		$names   = array();
 		$pair    = array();

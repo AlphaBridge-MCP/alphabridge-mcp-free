@@ -1730,7 +1730,7 @@ final class AB_MCP_Sync_Push {
 			return new WP_Error( 'ab_mcp_sync_push_pair', sprintf( __( 'The pair %1$d of entry %2$d is %3$s since the report, and only an active pair is written over. Make a new report (wp_site_diff) and plan again.', 'alphabridge-mcp' ), (int) $item['pair_id'], $n, $pair['state'] ) );
 		}
 		$based = ! ( AB_MCP_Sync_Out::step( $item ) || AB_MCP_Sync_Out::removes( $item ) ) || in_array( $pair['base_origin'] ?? null, AB_MCP_Sync_Out::ORIGINS, true );
-		if ( 'remove' === $item['op'] && ! hash_equals( (string) $pair['base_live'], (string) $hash ) ) {
+		if ( 'remove' === $item['op'] && ! hash_equals( (string) $pair['base_live'], (string) $hash ) && ! AB_MCP_Sync_Proposal::was_at( $pair['base_live'], $item['kind'], $item['live_ref'] ) ) {
 			$based = $based && isset( $item['given'] ) && null !== AB_MCP_Sync_Proposal::given( $item['live_ref'], $hash, $pair['base_live'], (array) $item['given'] );
 		}
 		if ( ! $based ) {
@@ -2023,7 +2023,7 @@ final class AB_MCP_Sync_Push {
 					$at[] = AB_MCP_Sync_Single::class_of( $ref['at'] ?? '', $ref['strength'] ?? 'strong' );
 				}
 			}
-			if ( array( 'B' ) === array_values( array_unique( $at ) ) ) {
+			if ( array( 'B' ) === array_values( array_unique( $at ) ) && ! AB_MCP_Sync_Types::goes( $items[ $one['n'] ]['subtype'] ?? '' ) ) {
 				unset( $one['with'][ $key ] );
 				$items[ $one['n'] ]['single']['out'][] = array(
 					'at'    => 'meta:_thumbnail_id',
@@ -3710,14 +3710,15 @@ final class AB_MCP_Sync_Push {
 
 	/**
 	 * Whether an entry is a piece of its own for one click of the person:
-	 * an image, or a post or page (AB_MCP_Sync_Post_Writer::TYPES).
+	 * an image, a post or page, or an entry of a type that goes like one
+	 * (AB_MCP_Sync_Post_Writer::like_a_page()), unless it stays for its type.
 	 *
 	 * @param array $entry An entry of the report.
 	 * @return bool
 	 */
 	public static function own_piece( array $entry ) {
 		$kind = (string) ( $entry['kind'] ?? '' );
-		return 'attachment' === $kind || ( 'post' === $kind && in_array( (string) ( $entry['subtype'] ?? '' ), AB_MCP_Sync_Post_Writer::TYPES, true ) );
+		return 'attachment' === $kind || ( 'post' === $kind && AB_MCP_Sync_Post_Writer::like_a_page( (string) ( $entry['subtype'] ?? '' ) ) && ! in_array( 'post_type:*', array_column( (array) ( $entry['locks'] ?? array() ), 'key' ), true ) );
 	}
 
 	/**
