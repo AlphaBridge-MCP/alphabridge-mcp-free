@@ -370,6 +370,49 @@ final class OwnCopyCheckTest extends TestCase {
 		self::assertSame( array( 'content_outside', array() ), self::stop() );
 	}
 
+	/** The copy would look for its files where only the link was. */
+	public function testAMainFolderAtAnotherPlaceOfWordPressGetsNoCopy(): void {
+		$themes       = WP_CONTENT_DIR . '/themes';
+		$place        = ABSPATH . 'it-themes';
+		$this->undo[] = static function () use ( $themes, $place ): void {
+			if ( is_link( $themes ) ) {
+				unlink( $themes );
+			}
+			if ( is_dir( $place ) ) {
+				rename( $place, $themes );
+			}
+		};
+		self::assertTrue( rename( $themes, $place ) && symlink( $place, $themes ) );
+		clearstatcache( true );
+		self::assertSame( array( 'content_outside', array() ), self::stop() );
+	}
+
+	/** Some hosts keep the files of WordPress in one place for all their sites; one that leads nowhere ends it. */
+	public function testAFileThatLoadsWordPressIsNeverMissing(): void {
+		$file         = ABSPATH . 'wp-blog-header.php';
+		$kept         = (string) realpath( sys_get_temp_dir() ) . '/it-blog-header-' . getmypid() . '.php';
+		$this->undo[] = $back = static function () use ( $file, $kept ): void {
+			if ( is_link( $file ) ) {
+				unlink( $file );
+			}
+			if ( is_file( $kept ) ) {
+				copy( $kept, $file );
+				unlink( $kept );
+			}
+		};
+		self::assertTrue( copy( $file, $kept ) && unlink( $file ) && symlink( $kept, $file ) );
+		clearstatcache( true );
+		$shared = \AB_MCP_Own_Copy_Check::entry( 'wp-blog-header.php', \AB_MCP_Own_Copy_Check::places() );
+		unlink( $file );
+		symlink( ABSPATH . 'nowhere.php', $file );
+		clearstatcache( true );
+		$gone = self::stop();
+		$back();
+		clearstatcache( true );
+		self::assertSame( array( 'file', filesize( $file ), $kept ), $shared );
+		self::assertSame( array( 'unread', array( 'folder' => 'wp-blog-header.php' ) ), $gone );
+	}
+
 	public function testAFolderThatTakesNoFolderGetsNoCopy(): void {
 		if ( function_exists( 'posix_geteuid' ) && 0 === posix_geteuid() ) {
 			self::markTestSkipped( 'The administrator of the system may write everywhere.' );

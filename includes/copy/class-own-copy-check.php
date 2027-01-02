@@ -16,12 +16,13 @@
  *    (address());
  *  - no_https: its address is not https; a local one is no exception;
  *  - content_outside: wp-content, the plugins, the themes, the must-use
- *    plugins or the uploads lie outside the folder of WordPress, by a link too;
+ *    plugins or the uploads lie outside the folder of WordPress, by a link
+ *    too, or at another place in it than the one they are asked for at;
  *  - not_writable: the folder of WordPress takes no new folder;
  *  - unread: the tables do not read, or the folder of WordPress does not, or
- *    one the copy would not run without (at names it: folder): the content,
- *    the plugins, the themes, the must-use plugins, the uploads, wp-admin and
- *    wp-includes, in percent signs;
+ *    what the copy would not run without (at names it: folder): the content,
+ *    the plugins, the themes, the must-use plugins, the uploads, wp-admin,
+ *    wp-includes and the files that load WordPress, in percent signs;
  *  - engine: a table of this site is neither InnoDB nor MyISAM nor Aria (at
  *    names it: table);
  *  - shared_users: the accounts are in the tables of another installation, or
@@ -161,6 +162,10 @@ final class AB_MCP_Own_Copy_Check {
 
 	/** The folders WordPress itself is made of. */
 	const CORE = array( 'wp-admin', 'wp-includes' );
+
+	/** The files of WordPress right in its folder, and those of them each page loads. */
+	const CORE_FILES = '#^(?:index|xmlrpc|wp-(?:activate|blog-header|comments-post|cron|links-opml|load|login|mail|settings|signup|trackback))\.php\z#';
+	const LOADS      = array( 'index.php', 'wp-blog-header.php', 'wp-load.php', 'wp-settings.php' );
 
 	/** What protects a folder; where it does not read, the folder would be open in the copy. */
 	const GUARDS = array( '.htaccess', 'web.config' );
@@ -317,6 +322,7 @@ final class AB_MCP_Own_Copy_Check {
 	 */
 	private static function content_outside() {
 		$root = realpath( ABSPATH );
+		$here = wp_normalize_path( ABSPATH );
 		foreach ( array( WP_CONTENT_DIR, WP_PLUGIN_DIR, self::themes(), WPMU_PLUGIN_DIR, self::uploads() ) as $dir ) {
 			$real = realpath( $dir );
 			while ( false === $real && dirname( $dir ) !== $dir ) {
@@ -326,13 +332,19 @@ final class AB_MCP_Own_Copy_Check {
 			if ( false === $root || false === $real || 0 !== strpos( $real . DIRECTORY_SEPARATOR, $root . DIRECTORY_SEPARATOR ) ) {
 				return true;
 			}
+			// A link to another place in it: that place comes, the link does not, and the copy looks for it here.
+			$dir = wp_normalize_path( $dir ) . '/';
+			if ( 0 === strpos( $dir, $here ) && 0 !== strcasecmp( trim( substr( $dir, strlen( $here ) ), '/' ), self::below( $root, $real ) ) ) {
+				return true;
+			}
 		}
 		return false;
 	}
 
 	/**
-	 * A folder the copy would not run without and that does not read. One that
-	 * is not there yet is as open as the nearest folder above it.
+	 * What the copy would not run without and does not read: a folder, or a
+	 * file that loads WordPress. A folder that is not there yet is as open as
+	 * the nearest one above it.
 	 *
 	 * @return string|null Its path below the folder of WordPress; null for none.
 	 */
@@ -347,10 +359,10 @@ final class AB_MCP_Own_Copy_Check {
 				return 0 === strpos( $dir, ABSPATH ) ? substr( $dir, strlen( ABSPATH ) ) : basename( $dir );
 			}
 		}
-		foreach ( self::CORE as $folder ) {
+		foreach ( array_merge( self::CORE, self::LOADS ) as $name ) {
 			// Also a link that leads to a place no copy takes.
-			if ( null !== $disk->stat( $places['root'] . '/' . $folder ) && 'folder' !== self::entry( $folder, $places )[0] ) {
-				return $folder;
+			if ( null !== $disk->stat( $places['root'] . '/' . $name ) && ! in_array( self::entry( $name, $places )[0], array( 'folder', 'file' ), true ) ) {
+				return $name;
 			}
 		}
 		return null;
@@ -797,8 +809,8 @@ final class AB_MCP_Own_Copy_Check {
 	 * Where a link leads that comes as what it leads to: some hosts keep
 	 * plugins, themes and WordPress itself in one place for all their sites.
 	 * Only one right in the folder of the plugins, the themes or the must-use
-	 * plugins, and wp-admin and wp-includes, so no link in it is followed, and
-	 * it has an end. Never to what is part of the folder of WordPress, which
+	 * plugins, and wp-admin, wp-includes and the files of WordPress beside
+	 * them, so no link in it is followed, and it has an end. Never to what is part of the folder of WordPress, which
 	 * comes by itself, or holds it: then the copy would go into itself.
 	 *
 	 * @param string $path   Path below the folder of WordPress.
@@ -809,7 +821,7 @@ final class AB_MCP_Own_Copy_Check {
 	private static function behind( $path, array $places ) {
 		$disk  = self::disk();
 		$above = (string) substr( $path, 0, (int) strrpos( $path, '/' ) );
-		if ( ! in_array( $path, self::CORE, true ) && ( '' === $above || ! in_array( $above, array( $places['plugins'], $places['themes'], $places['mu'] ), true ) ) ) {
+		if ( ! in_array( $path, self::CORE, true ) && 1 !== preg_match( self::CORE_FILES, $path ) && ( '' === $above || ! in_array( $above, array( $places['plugins'], $places['themes'], $places['mu'] ), true ) ) ) {
 			return null;
 		}
 		$to = $disk->real( $places['root'] . '/' . $path );
