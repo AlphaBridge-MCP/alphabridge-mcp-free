@@ -1919,7 +1919,8 @@ final class AB_MCP_Transfer {
 	 * What AB_MCP_Transfer_View::change_word() names an entry by: its kind
 	 * (a unit of the code its subtype), its subtype, its ref on this site ('0'
 	 * for none), on the copy, and what the report calls it (slug, file, the
-	 * theme that runs there); of a menu item its menus on this site as well.
+	 * theme that runs there); of a menu item its menus on this site as well, of
+	 * a plugin the plugins its version on the copy needs (needs).
 	 *
 	 * @param array $entry The entry.
 	 * @return array
@@ -1937,7 +1938,8 @@ final class AB_MCP_Transfer {
 			'live'    => (string) ( $entry['live']['ref'] ?? '0' ),
 			'ref'     => (string) ( $unit ? $entry['ref'] ?? '' : $entry['staging']['ref'] ?? '' ),
 			'name'    => $name,
-		) + ( 'menu_item' === ( $entry['kind'] ?? null ) ? array( 'menus' => (array) ( $entry['live']['identity']['menus'] ?? array() ) ) : array() );
+		) + ( 'menu_item' === ( $entry['kind'] ?? null ) ? array( 'menus' => (array) ( $entry['live']['identity']['menus'] ?? array() ) ) : array() )
+			+ ( $unit && 'plugin' === ( $entry['subtype'] ?? null ) && ! empty( $entry['staging']['requires'] ) ? array( 'needs' => array_filter( (array) $entry['staging']['requires'], 'is_string' ) ) : array() );
 	}
 
 	/**

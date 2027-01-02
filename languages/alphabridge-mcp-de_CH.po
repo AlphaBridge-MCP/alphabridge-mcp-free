@@ -14333,3 +14333,7 @@ msgstr "Der Begriff liess sich gerade nicht aus der Datenbank lesen, darum wurde
 
 msgid "With the new version, the live site showed an error, so AlphaBridge put the previous version back at once. Check on the copy whether it needs an update or another plugin first, then click “Put this state live” again."
 msgstr "Mit der neuen Version zeigte die Live-Website einen Fehler, darum hat AlphaBridge sofort die vorherige zurückgelegt. Sehen Sie auf der Kopie nach, ob es zuerst ein Update oder ein anderes Plugin braucht, und klicken Sie dann nochmals auf «Diesen Stand live stellen»."
+
+#, php-format
+msgid "It needs the plugin “%s”, which stays on the copy. It goes live as soon as that one does."
+msgstr "Es braucht das Plugin «%s», das auf der Kopie bleibt. Es geht live, sobald dieses live geht."
