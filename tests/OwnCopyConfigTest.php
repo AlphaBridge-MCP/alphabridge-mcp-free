@@ -90,7 +90,7 @@ final class OwnCopyConfigTest extends TestCase {
 		}
 		self::assertSame( array( 'class-own-copy-dir.php' ), array_keys( $found ) );
 		sort( $found['class-own-copy-dir.php'] );
-		self::assertSame( array( 'chmod', 'chmod', 'fopen', 'fwrite', 'mkdir', 'rename', 'unlink', 'unlink' ), $found['class-own-copy-dir.php'] );
+		self::assertSame( array( 'chmod', 'chmod', 'chmod', 'chmod', 'chmod', 'fopen', 'fopen', 'fopen', 'fopen', 'ftruncate', 'fwrite', 'fwrite', 'mkdir', 'mkdir', 'rename', 'rename', 'touch', 'unlink', 'unlink' ), $found['class-own-copy-dir.php'] );
 	}
 
 	/** So the web server runs the one of a PHP file, as it runs the file. */
@@ -99,6 +99,7 @@ final class OwnCopyConfigTest extends TestCase {
 	#[TestWith( array( 'a.b/image.min.JPG', '.JPG' ) )]
 	#[TestWith( array( '.htaccess', '.htaccess' ) )]
 	#[TestWith( array( 'a.b/LICENSE', '' ) )]
+	#[TestWith( array( 'a.b/One. And a name of more than a sentence, which ends with no kind at all', '' ) )]
 	public function testTheNameBesideAPlaceEndsAsTheOneThere( string $path, string $end ): void {
 		$names = array( self::of( Dir::class, 'beside', $path ), self::of( Dir::class, 'beside', $path ) );
 		self::assertNotSame( $names[0], $names[1] );
