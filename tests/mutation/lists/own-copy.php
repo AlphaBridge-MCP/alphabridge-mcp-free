@@ -6,8 +6,9 @@
  * (AB_MCP_Own_Copy_Db), its rows (AB_MCP_Own_Copy_Rows), what their values say
  * there (AB_MCP_Own_Copy_Values), what stays away (AB_MCP_Own_Copy_Left), the
  * one place that writes to its folder (AB_MCP_Own_Copy_Dir), its
- * wp-config.php with the guard (AB_MCP_Own_Copy_Config) and its files
- * (AB_MCP_Own_Copy_Files).
+ * wp-config.php with the guard (AB_MCP_Own_Copy_Config), its files
+ * (AB_MCP_Own_Copy_Files) and the rules of a web server in a folder
+ * (AB_MCP_Own_Copy_Access).
  *
  * @package AlphaBridge_MCP
  */
@@ -22,6 +23,7 @@ $left  = 'includes/copy/class-own-copy-left.php';
 $conf  = 'includes/copy/class-own-copy-config.php';
 $dir   = 'includes/copy/class-own-copy-dir.php';
 $files = 'includes/copy/class-own-copy-files.php';
+$rules = 'includes/copy/class-own-copy-access.php';
 $test  = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyTest::' . $name . '( |$)/' );
 
 $value = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyValuesTest::' . $name . '( |$)/' );
@@ -29,6 +31,7 @@ $stays = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-
 $its   = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyConfigTest::' . $name . '( |$)/' );
 $names = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyCheckTest::' . $name . '( |$)/' );
 $comes = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyFilesTest::' . $name . '( |$)/' );
+$lines = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyAccessTest::' . $name . '( |$)/' );
 $it    = static fn( string $class, string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '-c', 'tests/integration/phpunit.xml.dist', '--filter', '/[^A-Za-z0-9_]' . $class . '::' . $name . '( |$)/' );
 
 return array(
@@ -301,6 +304,24 @@ return array(
 		'replace' => "'.htaccess' === \$low ? '3'",
 		'run'     => $comes( 'testWhatProtectsAFolderComesFirstAndTheRestByItsBytes' ),
 		'expect'  => '/testWhatProtectsAFolderComesFirstAndTheRestByItsBytes/',
+	),
+	array(
+		'id'      => 'own-copy/what-nobody-knows-restricts',
+		'clause'  => 'open_by_apache(): a line that is none of those that keep nobody out does, whatever it says',
+		'file'    => $rules,
+		'search'  => '} elseif ( 1 !== preg_match( self::HARMLESS, $says ) ) {',
+		'replace' => "} elseif ( 1 === preg_match( '#^(?:Deny|Require)#i', \$says ) ) {",
+		'run'     => $lines( 'testWhichHtaccessKeepsSomebodyOut' ),
+		'expect'  => '/testWhichHtaccessKeepsSomebodyOut/',
+	),
+	array(
+		'id'      => 'own-copy/not-into-itself-by-a-link',
+		'clause'  => 'behind(): a link to what holds this site is not followed',
+		'file'    => $check,
+		'search'  => 'return self::holds( $to, $places[\'root\'] ) || ',
+		'replace' => 'return ',
+		'run'     => $names( 'testAFolderAboveThisOneIsKnownUnderAnotherNameToo' ),
+		'expect'  => '/testAFolderAboveThisOneIsKnownUnderAnotherNameToo/',
 	),
 	array(
 		'id'      => 'own-copy/nobody-comes-in',
