@@ -1605,8 +1605,36 @@ Schreiben.
   veröffentlicht; ein Besucher sieht eine Vorlage nur über eine Seite, die sie zeigt.
 - Wechselt die Hauptsprache von Live zwischen der Prüfung und dem Schreiben mit Pro, bleibt das Neue mit dem allgemeinen
   Satz.
-- TranslatePress: Die Übersetzungen gehen nicht mit, die Rückfrage sagt es, wo Live in mehr als einer Sprache erscheint.
-  Läuft TranslatePress nur auf der Kopie, sagt sie nichts.
+- `wrong()` prüft das Ergebnis des Löschens nicht: Verweigert ein anderes Plugin das Löschen des eben angelegten Objekts,
+  bleibt auf Live ein Entwurf oder eine leere Kategorie in der falschen Sprache liegen, ausserhalb des Rückwegs.
+
+## Übersetzungen aus TranslatePress (`AB_MCP_Sync_Translations`)
+
+Mit Pro geht live, was eine Person seit dem Kopieren auf der Kopie von Hand übersetzt hat, jeder Text für sich: nur
+gewöhnliche Texte, ohne Link, Bild, Formatierung und Block. Hat Live denselben Text seither selbst geändert, bleibt der
+von Live, und die Rückfrage und die Liste sagen es, mit dem Knopf, der jenen der Kopie nimmt. Was sonst auf der Kopie
+bleibt (maschinelle, gehaltene, Sprachen ohne Tabelle auf Live), sagt ein Satz. Ohne Pro, mit einem älteren Pro, mit einer
+älteren Kopie und für ein Konto, das auf Live nicht übersetzen darf, geht keine, und die Rückfrage sagt das, wo Live in
+mehr als einer Sprache erscheint.
+
+- Eine auf der Kopie entfernte Übersetzung bleibt auf Live.
+- Ein Klick nimmt je Bündel (ein Sechzehntel der Texte einer Sprache) höchstens 40 Texte; der Rest geht mit dem nächsten.
+- Bricht der Server genau während eines Textes ab, bleibt dieser eine beim «Undo» stehen. Ändert Live ein Bündel genau im
+  Moment des Schreibens, bleibt das Bündel (höchstens 40 Texte), wie es dann ist, wie jedes andere Stück.
+- Ist auf Live «Automatic Translation Memory» eingeschaltet, kann Live aus einer gebrachten Übersetzung eine eigene
+  ähnliche ableiten; sie bleibt nach «Undo».
+- Ein Text, der wie ein Schlüssel aussieht, bleibt ohne Hinweis. Ein kurzes Kennwort in gewöhnlichem Fliesstext erkennt
+  die Prüfung nicht, wie bei Seiten.
+- Haben die zwei Websites verschiedene Hauptsprachen, bleibt alles, mit dem Satz zu dem, was bleibt.
+- «Use the translations from the copy» gilt bis «Cancel» an der Rückfrage danach. Schliesst jemand das Fenster, ohne «Cancel»
+  zu drücken, bleibt die Wahl, und die nächste Rückfrage zählt die Texte mit; sie trifft nur den Stand von Live, den die
+  Person sah.
+- Übersetzungen gehen auch, wenn ihre Seite auf der Kopie bleibt.
+- Eine Kopie von vorher hat keinen Anfangsstand je Text: Wurde eine Übersetzung auf Live in der Liste der Texte ganz
+  gelöscht (nicht im Editor geleert), kommt jene der Kopie einmal wieder; die Rückfrage zählt sie, «Undo» nimmt sie zurück.
+- Besucher können bis zum zweiten Teil des Klicks die neue Übersetzung schon dort sehen, wo derselbe Text bereits steht.
+- Ein Bündel mit mehr Texten, als ein Paar fasst (rund 10'900), bleibt ohne Hinweis auf der Kopie.
+- Texte aus Plugins und Theme, Adressen von Seiten, neue Sprachen und die Einstellungen von TranslatePress gehen nicht mit.
 
 ## Nicht als Mutation geführt
 

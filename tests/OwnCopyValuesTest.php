@@ -237,6 +237,8 @@ final class OwnCopyValuesTest extends TestCase {
 				'own form, unknown'     => 'C:4:"Demo":22:{19|https://example.com}',
 				'own form, its length'  => 'C:4:"Demo":23:{https://example.com}',
 				'hex of its own'        => 'S:20:"https://example.com\2F";',
+				'in JSON'               => (string) json_encode( array( 'settings' => serialize( array( 'url' => 'https://example.com' ) ) ) ),
+				'in JSON in JSON'       => (string) json_encode( array( 'a' => json_encode( array( serialize( 'https://example.com' ) ) ) ) ),
 				'deeper than it reads'  => array_reduce( range( 1, 20 ), static fn( string $inner ): string => serialize( $inner ), 'https://example.com' ),
 			)
 		);

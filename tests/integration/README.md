@@ -66,8 +66,8 @@ Jobs `integration` and `mutation` in `.github/workflows/ci.yml`: MariaDB
 11.4 in a container (`bin/ci-mariadb.sh`), WordPress from its Git mirror `WordPress/WordPress` at
 the commit of a tag (matrix `wordpress`), checked by its tree hash and a
 SHA-256 over its files, then `bin/setup.php`, `bin/serve.sh
-start` and the suite (or the mutation probes). The suite runs in eleven jobs:
-`--testsuite code`, `content` and `remove` on WordPress 7.2, and four times `click`,
+start` and the suite (or the mutation probes). The suite runs in thirteen jobs:
+`--testsuite code`, `content` and `remove` on WordPress 7.2, and five times `click`,
 each with a `--filter` of its own by the name of the test, on 7.1.3 and on
 7.2 (`phpunit.xml.dist`; every new class goes
 into exactly one of the lists and every test of `click` into exactly one of
@@ -146,6 +146,12 @@ its function, never held by its line (`support/class-it-core.php`).
 `.htaccess` denies everyone, as Apache would: the case in which the
 self-check of the protected store succeeds (`ProtectedStoreTest`). Without
 the file the self-check finds its test files served.
+
+While `AB_IT_ROOT/run/server-site-a` exists, a folder with a WordPress of its
+own is served as by the web server that file names, `nginx` or `htaccess`
+(`support/folder-router.php`, `OwnCopyAddressesTest`), and each request that
+runs PHP is noted in `server-site-a.log`. The case with a shop runs only where
+`AB_IT_WOOCOMMERCE` names the unpacked folder of WooCommerce.
 
 The sites' `wp-config.php` adds what a test environment needs and the
 plugin never sees: no mail leaves (`pre_wp_mail`), application passwords

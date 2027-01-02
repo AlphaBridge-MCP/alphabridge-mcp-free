@@ -707,6 +707,8 @@ final class AB_MCP_Sync_Report {
 		$removed = AB_MCP_Sync_Start::removed( AB_MCP_Sync_Start::had( $head['source_id'], $pairs ), $staging, $live['lines'] );
 		$locked  = AB_MCP_Sync_Start::locked_now( $head['source_id'], $staging['lines'], $live['lines'], $pairs );
 		$began   = AB_MCP_Sync_Start::as_began( $head['source_id'], $staging['lines'], $live['lines'] );
+		// The translations of the copy: in a language this site has no bundle of, they stay. Null where the copy sends none at all.
+		$texts   = AB_MCP_Sync_Translations::lacking( $staging['lines'], $live['lines'] );
 		// All of them compared: not held while the parts of the report are packed and written.
 		unset( $live['lines'], $staging['lines'], $pairs );
 		$takes = array(
@@ -805,7 +807,7 @@ final class AB_MCP_Sync_Report {
 			// setting and no pattern. For the page only.
 			'takes'       => $takes,
 			'total'       => count( $report['entries'] ),
-		);
+		) + ( null === $texts ? array() : array( 'translations' => array( 'lacks' => $texts ) ) );
 		$index['report_hash'] = self::report_hash( $head, $index );
 		$put                  = AB_MCP_Sync_Proposal::put( $found['gid'], 'x', null, $index, self::FORMAT );
 		if ( is_wp_error( $put ) ) {

@@ -40,6 +40,14 @@ if ( false === strpos( $path, '..' ) && is_file( dirname( $root ) . '/run/apache
 	}
 }
 
+// While <AB_IT_ROOT>/run/server-<site-x> exists (OwnCopyAddressesTest makes and
+// removes it), a folder with a WordPress of its own is served as the web server
+// named in that file would.
+$ways = dirname( $root ) . '/run/server-' . basename( $root );
+if ( is_file( $ways ) ) {
+	return require dirname( __DIR__ ) . '/support/folder-router.php';
+}
+
 if ( false === strpos( $path, '..' ) && '/' !== $path && is_file( $root . $path ) ) {
 	return false;
 }

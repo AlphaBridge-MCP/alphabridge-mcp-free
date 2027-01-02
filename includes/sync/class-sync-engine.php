@@ -4429,7 +4429,7 @@ final class AB_MCP_Sync_Engine {
 					'message' => __( 'The error log of the site is readable now but was not marked at the check before the run (a run begun before this build, or the log made since), so new lines since the run began cannot be told: read it by hand (wp_get_error_log).', 'alphabridge-mcp' ),
 				);
 			} else {
-				$since = self::error_log_lines_since( $path, (int) $mark, self::LOG_BYTES );
+				$since = self::error_log_lines_since( $path, (int) $mark, self::LOG_BYTES, self::log_spans( $steps ) );
 				if ( null === $since ) {
 					$result['findings'][] = array(
 						'seq'     => 0,
@@ -4710,6 +4710,57 @@ final class AB_MCP_Sync_Engine {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * The pages of the site that surely end in an error now, of those that ran
+	 * through right before a swap of running code (Pro asks it right after the
+	 * swap, before the swap is closed, and puts the old version back for it). In
+	 * doubt none, so that a fault of the server never takes a new version away
+	 * that runs (breaks()).
+	 *
+	 * @param string[] $went  The targets of AB_MCP_Php_Probe that ran through right before the swap.
+	 * @param float    $until When the requests have to be over (microtime()).
+	 * @return array[]|null Their rows (AB_MCP_Php_Probe::run()), none where no page is known to end in one; null where the time did not reach to ask again.
+	 */
+	public static function broken( array $went, float $until ): ?array {
+		if ( array() === $went || ! class_exists( 'AB_MCP_Php_Probe' ) ) {
+			return null;
+		}
+		return self::breaks(
+			static fn( bool $stop ): array => array_filter( (array) ( AB_MCP_Php_Probe::run( $went, $stop, array( 'until' => $until ) )['targets'] ?? array() ), 'is_array' ),
+			static fn(): bool => $until - microtime( true ) > self::PAUSE + 1
+		);
+	}
+
+	/**
+	 * The rule of broken(): a fatal error whose answer names its file counts at
+	 * once. Any other error, a status from 500 on or the error page of WordPress
+	 * without a file (a proxy, PHP that starts anew, the database gone for a
+	 * moment), counts only where the same page ends in one again after PAUSE; a
+	 * file the error log names is no more than that, as the line may be of
+	 * another request. No 503, which is the page of an update of WordPress; no
+	 * refusal, no page of a firewall or a cache, no answer.
+	 *
+	 * @param callable $ask Asks the pages: the rows; with true it stops at the first fatal error.
+	 * @param callable $may Whether the time reaches to ask again.
+	 * @return array[]|null See broken().
+	 */
+	private static function breaks( callable $ask, callable $may ): ?array {
+		$fatal = static fn( array $row ): bool => 'fatal' === ( $row['result'] ?? null );
+		$ends  = static fn( array $row ): bool => $fatal( $row ) || ( (int) ( $row['http_status'] ?? 0 ) >= 500 && 503 !== (int) $row['http_status'] );
+		$named = static fn( array $row ): bool => $fatal( $row ) && '' !== (string) ( $row['error']['file'] ?? '' ) && empty( $row['logged'] );
+		$first = array_filter( $ask( true ), $ends );
+		$sure  = array_filter( $first, $named );
+		if ( array() === $first || array() !== $sure ) {
+			return array_values( $sure );
+		}
+		if ( ! $may() ) {
+			return null;
+		}
+		sleep( self::PAUSE );
+		$twice = array_column( $first, 'target' );
+		return array_values( array_filter( $ask( false ), static fn( array $row ): bool => $named( $row ) || ( $ends( $row ) && in_array( $row['target'] ?? null, $twice, true ) ) ) );
 	}
 
 	/**
@@ -6035,7 +6086,8 @@ final class AB_MCP_Sync_Engine {
 			);
 		}
 		$now_hash = AB_MCP_Sync_Pairs::snapshot_hash( $snapshot );
-		if ( ! $all_back || null === $forward['pair_before'] ) {
+		// A bundle of translations guards each text alone: one this site changed since stays, and the pair goes back all the same.
+		if ( null === $forward['pair_before'] || ( ! $all_back && AB_MCP_Sync_Translations::KIND !== $pair['kind'] ) ) {
 			AB_MCP_Sync_Pairs::set_state( $pair_id, 'unclear', $now_hash );
 			return array( $all_back, '', null, array() );
 		}
@@ -6044,7 +6096,7 @@ final class AB_MCP_Sync_Engine {
 			/* translators: %s: the error of the object pairs (one or more whole sentences). */
 			return array( false, ' ' . sprintf( __( 'The pair did not go back to its state before. %s', 'alphabridge-mcp' ), $restored->get_error_message() ), null, array() );
 		}
-		return array( true, '', null, array() );
+		return array( $all_back, '', null, array() );
 	}
 
 	/**
@@ -7173,17 +7225,39 @@ final class AB_MCP_Sync_Engine {
 	 * The mark of the error log at the check before the run: its size in
 	 * bytes, from which the verification counts the lines it gained
 	 * (error_log_lines_since()); 0 where there is no log yet (one made since
-	 * is new whole); null where there is one that cannot be measured.
+	 * is new whole); null where there is one that cannot be measured. Pro takes
+	 * it before and after a swap it takes back (log of its step, log_spans()).
 	 *
 	 * @return array{bytes:int}|null
 	 */
-	private static function error_log_mark() {
+	public static function error_log_mark() {
 		$path = self::error_log_path();
 		if ( null === $path ) {
 			return array( 'bytes' => 0 );
 		}
+		clearstatcache( true, $path );
 		$size = @filesize( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a log that cannot be measured is none.
 		return false === $size ? null : array( 'bytes' => (int) $size );
+	}
+
+	/**
+	 * The spans of the error log that lie within a swap the run took back at
+	 * once (log of its step: the size of the log before the swap and after the
+	 * last test request): what the new version wrote there is over and says
+	 * nothing of the site after the run.
+	 *
+	 * @param array[] $steps The steps of the run.
+	 * @return int[][]
+	 */
+	private static function log_spans( array $steps ): array {
+		$out = array();
+		foreach ( $steps as $one ) {
+			$span = $one['result']['log'] ?? null;
+			if ( 'write' === ( $one['op'] ?? null ) && is_array( $span ) && is_int( $span[0] ?? null ) && is_int( $span[1] ?? null ) && $span[0] < $span[1] ) {
+				$out[] = array( $span[0], $span[1] );
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -7202,23 +7276,29 @@ final class AB_MCP_Sync_Engine {
 	 * sought gives null. fatal says whether one of these lines is a fatal
 	 * error as PHP writes it (its time, then PHP Fatal error: or PHP Parse
 	 * error:, at the start of the line); nothing else of a line is kept.
+	 * What lies in $skip is passed over: lines of a version a swap put live and
+	 * took back at once, whose error is over (log_spans()). Only in a log that
+	 * still holds all of it; in one made anew since, every line counts.
 	 *
 	 * @param string $path The log.
 	 * @param int    $from The mark: bytes the log had at the check.
 	 * @param int    $max  Bytes to read at most.
+	 * @param int[][] $skip Spans passed over: first byte, byte after the last.
 	 * @return array{lines:int,fatal:bool,capped:bool,rotated:bool,failed:bool,bytes:int}|null Null where the log cannot be read.
 	 */
-	public static function error_log_lines_since( $path, $from, $max ) {
+	public static function error_log_lines_since( $path, $from, $max, array $skip = array() ) {
 		$size = is_file( $path ) && is_readable( $path ) ? @filesize( $path ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 		if ( false === $size ) {
 			return null;
 		}
 		$from    = max( 0, (int) $from );
 		$rotated = false;
-		if ( (int) $size < $from ) {
+		if ( (int) $size < max( array( $from, ...array_column( $skip, 1 ) ) ) ) {
 			$rotated = true;
 			$from    = 0;
+			$skip    = array();
 		}
+		sort( $skip );
 		$handle = @fopen( $path, 'rb' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- read in chunks, bounded.
 		if ( false === $handle ) {
 			return null;
@@ -7233,8 +7313,18 @@ final class AB_MCP_Sync_Engine {
 			if ( $from > 0 && 0 !== fseek( $handle, $from ) ) {
 				return null;
 			}
+			$at = $from;
 			while ( $read < (int) $max ) {
-				$chunk = fread( $handle, (int) min( self::LOG_CHUNK, (int) $max - $read ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread
+				$next = array_values( array_filter( $skip, static fn( array $span ): bool => $span[1] > $at ) )[0] ?? null;
+				if ( null !== $next && $next[0] <= $at ) {
+					$at   = (int) $next[1];
+					$head = '';
+					if ( 0 !== fseek( $handle, $at ) ) {
+						return null;
+					}
+					continue;
+				}
+				$chunk = fread( $handle, (int) min( self::LOG_CHUNK, (int) $max - $read, null === $next ? self::LOG_CHUNK : $next[0] - $at ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread
 				if ( false === $chunk ) {
 					// A read that failed is no end of the file: counted up to
 					// here only, said so (fail closed).
@@ -7245,6 +7335,7 @@ final class AB_MCP_Sync_Engine {
 					break;
 				}
 				$read  += strlen( $chunk );
+				$at    += strlen( $chunk );
 				$lines += substr_count( $chunk, "\n" );
 				// The whole lines so far; of the last one, which the next chunk ends, its head.
 				$text  = $head . $chunk;
@@ -7253,7 +7344,7 @@ final class AB_MCP_Sync_Engine {
 				$head  = substr( $text, false === $end ? 0 : $end + 1, 256 );
 			}
 			// Read up to the cap with more of the log behind it: not counted to its end.
-			$capped = $read >= (int) $max && $from + $read < (int) $size;
+			$capped = $read >= (int) $max && $at < (int) $size;
 		} finally {
 			fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
 		}

@@ -98,6 +98,9 @@ final class AB_MCP_Sync_Start {
 		'menu_item'  => null,
 	);
 
+	/** The first word of the line of a bundle of translations in a state (translations()). */
+	const TEXTS = 'texts';
+
 	/** The clock of the budget; a callable returning seconds, null for microtime(). Set by tests only. */
 	public static $clock = null;
 
@@ -420,6 +423,10 @@ final class AB_MCP_Sync_Start {
 		if ( isset( $line['held'] ) || ! isset( $line['ref'] ) ) {
 			return AB_MCP_Sync_Canon::encode( array( (string) $line['kind'], null, (string) ( $line['ref_sha256'] ?? '' ) ) );
 		}
+		if ( AB_MCP_Sync_Translations::KIND === ( $line['kind'] ?? null ) ) {
+			// Each text by itself: a bundle both sites changed since still tells which of them changed it.
+			return empty( $line['complete'] ) || ! is_string( $line['texts'] ?? null ) ? '' : AB_MCP_Sync_Canon::encode( array( self::TEXTS, AB_MCP_Sync_Post_Writer::bytes( $line['ref'] ), $line['texts'], (string) ( $line['canon'] ?? '' ) ) );
+		}
 		$is = self::is( $line );
 		return AB_MCP_Sync_Canon::encode(
 			array(
@@ -729,6 +736,30 @@ final class AB_MCP_Sync_Start {
 			if ( 5 === count( $line ) && 'unit' === $line[0] && self::unit_form() === $line[4] ) {
 				$out[ $line[1] . "\0" . $line[2] ] = (array) $line[3];
 			}
+		}
+		return $out;
+	}
+
+	/**
+	 * What a person had translated by hand on this site as the copy with this
+	 * source was made (AB_MCP_Sync_Translations), by the ref of each bundle its
+	 * list by key. Also of a state used up (noted()): it holds for as long as
+	 * the store keeps it. Empty where there is none for it, and where the
+	 * copy was made before this site noted them.
+	 *
+	 * @param string $source_id The source of the confirmed key.
+	 * @return array<string,array<string,string>>|WP_Error
+	 */
+	public static function translations( $source_id ) {
+		$gid   = self::noted( $source_id );
+		$lines = '' === $gid ? array() : self::decoded( $gid );
+		if ( is_wp_error( $lines ) ) {
+			return $lines;
+		}
+		$out = array();
+		foreach ( $lines as $line ) {
+			$texts = 4 === count( $line ) && self::TEXTS === $line[0] && AB_MCP_Sync_Canon::VERSION === $line[3] ? AB_MCP_Sync_Translations::unpacked( $line[2] ) : null;
+			$out  += null === $texts ? array() : array( (string) $line[1] => $texts );
 		}
 		return $out;
 	}

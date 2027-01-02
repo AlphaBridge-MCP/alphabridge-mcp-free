@@ -249,7 +249,7 @@ final class SyncSafeCallsTest extends TestCase {
 		// capabilities and the object as WordPress has it, never a value the
 		// package compares.
 		'class-sync-export-rights.php' => array(
-			'current_user_can'          => array( 7, 'withheld(), post(), term(): the capabilities of the account that makes the package, per object.' ),
+			'current_user_can'          => array( 8, 'withheld(), post(), term(): the capabilities of the account that makes the package, per object.' ),
 			'get_post'                  => array( 1, 'post(): the post whose rights are asked, for read_post, edit_post and whether it is publicly viewable.' ),
 			'get_post_type_object'      => array( 1, 'post(): whether WordPress knows its type (no rule of its own otherwise).' ),
 			'get_term'                  => array( 1, 'term(): the term whose rights are asked.' ),
@@ -426,7 +426,7 @@ final class SyncSafeCallsTest extends TestCase {
 			'AB_MCP_Page_Cache::purge_site'  => array( 1, 'files_purged(): the page caches of the whole site once at the end of phase 7 or of a way back where a step changed files of the uploads (GM-9-1, the steering 13.12. 21:50); the call reads no stored value the takeover compares.' ),
 			'AB_MCP_Transfer_Held::refused'   => array( 1, 'of_piece(): whether the code of a refusal within a step is a rule of its piece alone, from the fixed lists of that class; it reads the error handed to it, no stored value.' ),
 			'AB_MCP_Transfer_All::visitor'    => array( 1, 'run_check(): the status of the front page an earlier run of the same chain kept; a number of the journal of this plugin.' ),
-			'AB_MCP_Php_Probe::run'           => array( 2, 'run_verify(): the PHP probe of the site (decision 33); asked_again(): once more the pages that answered with an error of the server without a sign of WordPress. Both read only what the pages answer.' ),
+			'AB_MCP_Php_Probe::run'           => array( 3, 'run_verify(): the PHP probe of the site (decision 33); asked_again(): once more the pages that answered with an error of the server without a sign of WordPress; broken(): right after a swap the pages that ran through before it. All read only what the pages answer.' ),
 			'AB_MCP_Php_Probe::verdict'       => array( 1, 'asked_again(): the result of these answers together; it reads the rows handed to it, no stored value.' ),
 			'AB_MCP_Php_Probe::names_error'   => array( 1, 'sample_asked(): whether WordPress or PHP says itself that the published page ended in an error; it reads the body handed to it, no stored value.' ),
 			'AB_MCP_Protected_Store::available' => array( 1, 'run_check(): whether the store is proved (decision 7: no run without it).' ),
@@ -515,6 +515,20 @@ final class SyncSafeCallsTest extends TestCase {
 		),
 		'class-sync-grant.php' => array(
 			'__' => array( 1, 'the refusals and errors the tools wp_site_* pass on, in the language of the site as they are made; the locale of the site and its bundled translation are read, no value the takeover compares or hashes; checked_before() alone reads a placeholder of a value not shown, and a credential it finds there hides that value in the answer, never a write (branch 13 text/z8, Codex rounds 1 and 2).' ),
+		),
+		// The translations of TranslatePress.
+		'class-sync-translations.php' => array(
+			'->get_component' => array( 2, 'query() and name_of(): what of TranslatePress names its tables and its languages; no value of it.' ),
+			'->get_language_names' => array( 1, 'name_of(): a language by its name, for a sentence; no value the takeover compares.' ),
+			'->get_table_name' => array( 1, 'table(): the name of a table of TranslatePress, asked for with SHOW TABLES before anything reads it; no value the takeover compares.' ),
+			'AB_MCP_Put_Live::admitted' => array( 1, 'taken_here(): whether the click has an entrance, for the header of an order; no value the takeover compares.' ),
+			'TRP_Translate_Press::get_trp_instance' => array( 2, 'query() and name_of(): likewise.' ),
+			'apply_filters' => array( 1, 'right(): the capability TranslatePress asks for a translation, through its own filter; asked of the account only.' ),
+			'current_user_can' => array( 1, 'may(): whether this account may translate here; no value the takeover compares.' ),
+			'get_option' => array( 1, 'languages(): the languages TranslatePress has here, which name the bundles; the texts are read from the rows.' ),
+			'home_url' => array( 1, 'host(): the domain of this site, to tell a text that is right only here; compared, and taken out of the hash of a text that never goes.' ),
+			'trp_sanitize_string' => array( 1, 'ordinary(): how TranslatePress would store a translation; only whether it is the same comes of it.' ),
+			'wp_html_excerpt' => array( 1, 'originals(): the beginning of a text, for a sentence; no value the takeover compares.' ),
 		),
 		// What of the copy keeps its own language on this site.
 		'class-sync-languages.php' => array(
@@ -633,7 +647,7 @@ final class SyncSafeCallsTest extends TestCase {
 			'$class::roll_back_left' => array( 1, 'freed(): a transaction of the runs or of the pairs that this request left open is rolled back before its lock goes, at the end of PHP; nothing read, no stored value.' ),
 			'wp_raise_memory_limit'                => array( 1, 'fulfil(): the memory of a confirmed order, as WordPress asks for it on every page of wp-admin (G-5-52); no stored value.' ),
 			'AB_MCP_Auth::connection_state'        => array( 1, 'status(): the answer to the question of the production site whether an AI is connected here (V): the stored connections as verify_token() would let them in, three values; nothing of it is compared, hashed or written.' ),
-			'->get_header'                         => array( 5, 'proven(): the secret of the order in its header, compared with the sheet of the production site; accepts(): the announcement in its header after proven(), checked against ACCEPTED; respond(): those of WIDGETS, HEADER_ROWS and FORMS, each compared with 1; request values, no stored value.' ),
+			'->get_header'                         => array( 6, 'proven(): the secret of the order in its header, compared with the sheet of the production site; accepts(): the announcement in its header after proven(), checked against ACCEPTED; respond(): those of WIDGETS, HEADER_ROWS, FORMS and TRANSLATIONS, each compared with 1; request values, no stored value.' ),
 			'AB_MCP_Copy_Board::act'               => array( 1, 'board(): the one step the order of the production site names, of the sharing (R1) or of a restore point (R3a), done as by the buttons of the cards on this copy, after the one check of cleared(); no value of the takeover.' ),
 			'AB_MCP_Copy_Board::listed'            => array( 1, 'sheet(): compares the refs of an order of copy with the fixed list of steps; no stored value.' ),
 			'AB_MCP_Copy_Board::read'              => array( 1, 'board(): the state of the sharing of this copy for its production site (R1), and its restore points (R3a), values alone; nothing of it is compared or hashed here.' ),
