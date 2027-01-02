@@ -2844,7 +2844,7 @@ return array(
 		'id'      => 'lauf/trash-stays-under-the-lock',
 		'clause'  => 'boundary_out(): what holds a page is asked again under the lock of the step',
 		'file'    => $en,
-		'search'  => "\t\t\$stays = \$trash ? AB_MCP_Sync_Out::stays( \$live_id ) : (",
+		'search'  => "\t\t\$stays = \$trash ? AB_MCP_Sync_Out::stays( \$live_id, true, (string) ( \$item['identity']['theme'] ?? '' ) ) : (",
 		'replace' => "\t\t\$stays = \$trash ? null : (",
 		'run'     => $it( 'SyncRemoveTest', 'testAPageHeldUnderTheLockHoldsThePagesAboveItAndTheRunGoesOn' ),
 		'expect'  => '/testAPageHeldUnderTheLockHoldsThePagesAboveItAndTheRunGoesOn/',

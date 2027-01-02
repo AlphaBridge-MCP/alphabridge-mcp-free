@@ -951,7 +951,8 @@ final class AB_MCP_Sync_Start {
 
 	/**
 	 * Whether an object is one of the contents a person removes on a site
-	 * (CONTENTS): never a widget area, which another theme on the copy takes
+	 * (CONTENTS), or an entry of a type of its own a click lays into the trash
+	 * (AB_MCP_Sync_Out::page()): never a widget area, which another theme on the copy takes
 	 * away without a person, nor anything a template or a plugin keeps.
 	 *
 	 * @param string $kind    Pair kind.
@@ -959,7 +960,8 @@ final class AB_MCP_Sync_Start {
 	 * @return bool
 	 */
 	public static function content( $kind, $subtype ) {
-		return array_key_exists( $kind, self::CONTENTS ) && in_array( $subtype, self::CONTENTS[ $kind ] ?? array( $subtype ), true ) && ( 'post' !== $kind || 'post' === AB_MCP_Sync_Kinds::post_type( $subtype )['kind'] );
+		require_once __DIR__ . '/class-sync-out.php';
+		return array_key_exists( $kind, self::CONTENTS ) && ( in_array( $subtype, self::CONTENTS[ $kind ] ?? array( $subtype ), true ) || AB_MCP_Sync_Out::page( $kind, $subtype ) ) && ( 'post' !== $kind || 'post' === AB_MCP_Sync_Kinds::post_type( $subtype )['kind'] );
 	}
 
 	/**
@@ -1389,6 +1391,53 @@ final class AB_MCP_Sync_Start {
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * The lines of the copy, each post no pair names that was of another type when
+	 * the copy was made with the lock of a type that does not go, where one of the
+	 * two is a type of its own that goes (AB_MCP_Sync_Types): a page turned into an
+	 * entry has no pair, as its type is another, and would stand here beside that
+	 * page as a new one; so would an entry this site turned into a page since. With
+	 * a pair AB_MCP_Sync_Decision::operation_locks() says the
+	 * same; a post turned into a page goes as before. What it was says the state:
+	 * a number it does not know each site gave by itself since. Only where there is
+	 * no state the post of this site with its number and its name is the same one.
+	 * Nothing is read where this site has no such type.
+	 *
+	 * @param string  $source_id The source of the confirmed key.
+	 * @param array[] $copy      The lines of the copy.
+	 * @param array[] $live      The lines of this site.
+	 * @param array[] $pairs     The pairs of the source.
+	 * @return array[] The lines of the copy.
+	 */
+	public static function turned( $source_id, array $copy, array $live, array $pairs ) {
+		if ( array() === AB_MCP_Sync_Types::all() ) {
+			return $copy;
+		}
+		$is     = static fn( array $line, $field ): string => AB_MCP_Sync_Post_Writer::bytes( $line['identity'][ $field ] ?? '' );
+		$posts  = static fn( array $lines ): array => array_filter( $lines, static fn( array $line ): bool => 'post' === ( $line['kind'] ?? null ) && isset( $line['ref'] ) );
+		$paired = array_column( array_filter( $pairs, static fn( array $pair ): bool => 'post' === $pair['kind'] ), 'id', 'staging_ref' );
+		$alone  = array_filter( $posts( $copy ), static fn( array $line ): bool => ! isset( $paired[ $line['ref'] ] ) );
+		if ( array() === $alone ) {
+			return $copy;
+		}
+		$here  = array_column( $posts( $live ), null, 'ref' );
+		$bound = self::row( self::OPTION );
+		$state = '' !== (string) $source_id && $source_id === ( $bound['source_id'] ?? null ) ? self::state( $bound ) : null;
+		foreach ( $alone as $i => $line ) {
+			$was  = $state[ "post\0" . $line['ref'] ]['subtype'] ?? null;
+			$same = $here[ $line['ref'] ] ?? null;
+			$name = $is( $line, 'post_name' );
+			if ( null === $state ? null === $same || '' === $name || $is( $same, 'post_name' ) !== $name : null === $was ) {
+				continue;
+			}
+			$types = array_unique( array_filter( array( $is( $line, 'post_type' ), (string) $was, null === $same ? '' : $is( $same, 'post_type' ) ) ) );
+			if ( count( $types ) > 1 && array() !== array_filter( $types, array( 'AB_MCP_Sync_Types', 'goes' ) ) ) {
+				$copy[ $i ]['locks'][] = AB_MCP_Sync_Types::lock() + array( 'at' => 'type' );
+			}
+		}
+		return $copy;
 	}
 
 	/**

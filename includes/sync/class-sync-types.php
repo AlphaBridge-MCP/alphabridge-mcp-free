@@ -23,6 +23,18 @@
  * the one here, or whose type does not go here, gets the lock of every other
  * type (received()).
  *
+ * A NEW ENTRY of the copy goes like a new page, where the writer AlphaBridge Pro
+ * registers says that it makes one (can()): a version before this has a writer
+ * of the same name that only writes over an entry both sites have. One that is
+ * new by its type alone, such as a page turned into an entry, is no new one
+ * (AB_MCP_Sync_Start::turned()).
+ *
+ * ONE DELETED ON THE COPY goes into the trash of this site like a page, where
+ * that writer says so as well (AB_MCP_Sync_Out::page()); never one a visitor
+ * sent in, nor one another plugin has on one of the two sites: the decision
+ * asks the lines of both (AB_MCP_Sync_Decision::laid_there()), and the step the
+ * entry here right before (AB_MCP_Sync_Out::stays()).
+ *
  * ITS CATEGORIES have a pair, so that an entry finds its own on the other site,
  * but are not written: their lock stays (AB_MCP_Sync_Kinds), and the pair says
  * only which is which (AB_MCP_Sync_Pickup::open_locks()).
@@ -140,6 +152,21 @@ final class AB_MCP_Sync_Types {
 		}
 		require_once __DIR__ . '/class-sync-engine.php';
 		return null !== AB_MCP_Sync_Engine::writer( 'post', $type );
+	}
+
+	/**
+	 * Whether the writer registered here for a type that goes does this with an
+	 * entry as well, beside writing over one both sites have: it says so in a
+	 * constant of its own (CAN), which that of a version before does not have, and
+	 * never the class it extends here. Of posts and pages nobody asks this.
+	 *
+	 * @param mixed  $type Post type.
+	 * @param string $what new: make one the copy alone has, and take it away again with «Undo»; trash: lay one into the trash of this site that was deleted on the copy.
+	 * @return bool
+	 */
+	public static function can( $type, $what ) {
+		$writer = self::goes( $type ) ? AB_MCP_Sync_Engine::writer( 'post', $type ) : null;
+		return null !== $writer && defined( $writer . '::CAN' ) && in_array( $what, (array) constant( $writer . '::CAN' ), true );
 	}
 
 	/**

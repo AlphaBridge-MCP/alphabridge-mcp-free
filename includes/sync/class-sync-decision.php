@@ -727,7 +727,9 @@ final class AB_MCP_Sync_Decision {
 	 * the staging site were not those of the one here
 	 * (AB_MCP_Sync_Start::name_before()): the one place that asks it, with a pair
 	 * of before and without; nor one of the site editor whose place another has
-	 * there now (again: made_again()). Its entry carries what this gives
+	 * there now (again: made_again()); nor an entry of a type that does not go
+	 * here or there, or that a visitor sent in (the lock post_type:* of either
+	 * line, which no post and no page has). Its entry carries what this gives
 	 * (trashed), where the entrance takes its kind, and of a page or post
 	 * always; that it goes says its action alone.
 	 *
@@ -739,7 +741,8 @@ final class AB_MCP_Sync_Decision {
 			return null;
 		}
 		if ( ! self::trashed( $item['s'] ) || null === $item['subtype'] || self::subtype( $item['s'] ) !== $item['subtype']
-			|| ! in_array( $item['pair']['base_origin'] ?? null, AB_MCP_Sync_Out::ORIGINS, true ) ) {
+			|| ! in_array( $item['pair']['base_origin'] ?? null, AB_MCP_Sync_Out::ORIGINS, true )
+			|| in_array( 'post_type:*', array_column( array_merge( (array) ( $item['s']['locks'] ?? array() ), (array) ( $item['l']['locks'] ?? array() ) ), 'key' ), true ) ) {
 			return null;
 		}
 		require_once __DIR__ . '/class-sync-start.php';
@@ -1029,9 +1032,9 @@ final class AB_MCP_Sync_Decision {
 				$items[ $i ]['locks'][] = self::lock( 'custom_css:create' );
 			}
 			if ( 'post' === $item['kind'] && $writes ) {
-				// An entry goes where this site has it, as the type it has here; a new one stays as before, and so does one the copy turned into another type.
+				// An entry keeps the type it has here: one the copy turned into another type stays. A new one goes where the writer of its type makes one.
 				$types = array( $item['subtype'], $item['s']['identity']['post_type'] ?? $item['subtype'] );
-				if ( ( 'create' === $item['action'] || $types[0] !== $types[1] ) && array() !== array_filter( $types, array( 'AB_MCP_Sync_Types', 'goes' ) ) ) {
+				if ( array() !== array_filter( $types, array( 'AB_MCP_Sync_Types', 'goes' ) ) && ( $types[0] !== $types[1] || ( 'create' === $item['action'] && ! AB_MCP_Sync_Types::can( $types[0], 'new' ) ) ) ) {
 					$items[ $i ]['locks'][] = AB_MCP_Sync_Types::lock();
 				}
 			}
