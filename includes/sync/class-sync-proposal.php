@@ -1576,6 +1576,11 @@ final class AB_MCP_Sync_Proposal {
 	 * @return array entries (numbered), counts, paired, held (staging, live), subtypes.
 	 */
 	public static function match( array $staging, array $live, array $pairs, callable $complete, array $more = array() ) {
+		// A bundle of translations is nothing a person pairs, and one of a single site says nothing (AB_MCP_Sync_Translations).
+		$own     = static fn( array $one ): bool => AB_MCP_Sync_Translations::KIND !== ( $one['kind'] ?? null );
+		$staging = array_values( array_filter( $staging, $own ) );
+		$live    = array_values( array_filter( $live, $own ) );
+		$pairs   = array_values( array_filter( $pairs, $own ) );
 		$paired = self::paired( $pairs );
 		$sides  = array(
 			's' => self::items( $staging, 's', $paired['s'] ),
@@ -1865,6 +1870,9 @@ final class AB_MCP_Sync_Proposal {
 				break;
 			case 'plugin_settings':
 				$parts = array( $identity['plugin'] ?? null, ! empty( $identity['stays'] ) );
+				break;
+			case 'translations':
+				$parts = array( $identity['main'] ?? null, $identity['language'] ?? null, $identity['bundle'] ?? null );
 				break;
 			case 'option':
 				$parts = array( $identity['name'] ?? null );

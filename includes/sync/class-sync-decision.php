@@ -358,6 +358,10 @@ final class AB_MCP_Sync_Decision {
 			if ( in_array( $pair['kind'], self::UNIT_KINDS, true ) ) {
 				continue;
 			}
+			// A bundle of translations is no object of its own in the report.
+			if ( AB_MCP_Sync_Translations::KIND === $pair['kind'] ) {
+				continue;
+			}
 			$s = self::lookup( $by['s'], $pair['kind'], $pair['staging_ref'] );
 			$l = self::lookup( $by['l'], $pair['kind'], $pair['live_ref'] );
 			if ( null !== $s ) {

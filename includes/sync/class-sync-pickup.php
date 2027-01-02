@@ -2578,10 +2578,12 @@ final class AB_MCP_Sync_Pickup {
 		}
 		$answer = null;
 		$rows   = in_array( $purpose, array( 'inventory', 'objects' ), true );
+		$texts  = false;
 		if ( $rows ) {
-			// Only a package of the contents reads the menus and the CSS.
+			// Only a package of the contents reads the menus and the CSS, and the translations.
 			require_once __DIR__ . '/class-sync-db-kinds.php';
-			$rows = AB_MCP_Sync_Db_Kind::header_rows();
+			$rows  = AB_MCP_Sync_Db_Kind::header_rows();
+			$texts = AB_MCP_Sync_Translations::taken_here();
 		}
 		try {
 			$answer = $fetcher->get(
@@ -2596,7 +2598,7 @@ final class AB_MCP_Sync_Pickup {
 						AB_MCP_Sync_Order::ACCEPTS => 'modified',
 						AB_MCP_Sync_Order::WIDGETS => '1',
 						AB_MCP_Sync_Order::FORMS   => '1',
-					) + ( $rows ? array( AB_MCP_Sync_Order::HEADER_ROWS => '1' ) : array() ),
+					) + ( $rows ? array( AB_MCP_Sync_Order::HEADER_ROWS => '1' ) : array() ) + ( $texts ? array( AB_MCP_Sync_Order::TRANSLATIONS => '1' ) : array() ),
 				)
 			);
 		} finally {
