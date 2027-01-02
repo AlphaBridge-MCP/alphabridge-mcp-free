@@ -349,7 +349,7 @@ final class AB_MCP_Transfer_View {
 		if ( 'plugin_settings' === (string) $one['kind'] ) {
 			return self::settings_of( $one['ref'] );
 		}
-		if ( AB_MCP_Sync_Translations::KIND === (string) $one['kind'] ) {
+		if ( 'translations' === (string) $one['kind'] ) {
 			$of = AB_MCP_Sync_Translations::of( $one['ref'] );
 			return self::translations_of( (int) ( $one['n'] ?? 1 ), null === $of ? (string) $one['ref'] : $of['language'] );
 		}

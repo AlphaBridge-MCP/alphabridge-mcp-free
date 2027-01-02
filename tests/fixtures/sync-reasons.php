@@ -216,7 +216,7 @@ return array(
 		),
 		'translations:*'                 => array(
 			'why'  => 'The texts of one language a person translated by hand with TranslatePress, in 16 bundles by the key of their originals; the kind reads five columns of that table and no other row of the plugin.',
-			'plugin' => array( array( 'includes/sync/class-sync-translations.php', 43, 'const BUNDLES = array(' ) ),
+			'plugin' => array( array( 'includes/sync/class-sync-translations.php', 49, 'const BUNDLES = array(' ) ),
 			'plan' => 'auftrag-bau-l7-2.md, Regeln 1 bis 4',
 		),
 		'theme_mod:nav_menu_locations'   => array(

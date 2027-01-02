@@ -841,7 +841,7 @@ final class AB_MCP_Put_Live {
 	private static function released( $entries, $at, $print, $language ) {
 		$e    = null === $entries || null === $at ? null : $entries[ $at ];
 		$asks = null !== $e && 'confirm' === $e['phase'];
-		if ( null === $entries || '' === $print || ( null !== $e && in_array( $e['phase'], array( 'check', 'take' ), true ) ) ) {
+		if ( null === $entries || '' === $print || ! AB_MCP_Sync_Translations::taken_here() || ( null !== $e && in_array( $e['phase'], array( 'check', 'take' ), true ) ) ) {
 			return self::stale();
 		}
 		$in = self::entrance( null === $e ? array() : $e );

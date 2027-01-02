@@ -518,14 +518,17 @@ final class SyncSafeCallsTest extends TestCase {
 		),
 		// The translations of TranslatePress.
 		'class-sync-translations.php' => array(
-			'->get_component' => array( 1, 'query(): what of TranslatePress names its tables; no value of it.' ),
+			'->get_component' => array( 2, 'query() and name_of(): what of TranslatePress names its tables and its languages; no value of it.' ),
+			'->get_language_names' => array( 1, 'name_of(): a language by its name, for a sentence; no value the takeover compares.' ),
 			'->get_table_name' => array( 1, 'table(): the name of a table of TranslatePress, asked for with SHOW TABLES before anything reads it; no value the takeover compares.' ),
 			'AB_MCP_Put_Live::admitted' => array( 1, 'taken_here(): whether the click has an entrance, for the header of an order; no value the takeover compares.' ),
-			'TRP_Translate_Press::get_trp_instance' => array( 1, 'query(): likewise.' ),
+			'TRP_Translate_Press::get_trp_instance' => array( 2, 'query() and name_of(): likewise.' ),
 			'apply_filters' => array( 1, 'right(): the capability TranslatePress asks for a translation, through its own filter; asked of the account only.' ),
+			'current_user_can' => array( 1, 'may(): whether this account may translate here; no value the takeover compares.' ),
 			'get_option' => array( 1, 'languages(): the languages TranslatePress has here, which name the bundles; the texts are read from the rows.' ),
 			'home_url' => array( 1, 'host(): the domain of this site, to tell a text that is right only here; compared, and taken out of the hash of a text that never goes.' ),
 			'trp_sanitize_string' => array( 1, 'ordinary(): how TranslatePress would store a translation; only whether it is the same comes of it.' ),
+			'wp_html_excerpt' => array( 1, 'originals(): the beginning of a text, for a sentence; no value the takeover compares.' ),
 		),
 		// What of the copy keeps its own language on this site.
 		'class-sync-languages.php' => array(

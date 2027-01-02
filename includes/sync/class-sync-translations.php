@@ -619,7 +619,8 @@ final class AB_MCP_Sync_Translations {
 	 * translation, or none: what both sites began from is what this site has,
 	 * as the report a person read has it. So they go with the next question,
 	 * and one this site changed since that report stays still. Nothing is
-	 * written into the table.
+	 * written into the table. Who asks knows that this account may
+	 * (taken_here()).
 	 *
 	 * @param string $report_id The report.
 	 * @param string $source_id The source of the confirmed key.
@@ -627,9 +628,6 @@ final class AB_MCP_Sync_Translations {
 	 * @return true|WP_Error
 	 */
 	public static function release( $report_id, $source_id, $language ) {
-		if ( ! self::taken_here() ) {
-			return new WP_Error( 'ab_mcp_sync_texts_right', __( 'Insufficient permissions.', 'alphabridge-mcp' ) );
-		}
 		$found = AB_MCP_Sync_Report::find( $report_id, $source_id );
 		$copy  = is_wp_error( $found ) ? $found : AB_MCP_Sync_Proposal::staging( (array) $found['head']['packages'] );
 		$here  = is_wp_error( $copy ) ? $copy : AB_MCP_Sync_Proposal::live( $found );
