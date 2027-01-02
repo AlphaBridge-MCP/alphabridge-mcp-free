@@ -142,6 +142,12 @@ final class OwnCopyLeftTest extends TestCase {
 	#[TestWith( array( 'mcloud-storage-backblaze-key', true ) )]
 	#[TestWith( array( 'mcloud-storage-bunnycdn-apikey', true ) )]
 	#[TestWith( array( 'mcloud-storage-supabase-key', true ) )]
+	#[TestWith( array( 'ilab-media-s3-access-key', true ) )]
+	#[TestWith( array( 'ilab-media-s3-secret', true ) )]
+	#[TestWith( array( 'ilab-media-google-credentials', true ) )]
+	#[TestWith( array( 'ilab-media-backblaze-account-id', true ) )]
+	#[TestWith( array( 'ilab-media-backblaze-key', true ) )]
+	#[TestWith( array( 'ilab-media-s3-bucket', false ) )]
 	#[TestWith( array( 'mcloud-storage-s3-bucket', false ) )]
 	#[TestWith( array( 'mcloud-storage-provider', false ) )]
 	public function testARowThatIsPartOfAnAccessToAStoreStaysAway( string $name, bool $stays ): void {

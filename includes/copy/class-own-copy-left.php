@@ -86,6 +86,12 @@ final class AB_MCP_Own_Copy_Left {
 				'mcloud-storage-backblaze-key',
 				'mcloud-storage-bunnycdn-apikey',
 				'mcloud-storage-supabase-key',
+				// The names Media Cloud had for them before; it takes them over as it starts.
+				'ilab-media-s3-access-key',
+				'ilab-media-s3-secret',
+				'ilab-media-google-credentials',
+				'ilab-media-backblaze-account-id',
+				'ilab-media-backblaze-key',
 			),
 		),
 		'usermeta'                => array(
