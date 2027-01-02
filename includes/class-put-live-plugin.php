@@ -378,14 +378,15 @@ final class AB_MCP_Put_Live_Plugin {
 	 *
 	 * @param array<string,string[]> $turned turned of put.
 	 * @param string                 $at     AT_CARD or AT_LIST.
+	 * @param bool                   $button Whether with the button; else it only says so.
 	 * @return string HTML, escaped; '' for none.
 	 */
-	public static function turned_html( array $turned, $at ) {
+	public static function turned_html( array $turned, $at, $button = true ) {
 		$html = '';
 		foreach ( $turned as $ref => $files ) {
 			/* translators: %s: the name of a plugin. */
 			$text  = sprintf( __( '%s is off on the live site now.', 'alphabridge-mcp' ), AB_MCP_Transfer_View::plugin_names( array( (string) $ref ) )[0] );
-			$html .= '<p class="ab-direct__status">' . esc_html( $text ) . '</p>' . self::button( (string) $ref, $files, true, __( 'Turn it back on', 'alphabridge-mcp' ), $at );
+			$html .= '<p class="ab-direct__status">' . esc_html( $text ) . '</p>' . ( $button ? self::button( (string) $ref, $files, true, __( 'Turn it back on', 'alphabridge-mcp' ), $at ) : '' );
 		}
 		return $html;
 	}

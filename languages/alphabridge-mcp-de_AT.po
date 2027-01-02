@@ -9522,10 +9522,10 @@ msgstr[0] "Die Objekte dieser Website sind gelesen; ihre Umgebung (Plugins, Them
 msgstr[1] "Die Objekte dieser Website sind gelesen; ihre Umgebung (Plugins, Themes, Dateien, Tabellen, der Host) ist so weit gelesen, wie ein Aufruf reicht (bisher %d Teile)."
 
 #, php-format
-msgid "The way back of run %1$d goes on: the step the interruption left begun stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d step of the way back is still to go, none added."
-msgid_plural "The way back of run %1$d goes on: the step the interruption left begun stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d steps of the way back are still to go, none added."
-msgstr[0] "Der Rückweg von Lauf %1$d geht weiter: Der Schritt, den die Unterbrechung begonnen hinterlassen hat, bleibt, wie er ist (unklar, sein Paar unklar; nichts davon wird erneut zurückgesetzt), und %2$d Schritt des Rückwegs steht noch aus, keiner kommt hinzu."
-msgstr[1] "Der Rückweg von Lauf %1$d geht weiter: Der Schritt, den die Unterbrechung begonnen hinterlassen hat, bleibt, wie er ist (unklar, sein Paar unklar; nichts davon wird erneut zurückgesetzt), und %2$d Schritte des Rückwegs stehen noch aus, keiner kommt hinzu."
+msgid "The way back of run %1$d goes on: the step the interruption left begun is tried once more where it takes back a plugin, a theme or a file; any other one stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d step of the way back is still to go, none added."
+msgid_plural "The way back of run %1$d goes on: the step the interruption left begun is tried once more where it takes back a plugin, a theme or a file; any other one stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d steps of the way back are still to go, none added."
+msgstr[0] "Der Rückweg von Lauf %1$d geht weiter: Der Schritt, den die Unterbrechung begonnen hinterlassen hat, wird noch einmal versucht, wo er ein Plugin, ein Theme oder eine Datei zurücknimmt; jeder andere bleibt, wie er ist (unklar, sein Paar unklar; nichts davon wird erneut zurückgesetzt), und %2$d Schritt des Rückwegs steht noch aus, keiner kommt hinzu."
+msgstr[1] "Der Rückweg von Lauf %1$d geht weiter: Der Schritt, den die Unterbrechung begonnen hinterlassen hat, wird noch einmal versucht, wo er ein Plugin, ein Theme oder eine Datei zurücknimmt; jeder andere bleibt, wie er ist (unklar, sein Paar unklar; nichts davon wird erneut zurückgesetzt), und %2$d Schritte des Rückwegs stehen noch aus, keiner kommt hinzu."
 
 #, php-format
 msgid "The way back has %d step and nothing is written yet."
@@ -11629,8 +11629,8 @@ msgid "An image of this page did not come along, so the page cannot go live yet.
 msgstr "Ein Bild dieser Seite ist nicht mitgekommen, darum kann die Seite noch nicht live gehen. Haben alle Größen des Bilds zusammen mehr als 48 MB, leg auf der Kopie eine kleinere Fassung ab; sonst prüfe dort, ob es sich öffnen lässt. Klicke dann nochmals auf „Diesen Stand live stellen“."
 
 #, php-format
-msgid "\"%1$s\" is not on the live site yet. Its address \"%2$s\" is not free there, perhaps because an image or something in the trash already has it. Please give it another address on the copy, then click Put this state live again."
-msgstr "„%1$s“ ist noch nicht auf der Live-Website. Die Adresse „%2$s“ ist dort nicht frei, vielleicht weil ein Bild oder etwas im Papierkorb sie schon hat. Vergib auf der Kopie bitte eine andere Adresse und klicke dann nochmals „Diesen Stand live stellen“."
+msgid "\"%1$s\" is not on the live site yet. Its address \"%2$s\" is not free there. If the same page is already there, make your change there. Otherwise, perhaps an image or something in the trash has the address: give this one another address on the copy, then click Put this state live again."
+msgstr "„%1$s“ ist noch nicht auf der Live-Website. Die Adresse „%2$s“ ist dort nicht frei. Gibt es dort schon dieselbe Seite, mach deine Änderung dort. Sonst hat vielleicht ein Bild oder etwas im Papierkorb die Adresse: Vergib auf der Kopie eine andere und klicke dann nochmals auf „Diesen Stand live stellen“."
 
 #, php-format
 msgid "\"%1$s\" was not changed on the live site. Its address \"%2$s\" is not free there, perhaps because an image or something in the trash already has it. Please give it another address on the copy, then click Put this state live again."
@@ -14260,6 +14260,41 @@ msgstr "Dieses Plugin hat auf der Live-Website noch keine Einstellungen gespeich
 
 msgid "This plugin could not renew the titles it keeps on the live site."
 msgstr "Dieses Plugin konnte die Titel nicht erneuern, die es auf der Live-Website aufbewahrt."
+
+#, php-format
+msgid "“%1$s” stays on the copy, because it is new and not in the main language of the live site. This click cannot give it its language there yet. Create it on the live site yourself, in the same language as on the copy. What needs it waits with it; the other changes go live."
+msgstr "„%1$s“ bleibt auf der Kopie, weil es neu ist und nicht in der Hauptsprache der Live-Website steht. Dieser Klick kann ihm dort seine Sprache noch nicht geben. Leg es auf der Live-Website selbst an, in derselben Sprache wie auf der Kopie. Was darauf angewiesen ist, wartet mit; die anderen Änderungen gehen live."
+
+#, php-format
+msgid "“%1$s” stays on the copy, because no language plugin is running on the live site. Turn on your language plugin there, then create “%1$s” on the live site yourself. What needs it waits with it; the other changes go live."
+msgstr "„%1$s“ bleibt auf der Kopie, weil auf der Live-Website kein Sprach-Plugin läuft. Schalte dort dein Sprach-Plugin ein und leg „%1$s“ danach auf der Live-Website selbst an. Was darauf angewiesen ist, wartet mit; die anderen Änderungen gehen live."
+
+#, php-format
+msgid "“%1$s” stays on the copy, because the live site does not have its language. Add the language in your language plugin there, then create “%1$s” on the live site yourself. What needs it waits with it; the other changes go live."
+msgstr "„%1$s“ bleibt auf der Kopie, weil die Live-Website seine Sprache nicht hat. Füge die Sprache dort in deinem Sprach-Plugin hinzu und leg „%1$s“ danach auf der Live-Website selbst an. Was darauf angewiesen ist, wartet mit; die anderen Änderungen gehen live."
+
+#, php-format
+msgid "Open %s on the live site"
+msgstr "%s auf der Live-Website öffnen"
+
+msgid "Open the list on the live site"
+msgstr "Liste auf der Live-Website öffnen"
+
+msgid "Open Plugins on the live site"
+msgstr "Plugins der Live-Website öffnen"
+
+msgid "The object is new and would not have its language on this site: a new object gets the main language of this site, and the takeover does not set another one yet. Create it on this site by hand, in the language it has on the staging site."
+msgstr "Das Objekt ist neu und hätte auf dieser Website nicht seine Sprache: Ein neues Objekt bekommt die Hauptsprache dieser Website, und die Übernahme setzt noch keine andere. Leg es auf dieser Website von Hand an, in der Sprache, die es auf der Staging-Website hat."
+
+#, php-format
+msgid "“%1$s” stays on the copy, because it has another language there than on the live site. Give it the same language on both sites, then click Put this state live again."
+msgstr "„%1$s“ bleibt auf der Kopie, weil es dort eine andere Sprache hat als auf der Live-Website. Gib ihm auf beiden Websites dieselbe Sprache und klicke dann nochmals auf „Diesen Stand live stellen“."
+
+msgid "The object has another language on the staging site than on this site. Give it the same language on both sites, then make a new report (wp_site_diff)."
+msgstr "Das Objekt hat auf der Staging-Website eine andere Sprache als auf dieser Website. Gib ihm auf beiden Websites dieselbe Sprache und erstelle dann einen neuen Bericht (wp_site_diff)."
+
+msgid "Translations made with TranslatePress stay on the copy. On the translated pages of the live site, a new or changed text can therefore appear in its original language, or translated differently than on the copy, until you translate it there."
+msgstr "Übersetzungen aus TranslatePress bleiben auf der Kopie. Auf den übersetzten Seiten der Live-Website kann ein neuer oder geänderter Text darum in der Originalsprache stehen oder anders übersetzt sein als auf der Kopie, bis du ihn dort übersetzt."
 
 msgid "What blocked lists as changed_since was changed after the change you are undoing, and it was left as it is: restoring it would throw that newer work away. Tell the person what was changed since and ask whether the older version should replace it. Call wp_undo again with force=true only after the person has said yes."
 msgstr "Was blocked mit changed_since aufführt, wurde nach der Änderung geändert, die jetzt rückgängig gemacht werden soll, und blieb, wie es ist: Die Wiederherstellung würde diese neuere Arbeit verwerfen. Der Person sagen, was seither geändert wurde, und sie fragen, ob die ältere Fassung es ersetzen soll. wp_undo erst dann mit force=true erneut aufrufen, wenn die Person Ja gesagt hat."

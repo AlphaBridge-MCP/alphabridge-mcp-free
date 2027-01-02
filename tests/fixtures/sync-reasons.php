@@ -332,6 +332,14 @@ return array(
 			'why'  => 'A meta key that differs between the sides and that no rule of this site refuses still does not go: a right of its plugin the account lacks (Rank Math), or a field or block of ACF the takeover does not bring.',
 			'plan' => 'Entscheid 28',
 		),
+		'*:language'                   => array(
+			'why'  => 'A language plugin gives whatever is made on this site the main language, or the one of the admin bar; the takeover sets no language yet, so a new object in another one would be public in the wrong language.',
+			'plan' => 'Auftrag bau-l7-1 (1a), Regel 2',
+		),
+		'*:language_apart'             => array(
+			'why'  => 'The pair names one object whose language a person changed on one site only: its contents would be written over those of the other language.',
+			'plan' => 'Auftrag bau-l7-1 (1a), Regel 7',
+		),
 		'*:meta_refused'               => array(
 			'why'  => 'A rule of this site, a filter or an explicit no refuses the meta key to the account (AB_MCP_Meta_Right::NO), and it differs between the sides; the person can change it on this site only.',
 			'plan' => 'Entscheid 28; Auftrag klick-felder-ohne-regel, Teil 2',
@@ -989,6 +997,16 @@ return array(
 			'why'  => 'How often the post was opened on this site, as The Post Grid 7.9.12 counts it (app/Helpers/Fns.php, update_post_views_count(); once a day for a visitor).',
 			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 80, "'tpg-post-view-count'" ) ),
 			'plan' => 'klick-acf (Zähler der Seitenaufrufe, je Site; Steuerung, 23.12.2026)',
+		),
+		'post_meta:_vp_views_count' => array(
+			'why'  => 'How often the post was opened on this site, as Visual Portfolio 4.1.0 counts it at every view of any post (classes/class-custom-post-meta.php).',
+			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 80, "'_vp_views_count'" ) ),
+			'plan' => 'Eigene Inhaltstypen, Stufe 1 (Steuerung, 01.01.2027 13:00)',
+		),
+		'post_meta:_vp_words_count' => array(
+			'why'  => 'How many words the post has, as Visual Portfolio 4.1.0 works it out anew at every save of any post (classes/class-custom-post-meta.php).',
+			'plugin' => array( array( 'includes/sync/class-sync-exclusions.php', 80, "'_vp_words_count'" ) ),
+			'plan' => 'Eigene Inhaltstypen, Stufe 1 (Steuerung, 01.01.2027 13:00)',
 		),
 		'post_meta:_config_validation' => array(
 			'why'  => 'What the check of Contact Form 7 6.2.7 found in the mails of a form on this site (includes/config-validator/validator.php, save()): it runs with each save.',

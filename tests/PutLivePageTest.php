@@ -1906,6 +1906,33 @@ final class PutLivePageTest extends TestCase {
 	}
 
 	/**
+	 * A plugin «Undo» brought back and could not turn on again. Prüft: the card
+	 * without a done report names it with its button also on a page opened
+	 * later, until it runs; the whole card says it to everyone, with the button
+	 * only for the person whose «Undo» it was, for only hers turns it on
+	 * (off_after_undo()).
+	 * Sonst: the plugin stays off and nothing says so, or a button does nothing.
+	 */
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	public function testAPluginUndoLeftOffKeepsItsLineAndOnlyItsPersonTheButton(): void {
+		\define( 'WP_PLUGIN_DIR', sys_get_temp_dir() . '/ab-mcp-no-plugins-' . getmypid() );
+		$undo = array( 'can' => false, 'undone' => 1766153600, 'of' => 1, 'done' => 1, 'off' => array( 'forms' => array( 'forms/forms.php' ) ) );
+		$line = self::click( array( 'phase' => 'undone', 'ended' => 1766150000, 'undo' => self::undo( $undo ) ) );
+		$m    = new ReflectionMethod( AB_MCP_Admin::class, 'copy_ready_html' );
+		$card = static fn( array $line ): string => (string) $m->invoke( new AB_MCP_Admin(), self::view( array( 'click' => $line, 'line' => $line + array( 'mine' => true ) ), array( 'report' => null ) ), array( 'partner_url' => 'https://staging.example.com' ) );
+		$turn = static fn( string $html ): int => self::xpath( $html )->query( '//form[@class="ab-turn-plugin"]' )->length;
+		$html = $card( $line );
+		self::assertStringContainsString( 'is off on the live site now.', self::text( $html ) );
+		self::assertSame( 1, $turn( $html ), $html );
+		self::assertSame( '', $card( array( 'undo' => self::undo( array( 'off' => array() ) + $undo ) ) + $line ), 'It runs again.' );
+		foreach ( array( true, false ) as $mine ) {
+			$html = self::undo_card( $undo, 'undone', $mine );
+			self::assertStringContainsString( 'is off on the live site now.', self::text( $html ) );
+			self::assertSame( $mine ? 1 : 0, $turn( $html ), $html );
+		}
+	}
+
+	/**
 	 * Prüft, on the live site whose copy is not connected any more (K1): no
 	 * button «Put this state live» and no question of one, nothing that says
 	 * the copy is ready; the answer of the last step stays, and «Undo» of an

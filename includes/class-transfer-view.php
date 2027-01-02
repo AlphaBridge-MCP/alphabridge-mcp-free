@@ -1354,8 +1354,9 @@ final class AB_MCP_Transfer_View {
 	 * The card where nothing says that the copy is ready (no report holds, its
 	 * fetching is not done, or the copy is not connected any more): the answer
 	 * of the last step, and of put_html() only the lines whose «Undo» the
-	 * person can click or that goes on, and right after its last step the one
-	 * it ended. Without what names the button «Put this state live», which
+	 * person can click or that goes on, right after its last step the one it
+	 * ended, and the one that left a plugin off (off), with its button, until
+	 * that runs. Without what names the button «Put this state live», which
 	 * stands only on the whole card; so of a click that stopped half way,
 	 * while this site is connected to no copy (alone), what went live and its
 	 * «Undo», and that it stopped, with the way for the rest, until that «Undo»
@@ -1373,7 +1374,7 @@ final class AB_MCP_Transfer_View {
 		foreach ( array( $put['line'] ?? null, $put['past'] ?? null, $put['back'] ?? null ) as $line ) {
 			$undo = is_array( $line ) && ! empty( $line['mine'] ) ? $line['undo'] ?? null : null;
 			$half = is_array( $undo ) && 'take' === $line['phase'] && '' !== (string) ( $line['alone'] ?? '' ) ? array( 'phase' => 'done' ) : array();
-			if ( is_array( $undo ) && ( $undo['can'] || $undo['open'] || ( $stepped && (int) $undo['undone'] > 0 ) ) ) {
+			if ( is_array( $undo ) && ( $undo['can'] || $undo['open'] || ! empty( $undo['off'] ) || ( $stepped && (int) $undo['undone'] > 0 ) ) ) {
 				$html .= self::put_line( $half + array( 'stop' => false, 'named' => array(), 'stayed' => array() ) + $line, $put['click'] ?? null, $ok );
 				$html .= array() === $half ? '' : '<p class="ab-note">' . esc_html__( 'This stopped in the middle, so something may be only half done. Undo takes back what went live; new images can stay. To put the rest live, connect the copy again first.', 'alphabridge-mcp' ) . '</p>';
 			}
@@ -1496,7 +1497,12 @@ final class AB_MCP_Transfer_View {
 		foreach ( $lines as $one ) {
 			$html .= '<p>' . esc_html( $one ) . '</p>';
 		}
-		$html .= self::mails_html( (array) ( $click['forms'] ?? array() ) ) . self::put_more( $click, $both ) . '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'ab_mcp_put_live_' . $print, '_wpnonce', true, false );
+		$html .= self::mails_html( (array) ( $click['forms'] ?? array() ) );
+		if ( ! empty( $click['words'] ) ) {
+			$html .= '<p>' . esc_html__( 'Translations made with TranslatePress stay on the copy. On the translated pages of the live site, a new or changed text can therefore appear in its original language, or translated differently than on the copy, until you translate it there.', 'alphabridge-mcp' ) . '</p>';
+			$html .= AB_MCP_Put_Live_Way::button( AB_MCP_Put_Live_Way::SETTINGS . 'translatepress-multilingual' );
+		}
+		$html .= self::put_more( $click, $both ) . '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'ab_mcp_put_live_' . $print, '_wpnonce', true, false );
 		$html .= '<input type="hidden" name="action" value="ab_mcp_put_live"><input type="hidden" name="state" value="' . esc_attr( $print ) . '">';
 		$html .= '<p><button class="ab-btn" name="do" value="go">' . esc_html__( 'Yes, put live', 'alphabridge-mcp' ) . '</button> <button class="ab-btn ab-btn--ghost" name="do" value="cancel">' . esc_html__( 'Cancel', 'alphabridge-mcp' ) . '</button></p></form>';
 		return $html . '</div>';
@@ -2072,7 +2078,7 @@ final class AB_MCP_Transfer_View {
 			$html .= self::put_stopped( $line, '' !== $form );
 		}
 		if ( 'undone' === $line['phase'] ) {
-			return $html . ( null === $undo || $undo['open'] ? '' : self::undo_end( $undo ) );
+			return $html . ( null === $undo || $undo['open'] ? '' : self::undo_end( $undo, ! empty( $line['mine'] ) ) );
 		}
 		$html .= empty( $line['back'] ) ? self::put_licence( $line ) : '';
 		$named = array_values( array_filter( array_map( 'strval', (array) $line['named'] ) ) );
@@ -2198,12 +2204,16 @@ final class AB_MCP_Transfer_View {
 	 * that AlphaBridge was still busy on the site: then nothing failed, and
 	 * the runs left are not said as such. Where used is all that is left, not
 	 * 26 but that it is still there for its use, and that Undo takes it back
-	 * once nothing uses it.
+	 * once nothing uses it. A plugin that is back and off, though it ran before
+	 * the click (off), is named with the button that turns it on, that only for
+	 * the person whose Undo it was (AB_MCP_Put_Live::off_after_undo()), and
+	 * sentence 14 stands only once it runs.
 	 *
 	 * @param array $undo AB_MCP_Put_Live::shown() undo.
+	 * @param bool  $mine Whether it is the Undo of the person who reads the page.
 	 * @return string HTML, escaped.
 	 */
-	private static function undo_end( array $undo ) {
+	private static function undo_end( array $undo, $mine ) {
 		$open    = 'ab_mcp_sync_run_open' === (string) $undo['code'];
 		$busy    = in_array( (string) $undo['code'], AB_MCP_Transfer_All::LOCKED, true );
 		$held    = ! empty( $undo['held'] );
@@ -2259,7 +2269,8 @@ final class AB_MCP_Transfer_View {
 			/* translators: %d: changes not undone in full. */
 			$said[] = sprintf( _n( '%d change could not be fully undone. More settings → Takeover shows which one and what to do.', '%d changes could not be fully undone. More settings → Takeover shows which ones and what to do.', $partly, 'alphabridge-mcp' ), $partly );
 		}
-		if ( array() === $said && ! $held && 0 === (int) $undo['pending'] && (int) $undo['undone'] > 0 ) {
+		$off = (array) ( $undo['off'] ?? array() );
+		if ( array() === $said && array() === $off && ! $held && 0 === (int) $undo['pending'] && (int) $undo['undone'] > 0 ) {
 			$said[] = __( 'Undone. Your live site is as it was before.', 'alphabridge-mcp' );
 		}
 		$html = '';
@@ -2267,7 +2278,7 @@ final class AB_MCP_Transfer_View {
 			// A sentence that names «More settings» → «Takeover» leads there.
 			$html .= '<p class="ab-note">' . ( false !== strpos( $one, '→' ) ? '<a href="#' . esc_attr( AB_MCP_Transfer::ANCHOR ) . '">' . esc_html( $one ) . '</a>' : esc_html( $one ) ) . '</p>';
 		}
-		return $html;
+		return $html . AB_MCP_Put_Live_Plugin::turned_html( $off, AB_MCP_Put_Live_Plugin::AT_CARD, $mine );
 	}
 
 	/**
@@ -2922,6 +2933,10 @@ final class AB_MCP_Transfer_View {
 		}
 		if ( isset( $one['held']['facts']['silent'] ) ) {
 			return AB_MCP_Transfer_Held::text( $one['held'] );
+		}
+		if ( AB_MCP_Sync_Languages::UNCLEAR !== ( $one['held']['facts']['language'] ?? AB_MCP_Sync_Languages::UNCLEAR ) ) {
+			// A category, by the name the list has for it; a new draft has no address yet, so it goes by its number.
+			return AB_MCP_Transfer_Held::text( $one['held'], self::title_here( 'term' === $one['kind'] ? 0 : (int) $one['live'], '' === (string) $one['name'] ? '#' . (string) ( $one['ref'] ?? '' ) : (string) $one['name'] ), false, '', $way );
 		}
 		if ( isset( $one['held']['facts']['form'] ) ) {
 			// A widget area, a pattern or a template that shows a form: by the name the list has for it.
@@ -4311,6 +4326,8 @@ final class AB_MCP_Transfer_View {
 		if ( is_array( $refused['why'] ?? null ) ) {
 			// The contents of one the report locks are not here: its title on this site, else its address, as the list beside it calls it.
 			$name = isset( $refused['live'] ) && is_string( $piece['identity']['post_name'] ?? null ) ? self::title_here( $refused['live'], $piece['identity']['post_name'] ) : self::piece_name( $piece )[1];
+			// A new draft has neither: by its number there.
+			$name = '' === (string) $name && '' !== (string) ( $piece['ref'] ?? '' ) ? '#' . (string) $piece['ref'] : $name;
 			return AB_MCP_Transfer_Held::text( $refused['why'], $name, 'create' === ( $piece['action'] ?? null ), (string) ( $piece['kind'] ?? '' ), $way );
 		}
 		if ( is_array( $refused ) && null !== ( $refused['way'] ?? null ) ) {
@@ -4330,6 +4347,12 @@ final class AB_MCP_Transfer_View {
 		}
 		if ( is_array( $refused ) ) {
 			return self::look_again();
+		}
+		// Without the terms Polylang keeps its languages in: no word a person knows, and nothing to do about one.
+		$held          = (array) $piece['held'];
+		$piece['held'] = array_filter( $held, static fn( $site ): bool => 'term' !== ( $site['kind'] ?? null ) || ! in_array( $site['subtype'] ?? null, AB_MCP_Sync_Languages::TAXONOMIES, true ) );
+		if ( array() !== $held && array() === $piece['held'] ) {
+			return AB_MCP_Transfer_Held::text( array(), '', false, '', $way );
 		}
 		$names   = array();
 		$pair    = array();

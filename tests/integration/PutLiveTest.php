@@ -2532,7 +2532,7 @@ final class PutLiveTest extends TestCase {
 			'503 for visitors before'         => array( static fn( string $url ) => $pages( $url ) ? self::answered( 503 ) : null, false ),
 			'503 of the REST address as well' => array( static fn( string $url ) => $public( $url ) ? self::answered( 503 ) : null, false ),
 			'503 of the dashboard after it'   => array( static fn( string $url ) => $public( $url ) || ( $live() && str_contains( $url, '/wp-admin/index.php' ) ) ? self::answered( 503 ) : null, true ),
-			'503 only after the first write'  => array( static fn() => $live() ? self::answered( 503 ) : null, true ),
+			'503 only after the first write'  => array( static fn() => $live() ? self::answered( 503 ) : null, true, true ),
 			'500 where it was 503 before'     => array( static fn() => self::answered( $live() ? 500 : 503 ), true ),
 			'404 of the page'                 => array( static fn( string $url ) => $sample( $url ) ? self::answered( 404 ) : null, true ),
 			'429 of the page'                 => array( static fn( string $url ) => $sample( $url ) ? self::answered( 429 ) : null, false ),
@@ -2563,12 +2563,13 @@ final class PutLiveTest extends TestCase {
 	 * Prüft, with two new pages: what only could not be checked lets the
 	 * click go on to its end, and it says so once; an answer from 500 on, a
 	 * 503 visitors did not get before or of the dashboard, and the page itself
-	 * not found stop it after the first. The row of each piece says what the click counts.
+	 * not found stop it after the first; where the front page answered before, with the
+	 * sentence of a critical error. The row of each piece says what the click counts.
 	 * Sonst: a damaged live site gets the next pages as well, or a maintenance
 	 * mode stops the click at every one.
 	 */
 	#[DataProvider( 'checks' )]
-	public function testOnlyADamageStopsTheClick( callable $answer, bool $stops ): void {
+	public function testOnlyADamageStopsTheClick( callable $answer, bool $stops, bool $down = false ): void {
 		self::new_pages( 2 );
 		if ( str_contains( (string) $this->dataName(), 'emptied' ) ) {
 			// There at the mark of the first run already.
@@ -2578,7 +2579,7 @@ final class PutLiveTest extends TestCase {
 		$click = self::click_now();
 		$found = array_map( static fn( int $run ) => array_column( AB_MCP_Sync_Run::steps( $run ), 'result', 'op' )['verify'] ?? null, self::click_runs( (string) $click['id'] ) );
 		self::assertSame( $stops ? array( 'neu1' ) : array( 'neu1', 'neu2' ), self::published(), (string) wp_json_encode( $found ) );
-		self::assertSame( array( $stops ? 'take' : 'done', $stops, '' ), array( $click['phase'], $click['stop'], $click['held'] ), (string) wp_json_encode( $found ) );
+		self::assertSame( array( $stops ? 'take' : 'done', $stops, $down ? self::FATAL : '' ), array( $click['phase'], $click['stop'], $click['held'] ), (string) wp_json_encode( $found ) );
 		self::assertSame( $stops ? '' : "Live. Your visitors see it now.\n" . self::UNCHECKED, end( $said ), (string) wp_json_encode( $found ) );
 		self::assertSame( $stops ? array( 'closed' ) : array( 'done', 'done' ), self::rows_say( (string) $click['id'] ) );
 	}
@@ -3049,7 +3050,7 @@ final class PutLiveTest extends TestCase {
 		$click = self::asked();
 		self::put_live( (string) $click['print'] );
 		self::assertSame( array( 'neu2' ), self::published(), (string) wp_json_encode( self::click_now() ) );
-		$says = 'Neu1 Page · new "Neu1" is not on the live site yet. Its address "neu1" is not free there, perhaps because an image or something in the trash already has it. Please give it another address on the copy, then click Put this state live again.';
+		$says = 'Neu1 Page · new "Neu1" is not on the live site yet. Its address "neu1" is not free there. If the same page is already there, make your change there. Otherwise, perhaps an image or something in the trash has the address: give this one another address on the copy, then click Put this state live again.';
 		self::assertSame( $says, $row() );
 		// As with more than 50 left, where its row stands on another page of the list.
 		$view = AB_MCP_Transfer::view( array( 'pieces_after' => self::n_of( AB_MCP_Transfer::view()['entrance'], 'neu1' ) ) );

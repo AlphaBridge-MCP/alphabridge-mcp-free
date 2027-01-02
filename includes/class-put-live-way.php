@@ -49,10 +49,22 @@ final class AB_MCP_Put_Live_Way {
 	const SETTINGS = 'settings:';
 	const FORM     = 'form:';
 
+	/** To all of a kind, whose kind and type follow it (language()), and to the plugins. */
+	const ALL     = 'all:';
+	const PLUGINS = 'plugins';
+
 	/** The page each of these plugins has for its settings, by its folder: the name it registers it with in wp-admin. */
 	const SETTINGS_PAGES = array(
-		'wordpress-seo'    => 'wpseo_page_settings',
-		'seo-by-rank-math' => 'rank-math-options-titles',
+		'wordpress-seo'               => 'wpseo_page_settings',
+		'seo-by-rank-math'            => 'rank-math-options-titles',
+		'polylang'                    => 'mlang',
+		'translatepress-multilingual' => 'translate-press',
+	);
+
+	/** The names of those whose settings the click does not take along. */
+	const NAMES = array(
+		'polylang'                    => 'Polylang',
+		'translatepress-multilingual' => 'TranslatePress',
 	);
 
 	/** The page on which a plugin opens a form, by the type of the form: the name it registers it with, and what its address says beside it, with the number of the form for %d. */
@@ -78,6 +90,7 @@ final class AB_MCP_Put_Live_Way {
 		self::READING    => array( 'options-reading.php', 'manage_options' ),
 		self::WRITING    => array( 'options-writing.php', 'manage_options' ),
 		self::CUSTOMIZER => array( 'customize.php', 'customize' ),
+		self::PLUGINS    => array( 'plugins.php', 'activate_plugins' ),
 	);
 
 	/**
@@ -88,6 +101,39 @@ final class AB_MCP_Put_Live_Way {
 	 */
 	public static function popup( $id ) {
 		return (int) $id > 0 ? self::POPUP . (int) $id : '';
+	}
+
+	/**
+	 * The way of the sentence of what stays on the copy for its language
+	 * (AB_MCP_Sync_Languages::text()): to all of its kind here, where the
+	 * language plugin offers to create one in each language; to the plugins,
+	 * where none runs; to the languages of the one that runs; or to the thing
+	 * itself, where it has another language on each site.
+	 *
+	 * @param mixed $why One of the reasons there.
+	 * @param mixed $of  Its kind and its type, with a colon between them.
+	 * @return string '' for no way.
+	 */
+	public static function language( $why, $of ) {
+		if ( AB_MCP_Sync_Languages::APART === $why ) {
+			return self::PIECE;
+		}
+		if ( AB_MCP_Sync_Languages::MISSING === $why ) {
+			return AB_MCP_Sync_Languages::POLYLANG === AB_MCP_Sync_Languages::here()['runs'] ? self::SETTINGS . 'polylang' : '';
+		}
+		return AB_MCP_Sync_Languages::OFF === $why ? self::PLUGINS : self::ALL . $of;
+	}
+
+	/**
+	 * A type or taxonomy as WordPress has it here.
+	 *
+	 * @param string $of Kind and type (language()).
+	 * @return WP_Post_Type|WP_Taxonomy|null Null where it has no list in wp-admin, or this account may not see it.
+	 */
+	private static function listed( $of ) {
+		list( $kind, $type ) = explode( ':', $of, 2 ) + array( '', '' );
+		$is                  = 'term' === $kind ? get_taxonomy( $type ) : get_post_type_object( $type );
+		return is_object( $is ) && $is->show_ui && current_user_can( 'term' === $kind ? $is->cap->manage_terms : $is->cap->edit_posts ) ? $is : null;
 	}
 
 	/**
@@ -293,6 +339,14 @@ final class AB_MCP_Put_Live_Way {
 		if ( 0 === strpos( $way, self::SETTINGS ) ) {
 			return self::page_of_plugin( self::SETTINGS_PAGES[ substr( $way, strlen( self::SETTINGS ) ) ] );
 		}
+		if ( 0 === strpos( $way, self::ALL ) ) {
+			$is = self::listed( substr( $way, strlen( self::ALL ) ) );
+			if ( $is instanceof WP_Taxonomy ) {
+				$of = (string) ( array_values( (array) $is->object_type )[0] ?? 'post' );
+				return admin_url( 'edit-tags.php?taxonomy=' . rawurlencode( $is->name ) . ( 'post' === $of ? '' : '&post_type=' . rawurlencode( $of ) ) );
+			}
+			return null === $is ? '' : admin_url( 'edit.php' . ( 'post' === $is->name ? '' : '?post_type=' . rawurlencode( $is->name ) ) );
+		}
 		if ( 0 === strpos( $way, self::FORM ) ) {
 			list( , $type, $id ) = explode( ':', $way );
 			return self::form_page( $type, (int) $id );
@@ -338,10 +392,17 @@ final class AB_MCP_Put_Live_Way {
 				return __( 'Open AlphaBridge on the live site', 'alphabridge-mcp' );
 			case self::SITE:
 				return __( 'Open your live site', 'alphabridge-mcp' );
+			case self::PLUGINS:
+				return __( 'Open Plugins on the live site', 'alphabridge-mcp' );
+		}
+		if ( 0 === strpos( $way, self::ALL ) ) {
+			$name = (string) ( self::listed( substr( $way, strlen( self::ALL ) ) )->labels->name ?? '' );
+			/* translators: %s: the name of a kind of content as WordPress has it, in the plural, e.g. Pages, Posts or Categories. */
+			return '' === $name ? __( 'Open the list on the live site', 'alphabridge-mcp' ) : sprintf( __( 'Open %s on the live site', 'alphabridge-mcp' ), $name );
 		}
 		if ( 0 === strpos( $way, self::SETTINGS ) ) {
 			/* translators: %s: the name of a plugin, e.g. Yoast SEO. */
-			return sprintf( __( 'Open the settings of %s', 'alphabridge-mcp' ), AB_MCP_Sync_Plugin_Settings::name( substr( $way, strlen( self::SETTINGS ) ) ) );
+			return sprintf( __( 'Open the settings of %s', 'alphabridge-mcp' ), self::NAMES[ substr( $way, strlen( self::SETTINGS ) ) ] ?? AB_MCP_Sync_Plugin_Settings::name( substr( $way, strlen( self::SETTINGS ) ) ) );
 		}
 		if ( 0 === strpos( $way, self::FORM ) ) {
 			return __( 'Open this form', 'alphabridge-mcp' );

@@ -689,7 +689,7 @@ final class AB_MCP_Sync_Proposal {
 					$line = self::reduced( $line, $codes[ $kind . "\0" . $sha ] );
 					++$held;
 				}
-				$lines[] = $line;
+				$lines[] = AB_MCP_Sync_Types::received( $line );
 			}
 		}
 		$complete = array();
@@ -1011,6 +1011,20 @@ final class AB_MCP_Sync_Proposal {
 			$out[ $object['kind'] . "\0" . $object['ref'] ] = is_array( $read ) && isset( $read['hash'] ) ? (string) $read['hash'] : 'gone';
 		}
 		return $out;
+	}
+
+	/**
+	 * Whether a post of this site is now as a base says that a version before
+	 * noted, read fresh as that version read it (AB_MCP_Sync_Canon::is_at()).
+	 *
+	 * @param string $base The base of its pair here.
+	 * @param string $kind Pair kind.
+	 * @param string $ref  The object.
+	 * @return bool
+	 */
+	public static function was_at( $base, $kind, $ref ) {
+		$now = 'post' === $kind ? AB_MCP_Sync_Forms::as_before( static fn() => self::live_now( array( array( 'kind' => $kind, 'ref' => (string) $ref ) ) ) ) : null;
+		return is_array( $now ) && hash_equals( (string) $base, (string) reset( $now ) );
 	}
 
 	/**

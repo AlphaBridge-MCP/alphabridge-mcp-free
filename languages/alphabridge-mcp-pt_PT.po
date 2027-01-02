@@ -9522,10 +9522,10 @@ msgstr[0] "Os objetos deste site foram lidos; o seu ambiente (plugins, temas, fi
 msgstr[1] "Os objetos deste site foram lidos; o seu ambiente (plugins, temas, ficheiros, tabelas, o alojamento) foi lido até onde uma chamada chega (%d partes até agora)."
 
 #, php-format
-msgid "The way back of run %1$d goes on: the step the interruption left begun stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d step of the way back is still to go, none added."
-msgid_plural "The way back of run %1$d goes on: the step the interruption left begun stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d steps of the way back are still to go, none added."
-msgstr[0] "O caminho de volta da execução %1$d continua: o passo que a interrupção deixou iniciado fica como está (incerto, o seu par incerto; nada dele é reposto de novo), e falta ainda %2$d passo do caminho de volta, nenhum acrescentado."
-msgstr[1] "O caminho de volta da execução %1$d continua: o passo que a interrupção deixou iniciado fica como está (incerto, o seu par incerto; nada dele é reposto de novo), e faltam ainda %2$d passos do caminho de volta, nenhum acrescentado."
+msgid "The way back of run %1$d goes on: the step the interruption left begun is tried once more where it takes back a plugin, a theme or a file; any other one stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d step of the way back is still to go, none added."
+msgid_plural "The way back of run %1$d goes on: the step the interruption left begun is tried once more where it takes back a plugin, a theme or a file; any other one stays as it is (unclear, its pair unclear; nothing of it is put back again), and %2$d steps of the way back are still to go, none added."
+msgstr[0] "O caminho de volta da execução %1$d continua: o passo que a interrupção deixou iniciado é tentado mais uma vez quando reverte um plugin, um tema ou um ficheiro; qualquer outro fica como está (incerto, o seu par incerto; nada dele é reposto de novo), e falta ainda %2$d passo do caminho de volta, nenhum acrescentado."
+msgstr[1] "O caminho de volta da execução %1$d continua: o passo que a interrupção deixou iniciado é tentado mais uma vez quando reverte um plugin, um tema ou um ficheiro; qualquer outro fica como está (incerto, o seu par incerto; nada dele é reposto de novo), e faltam ainda %2$d passos do caminho de volta, nenhum acrescentado."
 
 #, php-format
 msgid "The way back has %d step and nothing is written yet."
@@ -11629,8 +11629,8 @@ msgid "An image of this page did not come along, so the page cannot go live yet.
 msgstr "Uma imagem desta página não veio, por isso a página ainda não pode ser publicada. Se todos os tamanhos da imagem juntos ultrapassarem 48 MB, coloque uma versão mais pequena na cópia; caso contrário, verifique aí se ela abre. Depois clique de novo em Publicar este estado."
 
 #, php-format
-msgid "\"%1$s\" is not on the live site yet. Its address \"%2$s\" is not free there, perhaps because an image or something in the trash already has it. Please give it another address on the copy, then click Put this state live again."
-msgstr "«%1$s» ainda não está no site de produção. O seu endereço «%2$s» não está livre aí, talvez porque uma imagem ou algo no lixo já o tem. Dê-lhe, por favor, outro endereço na cópia e depois clique de novo em Publicar este estado."
+msgid "\"%1$s\" is not on the live site yet. Its address \"%2$s\" is not free there. If the same page is already there, make your change there. Otherwise, perhaps an image or something in the trash has the address: give this one another address on the copy, then click Put this state live again."
+msgstr "«%1$s» ainda não está no site de produção. O seu endereço «%2$s» não está livre aí. Se a mesma página já lá estiver, faça lá a sua alteração. Caso contrário, talvez uma imagem ou algo no lixo tenha o endereço: dê-lhe outro na cópia e depois clique de novo em Publicar este estado."
 
 #, php-format
 msgid "\"%1$s\" was not changed on the live site. Its address \"%2$s\" is not free there, perhaps because an image or something in the trash already has it. Please give it another address on the copy, then click Put this state live again."
@@ -14260,6 +14260,41 @@ msgstr "Este plugin ainda não guardou definições no site de produção."
 
 msgid "This plugin could not renew the titles it keeps on the live site."
 msgstr "Este plugin não conseguiu renovar os títulos que guarda no site de produção."
+
+#, php-format
+msgid "“%1$s” stays on the copy, because it is new and not in the main language of the live site. This click cannot give it its language there yet. Create it on the live site yourself, in the same language as on the copy. What needs it waits with it; the other changes go live."
+msgstr "«%1$s» fica na cópia, porque é novo e não está no idioma principal do site de produção. Este clique ainda não lhe pode dar lá o seu idioma. Crie-o no site de produção, no mesmo idioma que na cópia. O que precisa dele espera com ele; as outras alterações são publicadas."
+
+#, php-format
+msgid "“%1$s” stays on the copy, because no language plugin is running on the live site. Turn on your language plugin there, then create “%1$s” on the live site yourself. What needs it waits with it; the other changes go live."
+msgstr "«%1$s» fica na cópia, porque no site de produção não está a funcionar nenhum plugin de idiomas. Ative lá o seu plugin de idiomas e depois crie «%1$s» no site de produção. O que precisa dele espera com ele; as outras alterações são publicadas."
+
+#, php-format
+msgid "“%1$s” stays on the copy, because the live site does not have its language. Add the language in your language plugin there, then create “%1$s” on the live site yourself. What needs it waits with it; the other changes go live."
+msgstr "«%1$s» fica na cópia, porque o site de produção não tem o seu idioma. Adicione lá o idioma no seu plugin de idiomas e depois crie «%1$s» no site de produção. O que precisa dele espera com ele; as outras alterações são publicadas."
+
+#, php-format
+msgid "Open %s on the live site"
+msgstr "Abrir %s no site de produção"
+
+msgid "Open the list on the live site"
+msgstr "Abrir a lista no site de produção"
+
+msgid "Open Plugins on the live site"
+msgstr "Abrir os plugins do site de produção"
+
+msgid "The object is new and would not have its language on this site: a new object gets the main language of this site, and the takeover does not set another one yet. Create it on this site by hand, in the language it has on the staging site."
+msgstr "O objeto é novo e não teria o seu idioma neste site: um objeto novo recebe o idioma principal deste site, e a transferência ainda não define outro. Crie-o à mão neste site, no idioma que tem no site de staging."
+
+#, php-format
+msgid "“%1$s” stays on the copy, because it has another language there than on the live site. Give it the same language on both sites, then click Put this state live again."
+msgstr "«%1$s» fica na cópia, porque tem lá outro idioma que no site de produção. Dê-lhe o mesmo idioma nos dois sites e depois clique novamente em «Publicar este estado»."
+
+msgid "The object has another language on the staging site than on this site. Give it the same language on both sites, then make a new report (wp_site_diff)."
+msgstr "O objeto tem no site de staging outro idioma que neste site. Dê-lhe o mesmo idioma nos dois sites e depois faça um novo relatório (wp_site_diff)."
+
+msgid "Translations made with TranslatePress stay on the copy. On the translated pages of the live site, a new or changed text can therefore appear in its original language, or translated differently than on the copy, until you translate it there."
+msgstr "As traduções feitas com o TranslatePress ficam na cópia. Por isso, nas páginas traduzidas do site de produção, um texto novo ou alterado pode aparecer no idioma original, ou traduzido de outra forma que na cópia, até o traduzir lá."
 
 msgid "What blocked lists as changed_since was changed after the change you are undoing, and it was left as it is: restoring it would throw that newer work away. Tell the person what was changed since and ask whether the older version should replace it. Call wp_undo again with force=true only after the person has said yes."
 msgstr "O que blocked indica com changed_since foi alterado depois da alteração a anular e ficou como está: repô-lo faria perder esse trabalho mais recente. Diga à pessoa o que foi alterado desde então e pergunte se a versão anterior o deve substituir. Volte a chamar wp_undo com force=true só depois de a pessoa dizer que sim."
