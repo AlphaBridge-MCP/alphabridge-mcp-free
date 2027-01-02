@@ -10,7 +10,8 @@
  * all it would send (AB_MCP_Own_Copy_Quiet), its files
  * (AB_MCP_Own_Copy_Files), the rules of a web server in a folder
  * (AB_MCP_Own_Copy_Access), and what this site hands on to it and the copy
- * takes (AB_MCP_Own_Copy_Forward, AB_MCP_Own_Copy_Inside).
+ * takes (AB_MCP_Own_Copy_Forward, AB_MCP_Own_Copy_Inside), and where its
+ * protected store lies (AB_MCP_Protected_Store).
  *
  * @package AlphaBridge_MCP
  */
@@ -29,6 +30,7 @@ $rules = 'includes/copy/class-own-copy-access.php';
 $hands = 'includes/copy/class-own-copy-forward.php';
 $in    = 'includes/copy/class-own-copy-inside.php';
 $quiet = 'includes/copy/class-own-copy-quiet.php';
+$store = 'includes/class-protected-store.php';
 $test  = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyTest::' . $name . '( |$)/' );
 
 $value = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyValuesTest::' . $name . '( |$)/' );
@@ -39,6 +41,7 @@ $comes = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-
 $lines = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyAccessTest::' . $name . '( |$)/' );
 $goes  = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyForwardTest::' . $name . '( |$)/' );
 $sends = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]OwnCopyQuietTest::' . $name . '( |$)/' );
+$keeps = static fn( string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '--filter', '/[^A-Za-z0-9_]ProtectedStoreTest::' . $name . '( |$)/' );
 $it    = static fn( string $class, string $name ): array => array( 'vendor/bin/phpunit', '--no-progress', '-c', 'tests/integration/phpunit.xml.dist', '--filter', '/[^A-Za-z0-9_]' . $class . '::' . $name . '( |$)/' );
 
 return array(
@@ -419,5 +422,23 @@ return array(
 		'replace' => '$all->get_all_registered();',
 		'run'     => $sends( 'testOnlyWhatIsPaidByHandIsInTheCheckoutOfBlocks' ),
 		'expect'  => '/testOnlyWhatIsPaidByHandIsInTheCheckoutOfBlocks/',
+	),
+	array(
+		'id'      => 'own-copy/where-the-site-keeps-its-store',
+		'clause'  => 'site_keeps(): the copy has its store beside the site only where a manifest there is that site\'s',
+		'file'    => $store,
+		'search'  => "self::\$site_keeps = false;",
+		'replace' => "self::\$site_keeps = true;",
+		'run'     => $keeps( 'testWithoutTheManifestOfThatSiteAnOwnCopyHasThePlaceOfEverySite' ),
+		'expect'  => '/testWithoutTheManifestOfThatSiteAnOwnCopyHasThePlaceOfEverySite/',
+	),
+	array(
+		'id'      => 'own-copy/the-empty-folder-beside-the-site',
+		'clause'  => 'uninstall(): the empty folder that goes is the one the store was in',
+		'file'    => $store,
+		'search'  => '$parent = self::beside( $id );',
+		'replace' => "\$parent = dirname( untrailingslashit( ABSPATH ) ) . '/' . self::PARENT;",
+		'run'     => $keeps( 'testUninstalledAnOwnCopyTakesItsFolderAndTheEmptyOneAboveIt' ),
+		'expect'  => '/testUninstalledAnOwnCopyTakesItsFolderAndTheEmptyOneAboveIt/',
 	),
 );
