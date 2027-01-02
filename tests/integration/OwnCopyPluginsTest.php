@@ -144,6 +144,24 @@ final class OwnCopyPluginsTest extends TestCase {
 	/* -------------------------------------------------- the checkout of blocks */
 
 	/** It has a list of its own, where WooCommerce puts PayPal and a plugin its express button. */
+	public function testAnAccessToAStoreFilledInHereIsNotRead(): void {
+		global $wpdb;
+		$this->stands( 'htaccess', $this->with( array( 'outside' ) ) );
+		$rows = array(
+			'tantan_wordpress_s3' => self::ACCESS + array( 'key-file' => array( 'private_key' => 'placeholder' ), 'bucket' => 'it-bucket' ),
+			'advmo_credentials'   => array( 'cloudflare_r2' => array( 'key' => 'placeholder', 'secret' => 'placeholder', 'bucket' => 'it-bucket' ) ),
+			'sm_key_json'         => 'placeholder',
+		);
+		foreach ( $rows as $name => $value ) {
+			self::sql( $wpdb->prepare( "REPLACE INTO abs1_options ( option_name, option_value, autoload ) VALUES ( %s, %s, 'on' )", $name, maybe_serialize( $value ) ) );
+		}
+		$read = array();
+		foreach ( array_keys( $rows ) as $name ) {
+			$read[ $name ] = json_decode( (string) wp_json_encode( $this->call( '/staging', 'get_option', array( $name ) ) ), true );
+		}
+		self::assertSame( array( 'tantan_wordpress_s3' => array( 'bucket' => 'it-bucket' ), 'advmo_credentials' => array( 'cloudflare_r2' => array( 'bucket' => 'it-bucket' ) ), 'sm_key_json' => '' ), $read );
+	}
+
 	public function testTheCheckoutOfBlocksKnowsOnlyWhatIsPaidByHand(): void {
 		$puts = $this->with( array( 'outside' ), 'AB_IT_WOOCOMMERCE', 'woocommerce.php' );
 		$this->logs_in( '' );

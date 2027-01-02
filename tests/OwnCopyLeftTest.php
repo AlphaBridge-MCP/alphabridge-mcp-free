@@ -131,6 +131,8 @@ final class OwnCopyLeftTest extends TestCase {
 
 	/** Where each part of an access has a row of its own, the row stays away. */
 	#[TestWith( array( 'sm_key_json', true ) )]
+	#[TestWith( array( 'as3cf_constant_AS3CF_SETTINGS', true ) )]
+	#[TestWith( array( 'as3cf_constant_WPOS3_SETTINGS', true ) )]
 	#[TestWith( array( 'sm_bucket', false ) )]
 	#[TestWith( array( 'advmo_settings', false ) )]
 	#[TestWith( array( 'mcloud-storage-s3-access-key', true ) )]

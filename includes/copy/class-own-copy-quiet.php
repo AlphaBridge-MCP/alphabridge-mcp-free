@@ -18,8 +18,9 @@
  * newsletter that waits here is not sent a second time (MailPoet), also where
  * somebody has allowed it in the copy. The pictures this site has in a store
  * outside the server (WP Offload Media) are shown from there; none of them is
- * deleted or written over, also where somebody fills in an access, which the
- * copy comes without (AB_MCP_Own_Copy_Left::STORES). What is uploaded in the
+ * deleted or written over. The copy comes without the access to such a store,
+ * of this plugin and of three others, and where somebody fills one in, no
+ * plugin there reads it (AB_MCP_Own_Copy_Left::STORES, STORE_ROWS). What is uploaded in the
  * copy stays in it.
  *
  * A SHOP goes on too. Both its checkouts offer the ways to pay by hand, and bank
@@ -36,6 +37,8 @@
  */
 
 defined( 'ABSPATH' ) || exit;
+
+require_once __DIR__ . '/class-own-copy-left.php';
 
 /**
  * Class AB_MCP_Own_Copy_Quiet
@@ -109,6 +112,24 @@ $GLOBALS['wp_filter']['woocommerce_webhook_should_deliver'][ PHP_INT_MAX ][] = a
 	'accepted_args' => 0,
 );
 
+// The access to a store of pictures outside this server: this copy came without it, and one that is filled in here is not read.
+foreach ( %access% as $ab_mcp_row => $ab_mcp_fields ) {
+	$GLOBALS['wp_filter'][ 'option_' . $ab_mcp_row ][ PHP_INT_MAX ][] = array(
+		'function'      => static function ( $stored ) use ( $ab_mcp_fields ) {
+			if ( array() === $ab_mcp_fields || ! is_array( $stored ) ) {
+				return '';
+			}
+			$fields = array_flip( $ab_mcp_fields );
+			foreach ( $stored as $name => $value ) {
+				$stored[ $name ] = is_array( $value ) ? array_diff_key( $value, $fields ) : $value;
+			}
+			return array_diff_key( $stored, $fields );
+		},
+		'accepted_args' => 1,
+	);
+}
+unset( $ab_mcp_row, $ab_mcp_fields );
+
 // Of the pictures in a store outside this server none is deleted and none is written over (WP Offload Media). What is uploaded here stays here.
 $GLOBALS['wp_filter']['as3cf_pre_handle_item_remove-provider'][ PHP_INT_MAX ][] = array(
 	'function'      => static function () {
@@ -164,6 +185,7 @@ PHP;
 			$text,
 			array(
 				'%hosts%' => implode( ', ', $hosts ),
+				'%access%' => var_export( AB_MCP_Own_Copy_Left::STORES + array_fill_keys( AB_MCP_Own_Copy_Left::STORE_ROWS, array() ), true ), // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export -- PHP is written here.
 				'%says%'  => var_export( self::says(), true ), // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export -- PHP is written here.
 			)
 		);
