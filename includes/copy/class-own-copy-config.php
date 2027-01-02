@@ -168,6 +168,15 @@ final class AB_MCP_Own_Copy_Config {
 	}
 
 	/**
+	 * @param array $order Order.
+	 * @return bool Whether names() did its work in the file of this order.
+	 */
+	public static function has_names( array $order ) {
+		$text = ( new AB_MCP_Own_Copy_Dir( $order ) )->badge();
+		return null !== $text && false === strpos( $text, self::PLAIN );
+	}
+
+	/**
 	 * The file without one of the two parts at its top. Only there they are
 	 * those parts; further down such lines are part of a value.
 	 *

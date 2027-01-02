@@ -3,7 +3,8 @@
  * A must-use plugin a case puts into this site and into its staging copy
  * (OwnCopyAddressesTest): it loads before AlphaBridge, and each form posted to
  * a page is noted in the options of the WordPress that takes it, as a plugin
- * for forms does, on plugins_loaded and on init. A request can have the rules
+ * for forms does, on plugins_loaded and on init, from what came in and not
+ * from $_POST, which can be changed meanwhile. A request can have the rules
  * of the addresses written anew (it_flush) or ask for what the takeover reads
  * here (it_lines).
  *
@@ -14,11 +15,10 @@ foreach ( array( 'plugins_loaded', 'init' ) as $ab_it_hook ) {
 	add_action(
 		$ab_it_hook,
 		static function () use ( $ab_it_hook ) {
-			if ( isset( $_POST['it_form'] ) ) {
-				add_option( 'it_took_' . bin2hex( random_bytes( 8 ) ), $ab_it_hook . ' ' . $_SERVER['REQUEST_METHOD'] . ' ' . $_POST['it_form'], '', false );
-			}
-			if ( isset( $_GET['it_add'] ) ) {
-				add_option( 'it_added_' . bin2hex( random_bytes( 8 ) ), $ab_it_hook . ' ' . $_GET['it_add'], '', false );
+			foreach ( array( 'it_took_' => filter_input( INPUT_POST, 'it_form' ), 'it_added_' => filter_input( INPUT_GET, 'it_add' ) ) as $name => $value ) {
+				if ( null !== $value ) {
+					add_option( $name . bin2hex( random_bytes( 8 ) ), $ab_it_hook . ' ' . ( 'it_took_' === $name ? $_SERVER['REQUEST_METHOD'] . ' ' : '' ) . $value, '', false );
+				}
 			}
 		}
 	);
@@ -29,6 +29,37 @@ add_action(
 	'init',
 	static function () {
 		add_rewrite_endpoint( 'it-orders', EP_PAGES );
+	}
+);
+add_action(
+	'wp',
+	static function ( $wp ) {
+		if ( isset( $wp->query_vars['it-orders'] ) ) {
+			header( 'X-It-Orders: [' . $wp->query_vars['it-orders'] . ']' );
+		}
+	}
+);
+
+// A plugin for languages, where the option names one.
+add_filter(
+	'home_url',
+	static function ( $url, $path ) {
+		$language = '/' === $path ? (string) get_option( 'it_language' ) : '';
+		return '' === $language ? $url : $url . $language . '/';
+	},
+	10,
+	2
+);
+
+// A theme that sends its page in parts (it_parts).
+add_action(
+	'wp_footer',
+	static function () {
+		if ( isset( $_GET['it_parts'] ) ) {
+			echo '<script>var ';
+			ob_flush();
+			echo "it = '<a href=\"/contact/\">a</a>';</script>";
+		}
 	}
 );
 

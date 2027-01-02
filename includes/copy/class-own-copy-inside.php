@@ -8,16 +8,15 @@
  * AN ADDRESS WITH A NAME, in a copy whose addresses have none
  * (AB_MCP_Own_Copy_Addresses). One still comes, from a text, a bookmark or a
  * mail: handed on by the site (AB_MCP_Own_Copy_Forward::AT), or by a web
- * server that does read the .htaccess of the copy. For this one request
+ * server that does read the .htaccess of the copy. It is answered here and
+ * now, as on a server that hands such addresses to the copy: as AlphaBridge
+ * loads (begin()), before plugins_loaded, the request gets that address, and
  * WordPress gets the structure of the addresses back that is stored, and so
- * its rules, which it writes anew where they are empty; what they say of the
- * address is the one without a name, and there the browser goes. Where they
- * say nothing it is a page nobody has, which the copy answers with its 404.
- *
- * The request that only finds the address is made empty as AlphaBridge loads
- * (begin()): method, form, files and query. So nothing that acts later, on
- * plugins_loaded or on init, takes it, and what it carried is taken once,
- * where it leads (307 for all but GET and HEAD).
+ * its rules, which it writes anew where they are empty. Once it has read the
+ * address (found()) the structure is gone again, so the links of the page have
+ * no names. Nothing leads the browser on from here: a form is taken once, and
+ * a plugin that puts a language into the address of the site sends nobody
+ * round in circles.
  *
  * A LINK THAT BEGINS WITH ONE STROKE, /contact/, leads to the site on every
  * server. In a page that goes out (page()), href and action get the folder of
@@ -51,9 +50,6 @@ final class AB_MCP_Own_Copy_Inside {
 	/** A link that begins with one stroke, of signs esc_url() leaves as they are. */
 	const ONE_STROKE = '#^/(?![/\\\\])[a-z0-9~+_.?\#=!&;,/:%@$|*()\[\]\x80-\xff-]*\z#i';
 
-	/** @var array{rest:string,query:string,reads:bool} The request that only finds its address. */
-	private static $asked = array();
-
 	/** As AlphaBridge loads: for a page of the copy only, not for wp-admin or wp-login.php. */
 	public static function begin() {
 		if ( ! defined( 'WP_USE_THEMES' ) || ! WP_USE_THEMES ) {
@@ -64,46 +60,27 @@ final class AB_MCP_Own_Copy_Inside {
 		if ( null === $rest ) {
 			return;
 		}
-		$reads = in_array( $_SERVER['REQUEST_METHOD'] ?? 'GET', array( 'GET', 'HEAD' ), true ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- compared only.
 		if ( ! self::leads_inside( $rest ) ) {
-			AB_MCP_Own_Copy_Forward::lead( home_url( '/' ), true );
+			AB_MCP_Own_Copy_Forward::lead( rtrim( (string) get_option( 'home' ), '/' ) . '/', true );
 		}
-		self::$asked = array(
-			'rest'  => $rest,
-			'query' => self::query(),
-			'reads' => $reads,
-		);
-
-		$_GET     = array();
-		$_POST    = array();
-		$_REQUEST = array();
-		$_FILES   = array();
-		unset( $_SERVER['CONTENT_TYPE'], $_SERVER['HTTP_CONTENT_TYPE'] );
-		$_SERVER['REQUEST_METHOD'] = 'GET';
-		$_SERVER['CONTENT_LENGTH'] = '0';
-		$_SERVER['QUERY_STRING']   = '';
-		$_SERVER['REQUEST_URI']    = self::path() . '/' . implode( '/', array_map( 'rawurlencode', explode( '/', $rest ) ) );
+		$query = self::query();
+		unset( $_GET[ AB_MCP_Own_Copy_Forward::AT ], $_REQUEST[ AB_MCP_Own_Copy_Forward::AT ] );
+		$_SERVER['QUERY_STRING'] = $query;
+		$_SERVER['REQUEST_URI']  = self::path() . '/' . implode( '/', array_map( 'rawurlencode', explode( '/', $rest ) ) ) . ( '' === $query ? '' : '?' . $query );
 		remove_filter( self::HOOK, self::EMPTY );
-		add_action( 'parse_request', array( __CLASS__, 'turn' ), PHP_INT_MIN );
+		add_action( 'parse_request', array( __CLASS__, 'found' ), PHP_INT_MIN );
 	}
 
 	/**
-	 * WordPress has read the address: go where it leads, before anything
-	 * answers, the REST API too.
-	 *
-	 * @param WP $wp The request.
+	 * WordPress has read the address: from here on the addresses of the copy
+	 * have no names again, before anything answers, the REST API too. Nobody
+	 * is led to the address this page has with a name, for it has come from
+	 * there.
 	 */
-	public static function turn( $wp ) {
-		parse_str( (string) $wp->matched_query, $says );
-		// WordPress has a page= at the end of most rules, empty for the first one. Every other empty value says something, as orders= in /my-account/orders/.
-		if ( '' === ( $says['page'] ?? null ) ) {
-			unset( $says['page'] );
-		}
-		if ( array() === $says ) {
-			$says = array( 'pagename' => trim( self::$asked['rest'], '/' ) );
-		}
-		$query = str_replace( '%2F', '/', http_build_query( $says, '', '&' ) ) . ( '' === self::$asked['query'] ? '' : '&' . self::$asked['query'] );
-		AB_MCP_Own_Copy_Forward::lead( home_url( isset( $says['rest_route'] ) ? '/index.php' : '/' ) . '?' . $query, self::$asked['reads'] );
+	public static function found() {
+		add_filter( self::HOOK, self::EMPTY );
+		$GLOBALS['wp_rewrite']->permalink_structure = '';
+		remove_action( 'template_redirect', 'redirect_canonical' );
 	}
 
 	/**
@@ -118,7 +95,7 @@ final class AB_MCP_Own_Copy_Inside {
 			return is_string( $rest ) ? $rest : '';
 		}
 		$path = rawurldecode( explode( '?', (string) ( $_SERVER['REQUEST_URI'] ?? '' ), 2 )[0] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- judged by leads_inside().
-		$its  = self::path() . '/';
+		$its  = rawurldecode( self::path() ) . '/';
 		$rest = 0 === strpos( $path, $its ) ? substr( $path, strlen( $its ) ) : '';
 		return '' === $rest || 'index.php' === $rest ? null : $rest;
 	}
@@ -131,7 +108,7 @@ final class AB_MCP_Own_Copy_Inside {
 	 */
 	private static function query() {
 		$parts = array_filter(
-			explode( '&', (string) ( $_SERVER['QUERY_STRING'] ?? '' ) ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- given back to the browser, encoded by lead().
+			explode( '&', (string) ( $_SERVER['QUERY_STRING'] ?? '' ) ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- put back where it came from.
 			static function ( $part ) {
 				parse_str( $part, $says );
 				return '' !== $part && ! isset( $says[ AB_MCP_Own_Copy_Forward::AT ] );
@@ -171,19 +148,24 @@ final class AB_MCP_Own_Copy_Inside {
 	}
 
 	/**
-	 * The page, or a part of it, as it goes out.
+	 * The page as it goes out. Where a theme or a plugin sends it in parts it
+	 * stays as it is: a part can begin within a script.
 	 *
-	 * @param string $html Page.
+	 * @param string $html  Page.
+	 * @param int    $phase What PHP says of this part.
 	 * @return string
 	 */
-	public static function out( $html ) {
+	public static function out( $html, $phase ) {
+		$whole = PHP_OUTPUT_HANDLER_START | PHP_OUTPUT_HANDLER_FINAL;
 		try {
+			$is = false;
 			foreach ( headers_list() as $header ) {
-				if ( 1 === preg_match( '#^Content-(?:Length|Encoding)\s*:|^Content-Type\s*:(?!\s*text/html)#i', $header ) ) {
+				if ( 1 === preg_match( '#^Content-(?:Length|Encoding)\s*:#i', $header ) ) {
 					return $html;
 				}
+				$is = $is || 1 === preg_match( '#^Content-Type\s*:\s*text/html#i', $header );
 			}
-			return self::links( $html, self::path(), dirname( ABSPATH ) . '/', ABSPATH );
+			return ! $is || $whole !== ( $phase & $whole ) ? $html : self::links( $html, self::path(), dirname( ABSPATH ) . '/', ABSPATH );
 		} catch ( Throwable $e ) {
 			return $html;
 		}

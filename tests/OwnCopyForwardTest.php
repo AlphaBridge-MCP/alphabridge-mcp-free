@@ -98,6 +98,7 @@ final class OwnCopyForwardTest extends TestCase {
 	#[TestWith( array( '/staging', '/staging?ab_mcp_at=contact', '' ) )]
 	#[TestWith( array( '/blog/staging', '/blog/staging/contact/', '/blog/staging/?ab_mcp_at=contact%2F' ) )]
 	#[TestWith( array( '/blog/staging', '/staging/contact/', null ) )]
+	#[TestWith( array( '/mein%20bl%C3%B6g/staging', '/mein%20bl%c3%b6g/staging/contact/', '/mein%20bl%C3%B6g/staging/?ab_mcp_at=contact%2F' ) )]
 	#[TestWith( array( '/staging', '/staging-tipps/', null ) )]
 	#[TestWith( array( '/staging', '/staging.html', null ) )]
 	#[TestWith( array( '/staging', '/a/staging/contact/', null ) )]

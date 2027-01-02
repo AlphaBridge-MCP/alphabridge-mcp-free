@@ -7,8 +7,8 @@
  * this site works on it: answer() runs as AlphaBridge loads, before
  * plugins_loaded and init, and ends the request.
  *
- *  - GET and HEAD: 302 to /staging/?ab_mcp_at=contact%2F (AT); the copy finds
- *    the page (AB_MCP_Own_Copy_Inside).
+ *  - GET and HEAD: 302 to /staging/?ab_mcp_at=contact%2F (AT); the copy
+ *    answers with the page (AB_MCP_Own_Copy_Inside).
  *  - every other method: 307 to the same place, so the browser sends the form
  *    or the call there once more, as it is.
  *  - the folder of the copy itself, which a web server gives by itself: a
@@ -84,10 +84,11 @@ final class AB_MCP_Own_Copy_Forward {
 	public static function to( $its, $uri ) {
 		$parts = explode( '?', $uri, 2 );
 		$path  = (string) preg_replace( '#/{2,}#', '/', rawurldecode( $parts[0] ) );
-		if ( '' === $its || 0 !== strpos( $path . '/', $its . '/' ) ) {
+		$at    = rawurldecode( $its );
+		if ( '' === $its || 0 !== strpos( $path . '/', $at . '/' ) ) {
 			return null;
 		}
-		$rest = (string) substr( $path, strlen( $its ) + 1 );
+		$rest = (string) substr( $path, strlen( $at ) + 1 );
 		return '' === $rest ? '' : $its . '/?' . self::AT . '=' . rawurlencode( $rest ) . ( '' === ( $parts[1] ?? '' ) ? '' : '&' . $parts[1] );
 	}
 
