@@ -1549,6 +1549,11 @@ AlphaBridge Pro, das seinen Schreiber für diese Typen anmeldet.
   Kopie, nennt ihn die Liste dann nicht: Das Paket der Kopie sagt nichts mehr von diesem Typ.
 - Lag ein Eintrag schon im Papierkorb der Kopie, als eine Fassung davor sie zum ersten Mal mit diesem Typ abholte, hat
   er kein Paar und bleibt auf Live. Auf Live gelöscht und auf der Kopie geändert, bleibt er gelöscht.
+- «Undo», während das Plugin des Typs aus ist: Die Zahl an seinen Kategorien zählt WordPress erst beim nächsten Speichern
+  eines Eintrags nach, wie immer ohne das Plugin. Liegen bei einem Typ mit Ebenen zwei Einträge desselben Namens unter
+  verschiedenen Eltern, bleibt der eine im Papierkorb, bis das Plugin wieder an ist.
+- Die Vermerke endgültig gelöschter Einträge teilen sich die Obergrenze mit denen der Seiten. Wer sehr viele auf einmal
+  leert, verdrängt die ältesten; was keinen Vermerk mehr hat, bleibt auf Live.
 - **Ein neuer Eintrag** geht wie eine neue Seite: zuerst als Entwurf, dann öffentlich, und «Undo» legt ihn in den
   Papierkorb. Ob das Pro auf Live das kann, sagt sein Schreiber (`CAN`, `AB_MCP_Sync_Types::can()`); mit einem älteren
   bleibt der neue Eintrag auf der Kopie, mit dem Satz von vorher.
@@ -1566,7 +1571,9 @@ AlphaBridge Pro, das seinen Schreiber für diese Typen anmeldet.
 - **Was ein Besucher einsandte,** ist nur an Strong Testimonials zu erkennen (`submit_date`). Füllt ein Formular einen
   Typ, den die Person in Custom Post Type UI oder Advanced Custom Fields angelegt hat, geht ein solcher Eintrag, der auf
   der Kopie neu ist, wie ein eigener mit. Auf der privaten Kopie sendet kein Besucher etwas ein, und was auf Live schon
-  eingesandt war, ist auf der Kopie nicht neu.
+  eingesandt war, ist auf der Kopie nicht neu. Löscht die Person einen solchen Eintrag auf der Kopie, kommt er auf Live
+  in den Papierkorb wie ein eigener: Die Frage zählt ihn mit, und «Undo» holt ihn zurück. Was erst nach der Kopie
+  eingesandt wurde, kennt sie nicht, und es bleibt.
 - Was eine neue Seite über ihre Nummer nennt und heute mitgeht (Menüpunkt, Navigationsblock, `?p=…`), geht auch für einen
   neuen Eintrag mit. Ein Link mit der ausgeschriebenen Adresse wird wie bei einer Seite nur auf die Adresse von Live
   umgeschrieben: Heisst die Adressbasis des Typs auf den zwei Websites verschieden (`/projekte/`, `/portfolio/`), führt er
