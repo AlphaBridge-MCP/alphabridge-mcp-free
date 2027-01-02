@@ -31,11 +31,12 @@
  *    of the next names, with something else than 404;
  *  - unread and no_place of AB_MCP_Own_Copy_Place for the next name.
  *
- * The files are counted over as many pieces as it takes (walk()). Done, at
- * holds the figures: name, url, bytes and files, closed (folders that do not
- * read), installations (folders of another WordPress, left out), tables
- * (bytes) and free (null where the server does not say). An order that
- * stopped begins with the first question again.
+ * The files are counted over as many pieces as it takes (walk()), by the same
+ * answer the step files goes by (entry()). Done, at holds the figures: name,
+ * url, bytes and files, closed (folders and files that do not read),
+ * installations (folders of another WordPress, left out), tables (bytes) and
+ * free (null where the server does not say). An order that stopped begins with
+ * the first question again.
  *
  * @package AlphaBridge_MCP
  */
@@ -45,6 +46,7 @@ defined( 'ABSPATH' ) || exit;
 require_once dirname( __DIR__ ) . '/class-protected-store.php';
 require_once dirname( __DIR__ ) . '/sync/class-sync-copy.php';
 require_once dirname( __DIR__ ) . '/sync/class-sync-env.php';
+require_once __DIR__ . '/class-own-copy-dir.php';
 require_once __DIR__ . '/class-own-copy-place.php';
 require_once __DIR__ . '/class-own-copy-values.php';
 
@@ -73,6 +75,16 @@ class AB_MCP_Own_Copy_Disk {
 	public function stat( $path ) {
 		$stat = @lstat( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- gone since the folder was read: null.
 		return is_array( $stat ) ? $stat : null;
+	}
+
+	/**
+	 * Whether PHP may read a file, or read and enter a folder.
+	 *
+	 * @param string $path Path.
+	 * @return bool
+	 */
+	public function readable( $path ) {
+		return is_readable( $path ) && ( '\\' === DIRECTORY_SEPARATOR || ! is_dir( $path ) || is_executable( $path ) );
 	}
 
 	/**
@@ -110,6 +122,15 @@ final class AB_MCP_Own_Copy_Check {
 
 	/** Folders right in wp-content that are caches or backups; those in the uploads: AB_MCP_Sync_Env. */
 	const CONTENT_LEFT = '#^(?:cache|upgrade|ai1wm-backups|updraft|backups[^/]*|wpvividbackups)\z#i';
+
+	/** What stays away right in the folder of WordPress: what tells this server how to serve this site, its history and its backups. */
+	const ROOT_LEFT = '#^(?:\.htaccess|web\.config|\.user\.ini|php\.ini|wordfence-waf\.php|\.env.*|\.git|\.svn|\.hg|.*\.(?:sql(?:\.gz|\.zip)?|wpress|jpa))\z#is';
+
+	/** Logs, right in the folder of WordPress and right in wp-content. */
+	const LOGS = '#(?:\.log|^error_log|^php_errorlog)\z#i';
+
+	/** What protects a folder; where it does not read, the folder would be open in the copy. */
+	const GUARDS = array( '.htaccess', 'web.config' );
 
 	/** @var AB_MCP_Own_Copy_Disk|null Set by tests only. */
 	public static $disk = null;
@@ -510,9 +531,7 @@ final class AB_MCP_Own_Copy_Check {
 
 	/**
 	 * Count on, folder by folder, until the time is used up: bytes and files
-	 * below the folder of WordPress, without links, without what a copy
-	 * leaves out (left_out()), and without another WordPress below this one
-	 * (other_installation()).
+	 * below the folder of WordPress, as far as a copy takes them (entry()).
 	 *
 	 * stack holds the folders on the way to where it stands, each with the
 	 * place in it that comes next, so it is as long as the folders are deep.
@@ -524,17 +543,15 @@ final class AB_MCP_Own_Copy_Check {
 	 * @return array{stack:array,bytes:int,files:int,closed:int,installations:int}
 	 */
 	private static function walk( array $walk, $until ) {
-		$disk    = self::disk();
-		$root    = (string) realpath( ABSPATH );
-		$content = self::below( $root, WP_CONTENT_DIR );
-		$uploads = self::below( $root, self::uploads() );
-		$lists   = array();
-		$seen    = 0;
+		$disk   = self::disk();
+		$places = self::places();
+		$lists  = array();
+		$seen   = 0;
 		while ( array() !== $walk['stack'] ) {
 			$top                  = count( $walk['stack'] ) - 1;
 			list( $code, $next )  = $walk['stack'][ $top ];
 			$dir                  = rawurldecode( $code );
-			$lists[ $top ]        = $lists[ $top ] ?? $disk->names( rtrim( $root . '/' . $dir, '/' ) );
+			$lists[ $top ]        = $lists[ $top ] ?? $disk->names( rtrim( $places['root'] . '/' . $dir, '/' ) );
 			$walk['closed']      += null === $lists[ $top ] ? 1 : 0;
 			$names                = (array) $lists[ $top ];
 			for ( $count = count( $names ); $next < $count; $next++ ) {
@@ -542,28 +559,94 @@ final class AB_MCP_Own_Copy_Check {
 				if ( ++$seen > self::TICK && microtime( true ) >= $until ) {
 					return $walk;
 				}
-				$path = ltrim( $dir . '/' . $names[ $next ], '/' );
-				$stat = $disk->stat( $root . '/' . $path );
-				$kind = null === $stat ? 0 : $stat['mode'] & 0170000;
-				if ( ( 0040000 !== $kind && 0100000 !== $kind ) || self::left_out( $path, 0040000 === $kind, $content, $uploads ) ) {
-					continue;
-				}
-				if ( 0040000 === $kind && self::other_installation( $root . '/' . $path ) ) {
-					++$walk['installations'];
-					continue;
-				}
-				if ( 0040000 === $kind ) {
+				$path                 = ltrim( $dir . '/' . $names[ $next ], '/' );
+				list( $kind, $bytes ) = self::entry( $path, $places );
+				if ( 'folder' === $kind ) {
 					$walk['stack'][ $top ][1] = $next + 1;
 					$walk['stack'][]          = array( rawurlencode( $path ), 0 );
 					continue 2;
 				}
-				$walk['bytes'] += $stat['size'];
-				++$walk['files'];
+				if ( 'closed' === $kind || 'installations' === $kind ) {
+					++$walk[ $kind ];
+				} elseif ( 'file' === $kind ) {
+					$walk['bytes'] += $bytes;
+					++$walk['files'];
+				}
 			}
 			unset( $lists[ $top ] );
 			array_pop( $walk['stack'] );
 		}
 		return $walk;
+	}
+
+	/**
+	 * The folder of WordPress and, below it, those a copy asks for by name.
+	 *
+	 * @return array{root:string,content:string,uploads:string,plugins:string,mu:string}
+	 */
+	public static function places() {
+		$root = (string) realpath( ABSPATH );
+		return array( 'root' => $root ) + array_map(
+			static function ( $dir ) use ( $root ) {
+				return self::below( $root, $dir );
+			},
+			array(
+				'content' => WP_CONTENT_DIR,
+				'uploads' => self::uploads(),
+				'plugins' => WP_PLUGIN_DIR,
+				'mu'      => WPMU_PLUGIN_DIR,
+			)
+		);
+	}
+
+	/**
+	 * What a copy does with what lies at a path: the one answer, for the count
+	 * here and for the files that go (AB_MCP_Own_Copy_Files).
+	 *
+	 * @param string $path   Path below the folder of WordPress.
+	 * @param array  $places places().
+	 * @param string $copy   The name of the folder of the copy; '' while there is none.
+	 * @return array{0:string,1:int} file and folder go along; links,
+	 *         installations (another WordPress as a whole) and closed (it does
+	 *         not read, or what protects the folder does not) stay away and
+	 *         are counted; '' stays away, or is gone. And the bytes of a file.
+	 */
+	public static function entry( $path, array $places, $copy = '' ) {
+		$disk   = self::disk();
+		$at     = $places['root'] . '/' . $path;
+		$stat   = $disk->stat( $at );
+		$kind   = null === $stat ? 0 : $stat['mode'] & 0170000;
+		$folder = 0040000 === $kind;
+		if ( $copy === $path || ! in_array( $kind, array( 0040000, 0100000, 0120000 ), true ) ) {
+			return array( '', 0 );
+		}
+		if ( $folder && self::other_installation( $at ) ) {
+			return array( 'installations', 0 );
+		}
+		// A link has the name of either.
+		if ( self::left_out( $path, $folder, $places ) || ( 0120000 === $kind && self::left_out( $path, true, $places ) ) ) {
+			return array( '', 0 );
+		}
+		if ( 0120000 === $kind ) {
+			return array( 'links', 0 );
+		}
+		if ( ! $disk->readable( $at ) ) {
+			return array( 'closed', 0 );
+		}
+		if ( ! $folder ) {
+			return array( 'file', $stat['size'] );
+		}
+		// Another copy this site made of itself, or began to.
+		if ( false === strpos( $path, '/' ) && null !== $disk->stat( $at . '/' . AB_MCP_Own_Copy_Dir::BADGE ) && AB_MCP_Own_Copy_Dir::marked( $at ) ) {
+			return array( '', 0 );
+		}
+		foreach ( self::GUARDS as $guard ) {
+			$stat = $disk->stat( $at . '/' . $guard );
+			if ( null !== $stat && ( 0120000 === ( $stat['mode'] & 0170000 ) || ! $disk->readable( $at . '/' . $guard ) ) ) {
+				return array( 'closed', 0 );
+			}
+		}
+		return array( 'folder', 0 );
 	}
 
 	/**
@@ -582,28 +665,43 @@ final class AB_MCP_Own_Copy_Check {
 	}
 
 	/**
-	 * Whether a copy leaves a file or folder out: a cache, a backup, what
-	 * people sent this site (the lists of the takeover for the uploads) and
-	 * the folders of this plugin.
+	 * Whether a copy leaves a file or folder out by its name, in any spelling:
+	 * a cache, a backup, a log, what people sent this site (the lists of the
+	 * takeover for the uploads), the folders of this plugin, each
+	 * wp-config.php outside wp-content and what is left of one (the password
+	 * of the database is in it), the setup of WordPress, which loads past the
+	 * wp-config.php, and what belongs to this site or its server alone: the
+	 * drop-ins and ROOT_LEFT. Nothing in a plugin, a theme or the must-use
+	 * plugins: the takeover compares those as a whole.
 	 *
-	 * @param string $path    Path below the folder of WordPress.
-	 * @param bool   $folder  Whether it is a folder.
-	 * @param string $content wp-content below the folder of WordPress.
-	 * @param string $uploads The uploads below it.
+	 * @param string $path   Path below the folder of WordPress.
+	 * @param bool   $folder Whether it is a folder.
+	 * @param array  $places places().
 	 * @return bool
 	 */
-	private static function left_out( $path, $folder, $content, $uploads ) {
-		if ( 0 === strpos( $path, $uploads . '/' ) ) {
-			$in = substr( $path, strlen( $uploads ) + 1 );
+	public static function left_out( $path, $folder, array $places ) {
+		if ( 0 === strpos( $path, $places['plugins'] . '/' ) || 0 === strpos( $path, $places['mu'] . '/' ) ) {
+			return false;
+		}
+		$in_content = 0 === strpos( $path, $places['content'] . '/' );
+		$name       = strtolower( substr( $path, (int) strrpos( '/' . $path, '/' ) ) );
+		if ( ! $folder && ! $in_content && ( 'wp-admin/setup-config.php' === strtolower( $path ) || ( 'wp-config-sample.php' !== $name && 1 === preg_match( '#^\.?wp-config#', $name ) ) ) ) {
+			return true;
+		}
+		if ( 0 === strpos( $path, $places['uploads'] . '/' ) ) {
+			$in = substr( $path, strlen( $places['uploads'] ) + 1 );
 			return AB_MCP_Sync_Env::private_upload( $in, $folder )
 				|| ( $folder ? isset( AB_MCP_Sync_Env::UPLOAD_CACHES[ strtolower( $in ) ] ) : AB_MCP_Sync_Env::cache_way( $in, false ) )
 				|| in_array( $in, AB_MCP_Sync_Env::OWN_UPLOADS, true )
 				|| ( false === strpos( $in, '/' ) && 0 === strpos( $in, AB_MCP_Sync_Env::OWN_UPLOADS_PREFIX ) );
 		}
-		if ( 0 === strpos( $path, $content . '/' ) ) {
-			return 1 === preg_match( self::CONTENT_LEFT, substr( $path, strlen( $content ) + 1 ) );
+		if ( $in_content ) {
+			$in = substr( $path, strlen( $places['content'] ) + 1 );
+			return 1 === preg_match( self::CONTENT_LEFT, $in )
+				|| ( false === strpos( $in, '/' ) && ( in_array( $name, AB_MCP_Sync_Env::DROPINS, true ) || 1 === preg_match( self::LOGS, $name ) ) );
 		}
-		return AB_MCP_Protected_Store::PARENT === $path;
+		return AB_MCP_Protected_Store::PARENT === $path
+			|| ( false === strpos( $path, '/' ) && ( 1 === preg_match( self::ROOT_LEFT, $path ) || 1 === preg_match( self::LOGS, $path ) ) );
 	}
 
 	/**
@@ -628,7 +726,7 @@ final class AB_MCP_Own_Copy_Check {
 	/**
 	 * @return AB_MCP_Own_Copy_Disk
 	 */
-	private static function disk() {
+	public static function disk() {
 		return self::$disk ?? new AB_MCP_Own_Copy_Disk();
 	}
 }

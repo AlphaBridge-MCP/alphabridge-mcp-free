@@ -65,6 +65,10 @@ final class OwnCopyCheckDisk extends Disk {
 		return 'folder' === $is ? array( 'mode' => 0040755, 'size' => 96 ) : ( 'link' === $is ? array( 'mode' => 0120755, 'size' => 7 ) : array( 'mode' => 0100644, 'size' => $is ) );
 	}
 
+	public function readable( $path ) {
+		return null === $this->tree ? parent::readable( $path ) : 'closed' !== self::below( $path );
+	}
+
 	public function free( $dir ) {
 		return false === $this->free ? parent::free( $dir ) : $this->free;
 	}
@@ -203,8 +207,9 @@ final class OwnCopyCheckTest extends TestCase {
 		return array( $said['code'], $said['at'] );
 	}
 
-	/** The files below the folder of WordPress, no link followed: how many, and their bytes. */
+	/** The files below the folder of WordPress, no link followed: how many, and their bytes. Without those no copy has, and those named. */
 	private static function files( array $but = array() ): array {
+		$but = array_merge( $but, array( '.htaccess', 'wp-config.php', 'wp-admin/setup-config.php' ) );
 		$sum = array( 0, 0 );
 		$all = new \RecursiveIteratorIterator( new \RecursiveCallbackFilterIterator( new \RecursiveDirectoryIterator( ABSPATH, \FilesystemIterator::SKIP_DOTS ), static fn( $file ): bool => ! $file->isLink() && ! in_array( substr( $file->getPathname(), strlen( ABSPATH ) ), $but, true ) ) );
 		foreach ( $all as $file ) {

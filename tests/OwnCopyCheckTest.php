@@ -2,8 +2,10 @@
 /**
  * The check before a staging copy this site makes of itself
  * (AB_MCP_Own_Copy_Check), the parts that need no site: which tables are
- * those of another installation in the same database. Every question on a
- * real site, and the order with it: tests/integration/OwnCopyCheckTest.php.
+ * those of another installation in the same database, and which files a copy
+ * leaves out by their names. Every question on a real site, and the order with
+ * it: tests/integration/OwnCopyCheckTest.php; the files themselves:
+ * tests/integration/OwnCopyFilesTest.php.
  *
  * @package AlphaBridge_MCP
  */
@@ -13,6 +15,7 @@ declare( strict_types = 1 );
 namespace AlphaBridge\Tests;
 
 use AB_MCP_Own_Copy_Check as Check;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -56,5 +59,66 @@ final class OwnCopyCheckTest extends TestCase {
 	public function testATableIsOfTheInstallationWithTheLongestPrefix( string $table, string $own, string $of ): void {
 		$others = Check::other_installations( array_merge( self::installation( 'wp_', 'orders' ), self::installation( 'wp_shop_', 'orders' ) ), $own );
 		self::assertSame( $of, Check::installation_of( $table, $others, $own ) );
+	}
+
+	/** Where the folders of the content lie in these cases: the plugins not in it. */
+	private const PLACES = array( 'root' => '/srv/site', 'content' => 'content', 'uploads' => 'content/files', 'plugins' => 'add-ons', 'mu' => 'content/mu-plugins' );
+
+	/** @return array<string,array{string[],bool}> */
+	public static function names(): array {
+		$root    = array( '.htaccess', '.HTACCESS', 'web.config', '.user.ini', 'php.ini', 'PHP.ini', 'wordfence-waf.php', '.env', '.env.production', 'debug.log', 'a.LOG', 'error_log', 'php_errorlog', 'a.sql', 'a.sql.gz', 'a.SQL.zip', "a\n.sql", 'a.wpress', 'a.jpa' );
+		$config  = array( 'wp-config.php', 'WP-Config.php', 'wp-config.php.bak', 'wp-config.php~', 'wp-config-2024.php', 'wp-config.txt', '.wp-config.php.swp', 'wp-config-sample.php.old' );
+		$content = array( 'object-cache.php', 'advanced-cache.php', 'DB.php', 'install.php', 'php-error.php', 'debug.log', 'error_log', 'php_errorlog' );
+		$at      = static fn( string $folder, array $names ): array => array_map( static fn( string $name ): string => $folder . '/' . $name, $names );
+		return array(
+			'right in the folder of WordPress'              => array( array_merge( $root, $config ), true ),
+			'a wp-config.php further down'                  => array( array_merge( $at( 'shop', $config ), $at( 'a/b/c', $config ) ), true ),
+			'the setup, which loads past the wp-config.php' => array( array( 'wp-admin/setup-config.php', 'wp-admin/Setup-Config.php' ), true ),
+			'right in wp-content'                           => array( $at( 'content', $content ), true ),
+			'what people sent, and caches'                  => array( $at( 'content/files', array( 'forminator/a.pdf', 'WPForms/a.pdf', 'wc-logs/a', 'elementor/css/post-1.css' ) ), true ),
+			'further down'                                  => array( array_merge( $at( 'shop', $root ), $at( 'content/other', array_merge( $root, $content, $config ) ), $at( 'content/files/2026', $content ) ), false ),
+			'in a plugin, wherever those are'               => array( array_merge( $at( 'add-ons/a', array_merge( $root, $config, $content ) ), $at( 'add-ons', array_merge( $config, $root ) ) ), false ),
+			'in the must-use plugins'                       => array( $at( 'content/mu-plugins', array_merge( $root, $config, $content ) ), false ),
+			'in a theme'                                    => array( $at( 'content/themes/a', array_merge( $root, $config, $content ) ), false ),
+			'what only looks like it'                       => array( array( 'wp-config-sample.php', 'shop/wp-config-sample.php', 'my-wp-config.php', 'htaccess', 'a.sql.txt', 'a.login', 'environment.txt', 'index.php', 'wp-load.php', 'wp-admin/install.php', 'wp-admin/includes/setup-config.php', '.well-known', 'content/index.php', "content/\xff.log.jpg" ), false ),
+		);
+	}
+
+	#[DataProvider( 'names' )]
+	public function testWhatACopyLeavesOutByItsName( array $paths, bool $out ): void {
+		foreach ( $paths as $path ) {
+			self::assertSame( $out, Check::left_out( $path, false, self::PLACES ), $path );
+		}
+	}
+
+	#[TestWith( array( '.git', true ) )]
+	#[TestWith( array( '.svn', true ) )]
+	#[TestWith( array( '.hg', true ) )]
+	#[TestWith( array( 'content/cache', true ) )]
+	#[TestWith( array( 'content/Backups-of-may', true ) )]
+	#[TestWith( array( 'content/files/forminator', true ) )]
+	#[TestWith( array( 'content/files/ab-mcp-undo', true ) )]
+	#[TestWith( array( 'content/files', false ) )]
+	#[TestWith( array( 'content', false ) )]
+	#[TestWith( array( 'add-ons', false ) )]
+	#[TestWith( array( 'shop/.git', false ) )]
+	#[TestWith( array( 'add-ons/a/.git', false ) )]
+	#[TestWith( array( 'add-ons/cache', false ) )]
+	public function testWhichFoldersACopyLeavesOutByTheirNames( string $path, bool $out ): void {
+		self::assertSame( $out, Check::left_out( $path, true, self::PLACES ) );
+	}
+
+	/** Without that, the copy would be copied into itself. */
+	public function testTheFolderOfTheCopyIsNotPartOfIt(): void {
+		Check::$disk = new class() extends \AB_MCP_Own_Copy_Disk {
+			public function stat( $path ) {
+				return 1 === preg_match( '#^/srv/site/(?:staging|staging-2|shop/staging)\z#', $path ) ? array( 'mode' => 0040755, 'size' => 96 ) : null;
+			}
+			public function readable( $path ) {
+				return true;
+			}
+		};
+		$kinds = array_map( static fn( string $path ): string => Check::entry( $path, self::PLACES, 'staging' )[0], array( 'staging', 'staging-2', 'shop/staging', 'gone' ) );
+		self::assertSame( array( '', 'folder', 'folder', '' ), $kinds );
 	}
 }
