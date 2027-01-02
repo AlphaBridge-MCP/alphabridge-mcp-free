@@ -484,10 +484,11 @@ final class PutLiveWayTest extends TestCase {
 			self::assertStringStartsWith( 'With the new version, the live site showed an error, so AlphaBridge put the previous version back at once.', $said->invoke( null, 'x', array( 'kind' => 'plugin', 'ref' => 'acme/acme.php', 'live' => '0', 'name' => 'Acme', 'why' => $why, 'held' => $back ), array() ), $why );
 		}
 		// Another plugin that needs it waits for it, and is not sent to the live site.
-		$more = static fn( array $base ): string => html_entity_decode( AB_MCP_Transfer_View::stays_html( array_map( static fn( array $one ): array => $one + array( 'kind' => 'plugin', 'subtype' => '', 'live' => '0', 'name' => '', 'why' => 'differs' ), array( 'a' => $base + array( 'ref' => 'acme/acme.php' ), 'b' => array( 'ref' => 'acme-more/acme-more.php', 'needs' => array( 'other', 'acme' ) ) ) ), array() ), ENT_QUOTES );
+		$more = static fn( array $base, string $why = '' ): string => html_entity_decode( AB_MCP_Transfer_View::stays_html( array_map( static fn( array $one ): array => $one + array( 'kind' => 'plugin', 'subtype' => '', 'live' => '0', 'name' => '', 'why' => $why ), array( 'a' => $base + array( 'ref' => 'acme/acme.php' ), 'b' => array( 'ref' => 'acme-more/acme-more.php', 'needs' => array( 'other', 'acme' ) ) ) ), array() ), ENT_QUOTES );
 		self::assertStringContainsString( 'It needs the plugin “acme/acme.php”, which stays on the copy. It goes live as soon as that one does.', $more( array( 'held' => $back ) ) );
 		self::assertStringNotContainsString( 'do the same on the live site', $more( array( 'held' => $back ) ) );
 		self::assertStringNotContainsString( 'It needs the plugin', $more( array() ) );
+		self::assertStringNotContainsString( 'It needs the plugin', $more( array( 'held' => $back ), 'both' ), 'Changed on both sites it does not go with the other one.' );
 		$area = static fn( bool $alone ): array => $stays( array( 'kind' => 'widget_area', 'live' => 'sidebar-1', 'ref' => 'sidebar-1', 'why' => 'struck', 'struck' => array( 'alone' => $alone, 'widgets' => array( 'acme-2' ) ) ) );
 		self::assertSame( array( array( 'Open the widgets on the copy', PutLiveCopyTest::COPY . '/wp-admin/widgets.php' ) ), $area( false ) );
 		self::assertSame( array(), $area( true ) );
