@@ -123,4 +123,35 @@ final class OwnCopyQuietTest extends TestCase {
 			self::assertSame( $with, self::hook( $hook ), $hook );
 		}
 	}
+
+	public function testOnlyWhatIsPaidByHandIsOffered(): void {
+		self::assertSame( array( 'WC_Gateway_BACS', 'WC_Gateway_Cheque', 'WC_Gateway_COD' ), self::says( 'woocommerce_payment_gateways' ) );
+	}
+
+	/** On a page for visitors and where the checkout asks; else the settings are those that are stored. */
+	#[TestWith( array( '/staging/?page_id=5', true ) )]
+	#[TestWith( array( '/staging/checkout/', true ) )]
+	#[TestWith( array( '/staging/?wc-ajax=checkout', true ) )]
+	#[TestWith( array( '/staging/wp-json/wc/store/v1/checkout', true ) )]
+	#[TestWith( array( '/staging/wp-json/wc%2Fstore/v1/checkout', true ) )]
+	#[TestWith( array( '/staging/index.php?rest_route=/wc/store/v1/checkout', true ) )]
+	#[TestWith( array( '/staging/index.php?rest_route=wc/store/v1/checkout', true ) )]
+	#[TestWith( array( '/staging/index.php?rest_route=/wc/v3/payment_gateways', false ) )]
+	#[TestWith( array( '/staging/index.php?rest_route=/alphabridge-mcp/v1/mcp&x=/wc/store/', false ) )]
+	#[TestWith( array( '/staging/wp-json/alphabridge-mcp/v1/mcp', false ) )]
+	#[TestWith( array( '/staging/wp-json/wc-admin/settings?x=/wp-json/wc/store/', false ) )]
+	public function testWhereBankTransferIsAlwaysThere( string $address, bool $there ): void {
+		$_SERVER['REQUEST_URI'] = $address;
+		parse_str( (string) parse_url( $address, PHP_URL_QUERY ), $_GET );
+		$free = array( 'enabled' => 'yes', 'enable_for_methods' => array(), 'enable_for_virtual' => 'yes' );
+		$off  = array( 'enabled' => 'no', 'title' => 'By transfer', 'enable_for_methods' => array( 'flat_rate:1' ), 'enable_for_virtual' => 'no' );
+		foreach ( array( 'option_woocommerce_bacs_settings' => array( $off, '' ), 'default_option_woocommerce_bacs_settings' => array( null, false, array() ) ) as $hook => $all ) {
+			foreach ( $all as $stored ) {
+				$GLOBALS['ab_test_using_themes'] = true;
+				self::assertEquals( $there ? $free + ( is_array( $stored ) ? $stored : array() ) : $stored, self::says( $hook, $stored ) );
+				$GLOBALS['ab_test_using_themes'] = false;
+				self::assertSame( $stored, self::says( $hook, $stored ), 'in wp-admin' );
+			}
+		}
+	}
 }

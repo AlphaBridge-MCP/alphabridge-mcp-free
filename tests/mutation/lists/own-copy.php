@@ -384,4 +384,13 @@ return array(
 		'run'     => $sends( 'testNoMailNoTaskAndNoWebhook' ),
 		'expect'  => '/testNoMailNoTaskAndNoWebhook/',
 	),
+	array(
+		'id'      => 'own-copy/paid-by-hand',
+		'clause'  => 'text(): the checkout offers no way to pay but those by hand',
+		'file'    => $quiet,
+		'search'  => "return array( 'WC_Gateway_BACS', 'WC_Gateway_Cheque', 'WC_Gateway_COD' );",
+		'replace' => "return array( 'WC_Gateway_BACS', 'WC_Gateway_Cheque', 'WC_Gateway_COD', 'WC_Gateway_Paypal' );",
+		'run'     => $sends( 'testOnlyWhatIsPaidByHandIsOffered' ),
+		'expect'  => '/testOnlyWhatIsPaidByHandIsOffered/',
+	),
 );

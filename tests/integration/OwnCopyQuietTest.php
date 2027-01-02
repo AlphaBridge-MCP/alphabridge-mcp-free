@@ -215,4 +215,63 @@ final class OwnCopyQuietTest extends TestCase {
 		$this->call( '/staging', 'ab_it_run', array( $task ) );
 		self::assertSame( array( 'waits' ), $ran() );
 	}
+
+	public function testAWayToPayOfAPluginIsNotOfferedAndNeverTaken(): void {
+		$cup  = $this->shop( 'htaccess', $this->noted() );
+		$page = $this->page();
+		self::left();
+		foreach ( array( 'it_named', 'it_made' ) as $way ) {
+			list( $html, $said ) = $this->orders_at( $page, $cup, $way );
+			self::assertStringNotContainsString( $way, $html );
+			self::assertStringContainsString( 'payment_method_bacs', $html );
+			self::assertSame( 'failure', $said['result'] ?? null, (string) wp_json_encode( $said ) );
+			$this->buys( $cup );
+			$blocks = $this->goes( '/staging/?page_id=' . self::row( 'woocommerce_checkout_page_id' ) )['body'];
+			self::assertStringContainsString( 'paymentMethodSortOrder', rawurldecode( $blocks ) );
+			self::assertStringNotContainsString( $way, rawurldecode( $blocks ) );
+			list( $status, $said ) = $this->orders( $cup, $way );
+			self::assertSame( 400, $status, (string) wp_json_encode( $said ) );
+		}
+		self::nothing_left();
+	}
+
+	/** WooCommerce takes a payment PayPal has authorised when its order is completed. */
+	public function testAnAuthorisedPaymentIsNotTaken(): void {
+		$this->shop( 'htaccess', $this->noted() );
+		$set = array( 'enabled' => 'yes', 'email' => 'shop@example.com', 'testmode' => 'no', 'paymentaction' => 'authorization', 'api_username' => 'it', 'api_password' => 'it', 'api_signature' => 'it' );
+		self::sql( $GLOBALS['wpdb']->prepare( "REPLACE INTO abs1_options ( option_name, option_value, autoload ) VALUES ( 'woocommerce_paypal_settings', %s, 'on' )", serialize( $set ) ) );
+		$order = $this->calls( self::rest(), 'wc/v3/orders', array( 'status' => 'on-hold', 'payment_method' => 'paypal', 'transaction_id' => 'IT1', 'billing' => self::WHO, 'meta_data' => array( array( 'key' => '_paypal_status', 'value' => 'pending' ) ) ) );
+		self::assertSame( 201, $order['status'], $order['body'] );
+		self::left();
+		$done = $this->calls( self::rest(), 'wc/v3/orders/' . $order['data']['id'], array( 'status' => 'completed' ) );
+		self::assertSame( array( 200, 'completed' ), array( $done['status'], $done['data']['status'] ?? null ) );
+		self::nothing_left();
+	}
+
+	/** Also where this site does not offer it, or only for some orders; and what is stored stays, so it is not taken over. */
+	public function testAnOrderPaidByBankTransferWorksAtBothCheckouts(): void {
+		$cup  = $this->shop( 'htaccess', $this->noted() );
+		$page = $this->page();
+		$off  = serialize( array( 'enabled' => 'no', 'title' => 'By transfer', 'enable_for_methods' => array( 'it:1' ), 'enable_for_virtual' => 'no' ) );
+		self::left();
+		foreach ( array( null, $off ) as $stored ) {
+			self::sql( "DELETE FROM abs1_options WHERE option_name = 'woocommerce_bacs_settings'" );
+			null === $stored || self::sql( $GLOBALS['wpdb']->prepare( "INSERT INTO abs1_options ( option_name, option_value, autoload ) VALUES ( 'woocommerce_bacs_settings', %s, 'on' )", $stored ) );
+			list( $html, $said ) = $this->orders_at( $page, $cup, 'bacs' );
+			self::assertStringContainsString( null === $stored ? 'Direct bank transfer' : 'By transfer', $html );
+			self::assertSame( 'success', $said['result'] ?? null, (string) wp_json_encode( $said ) );
+			$thanks = $this->goes( $said['redirect'] );
+			self::assertSame( 200, $thanks['status'] );
+			self::assertStringContainsString( self::ITS, $thanks['body'] );
+			list( $status, $said ) = $this->orders( $cup, 'bacs' );
+			self::assertSame( array( 200, 'on-hold' ), array( $status, $said['status'] ?? null ), (string) wp_json_encode( $said ) );
+			self::assertSame( $stored, self::row( 'woocommerce_bacs_settings' ) );
+			// Where it could be saved or taken over, it is what is stored.
+			foreach ( array( '/wp-admin/admin-ajax.php', '/index.php?rest_route=/alphabridge-mcp/v1/mcp', '/wp-json/alphabridge-mcp/v1/mcp', '/wp-json/wc/v3/payment_gateways' ) as $path ) {
+				self::assertSame( null === $stored ? false : unserialize( $stored ), $this->call( '/staging', 'get_option', array( 'woocommerce_bacs_settings' ), $path ), $path );
+			}
+		}
+		self::assertSame( '4', self::one( "SELECT COUNT(*) FROM abs1_wc_orders WHERE payment_method = 'bacs'" ) );
+		self::nothing_left( 'no mail of an order either' );
+	}
 }

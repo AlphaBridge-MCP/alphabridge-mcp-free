@@ -88,6 +88,32 @@ $GLOBALS['wp_filter']['action_scheduler_queue_runner_concurrent_batches'][ PHP_I
 	'accepted_args' => 0,
 );
 
+// The checkout offers what is paid by hand.
+$GLOBALS['wp_filter']['woocommerce_payment_gateways'][ PHP_INT_MAX ][] = array(
+	'function'      => static function () {
+		return array( 'WC_Gateway_BACS', 'WC_Gateway_Cheque', 'WC_Gateway_COD' );
+	},
+	'accepted_args' => 0,
+);
+
+// Bank transfer is always one of them, for every order. Only on a page for visitors and in the REST API of the checkout: elsewhere its settings are those that are stored.
+$GLOBALS['wp_filter']['option_woocommerce_bacs_settings'][ PHP_INT_MAX ][] = array(
+	'function'      => static function ( $stored ) {
+		$rest  = '/' . rest_get_url_prefix() . '/';
+		$asked = is_string( $_GET['rest_route'] ?? null ) ? $rest . ltrim( $_GET['rest_route'], '/' ) : rawurldecode( explode( '?', $_SERVER['REQUEST_URI'] ?? '', 2 )[0] );
+		if ( ! wp_using_themes() || ( false !== strpos( $asked, $rest ) && false === strpos( $asked, $rest . 'wc/store/' ) ) ) {
+			return $stored;
+		}
+		return array(
+			'enabled'            => 'yes',
+			'enable_for_methods' => array(),
+			'enable_for_virtual' => 'yes',
+		) + ( is_array( $stored ) ? $stored : array() );
+	},
+	'accepted_args' => 1,
+);
+$GLOBALS['wp_filter']['default_option_woocommerce_bacs_settings'] = $GLOBALS['wp_filter']['option_woocommerce_bacs_settings'];
+
 PHP;
 		return strtr(
 			$text,
