@@ -1641,6 +1641,9 @@ mehr als einer Sprache erscheint.
 - Ein Text, der wie ein Schlüssel aussieht, bleibt ohne Hinweis. Ein kurzes Kennwort in gewöhnlichem Fliesstext erkennt
   die Prüfung nicht, wie bei Seiten.
 - Haben die zwei Websites verschiedene Hauptsprachen, bleibt alles, mit dem Satz zu dem, was bleibt.
+- «Use the translations from the copy» gilt bis «Cancel» an der Rückfrage danach. Schliesst jemand das Fenster, ohne «Cancel»
+  zu drücken, bleibt die Wahl, und die nächste Rückfrage zählt die Texte mit; sie trifft nur den Stand von Live, den die
+  Person sah.
 - Übersetzungen gehen auch, wenn ihre Seite auf der Kopie bleibt.
 - Eine Kopie von vorher hat keinen Anfangsstand je Text: Wurde eine Übersetzung auf Live in der Liste der Texte ganz
   gelöscht (nicht im Editor geleert), kommt jene der Kopie einmal wieder; die Rückfrage zählt sie, «Undo» nimmt sie zurück.

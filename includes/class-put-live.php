@@ -756,7 +756,11 @@ final class AB_MCP_Put_Live {
 			return self::stale();
 		}
 		if ( 'cancel' === $do ) {
-			// «Cancel» ends the question without a run.
+			// «Cancel» ends the question without a run, and with it what the button under the sentence on translations chose.
+			$back = array() === (array) $e['chosen'] ? true : AB_MCP_Sync_Translations::withdraw( (string) ( AB_MCP_Sync_Anchor::active()['source_id'] ?? '' ), (array) $e['chosen'] );
+			if ( is_wp_error( $back ) ) {
+				return $back;
+			}
 			unset( $entries[ $at ] );
 			self::save( $entries );
 			return '';
@@ -766,12 +770,19 @@ final class AB_MCP_Put_Live {
 			return self::goes_back( $goes );
 		}
 		if ( 'go' === $do ) {
-			return self::yes( $entries, $at, $print, $undos ? null : static fn( array $entries, array $late ) => self::anew( $entries, $fetcher, $late ) );
+			return self::yes( $entries, $at, $print, $undos ? null : static fn( array $entries, array $late ) => self::anew( $entries, $fetcher, $late + array( 'chosen' => (array) ( $e['chosen'] ?? array() ) ) ) );
 		}
+		$chosen = null !== $e && in_array( $e['phase'], array( 'check', 'confirm' ), true ) ? (array) $e['chosen'] : array();
 		if ( 'texts' === $do ) {
 			$released = self::released( $undos ? null : $entries, $at, $print, $language );
-			if ( true !== $released ) {
+			if ( ! is_array( $released ) ) {
 				return $released;
+			}
+			foreach ( $released as $ref => $texts ) {
+				foreach ( $texts as $key => $one ) {
+					// Of one chosen twice what was before the first time.
+					$chosen[ $ref ][ $key ] = isset( $chosen[ $ref ][ $key ] ) ? array( $chosen[ $ref ][ $key ][0], $one[1] ) : $one;
+				}
 			}
 		}
 		if ( $undos ) {
@@ -813,7 +824,7 @@ final class AB_MCP_Put_Live {
 		if ( null !== $e && in_array( $e['phase'], array( 'check', 'confirm' ), true ) ) {
 			unset( $entries[ $at ] );
 		}
-		return self::anew( $entries, $fetcher );
+		return self::anew( $entries, $fetcher, array() === $chosen ? array() : array( 'chosen' => $chosen ) );
 	}
 
 	/**
@@ -836,7 +847,7 @@ final class AB_MCP_Put_Live {
 	 * @param int|null     $at       The newest of the person.
 	 * @param string       $print    The print.
 	 * @param string       $language The language.
-	 * @return true|string|WP_Error
+	 * @return array|string|WP_Error What AB_MCP_Sync_Translations::release() gives, or what the card says.
 	 */
 	private static function released( $entries, $at, $print, $language ) {
 		$e    = null === $entries || null === $at ? null : $entries[ $at ];
@@ -5250,6 +5261,8 @@ final class AB_MCP_Put_Live {
 			'binds'     => '',
 			'late'      => '',
 			'yes'       => '',
+			// What the button under the sentence on translations changed, as long as its question stands (AB_MCP_Sync_Translations::release()).
+			'chosen'    => array(),
 			'pro'       => null,
 		);
 	}
