@@ -671,7 +671,8 @@ final class AB_MCP_Sync_Report {
 		// whose classes the three below and the count ask: a report over MCP loads neither before.
 		require_once __DIR__ . '/class-sync-engine.php';
 		require_once __DIR__ . '/class-sync-start.php';
-		$report  = AB_MCP_Sync_Decision::report(
+		$staging['lines'] = AB_MCP_Sync_Start::turned( (string) $head['source_id'], $staging['lines'], $live['lines'], $pairs );
+		$report           = AB_MCP_Sync_Decision::report(
 			$staging['lines'],
 			$live['lines'],
 			$pairs,

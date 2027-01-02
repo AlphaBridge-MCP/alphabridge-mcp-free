@@ -1392,6 +1392,47 @@ final class AB_MCP_Sync_Start {
 	}
 
 	/**
+	 * The lines of the copy, each post no pair names that was of another type when
+	 * the copy was made with the lock of a type that does not go, where one of the
+	 * two is a type of its own that goes (AB_MCP_Sync_Types): a page turned into an
+	 * entry has no pair, as its type is another, and would stand here beside that
+	 * page as a new one. With a pair AB_MCP_Sync_Decision::operation_locks() says the
+	 * same; a post turned into a page goes as before. What it was says the state,
+	 * and of one the state does not know the post of this site with its number and
+	 * its name. Nothing is read where this site has no such type.
+	 *
+	 * @param string  $source_id The source of the confirmed key.
+	 * @param array[] $copy      The lines of the copy.
+	 * @param array[] $live      The lines of this site.
+	 * @param array[] $pairs     The pairs of the source.
+	 * @return array[] The lines of the copy.
+	 */
+	public static function turned( $source_id, array $copy, array $live, array $pairs ) {
+		if ( array() === AB_MCP_Sync_Types::all() ) {
+			return $copy;
+		}
+		$is     = static fn( array $line, $field ): string => AB_MCP_Sync_Post_Writer::bytes( $line['identity'][ $field ] ?? '' );
+		$posts  = static fn( array $lines ): array => array_filter( $lines, static fn( array $line ): bool => 'post' === ( $line['kind'] ?? null ) && isset( $line['ref'] ) );
+		$paired = array_column( array_filter( $pairs, static fn( array $pair ): bool => 'post' === $pair['kind'] ), 'id', 'staging_ref' );
+		$alone  = array_filter( $posts( $copy ), static fn( array $line ): bool => ! isset( $paired[ $line['ref'] ] ) );
+		if ( array() === $alone ) {
+			return $copy;
+		}
+		$here  = array_column( $posts( $live ), null, 'ref' );
+		$bound = self::row( self::OPTION );
+		$state = '' !== (string) $source_id && $source_id === ( $bound['source_id'] ?? null ) ? (array) self::state( $bound ) : array();
+		foreach ( $alone as $i => $line ) {
+			$now  = $is( $line, 'post_type' );
+			$same = $here[ $line['ref'] ] ?? null;
+			$was  = $state[ "post\0" . $line['ref'] ]['subtype'] ?? ( null !== $same && $is( $same, 'post_name' ) === $is( $line, 'post_name' ) ? $is( $same, 'post_type' ) : $now );
+			if ( $was !== $now && array() !== array_filter( array( $was, $now ), array( 'AB_MCP_Sync_Types', 'goes' ) ) ) {
+				$copy[ $i ]['locks'][] = AB_MCP_Sync_Types::lock() + array( 'at' => 'type' );
+			}
+		}
+		return $copy;
+	}
+
+	/**
 	 * The lines of the state a row of OPTION names, whole still or used up
 	 * (used()): null for none, also where it does not read or the store keeps
 	 * it no longer.
