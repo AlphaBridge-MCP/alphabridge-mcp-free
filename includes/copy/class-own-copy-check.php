@@ -15,8 +15,8 @@
  *  - two_addresses: its rows home and siteurl name two, and a copy has one
  *    (address());
  *  - no_https: its address is not https; a local one is no exception;
- *  - content_outside: wp-content, the plugins, the must-use plugins or the
- *    uploads lie outside the folder of WordPress, by a link too;
+ *  - content_outside: wp-content, the plugins, the themes, the must-use
+ *    plugins or the uploads lie outside the folder of WordPress, by a link too;
  *  - not_writable: the folder of WordPress takes no new folder;
  *  - unread: the tables do not read, or the folder of WordPress does not, or
  *    one the copy would not run without (at names it: folder): the content,
@@ -39,8 +39,7 @@
  * url, bytes and files, closed (folders and files that do not read), guarded
  * (folders this site keeps people out of, left out), installations (folders of
  * another WordPress, left out), tables (bytes) and free (null where the server
- * does not say). An order that stopped begins with
- * the first question again.
+ * does not say). An order that stopped begins with the first question again.
  *
  * @package AlphaBridge_MCP
  */
@@ -318,7 +317,7 @@ final class AB_MCP_Own_Copy_Check {
 	 */
 	private static function content_outside() {
 		$root = realpath( ABSPATH );
-		foreach ( array( WP_CONTENT_DIR, WP_PLUGIN_DIR, WPMU_PLUGIN_DIR, self::uploads() ) as $dir ) {
+		foreach ( array( WP_CONTENT_DIR, WP_PLUGIN_DIR, self::themes(), WPMU_PLUGIN_DIR, self::uploads() ) as $dir ) {
 			$real = realpath( $dir );
 			while ( false === $real && dirname( $dir ) !== $dir ) {
 				$dir  = dirname( $dir );

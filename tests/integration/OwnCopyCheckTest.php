@@ -354,6 +354,22 @@ final class OwnCopyCheckTest extends TestCase {
 		}
 	}
 
+	public function testThemesOutsideTheFolderOfWordPressAreNotCopied(): void {
+		$themes       = WP_CONTENT_DIR . '/themes';
+		$outside      = dirname( ABSPATH ) . '/it-themes';
+		$this->undo[] = static function () use ( $themes, $outside ): void {
+			if ( is_link( $themes ) ) {
+				unlink( $themes );
+			}
+			if ( is_dir( $outside ) ) {
+				rename( $outside, $themes );
+			}
+		};
+		self::assertTrue( rename( $themes, $outside ) && symlink( $outside, $themes ) );
+		clearstatcache( true );
+		self::assertSame( array( 'content_outside', array() ), self::stop() );
+	}
+
 	public function testAFolderThatTakesNoFolderGetsNoCopy(): void {
 		if ( function_exists( 'posix_geteuid' ) && 0 === posix_geteuid() ) {
 			self::markTestSkipped( 'The administrator of the system may write everywhere.' );
